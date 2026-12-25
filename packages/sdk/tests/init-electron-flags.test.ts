@@ -9,6 +9,7 @@ import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { writeFolder } from './docs-pages-support.ts'
+import { INVITE_LINE } from './init-invite-support.ts'
 
 const APP = {
   'package.json': JSON.stringify({ name: 'app', version: '1.0.0', main: 'main.js', devDependencies: { electron: '43.4.0' } }),
@@ -47,7 +48,7 @@ describe('init in an Electron app, with a flag', () => {
     expect(await cli(root, ['init', '--dry-run'])).toMatchObject({ code: 2, err: [words.usageError(words.initDryRunAlone)] })
     const ran = await cli(root, ['init', '--yes'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(ran.out.at(-1)).toBe(words.electronWrote)
+    expect(ran.out.slice(-2)).toEqual([words.electronWrote, INVITE_LINE])
   })
 })
 

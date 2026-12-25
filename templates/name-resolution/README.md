@@ -87,7 +87,7 @@ npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's ow
 `test/resolver.test.ts` adds the assertions about your own table, and runs with vitest and the SDK's test host. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. `npm install --save-dev @orivon/integration`.
+2. `npm install --save-dev orivon-integration`.
 3. `npx vitest run`.
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.

@@ -1,13 +1,13 @@
-/* The gate's own styles, loaded into its shadow root by gate.js. The page's CSS cannot reach inside; the host element is the one
-   part it can touch, which is why every declaration on it is !important. System fonts only: a site that carries the gate has no
-   font file of ours to serve. */
+/* The look named Midnight, one dark scheme, loaded into the gate's shadow root by gate.js, over the markup docs/visitor-page-site.md lists.
+   The page's CSS cannot reach inside but for the host element, so every declaration on it is !important. System fonts only, and no file:
+   the picture behind the page comes in `--background`, which gate.js sets on `.page` from the tag. */
 
 :host {
   all: initial !important;
   display: block !important;
   position: fixed !important;
   z-index: 2147483647 !important;
-  color-scheme: light dark !important;
+  color-scheme: dark !important;
   direction: ltr !important;
 }
 
@@ -23,40 +23,16 @@
   left: auto !important;
 }
 
-[hidden] {
+[hidden],
+.banner {
   display: none !important;
 }
 
 .page,
-.card {
-  --bg: #ffffff;
-  --fg: #111113;
-  --muted: #55555c;
-  --line: rgba(0, 0, 0, 0.14);
-  --primary-bg: #111113;
-  --primary-fg: #ffffff;
-  --hover: rgba(0, 0, 0, 0.06);
-  --shadow: 0 16px 40px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
-
+aside.card {
   box-sizing: border-box;
-  background: var(--bg);
-  color: var(--fg);
+  color: #f2f3f5;
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  text-align: left;
-}
-
-@media (prefers-color-scheme: dark) {
-  .page,
-  .card {
-    --bg: #0c0c0e;
-    --fg: #f4f4f6;
-    --muted: #b4b4bc;
-    --line: rgba(255, 255, 255, 0.18);
-    --primary-bg: #ffffff;
-    --primary-fg: #0c0c0e;
-    --hover: rgba(255, 255, 255, 0.1);
-    --shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  }
 }
 
 p {
@@ -64,7 +40,10 @@ p {
   overflow-wrap: anywhere;
 }
 
-p:empty {
+/* Nothing in a line or in the slot, nothing to leave room for. */
+p:empty,
+span:empty,
+.slot:empty {
   display: none;
 }
 
@@ -73,46 +52,81 @@ p:empty {
   flex: none;
 }
 
-.word {
-  font-weight: 650;
-}
-
-/* The page: the whole window, with one column in the middle of it, a little above the middle. The column's automatic margins take the
-   room there is and are never negative, so a window shorter than the column and its padding starts it at the top with its padding and the
-   page scrolls; centring with `justify-content` would cut the top off. */
+/* The page: the site's picture over the window, and the word Orivon above one card, the two in its middle by automatic margins, which are
+   never negative: a window shorter than the two starts them at the top and scrolls, where `justify-content` would cut the top off. */
 
 .page {
+  position: relative;
   display: flex;
+  flex-direction: column;
+  align-items: center;
   min-height: 100%;
-  padding: 24px 16px max(24px, 8vh);
+  padding: 24px 16px;
   font-size: 16px;
 }
 
-.stack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  width: min(520px, 100%);
-  margin: auto;
-}
-
-/* Nothing in the slot, nothing to leave room for. */
-.stack > .slot:empty {
-  display: none;
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: #140f3a;
+  background-image: var(--background, none);
+  background-position: center;
+  background-size: cover;
 }
 
 .brand {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 18px;
+  gap: 12px;
+  margin: auto 0 36px;
+  color: #ffffff;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+
+.brand .mark {
+  width: 40px;
+  height: 40px;
+}
+
+.brand .word {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+main.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  margin: 0 0 auto;
+  padding: 32px;
+  border-radius: 10px;
+  background: #2b2d31;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+main.card .icon {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 14px;
+  border-radius: 24px;
+  object-fit: cover;
+}
+
+.eyebrow {
+  color: #b5bac1;
 }
 
 .title {
   margin: 0;
-  font-size: 28px;
-  font-weight: 650;
+  font-size: 30px;
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -121,99 +135,144 @@ p:empty {
   outline: none;
 }
 
-.status {
-  display: grid;
-  gap: 4px;
-  max-width: 100%;
+.description {
+  max-width: 380px;
+  color: #b5bac1;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin-top: 6px;
+  color: #b5bac1;
+  font-size: 14px;
+}
+
+.name,
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.name::before,
+.kind::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #80848e;
+  content: "";
+}
+
+.name::before {
+  background: #9b84ff;
+}
+
+.status {
+  display: grid;
+  gap: 18px;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+/* What to do next, such as Nothing happened?, stands out, and on the page sits right above the control it is about. */
 .hint {
-  color: var(--muted);
+  color: #dbdee1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.note {
+  color: #949ba4;
+  font-size: 12px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px;
   max-width: 100%;
 }
 
-.page .actions {
-  margin-top: 8px;
+/* On the page the first control takes the whole row and the others share the next one, as Try again and Continue do. */
+main.card .actions {
+  justify-content: center;
+  align-self: stretch;
+  margin-top: 22px;
+}
+
+main.card .actions > * {
+  flex: 1 1 auto;
+}
+
+main.card .actions > .primary {
+  flex-basis: 100%;
+}
+
+main.card .status:has(.hint:not(:empty)) + .actions {
+  margin-top: 0;
+}
+
+.slot {
+  align-self: stretch;
 }
 
 .field {
   box-sizing: border-box;
   width: 100%;
-  max-width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--fg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #f2f3f5;
   font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Controls: a link or a button, drawn the same. */
 
 .primary,
-.secondary,
-.text {
+.secondary {
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
   font-family: inherit;
-  font-weight: 600;
   line-height: 1.25;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
-.primary,
-.secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
-  border-radius: 10px;
-  font-size: 15px;
-  text-align: center;
-}
-
 .primary {
-  border: 1px solid var(--primary-bg);
-  background: var(--primary-bg);
-  color: var(--primary-fg);
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 4px;
+  background: #7d5cf0;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .primary:hover {
-  opacity: 0.88;
+  background: #6a49e8;
 }
 
 .secondary {
-  border: 1px solid var(--line);
+  min-height: 40px;
+  padding: 8px 12px;
   background: transparent;
-  color: var(--fg);
+  color: #b5bac1;
+  font-size: 14px;
 }
 
 .secondary:hover {
-  background: var(--hover);
-}
-
-.text {
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 400;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.text:hover {
-  color: var(--fg);
+  color: #ffffff;
 }
 
 [aria-disabled="true"] {
@@ -223,22 +282,22 @@ p:empty {
 
 .primary:focus-visible,
 .secondary:focus-visible,
-.text:focus-visible,
 .chip:focus-visible,
 .tool:focus-visible,
 .field:focus-visible {
-  outline: 2px solid var(--fg);
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
-/* The card: a corner of the site, kept small so it never hides what the visitor is using. */
+/* The card in a corner of the site, kept small so it never hides what the visitor is using. */
 
-.card {
+aside.card {
   position: relative;
   width: min(360px, calc(100vw - 32px));
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: #2b2d31;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   animation: enter 220ms ease-out both;
 }
 
@@ -251,10 +310,28 @@ p:empty {
   font-size: 14px;
 }
 
-.top {
+.top,
+.lead {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.top .word {
+  font-weight: 700;
+}
+
+.lead .status {
   gap: 8px;
+  margin-top: 0;
+}
+
+.lead .icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
 }
 
 .tools {
@@ -272,13 +349,13 @@ p:empty {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: #b5bac1;
   cursor: pointer;
 }
 
 .tool:hover {
-  background: var(--hover);
-  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 /* The glyphs are drawn here, so that no file holds a character outside ASCII. */
@@ -318,15 +395,11 @@ p:empty {
   content: "";
 }
 
-.card .primary,
-.card .secondary {
+aside.card .primary,
+aside.card .secondary {
   min-height: 36px;
   padding: 6px 14px;
   font-size: 13.5px;
-}
-
-.card .actions {
-  gap: 6px 8px;
 }
 
 .chip {
@@ -338,14 +411,14 @@ p:empty {
   height: 48px;
   margin-inline-start: auto;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 50%;
-  background: var(--bg);
-  box-shadow: var(--shadow);
+  background: #2b2d31;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 
-.card[data-fold="folded"] {
+aside.card[data-fold="folded"] {
   width: auto;
   border: 0;
   border-radius: 50%;
@@ -354,14 +427,26 @@ p:empty {
 }
 
 @media (max-width: 420px) {
-  .page .actions {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
+  .page {
+    padding: 16px 16px;
   }
 
-  .page .text {
-    text-align: center;
+  .brand {
+    margin-bottom: 20px;
+  }
+
+  main.card {
+    padding: 20px 16px;
+  }
+
+  main.card .icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+  }
+
+  .title {
+    font-size: 26px;
   }
 
   :host([data-mode="card"]) {
@@ -371,7 +456,8 @@ p:empty {
 }
 
 @media (forced-colors: active) {
-  .card {
+  main.card,
+  aside.card {
     border: 1px solid CanvasText;
     box-shadow: none;
   }
@@ -385,7 +471,6 @@ p:empty {
 
   .primary:focus-visible,
   .secondary:focus-visible,
-  .text:focus-visible,
   .chip:focus-visible,
   .tool:focus-visible,
   .field:focus-visible {
@@ -394,7 +479,7 @@ p:empty {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  aside.card {
     animation: none;
   }
 }

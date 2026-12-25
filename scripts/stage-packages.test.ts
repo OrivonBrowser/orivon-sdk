@@ -49,7 +49,7 @@ describe('stagedManifest', () => {
     expect(staged['bin']).toEqual({ 'orivon-sdk': './bin/orivon-sdk.js' })
   })
 
-  it('moves the adapters @orivon/sdk exports to dist/, and keeps the executable it exports on its plain file', () => {
+  it('moves the adapters orivon-cli exports to dist/, and keeps the executable it exports on its plain file', () => {
     const exports = stagedManifest('sdk', source('sdk'), {})['exports'] as Record<string, unknown>
     expect(exports['./vite']).toEqual({ types: './dist/src/adapters/vite.d.ts', default: './dist/src/adapters/vite.js' })
     expect(exports['./bin']).toBe('./bin/orivon-sdk.js')
@@ -64,14 +64,14 @@ describe('stagedManifest', () => {
     expect(SHIPPED[name].includes('NOTICE')).toBe(mit)
   })
 
-  it('keeps the command of @orivon/sdk on its plain JavaScript file, which loads dist/, and ships its templates and the skill', () => {
+  it('keeps the command of orivon-cli on its plain JavaScript file, which loads dist/, and ships its templates and the skill', () => {
     const staged = stagedManifest('sdk', source('sdk'), {})
     expect(staged['bin']).toEqual({ 'orivon-sdk': './bin/orivon-sdk.js' })
     expect(staged['files']).toEqual(expect.arrayContaining(['templates', 'skills']))
     expect(stagedManifest('contracts', source('contracts'), {})['files']).not.toContain('skills')
   })
 
-  it('keeps the runtime of @orivon/integration where it is and moves only the test host', () => {
+  it('keeps the runtime of orivon-integration where it is and moves only the test host', () => {
     const exports = stagedManifest('integration', source('integration'), {})['exports']
     expect(exports).toEqual({
       '.': { types: './src/index.d.ts', default: './src/index.js' },
@@ -79,7 +79,7 @@ describe('stagedManifest', () => {
     })
   })
 
-  it('keeps the runtime of @orivon/site and the five files of its visitor page where they are and moves only the testing half', () => {
+  it('keeps the runtime of orivon-site and the seven files of its visitor page where they are and moves only the testing half', () => {
     const exports = stagedManifest('site', source('site'), {})['exports']
     expect(exports).toEqual({
       '.': { types: './src/index.d.ts', default: './src/index.js' },
@@ -88,7 +88,9 @@ describe('stagedManifest', () => {
       './gate/gate.js': './gate/gate.js',
       './gate/gate.css': './gate/gate.css',
       './gate/orivon-mark.png': './gate/orivon-mark.png',
-      './gate/noscript.html': './gate/noscript.html'
+      './gate/noscript.html': './gate/noscript.html',
+      './gate/default-icon.svg': './gate/default-icon.svg',
+      './gate/default-background.svg': './gate/default-background.svg'
     })
   })
 
@@ -122,7 +124,7 @@ describe('stagePackages', () => {
   const tree = (): Record<string, string> => {
     const files: Record<string, string> = { 'templates/t/a.txt': 'a', 'skills/orivon-integration/SKILL.md': '# skill\n', 'skills/orivon-web3site/SKILL.md': '# site skill\n' }
     for (const name of PACKAGES) {
-      files[`packages/${name}/package.json`] = JSON.stringify({ name: `@orivon/${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT', ...(name === 'orivon-sdk' ? { exports: { '.': './index.js', './node/*': './node/*.js' }, bin: { 'orivon-sdk': './bin/orivon-sdk.js' } } : {}) })
+      files[`packages/${name}/package.json`] = JSON.stringify({ name: `orivon-${name}`, version: '0.0.0', license: name === 'sdk' ? 'BUSL-1.1' : 'MIT', ...(name === 'orivon-sdk' ? { exports: { '.': './index.js', './node/*': './node/*.js' }, bin: { 'orivon-sdk': './bin/orivon-sdk.js' } } : {}) })
       if (!AS_WRITTEN.has(name)) files[`dist/${name}/index.js`] = ''
       for (const entry of SHIPPED[name]) if (name !== 'orivon-sdk' || !['bin', 'node', 'types'].includes(entry)) files[`packages/${name}/${entry}`] = entry
     }
@@ -130,7 +132,7 @@ describe('stagePackages', () => {
     return files
   }
 
-  it('gives @orivon/sdk both skills beside its templates, and each MIT package its NOTICE', async () => {
+  it('gives orivon-cli both skills beside its templates, and each MIT package its NOTICE', async () => {
     const root = await makeTree(tree())
     const { folders, problems } = stagePackages(root, join(root, 'out', 'release'))
     expect(problems).toEqual([])
@@ -171,7 +173,7 @@ describe('stagePackages', () => {
     const root = await makeTree(files)
     expect(stagePackages(root, join(root, 'out', 'release')).problems).toEqual([
       'standards: NOTICE is shipped and does not exist in packages/standards',
-      'sdk: skills/ does not exist at the root, and @orivon/sdk ships it'
+      'sdk: skills/ does not exist at the root, and orivon-cli ships it'
     ])
   })
 })

@@ -96,6 +96,15 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "sendLan": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "discovery": {
+                  "const": true
                 }
               },
               "additionalProperties": false
@@ -244,6 +253,24 @@
                 ],
                 "additionalProperties": false
               }
+            }
+          },
+          "additionalProperties": false
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "openFiles": {
+              "type": "number"
+            },
+            "programs": {
+              "type": "number"
+            },
+            "threads": {
+              "type": "number"
+            },
+            "sharedMemoryBytes": {
+              "type": "number"
             }
           },
           "additionalProperties": false
@@ -707,6 +734,9 @@
         },
         "devices": {
           "$ref": "#/$defs/DevicesCapability"
+        },
+        "resources": {
+          "$ref": "#/$defs/ResourcesCapability"
         },
         "protocols": {
           "type": "array",
@@ -1970,6 +2000,23 @@
         "schemes"
       ]
     },
+    "ResourcesCapability": {
+      "type": "object",
+      "properties": {
+        "openFiles": {
+          "type": "number"
+        },
+        "programs": {
+          "type": "number"
+        },
+        "threads": {
+          "type": "number"
+        },
+        "sharedMemoryBytes": {
+          "type": "number"
+        }
+      }
+    },
     "SearchIntegration": {
       "type": "object",
       "properties": {
@@ -2230,6 +2277,15 @@
           "items": {
             "type": "string"
           }
+        },
+        "sendLan": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "discovery": {
+          "const": true
         }
       }
     },

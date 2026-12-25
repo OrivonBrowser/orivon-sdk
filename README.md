@@ -2,25 +2,25 @@
 
 # Orivon SDK
 
-### Teach every Orivon a new trick.
+### Take your site to Orivon.
 
-**Tools, types and templates for writing Orivon integrations.**<br>
-An integration is a small piece of code or data that a site offers and a person installs once.
-From then on, Orivon runs it for every page: to resolve a new kind of name, serve a `[name]://`
-protocol, carry traffic through a tunnel, score sites or list them.
+**Tools, types and templates for building Web3sites.**<br>
+A Web3site is a site that carries a manifest and that Orivon runs from its folder; its pages can ask the person for
+the capabilities the manifest declares. Bring the project your framework already builds: the SDK fits its pages to what
+Orivon runs, tells a browser that is not Orivon what the site needs, and packs the folder with its CID.
 
 [![Status: pre-release](https://img.shields.io/badge/status-pre--release-a7e638)](PRE-RELEASE.md)
 [![Licence: BSL 1.1 and MIT](https://img.shields.io/badge/licence-BSL%201.1%20%2B%20MIT-6d3ff2)](#licence)
 [![Node 22.18+](https://img.shields.io/badge/node-22.18%2B-1fb4ff)](https://nodejs.org)
 
-**[Quick start](#quick-start)** · [Documentation](#documentation) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
+**[Quick start](#quick-start)** · [Documentation](#documentation) · [Integrations](INTEGRATIONS.md) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
 
-Synced from Orivon at 9c7675f1f (no release)
+Synced from Orivon at 0788d9210 (no release)
 
 </div>
 
 > [!IMPORTANT]
-> Integrations are not in a public Orivon release yet. **[Before the release](PRE-RELEASE.md)** says which Orivon to use until then and how to set both up.
+> The Orivon this SDK is synced to is not in a public release yet. **[Before the release](PRE-RELEASE.md)** says which Orivon to use until then and how to set both up.
 
 ## What you get
 
@@ -28,35 +28,18 @@ Synced from Orivon at 9c7675f1f (no release)
 <tr>
 <td width="50%" valign="top">
 
-### 🧰 One command line
+### 🧭 Your framework, as it is
 
-`orivon-sdk` writes a project from a template, checks it, tests it, packs it and drafts its Store listing.
-`orivon-sdk doctor` says what your computer lacks.
+`orivon-sdk init` recognises Vite, Next.js, Nuxt, SvelteKit, Astro, Angular, plain HTML and more. It writes the project
+file and the manifest source, and prints the settings your framework needs; it edits no file of the framework.
 
 </td>
 <td width="50%" valign="top">
 
-### 🎯 The browser's own rules
+### 🧩 Pages Orivon runs
 
-`check`, `test` and `hash` run rules and code copied from Orivon, never rewritten ([how the sync works](docs/versioning.md#how-the-sync-works)). What they refuse, the browser refuses.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### 📦 Seventeen templates
-
-A working project for each common kind of integration, and nine for a Web3site: plain pages, and React, Vue, Svelte or
-Next.js in TypeScript or JavaScript. All MIT.
-
-</td>
-<td valign="top">
-
-### 🔤 Types for everything
-
-`@orivon/contracts` types the capability API and every integration. `@orivon/standards` types every official
-code and ships its test vectors.
+`build` runs your build and fits each page to the policy Orivon serves a site under: inline scripts and `on...=`
+handlers move into files. `check` names, with page and line, what still will not run.
 
 </td>
 </tr>
@@ -65,16 +48,52 @@ code and ships its test vectors.
 
 ### 🔁 Live in the real browser
 
-Turn on Unpacked integrations in Orivon, add your folder, press Reload after each edit. Errors read as the
-browser logs them.
+`start` runs your own dev server behind a proxy, hot reload included, so a page runs in Orivon as an installed site's
+does. `preview` answers the built folder path by path, with the browser's own code.
 
 </td>
 <td valign="top">
 
-### 🏪 Ready for the Store
+### 🚪 A page for every other browser
 
-`pack` builds the bundle and its CID. `listing` drafts the Store listing and checks it with the Store's own
-reader.
+In a browser that is not Orivon, each built page shows the visitor page: what the site needs, a button that opens it in
+Orivon, and a way to go on. As a whole page, as a card, or off.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🎯 The browser's own rules
+
+`check`, `preview` and `hash` run rules and code copied from Orivon, never rewritten
+([how the sync works](docs/versioning.md#how-the-sync-works)). What they refuse, the browser refuses.
+
+</td>
+<td valign="top">
+
+### 🔤 Types for everything
+
+`orivon-site` gives a page its state in Orivon, its grants as a store and errors in plain words, with a fake
+`window.orivon` for tests. `orivon-contracts` types the capability API.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 📦 Eighteen templates
+
+A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, and a project for each common kind of
+[integration](INTEGRATIONS.md). All MIT.
+
+</td>
+<td valign="top">
+
+### 📌 Ready to publish
+
+`pack` writes the folder as a CAR file and prints its CID, the one Kubo computes. The same folder always gives the same
+CID.
 
 </td>
 </tr>
@@ -86,48 +105,46 @@ reader.
 # In the folder you work in, install the command line from npm
 npm install orivon-sdk
 
+cd my-app                        # a project your framework builds
 npx orivon-sdk doctor            # Node, git and the Orivon this computer would use
-npx orivon-sdk init my-names --template name-resolution --package com.acme.names --namespace .acme
-cd my-names                  # then edit site/resolver.js and site/names.js
-npx orivon-sdk check             # read the manifest as the browser does
-npx orivon-sdk test              # run the official test vectors of each declared code
-npx orivon-sdk dev               # keep the bundle hash fresh and load site/ in Orivon
-npx orivon-sdk hash              # declare the bundle and print its hash
-npx orivon-sdk pack              # the bundle as a CAR file, with its CID
-npx orivon-sdk listing           # the Store listing draft, checked by the Store's own reader
+npx orivon-sdk init              # detect the framework, write orivon.json
+npx orivon-sdk start             # your dev server behind a proxy: open the address it prints in Orivon
+npx orivon-sdk build             # your build, its pages fitted, the visitor page placed, the bundle hashed
+npx orivon-sdk preview           # the built folder, answered as Orivon answers an installed site
+npx orivon-sdk check             # what Orivon would refuse or ignore in it
+npx orivon-sdk pack              # the folder as a CAR file, with its CID
 ```
 
-[Getting started](docs/getting-started.md) walks through each command and what it writes.
+[Getting started with a site](docs/site-getting-started.md) walks through each command and what it prints. No framework?
+`npx orivon-sdk init my-site --template site` writes a site of plain files, and `hash` takes the place of `build`.
 
-## From folder to Store
+## From project to address
 
 ```mermaid
 flowchart LR
-    A["init<br/>from a template"] --> B["Edit site/"]
-    B --> C["check · test<br/>in Node"]
-    C --> D["dev<br/>load it in Orivon"]
-    D -->|edit, Reload| B
-    D --> E["hash · pack<br/>bundle and CID"]
-    E --> F["listing<br/>Store draft"]
-    F --> G["Publish page<br/>of the Store"]
-    G --> H["People install it"]
+    A["init<br/>in your project"] --> B["start<br/>live in Orivon"]
+    B --> C["build<br/>pages fitted, visitor page placed"]
+    C --> D["preview · check<br/>as Orivon answers it"]
+    D -->|edit| B
+    D --> E["pack<br/>CAR file and CID"]
+    E --> F["Pin it<br/>outside the SDK"]
+    F --> G["Name it<br/>ENS or IPNS"]
+    G --> H["People open it<br/>in Orivon"]
 ```
 
-## What you can build
+The SDK stops at `pack`: it sends the file nowhere and sets no name. [Publishing a site](docs/site-publishing.md) says how
+to keep it reachable, and what is *provisional*.
 
-| Template | What you get |
+## What you can start from
+
+| Start from | What you get |
 |---|---|
-| `name-resolution` | A resolver for one top-level domain, answering `NAMES_0_3` |
-| `protocol` | A `[scheme]://` served from a table of pages, answering `PROTOCOL_0_1` |
-| `tunnel` | A tunnel for `tcp`, relaying through the sockets the browser grants |
-| `network-node` | An Ethereum node answering the reads of `ETH_NET_0_1` |
-| `web3-score` | A Web3 Score provider, as data: a file and two sample verdicts |
-| `catalogue` | A feed of integrations to suggest, as data |
-| `search` | A search engine for the address bar, as data |
-| `component-rust` | A `NAMES_0_3` resolver in Rust, built to a WebAssembly component |
-| `site` | A Web3site with no build: one page that saves a note in the site's private storage |
+| Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
+| A folder of plain pages | `orivon-sdk init` in a project whose `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
+| `site` | `orivon-sdk init my-site --template site`: a Web3site with no build, one page that saves a note in the site's private storage |
+| `pear-desktop` | A Pear desktop app (*provisional*): an Electron main, a page and a Bare worker on Hyperswarm, built with the worker as WebAssembly |
 
-A Web3site:
+Or a new Web3site from a framework template:
 
 | Framework | TypeScript | JavaScript |
 |---|---|---|
@@ -136,39 +153,34 @@ A Web3site:
 | Svelte | `web3site-svelte` | `web3site-svelte-js` |
 | Next.js | `web3site-next` | `web3site-next-js` |
 
-`orivon-sdk init` writes one: [Templates](docs/templates.md) says how, and what each needs;
-[types and codes](docs/types-and-codes.md) lists every integration type.
+A plugin adds to what `build` makes. A Pear desktop app takes one
+(*provisional*): `npm i orivon-bare-wasm`. See [plugins](docs/plugins.md) and [a Pear desktop app](docs/pear-desktop.md).
+[Frameworks for a site](docs/site-frameworks.md) has a row for each framework `init` knows, and
+[Templates](docs/templates.md) says what each template needs. The other templates write
+[integrations](INTEGRATIONS.md#what-you-can-build).
 
 ## Documentation
 
-These are the thirty-one developer pages, each true for the Orivon named at the top.
+Each of the thirty-four developer pages is true for the Orivon named at the top. Those for integrations are on
+[their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
 |---|---|---|
-| **Start** | [Getting started](docs/getting-started.md) | Go from an empty folder to a draft listing |
+| **Start** | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to a site open in Orivon |
 | | [Templates](docs/templates.md), [`init` in a folder](docs/site-init.md) | Pick a starting point, or add Orivon to a project |
-| | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to a site open in Orivon |
-| **Write** | [The manifest](docs/manifest.md) | Know which fields of `orivon.json` you write and which the SDK writes |
-| | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `@orivon/site` follows it |
-| | [Types and codes](docs/types-and-codes.md) | See every integration type and official code |
-| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md) | Run an Electron app in Orivon, or one project in Orivon and in Electron |
-| | [Name resolvers](docs/name-resolvers.md) | Know what the browser keeps of a resolver's answer |
-| | [Own codes](docs/own-codes.md) | Define a code of your own, end to end |
-| | [Hosting](docs/hosting.md) | Choose page, component or data, and what each cannot do |
+| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
+| **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
+| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron app in Orivon, one project in Orivon and in Electron, or a Pear desktop app with its Bare worker |
+| | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
-| **Test** | [Testing](docs/testing.md) | Run the official test vectors in Node |
-| | [Debugging](docs/debugging.md) | Read the browser's log lines and `orivon://report` |
+| **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |
-| | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
-| **Ship** | [Publishing](docs/publishing.md) | List in the Store, update and stay reachable |
-| | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
-| | [Getting judged](docs/getting-judged.md) | Know how a Web3 Score provider rates you |
-| | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon |
+| **Ship** | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
+| | [The visitor page](docs/visitor-page.md), [the site it names](docs/visitor-page-site.md), [what it promises](docs/visitor-page-promise.md) | Know what a visitor without Orivon sees, and set it |
+| | [Builds that repeat](docs/site-repeatable-builds.md) | Keep the `Bundle` line the same from build to build |
+| | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon, and update the SDK |
 | **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
 | | [The commands of a site](docs/cli-site.md) | Build with your framework into the folder Orivon runs |
-| | [The visitor page](docs/visitor-page.md), [what it promises](docs/visitor-page-promise.md) | Know what a visitor without Orivon sees, and set it |
-| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row and its setting |
-| | [Builds that repeat](docs/site-repeatable-builds.md) | Keep the `Bundle` line the same from build to build |
 
 ### In Orivon's own documentation
 
@@ -176,42 +188,37 @@ These are the thirty-one developer pages, each true for the Orivon named at the 
 |---|---|
 | [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is, and how to run it |
 | [Architecture][o-arch] | How Orivon's pieces fit, in five minutes |
-| [Integrations][o-int] | The rules for integration types, entries and grants |
-| [Integration hosting][o-host] | How a page, a component and data are hosted and sealed |
+| [Serving a site][o-path] | How Orivon answers each path of an installed site: the code `preview` runs |
+| [A site's page policy][o-csp] | The policy header a registered site's pages are served with |
 | [Bundle hash][o-hash] | How a bundle is hashed, and the file names it may not hold |
-| [Standard modules][o-std] | What an official code is, and where its boundary sits |
-| [Web3 Score providers][o-score] | What a provider rates, and how a level caps a page |
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
 | [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon |
 
-[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/ARCHITECTURE.md
-[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integrations.md
-[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integration-hosting.md
-[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/bundle-hash.md
-[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/standard-boundary-module.md
-[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/web3-score-provider.md
-[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/src/contracts/capability-api.ts
+[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/ARCHITECTURE.md
+[o-path]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/loader/serve/path.ts
+[o-csp]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/loader/serve/csp.ts
+[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/contracts/capability-api.ts
 
-For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
-integration, and [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) does the same for a Web3site built with a
-framework: copy the folder from this clone into your project's `.claude/skills/`.
+For Claude Code, [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) takes a project built with a framework, or
+plain HTML, to Orivon as a Web3site: copy the folder into your project's `.claude/skills/`.
 
 ## Packages
 
 | Package | What it is | Licence |
 |---|---|---|
-| [`@orivon/contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
-| [`@orivon/standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |
-| [`@orivon/integration`](packages/integration/README.md) | The page runtime (one JavaScript file) and a Node test host | MIT |
-| [`@orivon/site`](packages/site/README.md) | What a Web3site's page imports, and a fake `window.orivon` | MIT |
-| [`@orivon/sdk`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates | BSL 1.1 |
 | [`orivon-sdk`](packages/orivon-sdk/README.md) | What a developer installs: the command, `isOrivon()`, types, bundler paths | MIT |
+| [`orivon-cli`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates and the skills | BSL 1.1 |
+| [`orivon-site`](packages/site/README.md) | What a Web3site's page imports, a fake `window.orivon` for tests, and the visitor page | MIT |
+| [`orivon-contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
+| [`orivon-standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |
+| [`orivon-integration`](packages/integration/README.md) | For [integrations](INTEGRATIONS.md): the page runtime (one JavaScript file) and a Node test host | MIT |
 
 ## Licence
 
 **What you take into your own project is MIT:** the packages marked MIT above and the
-templates ([`LICENSE-MIT`](LICENSE-MIT)). A published integration carries no condition from this repository. Some of their
-files are copied from Orivon: each package's `NOTICE` says which, and under what grant.
+templates ([`LICENSE-MIT`](LICENSE-MIT)). A published site or integration carries no condition from this repository.
+Some of their files are copied from Orivon: each package's `NOTICE` says which, and under what grant.
 
 **The rest is [BSL 1.1](LICENSE):** the command line, the tooling and the docs. Every use is allowed except a commercial
 product or service that competes, and each version becomes AGPL-3.0-only on the first anniversary of its first public

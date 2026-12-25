@@ -1,6 +1,6 @@
 {
-  "name": "@orivon/sdk",
-  "version": "0.1.0",
+  "name": "orivon-cli",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The orivon-sdk command line: check, test, hash, pack and list an integration",
@@ -13,6 +13,10 @@
   },
   "exports": {
     "./bin": "./bin/orivon-sdk.js",
+    "./plugin": {
+      "types": "./src/plugins/types.ts",
+      "default": "./src/plugins/types.ts"
+    },
     "./vite": {
       "types": "./src/adapters/vite.ts",
       "default": "./src/adapters/vite.ts"
@@ -40,15 +44,15 @@
   "dependencies": {
     "@ipld/car": "^5.4.9",
     "@ipld/dag-pb": "^4.2.0",
-    "@orivon/contracts": "0.1.0",
-    "@orivon/integration": "0.1.0",
-    "@orivon/shim": "0.2.0",
-    "@orivon/site": "0.1.0",
-    "@orivon/standards": "0.1.0",
     "blockstore-core": "^7.0.1",
     "esbuild-wasm": "0.28.2",
     "ipfs-unixfs-importer": "^17.1.1",
     "multiformats": "^14.0.6",
+    "orivon-contracts": "0.2.0",
+    "orivon-integration": "0.2.0",
+    "orivon-shim": "0.12.0",
+    "orivon-site": "0.2.0",
+    "orivon-standards": "0.2.0",
     "parse5": "8.1.1",
     "tldts": "7.4.16",
     "typescript": "5.9.3"

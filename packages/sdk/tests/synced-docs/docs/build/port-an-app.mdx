@@ -91,9 +91,9 @@ orivon-sdk puts the whole app in one page, in this order:
 2. **`main` runs first.** It runs in the page, and its `ipcMain` handlers answer the page directly.
 3. **`preload` runs next.** `contextBridge.exposeInMainWorld` puts its API on `window`, so FreeTube's page finds `window.ftElectron` as it does on the desktop. An app without a preload leaves it out.
 4. **`page` runs last**, with both already in place. All three share one world, bounded by the Web3site's permissions.
-5. **The first window is the tab.** Its first `loadURL` or `loadFile` answers the page already open. A later one moves the page to another path under the same scheme and host, and rejects for any other address. Another window throws an error that names it, unless `page` [lists its page](#apps-with-more-parts).
+5. **The first window is the tab.** Its first `loadURL` or `loadFile` of the page already open answers it. A later one moves the page to another path under the same scheme and host, and rejects for any other address. A later window is painted inside the tab, with a page the build lists, so `page` [lists its page](#apps-with-more-parts). One made during a click or a key press, with a frame and at least 360 by 240, is a window of the system instead, once the person allows it.
 6. **A window without web security reads other sites.** FreeTube opens its window with `webSecurity: false`, so its page reads YouTube's answers. Those requests go out through the Web3site's permissions, with the cookies main set and never the person's own, and pass the hooks main set on `session.webRequest`.
-7. **Desktop setup does nothing.** A menu bar, a tray icon, a single-instance lock or a scheme the app serves with `protocol.handle` has no place in a tab, so the call does nothing and the report lists it.
+7. **Desktop setup is fitted to a tab.** A menu bar is drawn over the top of the page, a tray icon is kept and never clicked, one tab holds the single-instance lock, and a scheme the app serves with `protocol.handle` is answered at the Web3site's origin. The report lists each call that differs.
 
 Each of these is a default  
 `orivon.json` changes a file or a command, and `isOrivon()` changes what the app does in Orivon, as [the report](#read-the-report) shows next
@@ -104,11 +104,11 @@ Each of these is a default
 
 ```text
 Node and Electron support
-  ✕ unsupported   electron.session.setProxy   src/main/index.js:553            the route is Orivon's own setting
-  ◐ partial       child_process.spawn         src/main/externalPlayer.js:193   runs WebAssembly programs, not one installed on the computer
-  ◐ partial       electron.BrowserWindow      src/main/index.js:1011           the first window is the tab, another one throws
-  ≠ different     electron.protocol.handle    src/main/index.js:673            does nothing: imagecache:// is not served
-  ≠ different     electron.Tray               src/main/index.js:1091           does nothing: a tab has no tray icon
+  ≠ different   child_process.spawn         src/main/externalPlayer.js:193   runs node, WebAssembly and a shell, not installed programs
+  ≠ different   electron.BrowserWindow      src/main/index.js:1011           the tab, then windows painted in it or of the system
+  ≠ different   electron.protocol.handle    src/main/index.js:673            a page of the app's scheme has the site's origin
+  ≠ different   electron.Tray               src/main/index.js:1091           does nothing: a tab has no tray icon
+  ! security    electron.session.setProxy   src/main/index.js:553            the shim's requests go through it; the browser's own do not
 ```
 
 None of these lines stops FreeTube from starting  
@@ -116,11 +116,11 @@ Each one says what will be missing in Orivon:
 
 | Level | What it means for the port |
 |---|---|
-| Different, partial or security | The call runs. Its note says what changes: FreeTube's cached images, loaded through `imagecache://`, will not show |
-| Unsupported | The call fails, and only when it runs. FreeTube's proxy runs when someone turns its setting on. A Node module Orivon has none of, such as `cluster`, fails the build where your own code imports it |
+| Different, partial or security | The call runs. Its note says what changes: FreeTube's proxy setting covers the requests the app's code sends, not the images, scripts and pages the browser loads itself |
+| Unsupported | The call fails, and only when it runs. A Node module Orivon has none of, such as `quic`, fails the build where your own code imports it |
 | Unknown | The table has no row for it, so the report cannot say what the call does. Check it by hand |
 
-An unsupported call that runs when the app starts is the one to act on: if it throws, or rejects where the app awaits it, before the first window opens, the app stops there and the page shows the error  
+A call that fails when the app starts is the one to act on: if it throws, or rejects where the app awaits it, before the first window opens, the app stops there and the page shows the error  
 A call the app catches, or a rejection nobody awaits, does not stop it, and only the console says so
 
 The app's own code is listed in full, and so is every function that does not work at all, wherever it is  
@@ -130,13 +130,13 @@ For the rest of each package the report prints one line, such as `ws: 4 function
 
 `isOrivon()` answers `true` in Orivon and `false` in the desktop app
 
-Use it to run an unsupported operation on the desktop only, such as FreeTube's proxy:
+Use it to run a call on the desktop only, such as a login item, which does nothing in a tab:
 
 ```js
 import { isOrivon } from 'orivon-sdk'
 
 if (!isOrivon()) {
-  session.defaultSession.setProxy({ proxyRules: proxyUrl })
+  app.setLoginItemSettings({ openAtLogin: true })
 }
 ```
 
@@ -152,6 +152,16 @@ The hosts a server answers with, such as the images and videos of a feed, are ad
 In Orivon, a listen, a bind or a connect your permissions do not cover fails with Node's `EACCES` error, which names the key to add, and the port or the host it asked for.
 
 A port that lists `files` declares `fs`: its files are written into the Web3site's private folder before the main process runs, so it starts only once the Web3site may keep files. Where no line of the app asks for it, the permissions `start` and `build` print show it at the `electron` block of `orivon.json`. Any other port declares `fs` where its own code uses files.
+
+An app that finds devices on the local network by multicast or broadcast needs the `net.udp.discovery` permission. Detection does not add it, so you write it in `orivon.json`:
+
+```json title="orivon.json"
+{
+  "capabilities": {
+    "net": { "udp": { "discovery": true } }
+  }
+}
+```
 
 FreeTube's thumbnails come from `i.ytimg.com` and its channel pictures from `yt3.ggpht.com`, hosts YouTube's answers name, so `build` cannot see them. Its `orivon.json` lists them, and detection adds the three its code writes: `www.youtube.com`, `api.github.com` and `api.invidious.io`:
 
@@ -189,7 +199,7 @@ An app with more parts names them in three more keys of `electron`. FreeTube nee
 
 | The app | Add to `electron` | What orivon-sdk does |
 |---|---|---|
-| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others run hidden beside it, each with its own Node modules and `process`, as each window of Electron has. What a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a `Buffer` as a `Uint8Array`, and a function or a DOM node throws `An object could not be cloned.` when a window sends it and `Failed to serialize arguments` when main does |
+| Opens a hidden window that works beside the main one, as WebTorrent does | `"page": ["static/main.html", "static/webtorrent.html"]` | The first page is the tab. The others are the pages of its later windows, each with its own Node modules and `process`, as each window of Electron has: painted inside the tab, or run unseen where `show` is `false`. What a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a `Buffer` as a `Uint8Array`, and a function or a DOM node throws `An object could not be cloned.` when a window sends it and `Failed to serialize arguments` when main does |
 | Starts a process of its own, as Actual Budget does with `utilityProcess.fork` | `"processes": ["server.ts", "build/loot-core/lib-dist/electron/bundle.desktop.js"]` | Bundles each file as `main` is bundled and runs it as a Worker. A file a process loads by a path its code builds is listed too, as Actual Budget's backend is. A process that opens a SQLite database needs `"crossOriginIsolated": true` at the top of `orivon.json` |
 | Reads files from its own install folder while it runs, as FreeTube does | `"files": ["dist/static/external-player-map.json", "dist/botGuardScript.js"]` | Ships them with the Web3site, where the app looks for them |
 
@@ -201,11 +211,11 @@ A page that calls `require()` itself needs no key: orivon-sdk bundles its script
 The plain copies of main, the preload and the processes are left out of the site unless a page names, imports or writes one  
 A file listed in `files` stays beside its packed copy  
 A page of the folder that `page` does not list is a file of the site and runs without the main process: its scripts carry the Node modules they load  
-A later window that loads one throws an error that names it
+A later window that loads one fails to load, with an error that names it
 
 FreeTube searches and shows its thumbnails in Orivon, and its videos do not play  
 Its main process makes YouTube's PO token in a `WebContentsView` whose page, in Electron, has YouTube's address  
-In Orivon that page is [a frame of the tab, at the Web3site's address](./supported-functions#what-holds-for-electron)  
+In Orivon that page is [a frame of the tab](./supported-functions#what-holds-for-electron), not a page at YouTube's address  
 YouTube answers without a token, and the video page shows `Could not get integrity token`  
 No permission in `orivon.json` changes it, `*.googlevideo.com:443` and `www.google.com:443` included
 
@@ -214,13 +224,22 @@ No permission in `orivon.json` changes it, `*.googlevideo.com:443` and `www.goog
 A tab cannot do everything a desktop program does:
 
 - **Native addons / programs without a WebAssembly build.**
-- **A second window you can see.**
+- **A window outside the tab that no click or key press made.** It is painted in the tab.
 - **Running while Orivon is closed**, or starting at login.
 - **A server on a port below 1024.**
-- **Events that never fire in a tab**, such as `before-quit` or a window's `close`.
-- **Multicast and broadcast**, as for finding devices on the local network.
+- **Events from closing the tab or the browser.** Neither fires `before-quit` or a window's `close`.
 
 When the app's main job needs one of these, it is not a good fit.
+
+## Pear desktop apps
+
+A [Pear](https://docs.pears.com) desktop app is an Electron app whose peer-to-peer part runs in a Bare worker. Install the plugin beside orivon-sdk, and the steps above are the same:
+
+```bash
+npm install orivon-sdk orivon-bare-wasm
+```
+
+orivon-sdk finds the plugin and the plugin finds the workers, so there is nothing to write for them. [Porting a Pear desktop app](https://github.com/OrivonBrowser/orivon-sdk/blob/main/docs/pear-desktop.md) says what a worker can do.
 
 ## Someone else's app
 

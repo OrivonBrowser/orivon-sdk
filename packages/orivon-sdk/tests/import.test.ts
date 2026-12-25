@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import * as site from '@orivon/site'
+import * as site from 'orivon-site'
 import * as sdk from 'orivon-sdk'
 
 const PACKAGE = join(import.meta.dirname, '..')
@@ -18,7 +18,7 @@ function inNode (before: string, code: string): { status: number | null, said: s
 }
 
 describe('the export orivon of orivon-sdk', () => {
-  it('is the page library\'s, the one name `@orivon/site` has and a project imports from the package', () => {
+  it('is the page library\'s, the one name `orivon-site` has and a project imports from the package', () => {
     expect(sdk.orivon).toBeDefined()
     expect(sdk.orivon).toBe(site.orivon)
     expect(Object.keys(sdk).sort()).toEqual(Object.keys(site).sort())

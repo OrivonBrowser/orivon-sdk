@@ -10,6 +10,7 @@ import { electronSite, freetubeConfig, freetubeProject, freetubeRenderer } from 
 import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { IPC_BUS, expectIpcCopy, shimFile, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
 import { at, atPort, blockAfter, bootConfigOf, commandTable, composed, detected, fails, holds, manifestOf, pageOf, projectOf, rowAt, runCli, startOutput, treeOf, whileServing, writeFolder } from './docs-pages-support.ts'
+import { INVITE_LINE, withoutInvite } from './init-invite-support.ts'
 import { FIXTURES } from './support.ts'
 import { composeManifest } from '../src/manifest/compose.ts'
 import { detect } from '../src/detect/index.ts'
@@ -63,9 +64,12 @@ describe('init in an Electron app', () => {
   const found = fence('text', 'Electron app found')
   const written = fence('json', '{\n  "electron"')
 
+  // init then says what it wrote for the visitor page, in a line of its own that the page's block ends before (init-visitor-paths.test.ts holds it).
   holds(`${at(found)} prints what it found, byte for byte`, async () => {
     const run = await runCli(writeFolder(freetubeConfig()), ['init'])
-    expect(run.text.slice(run.text.indexOf('Electron app found')).trimEnd()).toBe(found.body)
+    const shown = run.lines.filter((line) => line !== INVITE_LINE).join('\n')
+    expect(shown.slice(shown.indexOf('Electron app found')).trimEnd()).toBe(found.body)
+    expect(run.lines.at(-1)).toBe(INVITE_LINE)
   })
 
   holds(`${at(written)} writes orivon.json with the block's electron keys, and changes nothing else`, async () => {
@@ -73,8 +77,9 @@ describe('init in an Electron app', () => {
     const before = treeOf(dir)
     await runCli(dir, ['init'])
     const { 'orivon.json': file, ...rest } = treeOf(dir)
-    expect(JSON.parse(file ?? 'null')).toEqual(JSON.parse(written.body))
-    expect(rest).toEqual(before)
+    expect(withoutInvite(JSON.parse(file ?? 'null') as Record<string, unknown>)).toEqual(JSON.parse(written.body))
+    // What init writes for the visitor page is in .orivon/, the SDK's own folder: no file of the app.
+    expect(Object.fromEntries(Object.entries(rest).filter(([path]) => !path.startsWith('.orivon/')))).toEqual(before)
   })
 
   holds(`${at(written)} the block loads, and composes a manifest the manifest schema accepts`, () => {
@@ -302,7 +307,7 @@ describe('apps with more parts', () => {
     expect(out['about.html']).not.toContain('orivon/held')
     const script = /<script\b[^>]* src="(join\.[0-9a-f]{8}\.js)"/.exec(out['about.html'] ?? '')?.[1] ?? 'no bundle'
     const window: Record<string, unknown> = {}
-    runInNewContext(out[script] ?? '', { window })
+    runInNewContext(out[script] ?? '', { window, TextEncoder, TextDecoder })
     expect(window['joined'], 'it runs with no boot and no runtime before it').toBe('a/b')
   }))
 })
@@ -413,7 +418,7 @@ describe('init in a repository of several packages, and where it finds nothing',
     expect(run.code, run.text).toBe(1)
     expect(run.lines.find((line) => /^ {2}page\b/.test(line))).toContain(words.electronNoneFound)
     expect(run.text).toContain(words.electronPageByHand)
-    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main.js' } })
+    expect(withoutInvite(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ electron: { main: 'main.js' } })
   })
 
   holds(`${where(/^\| `main` \| The file the main process starts from/)} main may name a file the app's own build writes: build, and start, run that build before they look for it`, withShim('electron/boot', async () => {
@@ -428,28 +433,28 @@ describe('init in a repository of several packages, and where it finds nothing',
 })
 
 describe('what a window loads, and what the shim says of a window without web security', () => {
-  holds(`${where(/^5\. \*\*The first window is the tab/)} the first loadURL or loadFile answers the page already open, a later one moves the page to another path under the same scheme and host and rejects for any other address, and another window throws an error that names it unless page lists its page (the shim's support.json rows of webContents.loadURL and BrowserWindow)`, withShim('support.json', () => {
+  holds(`${where(/^5\. \*\*The first window is the tab/)} the first loadURL or loadFile answers the page already open, a later one moves the page to another path under the same scheme and host and rejects for any other address, and a later window is painted inside the tab with a page the build lists, or is a window of the system (the shim's support.json rows of webContents.loadURL and BrowserWindow)`, withShim('support.json', () => {
     const load = shimRowsOf('electron.webContents', 'loadURL')[0]?.note
-    expect(load).toContain('The first load keeps the address, lets the page run and fires the load events')
-    expect(load).toContain('A later one moves the page to another path, query or hash under the same scheme and host')
-    expect(load).toContain('rejects with an error that names it for any other address')
-    expect(shimRowsOf('electron', 'BrowserWindow')[0]?.note).toContain('A later window throws an error that names it, unless `orivon.json` lists a page for it')
+    expect(load).toContain('A load shows a page the build lists')
+    expect(load).toContain('a later load there moves it to another path, query or hash under the same scheme and host')
+    expect(load).toContain('and rejects for any other address')
+    for (const phrase of ['A later window is painted inside the tab', 'a window made during a click or a key press', 'at least 360 by 240, is a window of the system instead', 'The browser first asks the person']) expect(shimRowsOf('electron', 'BrowserWindow')[0]?.note, phrase).toContain(phrase)
   }))
 
   const web = where(/^6\. \*\*A window without web security reads other sites/)
   holds(`${web} FreeTube's window with webSecurity false reads other sites' answers: the requests go out through the Web3site's network permission, with the cookies main set and never the person's own, and pass the hooks main set on session.webRequest (the shim's support.json rows of BrowserWindow and session)`, withShim('support.json', () => {
     const window = shimRowsOf('electron', 'BrowserWindow')[0]?.note
     for (const phrase of ["With `webSecurity: false` the window's page reads other sites' answers", 'which needs the network permission of the host', "the cookies of the window's session, never the person's", 'through its `webRequest` hooks']) expect(window, phrase).toContain(phrase)
-    expect(shimRowsOf('electron.session', 'webRequest.onBeforeRequest')[0]?.note).toContain('the `fetch` and asynchronous `XMLHttpRequest` to another origin of a window in it opened with `webSecurity: false`')
+    expect(shimRowsOf('electron.session', 'webRequest.onBeforeRequest')[0]?.note).toContain("the pages' `fetch` and `XMLHttpRequest`")
     expect(shimRowsOf('electron.session', 'cookies.get')[0]?.note).toContain("never the person's browser cookies")
   }))
 
-  holds(`${where(/^7\. \*\*Desktop setup does nothing/)} a menu bar, a tray icon, a single-instance lock and a scheme served with protocol.handle do nothing and the report lists them: the shim's support.json says each is built and never shown, never called, one instance, or not served, at a level the report prints`, withShim('support.json', () => {
-    expect(shimRowsOf('electron.Menu', 'setApplicationMenu')[0]?.note).toContain('built and never shown')
+  holds(`${where(/^7\. \*\*Desktop setup is fitted to a tab/)} a menu bar, a tray icon, a single-instance lock and a scheme served with protocol.handle are fitted to a tab and the report lists them: the shim's support.json says a bar is drawn over the page, a listener is never called, one tab is the instance and the scheme has the site's origin, each at a level the report prints`, withShim('support.json', () => {
+    expect(shimRowsOf('electron.Menu', 'setApplicationMenu')[0]?.note).toContain('has a bar over the top of the page')
     expect(shimRowsOf('electron.Tray', 'on')[0]?.note).toContain('never called')
-    expect(shimRowsOf('electron.app', 'requestSingleInstanceLock')[0]?.report).toBe('always the one instance')
+    expect(shimRowsOf('electron.app', 'requestSingleInstanceLock')[0]?.report).toBe('one tab of the site is the instance')
     const handle = shimRowsOf('electron.protocol', 'handle')[0]
-    expect([handle?.level, handle?.report]).toEqual(['different', 'does nothing: {0}:// is not served'])
+    expect([handle?.level, handle?.report]).toEqual(['different', "a page of the app's scheme has the site's origin"])
   }))
 })
 
@@ -464,24 +469,23 @@ describe('the levels of the report, and what a port declares', () => {
     expect(lines.at(-1)).toMatch(/\b1 to review$/)
   })
 
-  holds(`${rowAt(levels, unsupported)} a Node module Orivon has none of, such as cluster, fails the build where your own code imports it: cluster is a module the shim's support.json lacks, and build exits 1 naming it`, withShim('support.json', async () => {
-    expect(shimSupport().missing.node).toContain('cluster')
-    const run = await runCli(writeFolder({ ...electronSite({ 'main.js': "const cluster = require('node:cluster')\nconsole.log(cluster.isPrimary)\n" }) }), ['build'])
+  holds(`${rowAt(levels, unsupported)} a Node module Orivon has none of, such as quic, fails the build where your own code imports it: build exits 1 naming it`, withShim('support.json', async () => {
+    const run = await runCli(writeFolder({ ...electronSite({ 'main.js': "const quic = require('node:quic')\nconsole.log(quic.listen)\n" }) }), ['build'])
     expect(run.code, run.text).toBe(1)
-    expect(run.text).toContain('cluster')
+    expect(run.text).toContain('quic')
   }))
 
-  const stops = where(/^An unsupported call that runs when the app starts is the one to act on: if it throws, or rejects where the app awaits it/)
+  const stops = where(/^A call that fails when the app starts is the one to act on: if it throws, or rejects where the app awaits it/)
   const [BOOT, HOLD, OVERLAY] = ['src/shim-electron/boot.ts', 'src/shim-electron/page-hold.ts', 'src/shim-electron/error-overlay.ts']
   // The shim's own tests run a main process that throws, one that rejects, and one that rejects after its window loaded; this row reads the files that decide.
-  holds(`${stops} an unsupported call that throws, or rejects where the app awaits it, before the first window opens, stops the app and the page shows the error; a call the app catches does not reach the page, and a rejection nobody awaits after the window loaded the page is not drawn (the shim's rows of showErrorBox and setProxy, and the boot's listeners, which end when the page is no longer held)`, withShim('support.json', (context) => {
-    expect(shimRowsOf('electron.dialog', 'showErrorBox')[0]?.level).toBe('unsupported')
-    expect(shimRowsOf('electron.session', 'setProxy')[0]?.level).toBe('unsupported')
+  holds(`${stops} a call that throws, or rejects where the app awaits it, before the first window opens, stops the app and the page shows the error; a call the app catches does not reach the page, and a rejection nobody awaits after the window loaded the page is not drawn (the shim's rows of showErrorBox and setProxy, and the boot's listeners, which end when the page is no longer held)`, withShim('support.json', (context) => {
+    expect(shimRowsOf('electron.dialog', 'showErrorBox')[0]?.level).toBe('different')
+    expect(shimRowsOf('electron.session', 'setProxy')[0]?.note).toContain('make `setProxy` reject and keep what the session had')
     for (const file of [BOOT, HOLD, OVERLAY]) if (!existsSync(shimFile(file))) context.skip(`the shim at ${shimFile('')} has no ${file}: set ORIVON_SHIM_ROOT to a checkout of the shim that has it`)
     const boot = readFileSync(shimFile(BOOT), 'utf8')
     expect(boot).toMatch(/const heard = \(event: Event\): void => \{\s*if \(!page\.held\) \{\s*for \(const type of types\) view\.removeEventListener\(type, heard\)\s*return\s*\}[\s\S]*?page\.showError\(event\.type === 'error' \? error \?\? message : reason\)/)
     expect(boot).toMatch(/for \(const type of types\) view\.addEventListener\(type, heard\)/)
-    expect(boot).toMatch(/await loadBundle\(global, config\.main\)\s*\} catch \(error\) \{\s*threw = true\s*page\.showError\(error\)/)
+    expect(boot).toMatch(/await loadBundle\(global, config\.main\)[\s\S]*?\} catch \(error\) \{\s*threw = true[\s\S]*?if \(!\(error instanceof ProcessExited\)\) page\.showError\(error\)/)
     expect(readFileSync(shimFile(HOLD), 'utf8')).toMatch(/showError: \(error\) => \{\s*console\.error\(error\)\s*if \(held\) drawError\(document, error\)\s*\}/)
     expect(readFileSync(shimFile(OVERLAY), 'utf8')).toContain("export const STOPPED = 'This app stopped before it opened a window.'")
   }))
@@ -520,8 +524,16 @@ describe('the levels of the report, and what a port declares', () => {
     expect(asked.capabilities).toHaveProperty('fs')
   }))
 
-  const muted = where(/^- \*\*Multicast and broadcast/)
-  holds(`${muted} multicast and broadcast stay behind: the shim's support.json says dgram has no multicast, its membership calls throw, and setBroadcast does nothing`, shimSays('dgram', 'createSocket', 'different', ['There is no multicast', '`addMembership` and the other membership calls throw', '`setBroadcast`', 'do nothing']))
+  const finds = where(/^An app that finds devices on the local network/)
+  holds(`${finds} multicast and broadcast need the net.udp.discovery permission, as the shim's support.json says; detection does not add it, and the page's orivon.json puts it in the manifest`, withShim('support.json', async (context) => {
+    await shimSays('dgram', 'createSocket', 'different', ['Multicast and broadcast need the `net.udp.discovery` permission', 'without them `addMembership` and `addSourceSpecificMembership` are `EACCES`'])(context)
+    const main = "const dgram = require('node:dgram')\nconst socket = dgram.createSocket('udp4')\nsocket.bind(5353, () => socket.addMembership('224.0.0.251'))\n"
+    const without = await declared(writeFolder(electronSite({ 'main.js': main })))
+    expect(without.capabilities).not.toHaveProperty('net.udp.discovery')
+    const written = JSON.parse(fenceWith('json', '"discovery"').body) as object
+    const asked = await declared(writeFolder(electronSite({ 'main.js': main, 'orivon.json': JSON.stringify({ ...JSON.parse(electronSite()['orivon.json'] ?? '{}') as object, ...written }) })))
+    expect(asked.capabilities).toHaveProperty('net.udp.discovery', true)
+  }))
 })
 
 describe('what an app with more parts is given', () => {
@@ -563,10 +575,10 @@ describe('what an app with more parts is given', () => {
     expect(bootConfigOf(out)['files']).not.toBeNull()
   }))
 
-  holds(`${where(/^A later window that loads one throws an error that names it/)} a later window that loads a page the folder holds and page does not list throws an error that names it (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'partial', ['A later window throws an error that names it, unless `orivon.json` lists a page for it']))
+  holds(`${where(/^A later window that loads one fails to load, with an error that names it/)} a later window that loads a page the folder holds and page does not list fails to load, with an error that names it (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'different', ['Any other address fails to load (`did-fail-load`) with an error that names it']))
 
   const hidden = where(/^\| Opens a hidden window that works beside the main one/)
-  holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'partial', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
+  holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'different', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
 
   const [, notCloned = 'the page names no message for what a window sends', notSerialized = 'the page names no message for what main sends'] = /throws `([^`]+)` when a window sends it and `([^`]+)` when main does/.exec(sourceOf('port-an-app')) ?? []
   holds(`${hidden} what a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a Buffer as a Uint8Array, and a function or a DOM node throws ${notCloned} when a window sends it and ${notSerialized} when main does (the shim's IPC bus, and the copy a hidden window's page makes of it: support.json says both)`, withShimSource(IPC_BUS, async (support) => {
@@ -574,12 +586,12 @@ describe('what an app with more parts is given', () => {
     expect(shimRowsOf('electron.ipcRenderer', 'send')[0]?.note).toContain('Their arguments are copied as Electron\'s IPC copies them, in the tab as in a hidden window')
   }))
 
-  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a frame of the tab that a data: page scripts`, shimSays('electron', 'WebContentsView', 'partial', ['a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`']))
+  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a frame of the tab that a data: page scripts`, shimSays('electron', 'WebContentsView', 'different', ['a `data:` address of HTML, which main scripts with `executeJavaScript`']))
 
   const videos = where(/^FreeTube searches and shows its thumbnails in Orivon, and its videos do not play/)
-  holds(`${videos} the page of FreeTube's WebContentsView is, in Orivon, a frame of the tab at the Web3site's address, and baseURLForDataURL gives it only a base and the origin its requests are sent as (the shim's support.json row of WebContentsView)`, shimSays('electron', 'WebContentsView', 'partial', [
-    'A page in a frame of the tab, not a page of its own', "A written page has the Web3site's address and origin", "`baseURLForDataURL` gives it only a `<base>` and the origin its requests are sent as",
-    'a `data:` address of HTML, written into the frame so main scripts it with `executeJavaScript`', "A request carries `Origin` as the page's origin in Electron"
+  holds(`${videos} the page of FreeTube's WebContentsView is, in Orivon, a frame of the tab with an origin of its own, and baseURLForDataURL gives it only a base and the origin its requests are sent as (the shim's support.json row of WebContentsView)`, shimSays('electron', 'WebContentsView', 'different', [
+    'A page in a frame of the tab, not a page of its own', 'A `data:` page has an origin of its own', "`baseURLForDataURL` gives it a `<base>` and the origin its requests are sent as",
+    'a `data:` address of HTML, which main scripts with `executeJavaScript`', "A request carries `Origin` as the page's origin in Electron"
   ]))
 
   holds(`${videos} the permissions the page says change nothing, *.googlevideo.com:443 and www.google.com:443, are ones a manifest declares: it holds them as written beside FreeTube's others, and the manifest schema accepts them`, async () => {
@@ -618,7 +630,7 @@ describe('what init and detection read of an app, as the page says', () => {
     const run = await runCli(dir, ['init'])
     expect(run.lines.find((line) => line.startsWith('  page '))?.trim().split(/ {3,}/)).toEqual(['page', words.electronNoneFound, words.electronPageOwnScheme('app', 'client-build/index.html')])
     expect(run.code).toBe(1)
-    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main/index.js' } })
+    expect(withoutInvite(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js' } })
   })
 
   holds(`${where(/^`init` cannot find these, so you add them yourself/)} init cannot find a second window or a process of its own, and never writes them: the page it names is the first window's, and no processes key is written`, async () => {
@@ -633,7 +645,7 @@ describe('what init and detection read of an app, as the page says', () => {
     ].join('\n')
     const made = await initOf(main, { 'index.html': '<!doctype html>\n', 'hidden.html': '<!doctype html>\n', 'server.js': 'process.title = "server"\n' })
     expect(made.code).toBe(0)
-    expect(JSON.parse(treeOf(made.dir)['orivon.json'] ?? 'null')).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
+    expect(withoutInvite(JSON.parse(treeOf(made.dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
   })
 
   /** A package whose `browser` field turns its sockets off: a browser build of it opens none, and a build for Node opens both. */

@@ -16,18 +16,18 @@ import type { PackageName } from './stage-packages.ts'
 
 export const TEMPLATE = 'name-resolution'
 
-/** The file that makes each folder `@orivon/sdk` carries a skill Claude Code loads. */
+/** The file that makes each folder `orivon-cli` carries a skill Claude Code loads. */
 export const SKILL_FILES = ['skills/orivon-integration/SKILL.md', 'skills/orivon-web3site/SKILL.md']
 
 /** What the consumer project compiles: one import of each library, the page runtimes, and the globals the contracts bring. */
-export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from '@orivon/contracts'
-import { createOfficialRegistry } from '@orivon/standards'
-import { CODE_META } from '@orivon/standards/codes'
-import compat from '@orivon/standards/compat' with { type: 'json' }
-import { defineIntegration, refuse } from '@orivon/integration'
-import { createTestHost } from '@orivon/integration/test-host'
-import { explain, getOrivon, grants, siteState } from '@orivon/site'
-import { createFakeOrivon } from '@orivon/site/testing'
+export const CONSUMER_SOURCE = `import type { OrivonIntegrationHost } from 'orivon-contracts'
+import { createOfficialRegistry } from 'orivon-standards'
+import { CODE_META } from 'orivon-standards/codes'
+import compat from 'orivon-standards/compat' with { type: 'json' }
+import { defineIntegration, refuse } from 'orivon-integration'
+import { createTestHost } from 'orivon-integration/test-host'
+import { explain, getOrivon, grants, siteState } from 'orivon-site'
+import { createFakeOrivon } from 'orivon-site/testing'
 import { isOrivon } from 'orivon-sdk'
 
 export const known: number = (createOfficialRegistry().lookup('NAMES_0_3') === null ? 0 : 1) + Object.keys(CODE_META).length + compat.entries.length
@@ -109,14 +109,14 @@ export function strayFiles (paths: readonly string[]): string[] {
 /** The files of `orivon-sdk` that make it what it is called: the command, the import and the types of `window.orivon` and of `electron`. */
 export const ORIVON_SDK_FILES = ['bin/orivon-sdk.js', 'index.js', 'index.d.ts', 'globals.d.ts', 'types/electron.d.ts']
 
-/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package, the skills `@orivon/sdk` carries and the files `orivon-sdk` is for. */
+/** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package, the skills `orivon-cli` carries and the files `orivon-sdk` is for. */
 export function wantedFiles (name: PackageName, license: unknown): string[] {
   return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : []), ...(name === 'orivon-sdk' ? ORIVON_SDK_FILES : [])]
 }
 
 /**
- * The tarball of the staged `folder`, kept in `into` as `<name>-<version>.tgz`: npm names a tarball after the package, and
- * `@orivon/sdk` and `orivon-sdk` would be one file.
+ * The tarball of the staged `folder`, kept in `into` as `<name>-<version>.tgz`, by the folder's name and not the package's:
+ * `release.yml` publishes them by it.
  */
 function packOne (name: PackageName, folder: string, into: string, problems: string[]): string | undefined {
   const scratch = join(into, name)
@@ -155,7 +155,7 @@ function packIn (name: PackageName, folder: string, into: string, problems: stri
 
 const OWN: ReadonlySet<string> = new Set(PACKAGES.map(npmName))
 
-/** The dependencies of the staged packages that are not this scope's own: what a consumer's `node_modules` needs besides them. */
+/** The dependencies of the staged packages that are not the SDK's own: what a consumer's `node_modules` needs besides them. */
 function outsideDependencies (stage: string): string[] {
   const names = new Set<string>()
   for (const name of PACKAGES) {
@@ -252,8 +252,8 @@ export async function verifyPacked (root: string = REPO_ROOT, options: VerifyOpt
     if (packed.status !== 0 || cid === undefined) result.problems.push(`the packed orivon-sdk pack failed in the new project:\n${tail(packed.said)}`)
     else if (cid !== frozen) result.problems.push(`the project written by the packed orivon-sdk packs to ${cid}, and the template freezes ${String(frozen)}`)
     if (!existsSync(join(demo, '.gitignore'))) result.problems.push('the project holds no .gitignore: npm leaves it out of the package unless it is stored under another name')
-    const runtime = join(project, 'node_modules', '@orivon', 'integration', 'src', 'index.js')
-    if (readFileSync(join(demo, 'site', 'vendor', 'orivon-integration.js'), 'utf8') !== readFileSync(runtime, 'utf8')) result.problems.push('the project holds a page runtime that is not the one @orivon/integration ships')
+    const runtime = join(project, 'node_modules', 'orivon-integration', 'src', 'index.js')
+    if (readFileSync(join(demo, 'site', 'vendor', 'orivon-integration.js'), 'utf8') !== readFileSync(runtime, 'utf8')) result.problems.push('the project holds a page runtime that is not the one orivon-integration ships')
     if (result.problems.length === 0) result.steps.push(`the packed orivon-sdk wrote, checked, tested and packed a ${TEMPLATE} project to the frozen CID`)
   }
   if (result.problems.length > 0) return { ...result, kept: project }

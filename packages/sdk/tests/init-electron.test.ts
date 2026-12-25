@@ -8,6 +8,7 @@ import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { pageOf, writeFolder } from './docs-pages-support.ts'
+import { INVITE_FILES, INVITE_LINE, withoutInvite } from './init-invite-support.ts'
 
 const ELECTRON = { electron: '43.4.0' }
 
@@ -33,7 +34,8 @@ function snapshot (root: string, at = ''): Record<string, string> {
   return found
 }
 
-const written = (root: string): unknown => JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))
+/** The orivon.json init wrote, without the gate of the visitor page, which `init-visitor-paths.test.ts` holds. */
+const written = (root: string): unknown => withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)
 
 /** The row of the block whose label is `label`, its cells split where the printer padded them. */
 function row (out: readonly string[], label: string): string[] | undefined {
@@ -163,21 +165,26 @@ describe('the port page\'s example', async () => {
   const block = page.fences.find((fence) => fence.lang === 'text' && fence.body.startsWith(words.ELECTRON_FOUND))
   const file = page.fences.find((fence) => fence.lang === 'json' && fence.body.startsWith('{\n  "electron"'))
 
-  it('prints the page\'s block byte for byte, and writes the page\'s electron block, for an app laid out as FreeTube is', async () => {
+  // The page's block ends where the line of the visitor page starts, which init prints last.
+  const shown = (out: readonly string[]): string => out.filter((line) => line !== INVITE_LINE).join('\n')
+
+  it('prints the page\'s block byte for byte, then the line of the visitor page, and writes the page\'s electron block, for an app laid out as FreeTube is', async () => {
     const root = writeFolder(tubeApp())
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(ran.out.join('\n')).toBe(block?.body)
+    expect(shown(ran.out)).toBe(block?.body)
+    expect(ran.out.at(-1)).toBe(INVITE_LINE)
     expect(written(root)).toEqual(JSON.parse(file?.body ?? 'null'))
   })
 
-  it('edits nothing else: not package.json, not .gitignore, and writes no other file', async () => {
+  it('edits nothing else: not package.json, not .gitignore, and writes no other file but the visitor page\'s pictures', async () => {
     const root = writeFolder(tubeApp())
     const before = snapshot(root)
     await init(root)
     const { 'orivon.json': made, ...rest } = snapshot(root)
-    expect(made).toBe(`${JSON.stringify(JSON.parse(file?.body ?? 'null'), null, 2)}\n`)
-    expect(rest).toEqual(before)
+    expect(`${JSON.stringify(withoutInvite(JSON.parse(made ?? 'null') as Record<string, unknown>), null, 2)}\n`).toBe(`${JSON.stringify(JSON.parse(file?.body ?? 'null'), null, 2)}\n`)
+    expect(Object.keys(rest).sort()).toEqual([...Object.keys(before), ...INVITE_FILES].sort())
+    for (const path of Object.keys(before)) expect(rest[path], path).toBe(before[path])
   })
 
   it('asks nothing at a terminal, and prints the same with --yes', async () => {
@@ -185,7 +192,7 @@ describe('the port page\'s example', async () => {
     const yes = await init(writeFolder(tubeApp()), ['--yes'])
     expect(asked.questions).toEqual([])
     expect(asked.out).toEqual(yes.out)
-    expect(yes.out.join('\n')).toBe(block?.body)
+    expect(shown(yes.out)).toBe(block?.body)
   })
 })
 
@@ -235,7 +242,7 @@ describe('main', () => {
     expect(words.electronMainByHand('dist/main.js'), 'the key takes the built file too, which build looks for once the app\'s own build has run').toBe(
       'package.json names dist/main.js, which is not here, and no config init reads says what it is built from: write electron.main in orivon.json by hand, as its source or as dist/main.js with the command that writes it as electron.build')
     expect(written(root)).toEqual({ electron: {} })
-    expect(ran.out.at(-1)).toBe(words.electronWrote)
+    expect(ran.out.at(-2)).toBe(words.electronWrote)
   })
 })
 
@@ -316,7 +323,7 @@ describe('page', () => {
     expect(words.electronPageByHand, 'the key, what it takes, and where its path starts').toBe(
       'main loads no page init can read, and no config says which page it writes: write electron.page in orivon.json by hand, as the path of the HTML file main\'s window loads, where electron.build writes it, from the folder that holds orivon.json')
     expect(written(root)).toEqual({ electron: { main: 'main.js' } })
-    expect(ran.out.at(-1)).toBe(words.electronWrote)
+    expect(ran.out.at(-2)).toBe(words.electronWrote)
   })
 })
 

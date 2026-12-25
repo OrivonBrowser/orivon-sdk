@@ -146,6 +146,13 @@ describe('readManifestShape', () => {
     ])
   })
 
+  it('reads the literals of an alias that another contracts file declares', () => {
+    const alias = /export type ConsentGranularity =[^\n]*\n/.exec(MANIFEST.text)?.[0] ?? ''
+    expect(alias).not.toBe('')
+    const moved = [{ path: 'packages/contracts/src/consent.ts', text: alias }, { ...MANIFEST, text: MANIFEST.text.replace(alias, "import type { ConsentGranularity } from './consent.ts'\n") }]
+    expect(readManifestShape(moved).root.find((property) => property.name === 'consentGranularity')?.values).toEqual(['all-or-nothing', 'per-capability'])
+  })
+
   it('finds the file among the others, and names what is missing', () => {
     expect(readManifestShape([...FILES, MANIFEST]).root).toHaveLength(9)
     expect(failureOf(() => readManifestShape(FILES))).toContain("needs manifest.ts to read the manifest's members")

@@ -87,7 +87,7 @@ describe('the identity hook of start', () => {
 /** Whether the shim the specs build with has the identity script. */
 function shimIdentifies (): boolean {
   try {
-    createRequire(join(SHIM, 'package.json')).resolve('@orivon/shim/electron/identity')
+    createRequire(join(SHIM, 'package.json')).resolve('orivon-shim/electron/identity')
     return true
   } catch {
     return false
@@ -116,12 +116,12 @@ describe.skipIf(!shimIdentifies())('start in a site with no main process, with a
     const { index, about, port } = await startedSite({}, IMPORTS)
     const tags = index.match(IDENTITY_TAG) ?? []
     expect(tags).toHaveLength(1)
-    const scripts = [...index.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
+    const scripts = [...index.matchAll(/<script\b[^>]*>/gi)].map((found) => found[0])
     expect(scripts.slice(0, 3), 'a site that imports electron waits for its permissions: the visitor page\'s tags stand first, as build places them').toEqual(['<script src="/orivon-start/wait/reload.js">', '<script src="orivon-gate/core.js">', '<script src="orivon-gate/gate.js" data-wait="grant">'])
     expect(`${scripts[3] ?? ''}</script>`, 'the identity script is the first script behind the visitor page').toBe(tags[0])
     expect(about.match(IDENTITY_TAG), 'a page that runs no script of its own gets none').toBeNull()
     const address = /src="\/?([^"]+)"/.exec(tags[0] as string)?.[1] ?? ''
-    const script = createRequire(join(SHIM, 'package.json')).resolve('@orivon/shim/electron/identity')
+    const script = createRequire(join(SHIM, 'package.json')).resolve('orivon-shim/electron/identity')
     expect(address).toBe(hashed('identity', readFileSync(script)))
     expect((await ask(port, `/${address}`)).text()).toBe(readFileSync(script, 'utf8'))
   })

@@ -17,7 +17,9 @@
     "site/orivon-gate/gate.js",
     "site/orivon-gate/gate.css",
     "site/orivon-gate/orivon-mark.png",
-    "site/orivon-gate/noscript.html"
+    "site/orivon-gate/noscript.html",
+    "site/orivon-gate/default-icon.svg",
+    "site/orivon-gate/default-background.svg"
   ],
-  "smoke": { "cid": "bafybeictlbtbsbuy4fpjrzzqbh6szozwkvmoz6nxy72g3z6hotjdjuo37i" }
+  "smoke": { "cid": "bafybeiae2ewpaztg3pukvgwdezn7twmvar5c2gk63iatttijxesbgtenc4" }
 }

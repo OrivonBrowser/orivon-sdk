@@ -3,7 +3,7 @@
 // installed under the code. The implementation is whatever `invoke` reaches;
 // this file does no I/O of its own.
 
-import { USE_LIMITS } from '@orivon/contracts'
+import { USE_LIMITS } from 'orivon-contracts'
 import { checkArgs, checkResult, streamChecker } from './call-shape.ts'
 import { isStreamResult, type BehaviourVector, type FunctionSpec, type StandardModule } from './module-format.ts'
 import type { TypeSpec } from './type-spec.ts'

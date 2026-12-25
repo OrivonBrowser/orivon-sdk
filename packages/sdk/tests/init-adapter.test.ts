@@ -15,6 +15,7 @@ import type { Project } from '../src/project.ts'
 import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { INVITE_LINE, STATE_IGNORE, textWithoutInvite } from './init-invite-support.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
 const SCRIPTS = { dev: 'vite', build: 'tsc -b && vite build', preview: 'vite preview' }
@@ -47,7 +48,7 @@ describe('init in a Next.js project that exists', () => {
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'next' }, null, 2)}\n`)
+    expect(textWithoutInvite(readFileSync(join(root, 'orivon.json'), 'utf8'))).toBe(`${JSON.stringify({ framework: 'next' }, null, 2)}\n`)
     expect(makingOf(loadProject(root).project as Project)?.maker).toBe('next')
     expect(ran.out.some((line) => line.startsWith('build: ') || line.startsWith('start: ') || line.includes('package.json script'))).toBe(false)
   })
@@ -83,7 +84,7 @@ describe('init in a project of a framework the SDK builds itself', () => {
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework }, null, 2)}\n`)
+    expect(textWithoutInvite(readFileSync(join(root, 'orivon.json'), 'utf8'))).toBe(`${JSON.stringify({ framework }, null, 2)}\n`)
   })
 
   it('prints what it found, the sentence about addresses and the caveat of routing, what it added to .gitignore and the next commands, and no line of a command it did not write', async () => {
@@ -92,12 +93,13 @@ describe('init in a project of a framework the SDK builds itself', () => {
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
+      INVITE_LINE,
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(row('vite').routing),
-      words.initIgnored(['dist', '.orivon']),
+      words.initIgnored(['dist/', '.orivon/*', '!.orivon/visitor-page/']),
       ...words.initNextSite(true)
     ])
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules\ndist/\n.orivon/\n')
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe(`node_modules\ndist/\n${STATE_IGNORE}`)
   })
 
   it('writes a project that `makingOf` makes through Vite, so `start` and `build` use the adapter', async () => {

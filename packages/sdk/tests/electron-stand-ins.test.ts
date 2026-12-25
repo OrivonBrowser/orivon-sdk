@@ -36,13 +36,13 @@ describe.skipIf(!SHIM_BOOTS)('inside a package of node_modules', () => {
     ...pkg('fast-thing', "try {\n  module.exports = require('node-gyp-build')(__dirname)\n} catch (error) {\n  module.exports = { fallback: true, why: error.message, code: error.code }\n}\n"),
     ...pkg('bound-thing', "let addon\ntry {\n  addon = require('bindings')('bound')\n} catch (error) {\n  addon = { fallback: true, why: error.message }\n}\nmodule.exports = addon\n"),
     ...pkg('raw-addon', "module.exports = require('./build/Release/raw.node')\n", { 'build/Release/raw.node': 'the bytes of an addon' }),
-    ...pkg('uses-cluster', "module.exports = require('cluster')\n")
+    ...pkg('uses-quic', "module.exports = require('node:quic')\n")
   }
   const MAIN = [
     "const fast = require('fast-thing')",
     "const bound = require('bound-thing')",
     'const attempt = (load) => { try { return load() } catch (error) { return { message: error.message, code: error.code } } }',
-    "globalThis.__result = { fast, bound, raw: attempt(() => require('raw-addon')), workers: attempt(() => require('uses-cluster')) }",
+    "globalThis.__result = { fast, bound, raw: attempt(() => require('raw-addon')), workers: attempt(() => require('uses-quic')) }",
     ''
   ].join('\n')
 
@@ -54,7 +54,7 @@ describe.skipIf(!SHIM_BOOTS)('inside a package of node_modules', () => {
       { file: 'node_modules/bound-thing/index.js:3', what: words.electronAddonLoader('bindings') },
       { file: 'node_modules/fast-thing/index.js:2', what: words.electronAddonLoader('node-gyp-build') },
       { file: 'node_modules/raw-addon/index.js:1', what: words.electronStandIn('addon', './build/Release/raw.node') },
-      { file: 'node_modules/uses-cluster/index.js:1', what: words.electronStandIn('builtin', 'cluster') }
+      { file: 'node_modules/uses-quic/index.js:1', what: words.electronStandIn('builtin', 'node:quic') }
     ])
   })
 
@@ -66,7 +66,7 @@ describe.skipIf(!SHIM_BOOTS)('inside a package of node_modules', () => {
     expect(result['fast']).toEqual({ fallback: true, why: `${words.electronAddonAsked}: /app/node_modules/fast-thing`, code: 'MODULE_NOT_FOUND' })
     expect(result['bound']).toEqual({ fallback: true, why: `${words.electronAddonAsked}: bound` })
     expect(result['raw']).toEqual({ message: "'raw-addon/build/Release/raw.node' is a native addon, which a bundle does not hold", code: 'MODULE_NOT_FOUND' })
-    expect(result['workers']).toEqual({ message: "'cluster' is a Node builtin the Orivon shim has no module for", code: 'MODULE_NOT_FOUND' })
+    expect(result['workers']).toEqual({ message: "'node:quic' is a Node builtin the Orivon shim has no module for", code: 'MODULE_NOT_FOUND' })
   })
 })
 
@@ -78,9 +78,9 @@ describe.skipIf(!SHIM_BOOTS)("in the app's own file", () => {
   })
 
   it('a Node module the shim has none for stops the build, by name', async () => {
-    const made = await partsOf(projectOf(app("const os = require('os')\nmodule.exports = require('cluster')\n", {})))
+    const made = await partsOf(projectOf(app("const os = require('os')\nmodule.exports = require('node:quic')\n", {})))
     expect(made.parts).toBeUndefined()
-    expect(said(made.findings, 'problem')).toEqual([{ file: 'main.js:2', what: "'cluster' is a Node builtin the Orivon shim has no module for" }])
+    expect(said(made.findings, 'problem')).toEqual([{ file: 'main.js:2', what: "'node:quic' is a Node builtin the Orivon shim has no module for" }])
   })
 
   it('an addon asked for through a loader is said at the line that asks, and throws there when the app runs', async () => {

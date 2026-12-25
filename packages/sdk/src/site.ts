@@ -5,6 +5,8 @@ import { join, sep } from 'node:path'
 import { decodePercentEscapes } from './synced/canonical-path.ts'
 
 export const MANIFEST_PATH = '.well-known/orivon.json'
+/** The folder of the site that holds the plugins' files, one folder for each plugin. */
+export const PLUGINS_FOLDER = 'orivon-plugins'
 export const DDOC_PATH = '.well-known/orivon-ddoc.json'
 /** What an id and a version may be made of for `pack`, which names the CAR file after them. */
 export const CAR_NAME = /^[A-Za-z0-9._+-]+$/

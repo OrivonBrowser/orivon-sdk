@@ -18,7 +18,7 @@ import type { PageBundles, Pages } from '../adapters/static-pages.ts'
 import { servePages } from '../adapters/static-serve.ts'
 import type { Adapter, AdapterContext } from '../adapters/types.ts'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
-import type { OwnBundler } from '../bundle/own-bundler.ts'
+import type { BundleExtras, OwnBundler } from '../bundle/own-bundler.ts'
 import { commandEnv } from '../command-env.ts'
 import { startServer } from '../dev/server-process.ts'
 import type { ServerProcess } from '../dev/server-process.ts'
@@ -32,6 +32,13 @@ import * as words from '../words.ts'
 import { layoutOf, sourcesOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { placeParts } from './assemble.ts'
+import { buildPlugins } from '../plugins/build.ts'
+import type { BuiltPlugins } from '../plugins/build.ts'
+import { bundleExtras, loadPlugins, pluginsLine } from '../plugins/find.ts'
+import type { LoadedPlugins } from '../plugins/find.ts'
+import { livePlugins } from '../plugins/live.ts'
+import type { LivePlugins } from '../plugins/live.ts'
+import { placePlugins } from '../plugins/place.ts'
 import { bundleParts, partsRefused } from './bundles.ts'
 import { desktopFiles } from './desktop-files.ts'
 import { startWithDevServer } from './dev.ts'
@@ -67,6 +74,8 @@ interface App {
   make (): Promise<Made>
   /** Ends the app's own command if it runs, and has a making that is under way end at its next step, with nothing to say. */
   stop (): void
+  /** Calls `edited` when the plugins' answer differs from the one the last making took. */
+  follow (edited: () => void): void
   /** Lets go of the bundler and of the pages; for when no making is under way. */
   close (): Promise<void>
 }
@@ -88,11 +97,22 @@ function appOf (ctx: AdapterContext, folder: string): App {
   const out = join(project.stateDir, folder)
   // The scripts of the app's pages share the runtime the boot loads, as the main process and the preload do: a page with a copy
   // of `electron` of its own would talk to no one. A page the list does not name is a file of the site that no boot holds, so
-  // its scripts carry their own modules, as a plain site's do. Each reads the folder of its own file, as in a window of the app.
+  // its scripts carry their own modules, as a plain site's do. Each script of a listed page reads the folder of its own file.
   // What main and the others import is read again at each making, as an edit may change it.
-  const shared: PageBundles = { shimModules: 'shared', pages: layout.pages.map((page) => page.path), dirname: 'source-folder', define: { 'process.env.NODE_ENV': '"production"' } }
+  /** What the plugins of the making under way ask of every bundle. */
+  let extras: BundleExtras = {}
+  const shared: PageBundles = { shimModules: 'shared', pages: layout.pages.map((page) => page.path), dirname: 'source-folder', define: { 'process.env.NODE_ENV': '"production"' }, extras: () => extras }
   const pages = pagesOf(ctx, join(project.dir, layout.folder), out, shared, () => desktopFiles(project, electron))
   let bundler: Promise<OwnBundler> | undefined
+  /** What `bundler` was made with. */
+  let bundlerAsks = ''
+  /** Under `start`, the holder of the plugins: the command's, which says what they found, else one of this app's own. */
+  const live: LivePlugins | undefined = ctx.mode === 'start' ? ctx.live ?? livePlugins(project) : undefined
+  /** The answer the last making took. */
+  let taken: string | undefined
+  /** Whether any making has placed plugins' files, so that a later one with none removes them. */
+  let placed = false
+  let line: string | undefined
   let command: ServerProcess | undefined
   let commandEnded = 0
   let madeOnce = false
@@ -134,6 +154,28 @@ function appOf (ctx: AdapterContext, folder: string): App {
     return ended.code === 0 ? undefined : words.electronBuildFailed(text, ended.code)
   }
 
+  /** The plugins of one making, their builds ended; `built` is left out where one failed. */
+  const plugins = async (): Promise<{ loaded: LoadedPlugins, built?: BuiltPlugins, said: Finding[] }> => {
+    const say = (now: string | undefined): void => {
+      if (now !== undefined && now !== line) ctx.log(now)
+      line = now
+    }
+    if (live !== undefined) {
+      const answer = await live.answer()
+      taken = answer.signature
+      if (ctx.live !== undefined) return { loaded: answer.loaded, said: [], ...(answer.failed ? {} : { built: answer.built }) }
+      say(answer.line)
+      return { loaded: answer.loaded, said: answer.findings, ...(answer.failed ? {} : { built: answer.built }) }
+    }
+    // The command that gave the plugins has said what they are and what their setup found.
+    const loaded = ctx.plugins ?? await loadPlugins(project, { mode: ctx.mode })
+    const said = ctx.plugins === undefined ? loaded.findings : []
+    if (ctx.plugins === undefined) say(pluginsLine(loaded))
+    if (loaded.findings.some((finding) => finding.level === 'problem')) return { loaded, said }
+    const prepared = await buildPlugins(project, loaded)
+    return { loaded, said: [...said, ...prepared.findings], ...(prepared.built === undefined ? {} : { built: prepared.built }) }
+  }
+
   async function make (): Promise<Made> {
     const outside = layout.outside.map((page) => problem(words.PROJECT_FILE, words.electronPageOutside(page, layout.folder)))
     // A file `orivon.json` names as source may be one the app's own build writes, as its pages are: where one is missing and the
@@ -150,23 +192,37 @@ function appOf (ctx: AdapterContext, folder: string): App {
     }
     const absent = layout.pages.filter((page) => !isFile(join(project.dir, layout.folder, page.path)))
     if (absent.length > 0) throw new AdapterFailure(absent.map((page) => problem(words.PROJECT_FILE, words.electronNoPage(page.source, electron.build))))
-    bundler ??= ownBundler(project, ctx.shim)
+    // Every plugin's build ends before anything is bundled: a module a bundle takes may be one a build writes. It runs before a
+    // page is touched too, so one that fails leaves the pages as the last making left them.
+    const { loaded, built, said } = await plugins()
+    unlessStopped()
+    if (built === undefined) return { findings: said, boot: undefined, changed: 0 }
+    extras = bundleExtras(project, loaded)
+    if (bundler !== undefined && JSON.stringify(extras) !== bundlerAsks) {
+      const before = bundler
+      bundler = undefined
+      await before.then((one) => one.close(), () => undefined)
+    }
+    bundlerAsks = JSON.stringify(extras)
+    bundler ??= ownBundler(project, ctx.shim, extras)
     const bundle = await bundler.catch((error: unknown) => {
       bundler = undefined
       throw error
     })
     unlessStopped()
-    const input = { project, electron, outDir: out, bundle, shim: ctx.shim, release: releaseOf(project, ctx.mode) }
+    const input = { project, electron, outDir: out, bundle, shim: ctx.shim, release: releaseOf(project, ctx.mode), early: built.early !== undefined }
     // The first pass over the pages empties the folder. From then on the parts are bundled before a page is touched, so when one
     // cannot be, the pages stay as the last making left them.
     const early = madeOnce ? await bundleParts(input) : undefined
-    if (early !== undefined && early.parts === undefined) return { findings: early.findings, boot: undefined, changed: 0 }
+    if (early !== undefined && early.parts === undefined) return { findings: [...said, ...early.findings], boot: undefined, changed: 0 }
     unlessStopped()
     const passed = await pages.pass()
     madeOnce = true
     const parts = early ?? await bundleParts(input)
-    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim }, parts)
-    return { findings: [...passed.findings, ...assembled.problems], boot: assembled.boot, changed: passed.changed.length }
+    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim, plugins: built }, parts)
+    const packed = countOf(assembled.problems, 'problem') > 0 || (!placed && built.files.size === 0) ? { findings: [], changed: 0 } : placePlugins(out, built)
+    placed ||= built.files.size > 0
+    return { findings: [...said, ...passed.findings, ...assembled.problems, ...packed.findings], boot: assembled.boot, changed: passed.changed.length + packed.changed }
   }
 
   return {
@@ -175,11 +231,15 @@ function appOf (ctx: AdapterContext, folder: string): App {
     pages,
     ownWrite: () => electron.build !== undefined && (command !== undefined || Date.now() - commandEnded < OWN_WRITES_MS),
     make,
+    follow (edited) {
+      live?.onChange(() => { if (live.held()?.signature !== taken) edited() })
+    },
     stop () {
       stopped = true
       void command?.stop()
     },
     async close () {
+      if (ctx.live === undefined) live?.close()
       await command?.stop()
       const made = bundler
       bundler = undefined
@@ -218,7 +278,7 @@ export const electronAdapter: Adapter = {
     }
     ctx.log(assembledLine(app))
     const entry = ctx.project.manifestSource.entry ?? app.layout.pages[0]?.path ?? 'index.html'
-    const served = await servePages({ root: app.pages.out, entry, log: (line) => { ctx.log(line) } }).catch(async (error: unknown) => {
+    const served = await servePages({ root: app.pages.out, entry, manifest: ctx.manifest, log: (line) => { ctx.log(line) } }).catch(async (error: unknown) => {
       await app.close()
       throw error
     })
@@ -254,6 +314,7 @@ export const electronAdapter: Adapter = {
         running = remake().finally(() => { running = undefined })
       }, SETTLE_MS)
     }
+    app.follow(edited)
     const unwatched = [...UNWATCHED, ctx.project.settings.out, DEFAULTS.electronOut, ...(app.electron.build !== undefined && app.layout.folder !== '' ? [app.layout.folder] : [])]
     const isSource = (name: string): boolean => !name.split('/').includes('node_modules') && !unwatched.some((folder) => name === folder || name.startsWith(`${folder}/`))
     let watcher: TreeWatch | undefined

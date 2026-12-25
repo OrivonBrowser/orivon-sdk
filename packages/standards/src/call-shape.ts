@@ -4,7 +4,7 @@
 // describe and nothing else: no extra field, no accessor, no prototype
 // trick, no size past what the module allowed.
 
-import { USE_LIMITS } from '@orivon/contracts'
+import { USE_LIMITS } from 'orivon-contracts'
 import { isStreamResult, type FunctionSpec } from './module-format.ts'
 import { QUANTITY, type TypeSpec } from './type-spec.ts'
 

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import { reactProject } from './docs-pages-fixtures.ts'
 import { blockAfter, plainSite, runCli, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
@@ -23,10 +24,20 @@ const PACKAGE = {
 const CHILD = "import { writeFileSync } from 'node:fs'\nimport { greeting } from 'tiny-greeting'\nimport { stamp } from './stamp.js'\n\nwriteFileSync('out.txt', greeting('child') + stamp)\nprocess.send('written')\n"
 const STAMP = "export const stamp = ' (stamped by a file beside the script)'\n"
 
-/** What a script imports that is not a file beside it: the specifiers of its static `import` and `export ... from` statements, and of its `import()` calls. */
+/**
+ * What a script imports that is not a file beside it: the specifiers of its static `import` and `export ... from` statements, and
+ * of its `import()` calls. Read from the script's syntax: the shim's own tables write such a statement inside a string.
+ */
 function bareImports (text: string): string[] {
-  const named = [...text.matchAll(/(?:^|[;{}\n])\s*(?:import|export)\s*(?:[^'"\n;]*?\sfrom\s*)?["']([^"']+)["']/g), ...text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)]
-  return named.map((one) => one[1] as string)
+  const named: string[] = []
+  const take = (node: ts.Node | undefined): void => { if (node !== undefined && ts.isStringLiteralLike(node)) named.push(node.text) }
+  const walk = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) take(node.moduleSpecifier)
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) take(node.arguments[0])
+    ts.forEachChild(node, walk)
+  }
+  walk(ts.createSourceFile('built.js', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS))
+  return named
 }
 
 /** Whether `text` parses as an ES module, which Node says by loading nothing: `--check` of a `.mjs` file. */
@@ -122,13 +133,13 @@ describe('a script a script forks', () => {
 })
 
 describe('a script that imports a Node module the shim has none for', () => {
-  const files = { ...reactProject(app("'/child.js'")), 'public/child.js': "import cluster from 'node:cluster'\ncluster.isPrimary\n" }
+  const files = { ...reactProject(app("'/child.js'")), 'public/child.js': "import quic from 'node:quic'\nquic.listen()\n" }
 
   it('stops the build, naming the module and the line of the script that loads it, and writes no site', withShim('aliases', async () => {
     const dir = writeFolderWithVite(files)
     const run = await runCli(dir, ['build'], undefined, 150_000)
     expect(run.code).toBe(1)
-    expect(run.text).toMatch(/problem public\/child\.js:1: .*cluster.* is a Node builtin the Orivon shim has no module for/)
+    expect(run.text).toMatch(/problem public\/child\.js:1: .*quic.* is a Node builtin the Orivon shim has no module for/)
     expect(existsSync(join(dir, 'dist'))).toBe(false)
   }))
 })
@@ -137,7 +148,7 @@ describe('a script whose package loads a Node module the shim has none for', () 
   const files = {
     ...reactProject(app("'/child.js'")),
     'node_modules/old-tool/package.json': '{ "name": "old-tool", "version": "1.0.0", "main": "index.js" }\n',
-    'node_modules/old-tool/index.js': "const cluster = require('node:cluster')\nexports.isWorker = () => cluster.isWorker\n",
+    'node_modules/old-tool/index.js': "const quic = require('node:quic')\nexports.isWorker = () => quic.isWorker\n",
     'public/child.js': "import { isWorker } from 'old-tool'\nprocess.send(isWorker)\n"
   }
 
@@ -145,7 +156,7 @@ describe('a script whose package loads a Node module the shim has none for', () 
     const dir = writeFolderWithVite(files)
     const run = await runCli(dir, ['build'], undefined, 150_000)
     expect(run.code, run.text).toBe(0)
-    expect(run.text).toMatch(/warning node_modules\/old-tool\/index\.js:1: .*cluster.* is a Node module the shim has none for/)
+    expect(run.text).toMatch(/warning node_modules\/old-tool\/index\.js:1: .*quic.* is a Node module the shim has none for/)
     expect(existsSync(join(dir, 'dist/child.js'))).toBe(true)
   }))
 })

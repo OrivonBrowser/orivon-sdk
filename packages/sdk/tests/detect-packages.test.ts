@@ -166,7 +166,7 @@ describe('a bare name of a built-in', () => {
 
   it('is the built-in whatever is installed, when no built shim says which names it has a module for', () => {
     const project = projectOf(files)
-    const found = crawl(entriesOf(project).entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(folderOf({ 'package.json': '{ "name": "@orivon/shim" }\n' })) })
+    const found = crawl(entriesOf(project).entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(folderOf({ 'package.json': '{ "name": "orivon-shim" }\n' })) })
     expect(whereOf(found.uses)).toEqual(['events src/main.js:1', 'punycode src/main.js:2', 'cluster src/main.js:3', 'events.EventEmitter src/main.js:4'])
   })
 })

@@ -94,12 +94,12 @@ describe('start in a site of plain pages', () => {
   })
 
   it('answers a script that imports a Node module the shim has none for with the reason, says it at the terminal once, and answers the script again once it is mended', async () => {
-    const dir = writeFolder(plainSite(`${FORK}fork('/child.js')\n`, 'main.js', { 'child.js': "import cluster from 'node:cluster'\ncluster.isPrimary\n" }))
+    const dir = writeFolder(plainSite(`${FORK}fork('/child.js')\n`, 'main.js', { 'child.js': "import quic from 'node:quic'\nquic.listen()\n" }))
     const run = await started(dir)
     for (let again = 0; again < 3; again += 1) {
       const answer = await fetch(`${run.base}/child.js`)
       expect(answer.status).toBe(500)
-      expect(await answer.text()).toMatch(/problem child\.js:1: .*cluster.* is a Node builtin the Orivon shim has no module for/)
+      expect(await answer.text()).toMatch(/problem child\.js:1: .*quic.* is a Node builtin the Orivon shim has no module for/)
     }
     expect(run.out.filter((line) => /problem child\.js:1: .*is a Node builtin the Orivon shim has no module for/.test(line))).toHaveLength(1)
     writeFileSync(join(dir, 'child.js'), "process.send('mended')\n")

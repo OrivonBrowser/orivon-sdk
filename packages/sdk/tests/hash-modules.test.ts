@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { OFFICIAL_MODULES } from '@orivon/standards'
+import { OFFICIAL_MODULES } from 'orivon-standards'
 import { moduleHash } from '../src/module-hash.ts'
 import * as words from '../src/words.ts'
 import { BASE_MANIFEST, MANIFEST } from './bundle-fixtures.ts'

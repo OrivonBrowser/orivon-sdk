@@ -36,7 +36,7 @@ describe('a script the parser did not write', () => {
     expect(page.box()?.tag).toBe('aside')
     expect(page.all().some((node) => node.tag === 'main' || node.tag === 'h1')).toBe(false)
     expect(page.status().line).toBe(words.card)
-    expect(page.document.head.children, 'no viewport added: the page is not drawn').toEqual([])
+    expect(page.document.head.children, 'no viewport and no lock added: the page is not drawn').toEqual([])
     expect(page.world.reloads).toBe(0)
     expect(page.world.stored.size).toBe(0)
     expect(page.world.focused).toBeNull()
@@ -303,8 +303,9 @@ describe('the links, built when they are pressed', () => {
     expect(page.controls()[0]?.href, 'and what is drawn next').toBe('orivon:open?u=vitalik.eth%2Fdocs%2Fa%3Fx%3D1')
   })
 
-  it('does the same for Try again and for Download Orivon', () => {
-    const page = shown({ data: { mode: 'card' } })
+  it('does the same for Try again and for Download Orivon, where it goes to the download address', () => {
+    // A system the gate has no installer for: the download address names what the link would open.
+    const page = shown({ data: { mode: 'card' }, userAgent: 'Mozilla/5.0 (Haiku; x86_64; rv:150.0) Gecko/20100101 Firefox/150.0' })
     pressable(page, 'open').click()
     page.flush()
     page.windowEvent('blur')

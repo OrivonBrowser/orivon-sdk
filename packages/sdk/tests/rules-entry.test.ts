@@ -103,6 +103,10 @@ describe('iconRule', () => {
     expect(isDrawableImage(Buffer.from('GIF89a'))).toBe(false)
     expect(isDrawableImage(Buffer.from('<html><svg/></html>'))).toBe(false)
     expect(isDrawableImage(Buffer.alloc(0))).toBe(false)
+    expect(isDrawableImage(Buffer.from('<!-- a --> <!-- b -->\n<!DOCTYPE svg>\n<SVG xmlns="http://www.w3.org/2000/svg"/>'))).toBe(true)
+    expect(isDrawableImage(Buffer.from('<!-- never closed <svg>'))).toBe(false)
+    expect(isDrawableImage(Buffer.from('<!-->--><svg/>')), 'a comment ends at a --> after its own <!--').toBe(false)
+    expect(isDrawableImage(Buffer.from(`<!--${'--><!--'.repeat(290)}`)), 'many comments and no picture, answered at once').toBe(false)
   })
 
   it('refuses an icon that is another kind of file', () => {

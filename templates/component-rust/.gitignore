@@ -1,3 +1,4 @@
-.orivon/
+.orivon/*
+!.orivon/visitor-page/
 node_modules/
 target/

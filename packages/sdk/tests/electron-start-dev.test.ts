@@ -34,7 +34,7 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(held, 'the page is the one the dev server answers').toContain(SERVED_BY)
     const boot = bootOf(held)
     expect(boot).not.toBe('none')
-    const tags = [...held.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
+    const tags = [...held.matchAll(/<script\b[^>]*>/gi)].map((found) => found[0])
     expect(tags.slice(0, 3), 'an app waits for its permissions: the visitor page\'s tags stand first, as build places them, behind the script that reloads a waiting page').toEqual(['<script src="/orivon-start/wait/reload.js">', '<script src="orivon-gate/core.js">', '<script src="orivon-gate/gate.js" data-wait="grant">'])
     expect(`${tags[3] ?? ''}</script>`, 'the reload script, then the boot, ahead of every script of the page').toBe(RELOAD_TAG)
     expect(tags[4]).toMatch(BOOT_TAG)
@@ -120,7 +120,7 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
   it('says what is wrong when the main process cannot be bundled after an edit, and holds the pages behind the boot before it', async () => {
     const { run, dir, port } = await startDevToy()
     const before = bootOf((await page(port, '/')).text())
-    writeFileSync(join(dir, 'main.js'), "require('node:cluster').fork()\n")
+    writeFileSync(join(dir, 'main.js'), "require('node:quic').listen()\n")
     await until('the problem is said', () => run.out.some((line) => line.startsWith('problem main.js:1:')))
     expect(bootOf((await page(port, '/')).text())).toBe(before)
     expect((await ask(port, `/${before}`)).status).toBe(200)

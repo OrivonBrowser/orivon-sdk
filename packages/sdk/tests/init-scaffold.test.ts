@@ -13,6 +13,7 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
 import { managerScript, pathWith, writeStandIn } from './stand-in.ts'
+import { INVITE_FILES, INVITE_LINE, STATE_IGNORE, withoutInvite } from './init-invite-support.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
 const BIN = fileURLToPath(new URL('../bin/orivon-sdk.js', import.meta.url))
@@ -100,7 +101,7 @@ describe('init decides in order', () => {
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
     expect(ran.out[0]).toBe(words.ELECTRON_FOUND)
-    expect(json(root, 'orivon.json')).toEqual({ electron: { main: 'main.js', page: 'dist/index.html' } })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ electron: { main: 'main.js', page: 'dist/index.html' } })
   })
 
   it('writes the framework of a project it knows, React for Vite with react, and the advice it gave before, and scaffolds nothing', async () => {
@@ -123,14 +124,17 @@ describe('init decides in order', () => {
     }
   })
 
-  it('takes a folder of pages at its root as it is: orivon.json says html, and nothing else changes', async () => {
+  it('takes a folder of pages at its root as it is: orivon.json says html, and nothing else changes but the visitor page\'s pictures', async () => {
     const root = copyOf('plain-at-root')
     writeFileSync(join(root, '.gitignore'), 'node_modules\n')
     const before = snapshot(root)
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'html' }, null, 2)}\n`)
-    expect(snapshot(root)).toEqual({ ...before, 'orivon.json': `${JSON.stringify({ framework: 'html' }, null, 2)}\n` })
+    const text = readFileSync(join(root, 'orivon.json'), 'utf8')
+    expect(`${JSON.stringify(withoutInvite(JSON.parse(text) as Record<string, unknown>), null, 2)}\n`).toBe(`${JSON.stringify({ framework: 'html' }, null, 2)}\n`)
+    const after = snapshot(root)
+    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'orivon.json', ...INVITE_FILES].sort())
+    for (const path of Object.keys(before)) expect(after[path], path).toBe(before[path])
     expect(ran.out.slice(0, 2)).toEqual([words.initDetected('plain HTML', words.initByFile('index.html')), words.initWroteSite(['orivon.json'])])
     expect(ran.installs).toEqual([])
   })
@@ -140,8 +144,8 @@ describe('init decides in order', () => {
     writeFileSync(join(root, 'index.html'), '<!doctype html>\n<title>Pages</title>\n')
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(root)).sort()).toEqual(['index.html', 'orivon.json'])
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'html' })
+    expect(Object.keys(snapshot(root)).sort()).toEqual(['index.html', 'orivon.json', ...INVITE_FILES].sort())
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'html' })
   })
 
   it('asks for the build of a project with a build script it does not know, and never writes a new project into it', async () => {
@@ -159,18 +163,19 @@ describe('init decides in order', () => {
     const ran = await init(root, ['--yes'])
     expect(ran.err).toEqual([])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(root)).sort()).toEqual(TS_FILES)
-    for (const file of TS_FILES.filter((one) => one !== 'package.json')) expect(readFileSync(join(root, file), 'utf8'), file).toBe(readFileSync(join(REACT, file), 'utf8'))
+    expect(Object.keys(snapshot(root)).sort()).toEqual([...TS_FILES, ...INVITE_FILES].sort())
+    for (const file of TS_FILES.filter((one) => one !== 'package.json' && one !== 'orivon.json')) expect(readFileSync(join(root, file), 'utf8'), file).toBe(readFileSync(join(REACT, file), 'utf8'))
     const pkg = json(root, 'package.json')
     expect(pkg['dependencies']).toEqual(TEMPLATE_PACKAGE.dependencies)
     expect(pkg['devDependencies']).toEqual({ ...TEMPLATE_PACKAGE.devDependencies, 'orivon-sdk': SDK_VERSION })
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'react' })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react' })
     expect(ran.installs).toEqual([`npm install in ${root}`])
     expect(pkg['name']).toBe(basename(root).toLowerCase())
     expect(ran.out).toEqual([
       words.initScaffolding('React', 'TypeScript'),
       words.initWroteProject(TS_FILES),
       words.initNamed(basename(root).toLowerCase(), true, false),
+      INVITE_LINE,
       words.initInstalling('npm install'),
       'npm: added 0 packages',
       ...words.initNextNew('src/App.tsx', 'npx')
@@ -213,8 +218,8 @@ describe('init merges a new project into the folder\'s package.json', () => {
     writeFileSync(join(root, '.gitignore'), 'node_modules\n.env\n')
     const ran = await init(root, ['--yes'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules\n.env\ndist/\n.orivon/\n')
-    expect(ran.out).toContain(words.initIgnored(['dist', '.orivon']))
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe(`node_modules\n.env\ndist/\n${STATE_IGNORE}`)
+    expect(ran.out).toContain(words.initIgnored(['dist/', '.orivon/*', '!.orivon/visitor-page/']))
   })
 })
 
@@ -251,7 +256,7 @@ describe('init chooses the template of a new project', () => {
     const root = temporary()
     const ran = await init(root, ['--framework', 'react', '--lang', 'js'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.jsx', 'src/main.jsx', 'vite.config.js'])
+    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.jsx', 'src/main.jsx', 'vite.config.js', ...INVITE_FILES].sort())
     expect(Object.keys(json(root, 'package.json')['devDependencies'] as object).sort()).toEqual(['@vitejs/plugin-react', 'orivon-sdk', 'vite'])
     expect(ran.out[0]).toBe(words.initScaffolding('React', 'JavaScript'))
     expect(ran.out.at(-2)).toBe('  put your page in src/App.jsx')
@@ -269,8 +274,8 @@ describe('init chooses the template of a new project', () => {
       const root = temporary()
       const ran = await init(root, ['--framework', framework, '--lang', lang])
       expect(ran.code, ran.out.join('\n')).toBe(0)
-      expect(Object.keys(snapshot(root)).sort(), choice).toEqual(files)
-      expect(json(root, 'orivon.json'), choice).toEqual({ framework })
+      expect(Object.keys(snapshot(root)).sort(), choice).toEqual([...files, ...INVITE_FILES].sort())
+      expect(withoutInvite(json(root, 'orivon.json')), choice).toEqual({ framework })
       expect(ran.out[0]).toBe(words.initScaffolding(framework === 'vue' ? 'Vue' : 'Svelte', lang === 'ts' ? 'TypeScript' : 'JavaScript'))
       expect(ran.installs).toEqual([`npm install in ${root}`])
     }
@@ -280,8 +285,8 @@ describe('init chooses the template of a new project', () => {
     const root = temporary()
     const ran = await init(root, ['--framework', 'next', '--yes'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'app/layout.tsx', 'app/page.tsx', 'next.config.ts', 'orivon-env.d.ts', 'orivon.json', 'package.json', 'tsconfig.json'])
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'next' })
+    expect(Object.keys(snapshot(root)).sort()).toEqual(['.gitignore', 'app/layout.tsx', 'app/page.tsx', 'next.config.ts', 'orivon-env.d.ts', 'orivon.json', 'package.json', 'tsconfig.json', ...INVITE_FILES].sort())
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'next' })
     expect(snapshot(root)['next.config.ts']).toContain('export default withOrivon(nextConfig)')
     expect(json(root, 'package.json')).toMatchObject({ type: 'module', scripts: { start: 'orivon-sdk start', build: 'orivon-sdk build' }, dependencies: { next: '16.5.1' }, devDependencies: { 'orivon-sdk': SDK_VERSION } })
     expect(ran.out[0]).toBe(words.initScaffolding('Next.js', 'TypeScript'))
@@ -290,7 +295,7 @@ describe('init chooses the template of a new project', () => {
     const twin = temporary()
     const inJs = await init(twin, ['--framework', 'next', '--lang', 'js'])
     expect(inJs.code, inJs.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(twin)).sort()).toEqual(['.gitignore', 'app/layout.jsx', 'app/page.jsx', 'next.config.js', 'orivon-env.d.ts', 'orivon.json', 'package.json'])
+    expect(Object.keys(snapshot(twin)).sort()).toEqual(['.gitignore', 'app/layout.jsx', 'app/page.jsx', 'next.config.js', 'orivon-env.d.ts', 'orivon.json', 'package.json', ...INVITE_FILES].sort())
     expect(Object.keys(json(twin, 'package.json')['devDependencies'] as object)).toEqual(['orivon-sdk'])
   })
 

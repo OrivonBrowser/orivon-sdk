@@ -6,6 +6,73 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+The packages have new names: `@orivon/...` became `orivon-...`, so install the new one.
+
+### Added
+
+- Plugins (`docs/plugins.md`): a package listed in the project's `package.json` that names one is found, and may replace
+  imports, defer add-ons, add manifest keys and ship files under `orivon-plugins/<name>/` of the site; `orivon-sdk/plugin`
+  holds its types. `orivon.json` turns one off or gives it options under `plugins`. Detection does not follow an
+  import a plugin replaces: the module in its place is covered by the plugin's `manifest`. `build`, `check` and `start` print each
+  value a plugin adds, a list being the plugin's entries and `orivon.json`'s together; an answer the SDK refuses is a
+  problem that names the plugin, and a site's own `orivon-plugins/` folder is refused.
+- `check` and `build` accept `capabilities.net.udp.sendLan`, the ports on the devices of the person's own home, and a listing
+  names its grant `udp.send.lan`. No released Orivon knows this key yet, and one that does not refuses the whole manifest: leave it
+  out of a site for them.
+- `check` and `build` accept what Orivon 0.1.2 reads that they refused: `capabilities.resources` and
+  `capabilities.net.udp.discovery`. The types and `orivon-site` hold its functions: multicast on a UDP socket, DNS records,
+  more of `orivon.fs`, folder watching and tab progress.
+- `check` and `build` stop at a value under `capabilities` whose shape Orivon refuses the whole manifest for, at its line and
+  with the right form: `"fs": true` where it reads `{}`, an empty list, a block that names nothing.
+- A Pear desktop app's Bare workers run as WebAssembly with the plugin `orivon-bare-wasm` (provisional), which also asks for the UDP a
+  worker on Hyperswarm needs.
+- The template `pear-desktop` is a Pear desktop app, and `init` writes a template of the new kind `desktop` with no `hash`,
+  since nothing is built yet.
+- An `orivon-sdk` installed from npm says when npm holds a newer version of it: every command opens with one line on standard error,
+  such as `orivon-sdk 0.2.0 is on npm and this is 0.1.0: run npm install orivon-sdk@latest to update`, whose command follows
+  the install (a project's package manager from its lock file, npx, or the global install of npm, pnpm, Bun or Yarn). It asks the registry's
+  `dist-tags` at most once a day, waits 1.5 seconds at most, and keeps the answer in `orivon-sdk/update-check.json` of the user's cache
+  folder. It never asks from a clone, when standard error is not a terminal, in CI, or with
+  `ORIVON_SDK_NO_UPDATE_CHECK` or `NO_UPDATE_NOTIFIER` set, and prints only a plain version. `docs/versioning.md` says so in
+  "Updating the SDK", and `SECURITY.md` names the request.
+- The visitor page, which meets a visitor whose browser is not Orivon, invites them to the site itself: its background picture behind a card with its icon,
+  "You've been invited to open", its title, its description and the name Orivon would open. `orivon.json`'s `gate` takes `title` and `description` (one line,
+  at most 80 and 300 characters) and `icon` and `background` (picture files of the project: `png`, `jpg`, `jpeg`, `webp`, `avif`, `gif` or `svg`). `check`
+  and `build` refuse a picture that is no file of the project and warn of one over 1 MiB. `init` writes the four from the project's own title, description
+  and icon where it has them, and keeps the two pictures in `.orivon/visitor-page/`, which git keeps: a `.gitignore` line that ignores `.orivon/` whole
+  becomes `.orivon/*` and `!.orivon/visitor-page/`. `orivon-site`'s `gate/` holds seven files, the new default icon and background picture among them, and
+  `docs/visitor-page-site.md` lists the markup for a stylesheet of your own.
+
+### Synced from Orivon
+
+- Synced from Orivon at ba93eb265 (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at 48db384d4
+- Synced from Orivon at 2877c55df (no release)
+- Synced from Orivon at 0788d9210 (no release)
+- Synced the documentation pages the conformance tests read from the docs checkout at 3688d1255
+- Synced the documentation pages the conformance tests read from the docs checkout at b75467cd8
+
+### Changed
+
+- Every package is named `orivon-<item>`, with no scope: `orivon-contracts`, `orivon-standards`, `orivon-integration` and `orivon-site`. The code of the
+  command is `orivon-cli`; you still install `orivon-sdk` and run `orivon-sdk`. A project that imports one of them by name changes the name.
+- The shim is `orivon-shim` 0.12.0 (0.1.0 used `@orivon/shim` 0.2.0). `orivon-sdk/node/` holds more of Node's module names (`cluster`, `repl` and
+  `stream/consumers` among them), synchronous `fs` calls work on a path the person picked, a window an Electron app opens later is painted, and a
+  `data:` page has its own origin.
+- The visitor page looks different: one dark design. "Download Orivon" on a computer starts the newest installer and the visitor stays on the page,
+  which says what to do next; a phone, a tablet and a system the page cannot tell go to the download page. "Continue in this browser" has "It may
+  not work here." under it. The page asks dark-mode extensions such as Dark Reader to leave it as drawn.
+- A permission for every host (`*:*`, or `*` with a port) reads as reaching any public address, not "this server".
+- The frozen CIDs of the templates that carry the visitor page change.
+- The README is about Web3sites; integrations, experimental in this SDK, have their own page, `INTEGRATIONS.md`.
+
+### Fixed
+
+- `start` and `preview` send the two headers of an isolated site where the manifest says `crossOriginIsolated`, so a Worker starts there as it does once
+  the site is published.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -2014,6 +2081,95 @@ All notable changes to this repository are recorded here. The format follows
   what they said of it.
 - `check:public-words`, its test, its place in `npm run check`, CI and the release, and the `.private-words.json` and `ORIVON_SDK_PRIVATE_WORDS` it read: the repository holds no check of
   a list of words.
+
+### Fixed
+
+- `init` ends a new project that pnpm installs with `pnpm exec orivon-sdk start`, where it said `npx orivon-sdk start`, which
+  fails on Windows with `Cannot find module` for a folder beside the project: npx starts the `.cmd` launcher pnpm writes by its
+  quoted name, and cmd then gives the current folder for the launcher's own (`%~dp0`).
+
+- `init` installs a new project on Windows without Node's DEP0190 warning (`Passing args to a child process with shell option true
+  can lead to security vulnerabilities`), which every developer saw under `npx orivon-sdk init`: the shell that starts the package
+  manager's `.cmd` file gets the whole line, `npm install`, where it got its arguments apart.
+
+- A hook has 60 s: removing the projects a test file built took over the default 10 s on Windows.
+
+- `next-real.test.ts` ends the `next dev` it started with taskkill on Windows, which has no process groups: `process.kill(-pid)`
+  threw ESRCH there and left Next running in the fixture folder.
+
+- `desktop-both.test.ts` runs on Windows: its stand-in npm is a Node script with a `.cmd` launcher on a PATH joined with the
+  system's separator, the packages are linked as junctions, and Vite's program gets the launcher npm would write, where a file
+  symlink needs Developer Mode. `stand-in.ts` gains `writeLauncher` for that.
+
+- The specs that run the command line four times, or npm once for each package, have 180 s, and a run of the command line in the
+  conformance tests ends after 60 s where it ended after 20 s: on Windows a build takes 20 s and more in a full run, and the four
+  runs of the report rows took over 60 s there.
+
+- The smoke names a file of the desktop page with `/` between folders on Windows too, where it wrote
+  `dist-orivon/assets\index-a.js`.
+
+- A spec has 60 s by default, where it had Vitest's 5 s: a spec that starts git, npm or node takes seconds on Windows, which
+  starts a program many times more slowly than Linux (up to 30 s for one spec alone, more in a full run). The spec of a folder of
+  3,000 files has 180 s: about a minute there.
+
+- The `build` specs that run the command line keep ComSpec in its environment on Windows: the build command runs in the shell,
+  which Windows finds by ComSpec, and with PATH alone it was not found (`spawnSync cmd.exe ENOENT`).
+
+- `electron-start-dev.test.ts` takes the code Windows ends a killed dev server with: there `kill` sends no signal and ends the
+  program with 1, which the shell reports as its own, and `start` says so (`exited with 1`).
+
+- `test-command.test.ts` skips on Windows the spec of a module script that throws as it loads: in the test runner the module is
+  run by Vite's runner, which names it `C:/…` in the stack, where Node, which `orivon-sdk test` runs in, names it by its file URL,
+  as the command reads it.
+
+- The dev proxy's specs of an answer given before a posted body was read are skipped on Windows. There a server that closes a
+  connection while the body is still coming resets it, and the system drops what the other end had received and not yet read: the
+  answer is lost, on the way to the proxy and on the way to the browser. Plain Node, with no proxy, loses a 413 so in 16 of 20
+  rounds there.
+
+- `watch-tree.test.ts` counts an edit once on Windows, where the system reports one write as two changes (its size, then its
+  time): each reader of the watch waits for a quiet moment before it acts, so the second report does nothing, and there the spec
+  asks only that the file is named.
+
+- The tests skip on Windows what a folder there cannot hold. A link to a file takes an administrator or Developer Mode (`EPERM` on
+  `symlink`), the system keeps no executable bit, and a name the browser refuses (`bad:name.js`, `a|b.txt`, `CON.txt`, a U+2028)
+  cannot be written, or, with a `:`, writes the stream of another file. The same specs still run on Linux and macOS.
+
+- The tests compare a path as Windows writes it. They compared a path the system or TypeScript gives, which joins folders with `\`
+  and with `/` there, against one written with `/` (the desktop main file, detection, the static build, init in an Electron app,
+  the SQLite engine of a process, a webpack alias, the type checks of the pages, the standards configs, `require.resolve` of the
+  package), and a path the sync resolves, which gains a drive there (`C:\x\orivon`).
+
+- The conformance tests that run `start` end it with what it started on Windows: `kill` ends a process there at once, before
+  `start` can end its dev server, so the server outlived the test, kept the folder (`EPERM` when the suite removed it) and held
+  the output open (the ready line's row timed out after 60 s). There the run is ended with `taskkill /T`, as `start` ends its own.
+
+- The tests of `init` that install a new project run on Windows: the package manager they put on the PATH in place of npm, pnpm,
+  yarn and bun was a POSIX shell script on a `:`-joined PATH, which Windows' shell cannot run (`'npm' is not recognized`, 37
+  tests). `tests/stand-in.ts` writes it once as a Node script with a `.cmd` file and a shell script that start it, on a PATH joined
+  with the system's own separator.
+
+- `vite-few-files.test.ts` lists what a build wrote with `/` between folders on every system, as it compares them, where it took
+  Windows' `\` from the path.
+
+- A Web3site that Vite builds on Windows keeps the shim's licence notice (`/*! ... MIT License ... */`): the files a bundle holds are
+  read in the system's own separators before they are matched to the shim's folder, where Vite names them with `/` and the folder was
+  matched with `\`, so no notice was found and the minifier's copy without it was shipped.
+
+- The tests that link a folder into a project's `node_modules` (Vite, a bundler, `orivon-sdk`) make the link a junction, which
+  Windows lets any user make, where a directory symlink needs an administrator or Developer Mode (`EPERM`, 33 tests). Elsewhere
+  Node makes the same symlink as before.
+
+- `npm run smoke` makes the one commit a Next.js template's build id is read from on Windows too: it named `os.devNull` as git's
+  global configuration, which Git for Windows cannot open (`git init` ended with exit 128), and names `/dev/null`.
+
+- The sync and `check:synced --against` read a commit's files with their own line ends on Windows: `git archive` writes text files
+  as git would check them out, CRLF under Git for Windows' default `core.autocrlf=true`, so every copy was refused for holding a
+  carriage return. It is now run with `core.autocrlf=false` and `core.eol=lf`.
+
+- The git checkouts the sync tests make read no configuration of the computer on Windows too: they named `os.devNull` (`\\.\nul`),
+  which Git for Windows cannot open, so `git init` ended with exit 128 in 97 tests; they name `/dev/null`, which git reads as an
+  empty file on every system.
 
 ### Fixed
 

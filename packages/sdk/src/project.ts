@@ -3,7 +3,8 @@
 // is a list of findings, as it is for every file the SDK reads. Every key of `orivon.json` is optional, and so is the file.
 import { readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { Manifest } from '@orivon/contracts'
+import type { Manifest } from 'orivon-contracts'
+import { pictureProblems } from './bundle/visitor-pictures.ts'
 import { isFields, problem, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import { detect as detectFramework } from './framework-detect.ts'
@@ -52,13 +53,18 @@ export interface GateSettings {
   address?: string
   /** The path the site is served under on an ordinary host, such as `/repo`. */
   mount?: string
+  /** What the visitor page names the site by, one line; left out, the page's own `<title>`. */
+  title?: string
+  /** What the visitor page says of the site, one line. */
+  description?: string
+  /** The site's icon and the picture behind the page, as paths from the folder that holds `orivon.json`; left out, the visitor page's own. */
+  icon?: string
+  background?: string
 }
 
-/** The visitor page as `build` places it: the mode with its default taken, and the address and mount where the project names them. */
-export interface ResolvedGate {
+/** The visitor page as `build` places it: the mode with its default taken, and each other key where the project names it. */
+export interface ResolvedGate extends GateSettings {
   mode: Gate
-  address?: string
-  mount?: string
 }
 
 /** The `electron` block of `orivon.json`: an Electron app's source and the commands that build and start it. Every path starts at the folder that holds `orivon.json`. */
@@ -103,6 +109,8 @@ export interface ProjectSettings {
   gate: Gate | GateSettings
   /** The folder that holds `.well-known/orivon.json`, for a site with no build. */
   site?: string
+  /** What a plugin of the SDK is told, by its package name; `false` leaves it out. */
+  plugins?: Record<string, Record<string, unknown> | false>
   /** The Store listing's fields, for an integration. */
   listing?: Listing
   /** The Orivon the project is checked against, as a release or a commit of the compatibility table. Default: the newest. */
@@ -199,6 +207,8 @@ export function readProject (dir: string, shown: string = words.PROJECT_FILE): P
   if ('why' in read) return { findings: [problem(shown, words.projectUnreadable(read.why))] }
   const { settings, manifestSource, findings } = parseProjectText(read.text, shown)
   if (settings === undefined) return { findings }
+  const pictures = pictureProblems(dir, gateOf(settings), shown)
+  if (pictures.length > 0) return { findings: [...findings, ...pictures] }
   const packageJson = readPackage(dir, findings)
   return {
     project: { dir, file: read.text === undefined ? null : path, settings, manifestSource: manifestSource as Partial<Manifest>, packageJson, stateDir: join(dir, STATE_FOLDER), outDir: join(dir, settings.out) },
@@ -235,11 +245,11 @@ export function projectAt (cwd: string, path?: string): ProjectResult & { shown:
   return { ...readProject(dirname(full), path), shown: path }
 }
 
-/** The visitor page `build` places for this project: the mode (`page` when none is written) and the address and mount it names. */
+/** The visitor page `build` places for this project: the mode (`page` when none is written) and each other key it names. */
 export function gateOf (settings: ProjectSettings): ResolvedGate {
   const { gate } = settings
-  const given: GateSettings = typeof gate === 'string' ? { mode: gate } : gate
-  return { mode: given.mode ?? DEFAULTS.gate, ...(given.address === undefined ? {} : { address: given.address }), ...(given.mount === undefined ? {} : { mount: given.mount }) }
+  const { mode, ...given }: GateSettings = typeof gate === 'string' ? { mode: gate } : gate
+  return { mode: mode ?? DEFAULTS.gate, ...given }
 }
 
 /** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app. */

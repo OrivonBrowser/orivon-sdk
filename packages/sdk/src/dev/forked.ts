@@ -11,7 +11,7 @@ import { pagesFolder } from '../adapters/static-pages.ts'
 import { stampOf } from '../adapters/static-scan.ts'
 import { bundleScript } from '../bundle/forked.ts'
 import { ownBundler } from '../bundle/own-bundler.ts'
-import type { OwnBundler } from '../bundle/own-bundler.ts'
+import type { BundleExtras, OwnBundler } from '../bundle/own-bundler.ts'
 import type { Detection, ForkedScript } from '../detect/types.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -32,6 +32,8 @@ export interface ForkedOptions {
   now: () => { project: Project, detected: Detection }
   /** The shim's folder. */
   shim: string
+  /** What the project's plugins ask of every bundle, as they are when the first script is bundled. */
+  extras?: () => BundleExtras
   /** Where a finding is said, once. */
   say: (finding: Finding) => void
 }
@@ -74,6 +76,8 @@ export function forkedServer (options: ForkedOptions): ForkedServer {
   const said = new Set<string>()
   let bundler: Promise<OwnBundler> | undefined
   let scratch: string | undefined
+  /** What the plugins asked of the bundles made so far: another asking makes a new bundler and every bundle again. */
+  let asked = JSON.stringify(options.extras?.() ?? {})
 
   const stampsOf = (files: readonly string[]): string => files.map((file) => `${file}:${stampOf(file) ?? ''}`).join('\n')
 
@@ -88,7 +92,7 @@ export function forkedServer (options: ForkedOptions): ForkedServer {
     const at = `${script.fork.file}:${String(script.fork.line)}`
     scratch = join(project.stateDir, SCRATCH)
     try {
-      bundler ??= ownBundler(project, options.shim)
+      bundler ??= ownBundler(project, options.shim, options.extras?.() ?? {})
       const made = await bundler.catch((error: unknown) => {
         bundler = undefined
         throw error
@@ -107,8 +111,19 @@ export function forkedServer (options: ForkedOptions): ForkedServer {
     }
   }
 
+  function follow (): void {
+    const now = JSON.stringify(options.extras?.() ?? {})
+    if (now === asked) return
+    asked = now
+    kept.clear()
+    const before = bundler
+    bundler = undefined
+    void before?.then((one) => one.close(), () => undefined)
+  }
+
   return {
     answer (pathname) {
+      follow()
       const { project, detected } = options.now()
       const forks = detected.forks ?? []
       if (forks.length === 0) return undefined

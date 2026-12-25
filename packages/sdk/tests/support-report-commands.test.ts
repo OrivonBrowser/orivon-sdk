@@ -9,15 +9,16 @@ import { blockAfter, freePort, placed, plainSite, runCli, startOutput, writeFold
 
 vi.setConfig({ testTimeout: 60_000 })
 
-/** A site whose own script, in a file named with a letter that is not ASCII, reads a file, the host name and makes a link. */
+/** A site whose own script, in a file named with a letter that is not ASCII, asks for mail servers, the host name and a heap snapshot. */
 const SITE = {
   ...plainSite("import './café.ts'\n", 'src/main.ts'),
   'src/café.ts': placed({
-    1: "import { readFileSync, symlinkSync } from 'node:fs'",
+    1: "import { resolveMx } from 'node:dns'",
     2: "import os from 'node:os'",
-    4: "readFileSync('settings.json', 'utf8')",
+    3: "import { writeHeapSnapshot } from 'node:v8'",
+    4: "resolveMx('example.com', () => undefined)",
     5: 'os.hostname()',
-    6: "symlinkSync('a', 'b')"
+    6: 'writeHeapSnapshot()'
   })
 }
 
@@ -32,8 +33,8 @@ describe('the support report in the commands', () => {
     const { text } = await startOutput(SITE)
     const block = blockAfter(text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, 4).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ✕ unsupported | fs.symlinkSync | src/caf<U+00E9>.ts:6',
-      '  ◐ partial | fs.readFileSync | src/caf<U+00E9>.ts:4',
+      '  ✕ unsupported | v8.writeHeapSnapshot | src/caf<U+00E9>.ts:6',
+      '  ≠ different | dns.resolveMx | src/caf<U+00E9>.ts:4',
       '  ≠ different | os.hostname | src/caf<U+00E9>.ts:5'
     ])
     expect(block.at(-1)).toBe('1 unsupported, 2 to review')
@@ -48,17 +49,17 @@ describe('the support report in the commands', () => {
   })
 })
 
-/** A site whose own script reads a file, and a package it imports that reads one, asks for the host name and makes a link. */
+/** A site whose own script asks for mail servers, and a package it imports that does too, and asks for the host name and a heap snapshot. */
 const WITH_PACKAGE = {
-  ...plainSite("import 'pkg'\nimport { readFileSync } from 'node:fs'\nreadFileSync('a')\n", 'src/main.ts'),
+  ...plainSite("import 'pkg'\nimport { resolveMx } from 'node:dns'\nresolveMx('a', () => undefined)\n", 'src/main.ts'),
   'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { pkg: '1.0.0' } }),
   'node_modules/pkg/package.json': JSON.stringify({ name: 'pkg', version: '1.0.0', main: 'index.js' }),
   'node_modules/pkg/index.js': placed({
-    1: "const { readFileSync, symlinkSync } = require('node:fs')",
+    1: "const { resolveMx } = require('node:dns')",
     2: "const os = require('node:os')",
-    3: "readFileSync('b')",
+    3: "resolveMx('b', () => undefined)",
     4: 'os.hostname()',
-    5: "symlinkSync('a', 'b')"
+    5: "require('node:v8').writeHeapSnapshot()"
   })
 }
 
@@ -70,8 +71,8 @@ describe('the report of a project with a package, by default and with --full', (
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build'])
     const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, 3).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ◐ partial | fs.readFileSync | src/main.ts:3',
-      '  ✕ unsupported | fs.symlinkSync | node_modules/pkg/index.js:5'
+      '  ≠ different | dns.resolveMx | src/main.ts:3',
+      '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5'
     ])
     expect(block.slice(3, -2)).toEqual(SUMMARIZED.map((line) => `  ${line}`))
     expect(block.at(-1)).toBe('1 unsupported, 3 to review')
@@ -84,9 +85,9 @@ describe('the report of a project with a package, by default and with --full', (
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build', '--full'])
     const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, -2).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ◐ partial | fs.readFileSync | src/main.ts:3',
-      '  ✕ unsupported | fs.symlinkSync | node_modules/pkg/index.js:5',
-      '  ◐ partial | fs.readFileSync | node_modules/pkg/index.js:3',
+      '  ≠ different | dns.resolveMx | src/main.ts:3',
+      '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5',
+      '  ≠ different | dns.resolveMx | node_modules/pkg/index.js:3',
       '  ≠ different | os.hostname | node_modules/pkg/index.js:4'
     ])
     expect(block.at(-1)).toBe('1 unsupported, 3 to review')

@@ -1,0 +1,18 @@
+{
+  "name": "pear-desktop-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Pear desktop app: an Electron main, a page and a Bare worker on Hyperswarm.",
+  "main": "electron/main.js",
+  "upgrade": "pear://no7osjqcurao58ppdwrmjywdj45fkh1p4c5r7yxm79q6qawxo1eo",
+  "dependencies": {
+    "b4a": "1.9.1",
+    "framed-stream": "1.0.1",
+    "hypercore-crypto": "3.7.0",
+    "hyperswarm": "4.17.2",
+    "pear-runtime": "1.5.0"
+  },
+  "devDependencies": {
+    "orivon-bare-wasm": "0.1.0"
+  }
+}

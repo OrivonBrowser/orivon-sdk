@@ -18,11 +18,12 @@ export const initPrompt = (label: string, fallback: string): string => `${label}
 export const initNoAnswer = (key: string): string => `no answer for ${key}: the input ended`
 export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${counted(files, 'file')}`
 export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
+export const initNextDesktop = (dir: string): string[] => [`Next, in ${dir}:`, '  npm install --ignore-scripts', '  orivon-sdk build', '  orivon-sdk check']
 export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
 export const initAnswerLine = (key: string): string => `${key} must be one line of text`
 export const initFlagUnknown = (flag: string, template: string, keys: readonly string[]): string => `--${flag} answers no question of the ${template} template, which asks ${list(keys.map((key) => `--${key}`), 'nothing')}`
 export const templateUnreadable = (reason: string): string => `template.json cannot be read: ${reason}`
-export const templateShape = 'template.json must hold name, kind (integration or site), description, prompts, placeholders and vendor, and name must be the folder\'s'
+export const templateShape = 'template.json must hold name, kind (integration, site or desktop), description, prompts, placeholders and vendor, and name must be the folder\'s'
 export const templatePromptShape = 'each prompt in template.json needs a key, a label, a default and a hint, and a pattern when it has one'
 export const templateUnknownPlaceholder = (path: string, key: string): string => `${path} holds {{${key}}}, which no prompt of template.json answers`
 export const templateListedMissing = (path: string): string => `template.json lists ${path} among the placeholders, and no such file is in the template`
@@ -61,8 +62,16 @@ export const initAddressesLine = (clause: string): string => `Addresses: ${claus
 export const initRoutingLine = (caveat: string): string => `Routing: ${caveat}.`
 export const initRepeatableLine = (clause: string): string => `Repeatable builds: ${clause}.`
 export const initUnconfirmed = (name: string): string => `What is said above of ${name} itself is not confirmed against the current documentation of ${name}: check it there before you rely on it.`
-export const initIgnored = (folders: readonly string[]): string => `added ${folders.map((folder) => `${folder}/`).join(' and ')} to .gitignore`
-export const initVisitorCopied = (folder: string): string => `copied the visitor page's five files into ${folder}/`
+/** `lines` are the lines added, each as written: `dist/`, and the two that ignore .orivon/ but the visitor page's pictures. */
+export const initIgnored = (lines: readonly string[]): string => `added ${lines.length === 1 ? lines[0] as string : `${lines.slice(0, -1).join(', ')} and ${lines.at(-1) as string}`} to .gitignore`
+export const initVisitorCopied = (folder: string): string => `copied the visitor page's seven files into ${folder}/`
+/** What init wrote for the visitor page: the keys of `gate` it added and the folder of the pictures it copied, where it copied any; `dry` names them only. */
+export const initVisitorInvite = (keys: readonly string[], folder: string | undefined, dry: boolean): string => {
+  const named = keys.map((key) => `gate.${key}`)
+  const listed = named.length === 1 ? named[0] as string : `${named.slice(0, -1).join(', ')} and ${named.at(-1) as string}`
+  return `Visitor page: ${dry ? 'would write' : 'wrote'} ${listed} into orivon.json${folder === undefined ? '' : `, the pictures into ${folder}/`}: what a browser that is not Orivon shows of the site, so change any of the four there`
+}
+export const initVisitorIgnore = (dry: boolean): string => `${dry ? 'would make' : 'made'} the .orivon/ line of .gitignore two, .orivon/* and !.orivon/visitor-page/, so that git keeps the visitor page's pictures and ignores the rest`
 /** `site` is the folder of the pages and `tags` the two script tags as a page at its root takes them. */
 export const initVisitorTags = (site: string, tags: string): string[] => [
   `add these two tags to the <head> of each page of ${site}/, ahead of its first script or style sheet, and the text of ${site}/orivon-gate/noscript.html first in its <body> (init edits no page):`,

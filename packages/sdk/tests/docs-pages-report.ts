@@ -25,7 +25,7 @@ export function packageReportSite (): Record<string, string> {
       5: "fs.writeFile('b', 'x', () => undefined)",
       6: 'os.hostname()',
       7: "tls.connect({ host: 'example.com', port: 443 })",
-      8: "fs.symlinkSync('a', 'b')"
+      8: "require('node:v8').writeHeapSnapshot()"
     })
   }
 }
@@ -50,13 +50,13 @@ export async function expectDefaultThenFull (example: string): Promise<void> {
   for (const [name, text] of [['start', await started([])], ['build', await built([])]] as const) {
     const block = blockAfter(text, TITLE).split('\n')
     for (const place of own) expect(block.some((line) => line.includes(place)), `${name}: ${place}`).toBe(true)
-    expect(block.filter((line) => line.includes('node_modules/ws/')).map((line) => line.trim().split(/ {3,}/).slice(0, 3).join(' | ')), `${name}: the package's rows`).toEqual(['✕ unsupported | fs.symlinkSync | node_modules/ws/index.js:8'])
+    expect(block.filter((line) => line.includes('node_modules/ws/')).map((line) => line.trim().split(/ {3,}/).slice(0, 3).join(' | ')), `${name}: the package's rows`).toEqual(['✕ unsupported | v8.writeHeapSnapshot | node_modules/ws/index.js:8'])
     expect(block, `${name}: the package's line`).toContain(`  ${example}`)
     expect(block.at(-1), `${name}: the summary counts every row`).toBe('2 unsupported, 7 to review')
   }
   for (const [name, text] of [['start --full', await started(['--full'])], ['build --full', await built(['--full'])]] as const) {
     const block = blockAfter(text, TITLE).split('\n')
-    expect(block.filter((line) => line.includes('node_modules/ws/')).map((line) => line.trim().split(/ {3,}/)[1]), name).toEqual(['fs.symlinkSync', 'fs.readFileSync', 'fs.writeFile', 'os.hostname', 'tls.connect'])
+    expect(block.filter((line) => line.includes('node_modules/ws/')).map((line) => line.trim().split(/ {3,}/)[1]), name).toEqual(['v8.writeHeapSnapshot', 'fs.readFileSync', 'fs.writeFile', 'os.hostname', 'tls.connect'])
     expect(block.some((line) => line.startsWith('  ws: ')), `${name}: no line for a package`).toBe(false)
     expect(block.at(-1), name).toBe('2 unsupported, 7 to review')
   }

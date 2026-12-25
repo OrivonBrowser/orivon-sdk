@@ -1,0 +1,10 @@
+{
+  "id": "{{id}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "electron": {
+    "main": "electron/main.js",
+    "preload": "electron/preload.js",
+    "page": "renderer/index.html"
+  }
+}

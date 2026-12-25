@@ -1,8 +1,8 @@
 // The types of index.js, written by hand: tests/exports.test.ts keeps the two lists of exports equal.
 import type {
   CodeHandle, CodeStream, IntegrationCallContext, OrivonAgentHost, OrivonIntegrationHost, OrivonUse, StandardCode, TunnelOpener, UseOptions
-} from '@orivon/contracts'
-import type { CODE_META, Codes } from '@orivon/standards/codes'
+} from 'orivon-contracts'
+import type { CODE_META, Codes } from 'orivon-standards/codes'
 
 /** The codes of an integration's refusals: the only ones `refuse` takes and the browser answers as written. */
 export type RefusalCode = 'invalid' | 'unavailable' | 'limit' | 'denied' | 'timeout'

@@ -86,11 +86,11 @@ describe('checkDocsLinks: relative links', () => {
   it('reads the pages a developer is sent to and leaves other Markdown alone', async () => {
     const bad = '[x](nowhere.md)\n'
     const root = await makeTree({
-      'README.md': bad, 'packages/p/README.md': bad, 'packages/p/commands.md': bad, 'templates/t/README.md': bad,
+      'README.md': bad, 'INTEGRATIONS.md': bad, 'packages/p/README.md': bad, 'packages/p/commands.md': bad, 'templates/t/README.md': bad,
       'skills/s/SKILL.md': bad, '.claude/skills/s/SKILL.md': bad, 'CHANGELOG.md': bad, 'CONTRIBUTING.md': bad, 'packages/p/src/note.md': bad
     })
     expect((await checkDocsLinks(root)).map((p) => p.file)).toEqual([
-      '.claude/skills/s/SKILL.md', 'README.md', 'packages/p/README.md', 'packages/p/commands.md', 'skills/s/SKILL.md', 'templates/t/README.md'
+      '.claude/skills/s/SKILL.md', 'INTEGRATIONS.md', 'README.md', 'packages/p/README.md', 'packages/p/commands.md', 'skills/s/SKILL.md', 'templates/t/README.md'
     ])
   })
 

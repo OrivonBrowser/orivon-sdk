@@ -25,10 +25,10 @@ describe('a site that waits for its permissions, under `start` as under `build`'
     expect(anchorsOf(await read('docs/visitor-page.md'))).toContain('in-orivon-before-the-grant')
   })
 
-  it('says the proxy answers the five files of the visitor page once a page went out with its tags, and the script and the stream of a waiting page, as the proxy tests hold', async () => {
-    expect(VISITOR_FILES).toHaveLength(5)
+  it('says the proxy answers the seven files of the visitor page once a page went out with its tags, and the script and the stream of a waiting page, as the proxy tests hold', async () => {
+    expect(VISITOR_FILES).toHaveLength(7)
     expect(VISITOR_FOLDER).toBe('orivon-gate')
-    expect(await read('docs/site-dev.md')).toContain("Once a page has gone out with the visitor page's tags, the proxy answers the five files of `orivon-gate/` itself, and for a site that waits the script and the stream a waiting page loads again by (`orivon-start/wait/reload.js` and `orivon-start/wait/events`; the stream is not opened for a page of another site).")
+    expect(await read('docs/site-dev.md')).toContain("Once a page has gone out with the visitor page's tags, the proxy answers the seven files of `orivon-gate/` itself, and for a site that waits the script and the stream a waiting page loads again by (`orivon-start/wait/reload.js` and `orivon-start/wait/events`; the stream is not opened for a page of another site).")
     const held = await read('packages/sdk/tests/start-wait.test.ts')
     expect(held).toContain('for (const name of VISITOR_FILES) expect(Buffer.from(await (await fetch(`${run.base}/orivon-gate/${name}`)).arrayBuffer()).equals(visitorBytes(name)), name).toBe(true)')
     expect(held).toContain("expect((await fetch(`${run.base}/orivon-gate/gate.js`)).status).toBe(404)")

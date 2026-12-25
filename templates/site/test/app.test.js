@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createFakeOrivon } from '@orivon/site/testing'
+import { createFakeOrivon } from 'orivon-site/testing'
 import { start } from '../site/app.js'
 import { explain, grants } from '../site/vendor/orivon-site.js'
 

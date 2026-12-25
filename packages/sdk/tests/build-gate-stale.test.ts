@@ -18,7 +18,7 @@ const recordOf = (root: string): { gate: Record<string, unknown> } & Record<stri
 const setGate = (root: string, gate: unknown): void => writeFileSync(join(root, 'orivon.json'), projectText({ build: { command: 'node make-site.mjs', output: 'build' }, ...(gate === undefined ? {} : { gate }) }, PAGES))
 
 describe('what build.json records of the visitor page', () => {
-  it('is the mode and a digest of the package\'s five files, for a project that says nothing of the gate', async () => {
+  it('is the mode and a digest of the package\'s seven files, for a project that says nothing of the gate', async () => {
     const { root } = await pagesBuilt()
     expect(recordOf(root).gate).toEqual({ mode: 'page', files: FILES })
     expect(Object.keys(recordOf(root))).toEqual(['sdk', 'out', 'manifest', 'output', 'gate', 'site', 'written'])

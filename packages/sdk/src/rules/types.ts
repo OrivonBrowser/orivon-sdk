@@ -1,7 +1,7 @@
 // The rules that belong to one integration type: the namespaces of a name resolver, the codes of a type that
 // provides codes, the schemes of a protocol or a link scheme, the kinds a tunnel carries, the module of a standard, the https addresses of a search or a data source and the address of a catalogue's feed or a score provider.
-import { readStandardModule } from '@orivon/integration/test-host'
-import { parseStandardCode } from '@orivon/standards'
+import { readStandardModule } from 'orivon-integration/test-host'
+import { parseStandardCode } from 'orivon-standards'
 import { isEngineFirstNamespace } from '../engine-first.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'

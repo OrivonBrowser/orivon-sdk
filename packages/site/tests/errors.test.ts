@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BUDGET_REASON } from '@orivon/contracts'
+import { BUDGET_REASON } from 'orivon-contracts'
 
 type Site = typeof import('../src/index.js')
 

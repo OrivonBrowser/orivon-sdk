@@ -4,10 +4,11 @@
 // and puts the shim's notice back into what a minified build writes. A built-in of the project's own code that the shim has
 // no module for stops it, named at the line that loads it. A package whose `browser` field names a built-in has chosen what a
 // page loads there, nothing or a file of its own, and Vite reads that field: the plugin leaves the name to it, as detection does
-// when it reads the package. With `desktop` set, a page's built-ins and `electron` are asked for when the page runs instead
-// (`vite-desktop.ts`). It is written against the shape of Vite's hooks, with no import of Vite: the project's own Vite calls it.
+// when it reads the package. An import a plugin of the SDK replaces leads to the plugin's module (`replaced.ts`), in a page's
+// code and in that of packages. With `desktop` set, a page's built-ins and `electron` are asked for when the page runs instead
+// (`vite-desktop.ts`). Under the dev server, a CommonJS module those replacements meet is wrapped (`vite-cjs.ts`). It is written against the shape of Vite's hooks, with no import of Vite: the project's own Vite calls it.
 import { readFileSync } from 'node:fs'
-import { dirname, relative, sep } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
 import { packageResolver } from '../detect/packages.ts'
 import { problem } from '../findings.ts'
@@ -15,6 +16,9 @@ import type { Finding } from '../findings.ts'
 import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
 import { meansPackage } from './builtin-or-package.ts'
+import { asModule, isCommonJs } from './vite-cjs.ts'
+import { NOTHING_REPLACED, refuseShimNames, replacedFor } from './replaced.ts'
+import type { Replaced } from './replaced.ts'
 import { shimModules } from './shim-modules.ts'
 import type { ShimModules } from './shim-modules.ts'
 import { desktopModules } from './vite-desktop.ts'
@@ -32,6 +36,7 @@ export interface OrivonOptions {
 
 /** What Vite hands the `config` hook, as far as the plugin reads it. */
 interface ViteConfig {
+  root?: string
   plugins?: unknown
   worker?: { plugins?: unknown }
 }
@@ -57,9 +62,11 @@ interface Written {
 export interface OrivonPlugin {
   name: 'orivon'
   enforce: 'pre'
-  config?: (config: ViteConfig) => Promise<ConfigPatch | undefined>
+  config?: (config: ViteConfig, env?: { command?: string }) => Promise<ConfigPatch | undefined>
   configResolved?: (config: { root: string }) => void
   resolveId: (this: unknown, source: string, importer: string | undefined, options?: { ssr?: boolean | undefined }) => string | null
+  /** Under the dev server, gives a CommonJS module a replacement meets the exports a page imports. */
+  transform: (this: unknown, code: string, id: string, options?: { ssr?: boolean | undefined }) => { code: string, map: null } | null
   /** Set with `desktop`: the text of a module that asks for the real one when the page runs. */
   load?: (this: unknown, id: string) => string | null
   /** Set with `desktop`, for another plugin of this name to read. */
@@ -113,22 +120,31 @@ function withNotices (code: string, notices: readonly string[]): string {
   return `${body.endsWith('\n') || body === '' ? body : `${body}\n`}${notices.join('\n')}${map === null ? '\n' : map[0]}`
 }
 
-function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boolean): OrivonPlugin {
+function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boolean, held: { replaced: Replaced } = { replaced: NOTHING_REPLACED }): OrivonPlugin {
   // Set when another plugin of this name in the configuration does the work, and this one nothing: the first one set for the desktop, else the first.
   let idle = false
   let root: string | undefined
   // A worker keeps the shim's modules: it has no `require` on the desktop unless the app gives its workers Node.
   const desktop = settings.desktop === true && !inWorker ? desktopModules(modules) : undefined
   const swaps = packageResolver()
+  let serving = false
   const own: OrivonPlugin = {
     name: NAME,
     enforce: 'pre',
     configResolved (config) {
       root = config.root
+      serving = (config as { command?: unknown }).command === 'serve'
+    },
+    transform (code, id, options) {
+      const file = id.split('?')[0] as string
+      if (idle || !serving || onServer(this, options) || !IN_PACKAGE.test(file) || !held.replaced.meets(file) || !isCommonJs(file, code)) return null
+      return { code: asModule(code), map: null }
     },
     resolveId (source, importer, options) {
       if (idle) return null
       const server = onServer(this, options)
+      const replaced = server ? undefined : held.replaced.fileOf(source, importer)
+      if (replaced !== undefined) return replaced
       if (!server && importer !== undefined && IN_PACKAGE.test(importer) && swaps.swapsName(source, importer.split('?')[0] as string)) return null
       const asked = server ? undefined : desktop?.idOf(source)
       if (asked !== undefined) return asked
@@ -155,14 +171,16 @@ function plugin (modules: ShimModules, settings: PluginSettings, inWorker: boole
     own.api = { desktop: true }
   }
   if (inWorker) return own
-  own.config = async (config) => {
+  own.config = async (config, env) => {
     const named = (await flat(config.plugins)).filter(isNamed)
     idle = named.length > 0 && (named.find(isDesktop) ?? named[0]) !== own
     if (idle) return undefined
+    // The project's plugins are asked here, once: the workers' plugins read the answer this one holds.
+    held.replaced = refuseShimNames(await replacedFor(resolve(config.root ?? '.'), env?.command === 'build' ? 'build' : 'start'), (name) => modules.fileOf(name, 'page') !== undefined)
     const before = config.worker?.plugins
     return {
-      optimizeDeps: { exclude: [...modules.specifiers] },
-      worker: { plugins: () => [...(typeof before === 'function' ? before() as Named[] : []), plugin(modules, settings, true)] }
+      optimizeDeps: { exclude: [...modules.specifiers, ...held.replaced.names] },
+      worker: { plugins: () => [...(typeof before === 'function' ? before() as Named[] : []), plugin(modules, settings, true, held)] }
     }
   }
   return own

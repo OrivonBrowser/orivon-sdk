@@ -72,7 +72,7 @@ The scripts it bundles itself, such as an Electron app's main process, are minif
 
 ## Node in your components
 
-As previously cited, a <Framework /> component can import a Node module directly: `fs`, `net`, `http`, `child_process`. The few that [Supported functions](./supported-functions) lists as missing whole fail the build  
+As previously cited, a <Framework /> component can import a Node module directly: `fs`, `net`, `http`, `child_process`. A module [Supported functions](./supported-functions) has no row for, such as `quic`, fails the build  
 There is no backend to hand the work to, in Orivon everything runs in the page, with the permissions the person granted
 
 Saving a note to a file and serving it:
@@ -92,7 +92,7 @@ Opening a file the person picks, and copying its text:
 
 <ElectronModules />
 
-`showOpenDialog` opens Orivon's file picker. The path it answers stands for the file the person picked until the page reloads, and the asynchronous `fs` calls read and write it like any other path. Most of the synchronous ones throw `ENOSYS`, and `existsSync` answers.  
+`showOpenDialog` opens Orivon's file picker. The path it answers stands for the file the person picked until the page reloads, and `fs` reads and writes it like any other path, synchronously too. `chmodSync`, `chownSync`, `linkSync` and `statfsSync` refuse it. A synchronous call on a file that is not yet held in memory throws `EAGAIN`, or `ENOSYS` past the limits [Supported functions](./supported-functions) gives.  
 This example declares no permission: the pick is the permission, for that file alone.
 
 In TypeScript the import type-checks with no `electron` installed: the project `init` writes names `orivon-sdk/types/electron`, which types `app`, `clipboard`, `dialog`, `shell` and `safeStorage`. A project you set up by hand names it once, in the `types` of its `tsconfig.json`.
@@ -107,7 +107,7 @@ An Electron app is two programs: a main process that owns the window and reaches
 A Web3site instead runs both halves in one page
 
 - **The main file runs in the page.** In a project `init --desktop` wrote it is `main.cjs`. It runs first, and its `ipcMain` handlers answer the page directly.
-- **Tab is the window.** The first `BrowserWindow` is the tab, and a second one throws an error that names it. `Menu` and `Tray` do nothing: a tab has neither.
+- **Tab is the window.** The first `BrowserWindow` is the tab, and a later one is painted inside it, or is a window of the system when a click or a key press made it and the person allows it. `Menu` draws a bar over the page, and a `Tray` is kept and never clicked.
 - **The preload runs as well.** `contextBridge.exposeInMainWorld` puts its API on `window` before the page's own code runs.
 - **Page assumes Electron.** When your site imports `electron`, orivon-sdk makes it answer the way an Electron page does: `process.type` is `'renderer'`, `process.versions.electron` is your electron version and `navigator.userAgent` carries an `Electron/` token
 
@@ -241,10 +241,10 @@ Not every Node or Electron function works in a page the way it does in Node or E
 
 ```text
 Node and Electron support
-  ✕ unsupported   electron.net.request   src/api.ts:8        throws: use net.fetch
-  ◐ partial       fs.readFileSync        src/settings.ts:4   a read over 2 MiB is refused
-  ≠ different     os.hostname            src/About.tsx:9     answers a fixed placeholder
-  ! security      tls.connect            src/mail.ts:21      minVersion is dropped: the browser negotiates TLS
+  ✕ unsupported   electron.dialog.showOpenDialogSync   src/api.ts:8        throws: a page cannot wait for a pick
+  ≠ different     fs.readFileSync                      src/settings.ts:4   large files need the helper listed in assets
+  ≠ different     os.hostname                          src/About.tsx:9     answers a fixed placeholder
+  ! security      tls.connect                          src/mail.ts:21      the browser checks the certificate, not your code
 
 1 unsupported, 3 to review
 ```

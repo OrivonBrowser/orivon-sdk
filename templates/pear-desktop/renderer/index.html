@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{name}}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>{{name}}</h1>
+  <p id="status">Starting the worker...</p>
+  <p id="peers">No peers yet</p>
+  <ul id="messages"></ul>
+  <form id="form">
+    <input id="text" autocomplete="off" placeholder="A message for every peer" required>
+    <button type="submit">Send</button>
+  </form>
+  <script src="app.js"></script>
+</body>
+</html>

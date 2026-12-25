@@ -1,4 +1,4 @@
-# The commands of `@orivon/sdk`
+# The commands of `orivon-cli`
 
 What each `orivon-sdk` command checks, writes and prints, except `init`, which [templates.md](../../docs/templates.md#what-init-writes) says.
 The command table, the exit codes and the project file are in the [package README](README.md).
@@ -55,7 +55,7 @@ One row per check: `ok`, `warn` or `fail`, then what was checked and what was fo
 | Synced Orivon | the SDK holds no compatibility entry (fail); otherwise the commit and its release version, if any |
 | Project | the folder's `orivon.json` has problems, or names no site (fail); with none the project checks are skipped |
 | Vendored runtime | in the site folder, `vendor/orivon-integration.js` or `vendor/orivon-site.js` differs from the SDK's own copy (warn); none vendored, no row |
-| Visitor page | the site folder (`<out>` with a `build`) holds an `orivon-gate/` whose five files are not all the SDK's own: each that differs or is missing is named (warn: `build` again for a built folder, else copy the five again from `@orivon/site`); with no such folder, no row |
+| Visitor page | the site folder (`<out>` with a `build`) holds an `orivon-gate/` whose seven files are not all the SDK's own: each that differs or is missing is named (warn: `build` again for a built folder, else copy the seven again from `orivon-site`); with no such folder, no row |
 | `out folder` | in a project folder, the output folder cannot be written (fail) |
 
 ## `hash`
@@ -127,7 +127,7 @@ the draft stays. A problem `check` finds, a `pack.json` of another state of the 
 ## `test`
 
 `test [--live] [--code <CODE>] [--entry <id>]` runs the official vectors of every code each page-hosted integration
-declares, through `@orivon/integration`'s test host: the browser's own rules for `provide`, argument
+declares, through `orivon-integration`'s test host: the browser's own rules for `provide`, argument
 checks and runner, with `use` granted nothing, as at install.
 
 ```

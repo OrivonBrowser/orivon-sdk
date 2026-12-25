@@ -282,8 +282,7 @@ export interface DatagramCreditMessage {
  * `data.byteLength` MUST NOT exceed `LIMITS.maxDatagramBytes`. Same obligation
  * on the sender as WriteMessage's, and for the same reason: the broker does
  * not split, truncate or buffer an oversized one on the caller's behalf. A
- * datagram cannot be split anyway without ceasing to be the packet the app
- * asked to send.
+ * datagram cannot be split without ceasing to be the packet the app sent.
  */
 export interface SendMessage {
   readonly kind: 'send'
@@ -291,6 +290,7 @@ export interface SendMessage {
   readonly data: Uint8Array
   readonly address: string
   readonly port: number
+  readonly ttl?: number
 }
 
 /**
@@ -490,11 +490,10 @@ export const DATAGRAM_CREDIT_COALESCE = 32
  * one message per DISCARDED datagram, which is more traffic than delivering
  * them would have been.
  *
- * There is deliberately no separate heartbeat or silence timeout for the
- * outbound direction. `WRITE_SILENCE_TIMEOUT_MS` covers an outstanding
- * SendMessage unchanged: unlike a TCP write, which can legitimately stall for
- * minutes against a choked peer, handing a datagram to the OS never blocks on
- * the network -- so silence on a send genuinely is a dead transport, and the
- * distinction WRITE_HEARTBEAT_MS exists to draw has nothing to draw.
+ * The outbound direction has the byte path's own two numbers. A datagram can
+ * wait before it leaves, for a name to resolve or a tunnel to start, so while
+ * any is outstanding the broker sends a SendAckMessage with
+ * `datagramsAccepted: 0` every WRITE_HEARTBEAT_MS, and
+ * `WRITE_SILENCE_TIMEOUT_MS` without one is a dead transport.
  */
 export const DROP_REPORT_MS = 1_000

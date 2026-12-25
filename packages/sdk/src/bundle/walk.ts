@@ -5,7 +5,7 @@ import type { Stats } from 'node:fs'
 import { join } from 'node:path'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
-import { DDOC_PATH, MANIFEST_PATH } from '../site.ts'
+import { DDOC_PATH, MANIFEST_PATH, PLUGINS_FOLDER } from '../site.ts'
 import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
 import { MAX_BUNDLE_ENTRIES, collisionKey, isValidCanonicalPath } from '../synced/canonical-path.ts'
 import * as words from '../words.ts'
@@ -83,7 +83,8 @@ function collect (root: string, parent: string, found: Found[], problems: Findin
     if (hidden(parent, name, stat.isDirectory())) continue
     if (stat.isSymbolicLink()) problems.push(problem(path, words.walkSymlink))
     else if (stat.isDirectory()) {
-      if (name === 'node_modules' || (parent === '' && name === 'out')) problems.push(problem(path, words.walkFolder(name)))
+      // A plugin's folder of the site may hold one: it is what the plugin gave, served by that path.
+      if ((name === 'node_modules' && !path.startsWith(`${PLUGINS_FOLDER}/`)) || (parent === '' && name === 'out')) problems.push(problem(path, words.walkFolder(name)))
       else collect(root, path, found, problems)
     } else if (stat.isFile()) found.push({ relative: path, absolute: join(root, path), size: stat.size })
     else problems.push(problem(path, words.walkSpecial))

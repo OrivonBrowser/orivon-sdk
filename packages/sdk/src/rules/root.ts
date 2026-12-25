@@ -1,7 +1,7 @@
 // The rules of the manifest root: its own members, the files it lists and how many declarations it carries. Each rule
 // is one small function of the context; a member that is absent is the shape's finding (integration-shape.ts), so a
 // rule here reads only what is there.
-import { parseStandardCode } from '@orivon/standards'
+import { parseStandardCode } from 'orivon-standards'
 import { integrationLimit, packageLimit } from '../compat.ts'
 import { isBundled } from '../bundle/walk.ts'
 import { problem, warning } from '../findings.ts'
@@ -9,7 +9,7 @@ import type { Finding } from '../findings.ts'
 import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
-import { capabilitiesRule } from './capabilities.ts'
+import { capabilitiesRule, capabilityValuesRule } from './capabilities.ts'
 import { httpsUrlRejection } from './https-url.ts'
 import { pathFindings } from './paths.ts'
 import { scoreFilesRule } from './score-files.ts'
@@ -145,5 +145,5 @@ export function declarationCountsRule (ctx: Context): Finding[] {
 }
 
 export const ROOT_RULES: readonly ((ctx: Context) => Finding[])[] = [
-  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule, scoreFilesRule
+  apiVersionRule, idRule, nameRule, versionRule, entryRule, capabilitiesRule, capabilityValuesRule, supportRule, assetsRule, unlistedAssetsRule, declarationCountsRule, scoreFilesRule
 ]

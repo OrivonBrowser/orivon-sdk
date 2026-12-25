@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { fact, family, inBrowsers, shot } from './driver.ts'
-import { RECORD_LINES, clicks, drawn, pause, press, ran, seen, snapshot, styleOf } from './view.ts'
+import { RECORD_LINES, SYSTEMLESS, clicks, drawn, pause, press, ran, seen, snapshot, styleOf } from './view.ts'
 
 // What a visitor does: Open in Orivon with nothing to handle the link, Download Orivon, Continue and the card, a browser that will not
 // remember, and a stylesheet that is slow. Each test runs the served files as they are.
@@ -50,14 +50,14 @@ inBrowsers('what a visitor does', (run, engine) => {
     })
   })
 
-  it('goes to the download address with the name and the path of the link, and no Referer, for a plain address and for one with a path, a query and a fragment', async () => {
+  it('goes, on a system it has no installer for, to the download address with the name and the path of the link, and no Referer, for a plain address and for one with a path, a query and a fragment', async () => {
     // The path the visitor is on, the target the link carries, and the target the download address carries: a query with an escaped slash costs the link its query and fragment, any other keeps them.
     for (const [path, linked, downloaded] of [
       ['', 'mysite.eth', 'mysite.eth'],
       ['docs/a%20b?x=1&y=%C3%A9&next=%2Fhome#top', 'mysite.eth/docs/a%20b', 'mysite.eth/docs/a%20b'],
       ['docs/a%20b?x=1&token=T#key=SECRET', 'mysite.eth/docs/a%20b?x=1&token=T#key=SECRET', 'mysite.eth/docs/a%20b']
     ] as const) {
-      await run({ site: { attributes: ADDRESS }, fulfil: { [DOWNLOAD]: { body: '<!doctype html><title>Download</title>' } } }, async (visit) => {
+      await run({ site: { attributes: ADDRESS }, init: [SYSTEMLESS], fulfil: { [DOWNLOAD]: { body: '<!doctype html><title>Download</title>' } } }, async (visit) => {
         await visit.open(path)
         await drawn(visit.page)
         const link = (await snapshot(visit.page)).controls[0]?.href as string
@@ -87,7 +87,7 @@ inBrowsers('what a visitor does', (run, engine) => {
       expect(await ran(visit.page)).toEqual(['external'])
       expect(card).toMatchObject({ mode: 'card', fold: 'open', state: 'idle', focus: null })
       expect(card.documentFocus).not.toBe('orivon-gate')
-      expect(card.line).toBe('This Web3site works best in Orivon.')
+      expect(card.line, 'the card names the site by the title of its page').toBe('The Marker Site works best in Orivon.')
       expect(card.controls.map((control) => control.id)).toEqual(['open'])
       expect(card.tools.map((tool) => tool.name).sort()).toEqual(['chip', 'fold'])
       expect(await visit.page.locator('orivon-gate .close').count()).toBe(0)
@@ -197,7 +197,7 @@ inBrowsers('what a visitor does', (run, engine) => {
       }
       visit.site.release(SHEET)
       await visit.page.waitForFunction(() => getComputedStyle(document.querySelector('orivon-gate') as Element).position === 'fixed', null, { timeout: 20000 })
-      expect((await styleOf(visit.page, 'main', ['background-color']))['background-color']).toBe('rgb(255, 255, 255)')
+      expect((await styleOf(visit.page, 'main', ['background-color']))['background-color']).toBe('rgb(43, 45, 49)')
       await shot(visit, 'page-slow-sheet-styled')
     })
   })

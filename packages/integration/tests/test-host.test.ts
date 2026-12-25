@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkArgs, createOfficialRegistry, OFFICIAL_MODULES } from '@orivon/standards'
-import type { StandardModule } from '@orivon/standards'
+import { checkArgs, createOfficialRegistry, OFFICIAL_MODULES } from 'orivon-standards'
+import type { StandardModule } from 'orivon-standards'
 import { createFakeUse, createTestHost } from '../src/test-host/index.ts'
 import type { TestHost, TestHostOptions } from '../src/test-host/index.ts'
 

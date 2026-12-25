@@ -77,13 +77,13 @@ describe('withOrivon', () => {
     expect(existsSync(links(outside, 'shim/package.json'))).toBe(true)
 
     const inside = projectDir()
-    const installed = join(inside, 'node_modules/@orivon/shim')
+    const installed = join(inside, 'node_modules/orivon-shim')
     cpSync(shim, installed, { recursive: true })
     withOrivon({}, { shim: installed, project: inside })
     expect(existsSync(links(inside, 'shim'))).toBe(false)
-    expect(readFileSync(links(inside, 'node/fs.cjs'), 'utf8')).toContain("module.exports = require('../../../node_modules/@orivon/shim/dist/cjs/fs.cjs')\n")
+    expect(readFileSync(links(inside, 'node/fs.cjs'), 'utf8')).toContain("module.exports = require('../../../node_modules/orivon-shim/dist/cjs/fs.cjs')\n")
     const alias = aliasOf(withOrivon({}, { shim: installed, project: inside }))
-    expect(alias['electron']).toEqual({ browser: './.orivon/next/electron.cjs', default: './node_modules/@orivon/shim/dist/ssr/electron.cjs' })
+    expect(alias['electron']).toEqual({ browser: './.orivon/next/electron.cjs', default: './node_modules/orivon-shim/dist/ssr/electron.cjs' })
   })
 
   it('writes the files again when the shim is another one', () => {
@@ -156,12 +156,12 @@ describe('withOrivon', () => {
   })
 
   it('leaves the process Next provides where code names the global, and sends the Buffer it provides to the shim\'s', () => {
-    const project = projectDir({ 'node_modules/@orivon/keep': '' })
+    const project = projectDir({ 'node_modules/orivon-keep': '' })
     const big = smallShim()
     const table = JSON.parse(readFileSync(join(big, 'dist/aliases.json'), 'utf8')) as { modules: Record<string, string> }
     for (const name of ['process', 'buffer']) {
-      table.modules[name] = `@orivon/shim/node/${name}`
-      table.modules[`node:${name}`] = `@orivon/shim/node/${name}`
+      table.modules[name] = `orivon-shim/node/${name}`
+      table.modules[`node:${name}`] = `orivon-shim/node/${name}`
       writeFileSync(join(big, `dist/node/${name}.js`), 'export default {}\n')
       writeFileSync(join(big, `dist/cjs/${name}.cjs`), 'module.exports = {}\n')
     }
@@ -254,7 +254,7 @@ describe('withOrivon', () => {
   })
 
   it('throws the sentence that says so for a shim with no compiled modules', () => {
-    const bare = folderOf({ 'package.json': '{ "name": "@orivon/shim", "exports": {} }' })
+    const bare = folderOf({ 'package.json': '{ "name": "orivon-shim", "exports": {} }' })
     expect(() => withOrivon({}, { shim: bare, project: projectDir() })).toThrow(words.adaptersShimNotBuilt(bare))
   })
 })

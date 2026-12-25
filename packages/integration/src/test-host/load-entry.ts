@@ -6,7 +6,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createContext, Script as VmScript } from 'node:vm'
 import type { Context } from 'node:vm'
-import type { OrivonIntegrationHost } from '@orivon/contracts'
+import type { OrivonIntegrationHost } from 'orivon-contracts'
 import { installHost, locationOf } from './host.ts'
 
 const COMMENT = /<!--[\s\S]*?-->/g

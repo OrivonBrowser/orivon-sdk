@@ -29,7 +29,7 @@ describe('firstFolder', () => {
 })
 
 describe('from source', () => {
-  it('finds the repository templates and the page runtimes of the @orivon/integration and @orivon/site packages', () => {
+  it('finds the repository templates and the page runtimes of the orivon-integration and orivon-site packages', () => {
     expect(existsSync(TEMPLATES_ROOT)).toBe(true)
     expect(listTemplates()).toContain('name-resolution')
     expect(fileURLToPath(RUNTIME_COPY).replace(/\\/g, '/')).toMatch(/\/packages\/integration\/src\/index\.js$/)

@@ -32,7 +32,11 @@ export const projectPortClash = (port: number): string => `port is where orivon-
 export const projectSiteWithBuild = (out: string): string => `site and build are both set, and each says where the site folder is (with build it is ${out}): remove site to keep build, or remove build to keep site`
 export const projectGateAddress = (got: unknown): string => `gate.address must be a .eth name, ipfs://<name> or ipns://<name>, with nothing after the name, since the visitor page hands it to Orivon: got ${shown(got)}`
 export const projectGateMount = (got: unknown): string => `gate.mount must be the path the site is served under on an ordinary host: it starts with "/" and holds no "?" or "#", such as "/repo", got ${shown(got)}`
-export const projectGateUnchecked = (reason: string): string => `gate.address and gate.mount cannot be checked, since the visitor page's script could not be read from @orivon/site: ${reason}`
+export const projectGateText = (key: string, most: number, got: unknown): string => `${key} must be one line of text, from 1 to ${String(most)} characters, since the visitor page shows it as it is written, got ${shown(got)}`
+export const projectGatePicture = (key: string, got: unknown): string => `${key} must be the path of a picture from the folder that holds orivon.json, with no ".." part, ending in .png, .jpg, .jpeg, .webp, .avif, .gif or .svg, got ${shown(got)}`
+export const projectGatePictureMissing = (key: string, path: string): string => `${key} names ${shown(path)}, which is no file of the project: put the picture there, or name one that is`
+export const projectGatePictureOutside = (key: string, path: string): string => `${key} names ${shown(path)}, a link to a file outside the project, which a build made elsewhere would not find: copy the picture into the project`
+export const projectGateUnchecked = (reason: string): string => `gate.address and gate.mount cannot be checked, since the visitor page's script could not be read from orivon-site: ${reason}`
 
 export const projectPackageUnreadable = (reason: string): string => `cannot be read, so the manifest's id, name and version come from orivon.json or the folder's name: ${reason}`
 export const projectNoFile = 'is missing, so this folder names no site: orivon-sdk init writes one, and for a site that is files already it is {"site": "<the folder of its pages>"}'

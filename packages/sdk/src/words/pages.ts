@@ -21,7 +21,11 @@ export const pageMore = (count: number): string => `and ${String(count)} more of
 export const pagesNoManifestLinkMore = (count: number): string => `and ${counted(count, 'more page')} with no orivon-manifest link`
 /** `tags` are the two script tags for this page, as `build` writes them for a page in its folder. */
 export const pageNoVisitor = (tags: string): string =>
-  `has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put ${tags} in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none`
+  `has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put ${tags} in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the seven files of the gate/ folder of orivon-site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none`
 export const pagesNoVisitorMore = (count: number): string => `and ${counted(count, 'more page')} with no visitor page`
+/** `attributes` are those the tag lacks, as `build` writes them; `pictures` the files of them the folder of the visitor page lacks. */
+export const pageVisitorInvite = (attributes: string, pictures: readonly string[]): string =>
+  `its visitor page shows its own title, description and pictures in place of those gate in orivon.json names: add${attributes} to the tag that loads orivon-gate/gate.js${pictures.length === 0 ? '' : `, and copy ${pictures.join(' and ')} into orivon-gate/ from the paths gate names`}`
+export const pagesVisitorInviteMore = (count: number): string => `and ${counted(count, 'more page')} whose visitor page lacks them`
 export const pagePolicyNotRecorded = (target: string): string =>
   `pages: ${target} was synced before the script sources it serves a site's pages with were recorded, so no page is checked for a script that ${NOT_IN_ORIVON}: check against a later Orivon with --target`

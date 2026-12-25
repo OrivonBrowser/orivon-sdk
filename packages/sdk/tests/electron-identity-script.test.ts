@@ -84,7 +84,7 @@ describe('a page given the identity script', () => {
   it('keeps the script ahead of the page\'s own once the page is fitted: the visitor page first, then the identity, then a script the page wrote in itself', () => {
     const written = PAGE.replace('  <script src="renderer.js">', '  <script>window.early = process.versions.electron</script>\n  <script src="renderer.js">')
     const fitted = fitPage(identifyPage(written, 'index.html', SCRIPT, '44.9.3'), 'index.html', visitorOptions({ mode: 'page' })).text
-    const scripts = [...fitted.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
+    const scripts = [...fitted.matchAll(/<script\b[^>]*>/gi)].map((found) => found[0])
     expect(scripts.map((script) => /src="([^"]*)"/.exec(script)?.[1]?.replace(/\.[0-9a-f]{12}\.js$/, '.<hash>.js'))).toEqual(['orivon-gate/core.js', 'orivon-gate/gate.js', SCRIPT, './inline.<hash>.js', 'renderer.js'])
     expect(fitted).toContain(tag(SCRIPT))
   })
@@ -136,7 +136,7 @@ describe('the pages of a folder given the identity script', () => {
 /** Whether the shim the specs build with exports the identity script. */
 function shimIdentifies (): boolean {
   try {
-    createRequire(join(SHIM, 'package.json')).resolve('@orivon/shim/electron/identity')
+    createRequire(join(SHIM, 'package.json')).resolve('orivon-shim/electron/identity')
     return true
   } catch {
     return false

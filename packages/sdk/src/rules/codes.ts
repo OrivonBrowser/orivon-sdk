@@ -1,6 +1,6 @@
 // Where a standard code stands: one the browser ships, one this manifest defines, or one someone else defines.
-import { moduleCodeOf, parseStandardCode } from '@orivon/standards'
-import { CODE_META } from '@orivon/standards/codes'
+import { moduleCodeOf, parseStandardCode } from 'orivon-standards'
+import { CODE_META } from 'orivon-standards/codes'
 import { nameOf } from '../compat.ts'
 import { problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'

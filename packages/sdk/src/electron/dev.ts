@@ -12,6 +12,7 @@
 // The pages are the dev server's, so `electron.build` runs only where a part `orivon.json` names is not there yet, as a file that
 // build writes: once, before anything is bundled.
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { AdapterFailure, failureFindings } from '../adapters/failure.ts'
@@ -32,6 +33,10 @@ import { NOTICE_MS } from '../dev/wait.ts'
 import { countOf, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { interrupts } from '../interrupt.ts'
+import type { BuiltPlugins } from '../plugins/build.ts'
+import { bundleExtras, scratchOf } from '../plugins/find.ts'
+import { livePlugins } from '../plugins/live.ts'
+import { placePlugins, placedPaths } from '../plugins/place.ts'
 import type { ElectronSettings } from '../project.ts'
 import { watchTree } from '../watch-tree.ts'
 import type { TreeWatch } from '../watch-tree.ts'
@@ -44,6 +49,7 @@ import type { AppParts } from './bundles.ts'
 import { reached, startDevServer } from './dev-server.ts'
 import { packFiles } from './files-pack.ts'
 import type { PackedFiles } from './files-pack.ts'
+import { letWorkerStart } from './worker-policy.ts'
 import { fetchLinksFor, holdPage } from './page-hold.ts'
 import type { FetchLinks } from './page-hold.ts'
 
@@ -62,6 +68,9 @@ interface Made {
   files: PageFile[]
   /** What stays in the folder: the index and the parts of the packed files, and what a bundle needs beside it. */
   disk: DiskFile[]
+  /** Whether a page's policy must allow a plugin's WebAssembly program, and a digest of the plugins' files. */
+  wasm: boolean
+  plugins: string
   /** The scripts and the index of the packed files, by name: what tells a making that changed the one from a making that changed the other. */
   scripts: string
   index: string | undefined
@@ -79,7 +88,9 @@ function real (path: string): string {
 
 /** The files of the app's own folder that a making wrote and the pages load: the runtime, each bundle, the script a process starts from. */
 const partFiles = (parts: AppParts): string[] =>
-  [parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((part) => part.url)].filter((path): path is string => path !== undefined)
+  [parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, parts.programKernel, ...Object.values(parts.processes).map((part) => part.url)].filter((path): path is string => path !== undefined)
+
+const digestOf = (built: BuiltPlugins): string => createHash('sha256').update([...built.files].flatMap(([name, own]) => [...own].map(([path, bytes]) => `${name}/${path}\0${createHash('sha256').update(bytes).digest('hex')}\n`)).join('')).digest('hex')
 
 /** The text the dev server answers at `url`, or why it gave none. */
 async function fetched (url: URL, accept: string): Promise<{ status: number, type: string, text: string } | { failed: string }> {
@@ -178,6 +189,15 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   if (before.length > 0) throw new AdapterFailure(before)
   const root = real(project.dir)
   let bundler: Promise<OwnBundler> | undefined
+  /** What `bundler` was made with. */
+  let bundlerAsks = ''
+  /** The holder of the plugins: the command's, which says what they found, else one of this app's own. */
+  const live = ctx.live ?? livePlugins(project)
+  /** The answer the last making took. */
+  let taken: string | undefined
+  /** Whether any making has placed plugins' files, so that a later one with none removes them. */
+  let placed = false
+  let line: string | undefined
   /** The source files the last makings read: an edit of one of them makes the app again. */
   let inputs = new Set<string>()
   /** How many edits of a listed file were seen, the packing of the files as they were at one count of them, and that count: packing reads every listed file, so it is done again only after such an edit. */
@@ -196,23 +216,46 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
    * packed files of the one before, as `build` does (`BUILT_FILE`).
    */
   async function make (upstream: string): Promise<{ made?: Made, findings: Finding[] }> {
-    bundler ??= ownBundler(project, shim)
+    // Every plugin's build ends before anything is bundled.
+    const answer = await live.answer()
+    taken = answer.signature
+    const { loaded, built } = answer
+    if (ctx.live === undefined && answer.line !== line) {
+      if (answer.line !== undefined) ctx.log(answer.line)
+      line = answer.line
+    }
+    const fromPlugins = ctx.live === undefined ? answer.findings : []
+    if (answer.failed) return { findings: fromPlugins }
+    const extras = bundleExtras(project, loaded)
+    if (bundler !== undefined && JSON.stringify(extras) !== bundlerAsks) {
+      const before = bundler
+      bundler = undefined
+      await before.then((one) => one.close(), () => undefined)
+    }
+    bundlerAsks = JSON.stringify(extras)
+    bundler ??= ownBundler(project, shim, extras)
     const bundle = await bundler.catch((error: unknown) => {
       bundler = undefined
       throw error
     })
-    const parts = await bundleParts({ project, electron, outDir: out, bundle, shim })
+    const parts = await bundleParts({ project, electron, outDir: out, bundle, shim, early: built.early !== undefined })
     inputs = new Set([...inputs, ...parts.inputs.map(real)])
-    if (parts.parts === undefined) return { findings: parts.findings }
+    if (parts.parts === undefined) return { findings: [...fromPlugins, ...parts.findings] }
     const read = await readPages(upstream, layout)
     const seen = edits
     if (packed === undefined || packedAt !== seen) packed = packFiles(project, out)
     packedAt = seen
     const { files: index, written: kept, findings: said } = packed
-    const findings = [...parts.findings, ...read.findings, ...said]
+    const findings = [...fromPlugins, ...parts.findings, ...read.findings, ...said]
     if (countOf(said, 'problem') > 0) packed = undefined
     if (countOf(findings, 'problem') > 0) return { findings }
-    const boot = bootScript({ project, rawDir: out, dev: true, shim }, layout, parts.parts, index, read.requires)
+    if (placed || built.files.size > 0) {
+      const made = placePlugins(out, built)
+      findings.push(...made.findings)
+      placed ||= built.files.size > 0
+      if (countOf(made.findings, 'problem') > 0) return { findings }
+    }
+    const boot = bootScript({ project, rawDir: out, dev: true, shim, plugins: built }, layout, parts.parts, index, read.requires)
     const scripts = partFiles(parts.parts)
     const files = [boot, ...scripts.map((path) => ({ path, text: readFileSync(join(out, path), 'utf8') }))]
     const disk: DiskFile[] = []
@@ -222,12 +265,17 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
       if (BUILT_FILE.test(entry.name) && !kept.includes(path)) rmSync(join(out, path), { force: true })
       else disk.push({ path, file: join(out, path) })
     }
-    inputs = new Set(parts.inputs.map(real))
-    return { made: { boot: boot.path, links: fetchLinksFor(parts.parts.bootText), files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
+    for (const path of placedPaths(built)) disk.push({ path, file: join(out, path) })
+    // A plugin's answer may follow from a file it read; a module in its scratch is no source of the project.
+    const scratch = real(scratchOf(project, '.')) + sep
+    const followed = [...loaded.read(), ...built.sources].map((path) => real(join(project.dir, path)))
+    inputs = new Set([...parts.inputs.map(real), ...followed].filter((file) => !file.startsWith(scratch)))
+    return { made: { wasm: built.wasm, plugins: digestOf(built), boot: boot.path, links: fetchLinksFor(parts.parts.bootText), files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
   }
 
   const server = startDevServer(command, project.dir, process.env)
   const letGo = async (): Promise<void> => {
+    if (ctx.live === undefined) live.close()
     await server.process.stop()
     const made = bundler
     bundler = undefined
@@ -277,7 +325,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
         const next = await make(upstream)
         if (closed) return
         say(next.findings)
-        if (next.made !== undefined && next.made.boot !== current?.boot) {
+        if (next.made !== undefined && (next.made.boot !== current?.boot || next.made.plugins !== current.plugins)) {
           const filesAlone = next.made.scripts === current?.scripts && next.made.index !== current.index
           current = next.made
           ctx.log(filesAlone ? words.electronStartFilesChanged : words.electronStartChanged)
@@ -298,6 +346,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
       running = remake().finally(() => { running = undefined })
     }, SETTLE_MS)
   }
+  live.onChange(() => { if (live.held()?.signature !== taken) edited() })
   let watcher: TreeWatch | undefined
   try {
     watcher = watchTree(project.dir, (name) => {
@@ -322,10 +371,11 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     change (text, path) {
       const made = current
       if (made === undefined || !(layout.pages.some((page) => page.path === path) || isRoute(path))) return { text, files: [], findings: [] }
-      const held = holdPage(text, path, made.boot, made.links)
+      const open = made.wasm ? letWorkerStart(text, path) : { text, findings: [] }
+      const held = holdPage(open.text, path, made.boot, made.links)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })
-      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...held.findings, ...reloading.findings], disk: made.disk }
+      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...open.findings, ...held.findings, ...reloading.findings], disk: made.disk }
     },
     watch (changed) {
       listeners.add(changed)

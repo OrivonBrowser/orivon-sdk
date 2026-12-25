@@ -106,7 +106,7 @@ describe('the hint init and build print', () => {
   it('init says it once, after the file it wrote', async () => {
     const ran = await run(writeFolder(appFiles({ 'main.js': MAIN, 'data/map.json': '[]' })), { PATH: '/nonexistent' }, 'init')
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(ran.out.slice(-2)).toEqual([words.electronWrote, said])
+    expect(ran.out.slice(-3)).toEqual([words.electronWrote, said, words.initVisitorInvite(['title', 'description', 'icon', 'background'], '.orivon/visitor-page', false)])
   })
 
   it.skipIf(!SHIM_BOOTS)('build says it once, beside what it says of the app it bundled, and builds', async () => {

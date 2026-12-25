@@ -14,6 +14,8 @@ import { fitPage } from '../bundle/page.ts'
 import { walkSite } from '../bundle/walk.ts'
 import { RELOAD_CODE, RELOAD_EVENTS, RELOAD_SCRIPT, RELOAD_TAG, reloadStreams } from '../dev/proxy-reload.ts'
 import { requestRefusal } from '../host-guard.ts'
+import { isolate } from '../isolation.ts'
+import type { ServedManifest } from '../isolation.ts'
 import { answerRequest, holdSite } from '../preview/answer.ts'
 import type { Held } from '../preview/answer.ts'
 import * as words from '../words.ts'
@@ -31,6 +33,8 @@ export interface ServeOptions {
   /** The entry of the site's manifest: what the root, and an address that names no file, are answered with. */
   entry: string
   log (line: string): void
+  /** The manifest the site is served with, for the headers of an isolated one. */
+  manifest?: ServedManifest | undefined
 }
 
 export interface ServedPages {
@@ -158,6 +162,7 @@ export async function servePages (options: ServeOptions): Promise<ServedPages> {
 
   let port = 0
   const server = createServer((req, res) => {
+    if (options.manifest !== undefined) isolate(res, options.manifest)
     respond(req, res, port).catch(() => { res.destroy() })
   })
   await new Promise<void>((listening, failed) => {

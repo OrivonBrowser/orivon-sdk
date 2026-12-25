@@ -1,5 +1,5 @@
 // The types of index.js, written by hand: tests/exports.test.ts keeps the two lists of exports equal.
-import type { CapabilityRequest, Grant, Orivon, OrivonErrorCode } from '@orivon/contracts'
+import type { CapabilityRequest, Grant, Orivon, OrivonErrorCode } from 'orivon-contracts'
 
 /**
  * Which of four things this page is to the browser. `absent`: there is no `window.orivon`. `registered`: the browser knows this

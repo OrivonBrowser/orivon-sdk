@@ -15,10 +15,11 @@ import { repeatedOnScript, scriptKind, takenOffScript } from '../bundle/page-scr
 import { applySplices } from '../bundle/page-splice.ts'
 import type { Splice } from '../bundle/page-splice.ts'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
-import type { OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
+import type { BundleExtras, OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
 import { blankedOutside } from '../detect/entries.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import { bundleExtras } from '../plugins/find.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
@@ -98,7 +99,7 @@ export interface Pages {
  * runtime. `pages` (from the folder's root) names the pages that do; a page it leaves out has its modules bundled in (`bundled`), as a
  * page of a plain site has, since no boot loads the runtime before it. Every page does when it is left out.
  */
-export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'> & { pages: readonly string[] }>
+export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname' | 'define'> & { pages: readonly string[], extras: () => BundleExtras }>
 
 /**
  * The pages of `dir`, made ready in `out`, which is emptied by the first pass. `desktop`, for the pages of an Electron app, answers
@@ -119,6 +120,23 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
   const kept = new Map<string, { stamps: string, written: string | undefined, result: OwnBundleResult }>()
   let bundler: Promise<WritingBundler> | undefined
   let emptied = false
+  /** What the plugins asked of the last pass's bundles: another asking makes a new bundler and every bundle again. */
+  let extras: BundleExtras = {}
+  let asked = JSON.stringify(extras)
+
+  /** The packages a plugin replaces, which only a bundle answers. */
+  const replacedNames = (): ReadonlySet<string> => new Set(Object.keys(extras.replace ?? {}))
+
+  async function follow (): Promise<void> {
+    extras = bundles.extras?.() ?? (ctx.plugins === undefined ? {} : bundleExtras(ctx.project, ctx.plugins))
+    const now = JSON.stringify(extras)
+    if (now === asked) return
+    asked = now
+    kept.clear()
+    const made = bundler
+    bundler = undefined
+    if (made !== undefined) await made.then((one) => one.close(), () => undefined)
+  }
 
   /** A name left out of the site: a hidden one (but the `.well-known` folder at the top), `node_modules` anywhere, and the project's own files at the top. */
   const leftOut = (parent: string, name: string, isFolder: boolean): boolean =>
@@ -165,7 +183,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
     }
     let result: OwnBundleResult
     try {
-      bundler ??= ownBundler(project, ctx.shim)
+      bundler ??= ownBundler(project, ctx.shim, extras)
       const made = await bundler.catch((error: unknown) => {
         bundler = undefined
         throw error
@@ -178,7 +196,8 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
         shimModules: job.shimModules,
         define: bundles.define ?? { 'process.env.NODE_ENV': JSON.stringify(ctx.mode === 'build' ? 'production' : 'development') },
         alias: {},
-        dirname: bundles.dirname ?? null,
+        // A script with its own modules is one no boot holds, and `dirname` is read from the boot's config.
+        dirname: job.shimModules === 'shared' ? bundles.dirname ?? null : null,
         ...releaseOf(project, ctx.mode)
       }, job.written === undefined ? {} : { [job.name]: job.written })
     } catch (error) {
@@ -228,7 +247,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
       if (address === undefined) {
         if ((element.text ?? '').trim() === '') continue
         const written = blankedOutside(source, [{ start: element.open.end, end: element.close?.start ?? source.length }])
-        if (!scan.needs(written, file.absolute, kind)) continue
+        if (!scan.needs(written, file.absolute, kind, replacedNames())) continue
         if (baseDir !== folder) {
           findings.push(warning(shownOf(file.absolute), words.staticInlineUnderBase(line)))
           continue
@@ -238,7 +257,8 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
       } else {
         const target = baseDir === undefined ? undefined : fileIn(address, baseDir)
         if (target === undefined || !holds(target) || stampOf(join(dir, target)) === undefined) continue
-        if (!scan.needs(readFileSync(join(dir, target), 'utf8'), join(dir, target), kind)) continue
+        const code = readFileSync(join(dir, target), 'utf8')
+        if (!scan.needs(code, join(dir, target), kind, replacedNames())) continue
         job = { name: withoutExtension(target), source: join(dir, target), format, shimModules }
       }
       const repeated = repeatedOnScript(element, kind)
@@ -260,6 +280,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
     const changed: string[] = []
     if (!emptied) rmSync(out, { recursive: true, force: true })
     emptied = true
+    await follow()
     const listed: Listed[] = []
     list('', listed, findings)
     const jobs = new Map<string, Promise<OwnBundleResult | undefined>>()

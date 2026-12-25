@@ -68,7 +68,7 @@ export function jsonAttributes (text: string): string {
 
 /** Whatever specifier resolves to Orivon's contracts index, from any depth, names the package that holds those contracts here. Runs before `tsSpecifiers`. */
 export function contractsPackage (text: string, context: TransformContext): string {
-  return replaceSpecifiers(text, ({ specifier }) => (resolvedIn(context.from, specifier) === CONTRACTS_INDEX ? '@orivon/contracts' : undefined))
+  return replaceSpecifiers(text, ({ specifier }) => (resolvedIn(context.from, specifier) === CONTRACTS_INDEX ? 'orivon-contracts' : undefined))
 }
 
 /** The standard-code grammar, which Orivon keeps in the broker's policy folder, sits beside its users here. Runs before `tsSpecifiers`. */

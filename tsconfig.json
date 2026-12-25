@@ -7,7 +7,8 @@
     "packages/*/generated/**/*.ts",
     "packages/*/*.ts",
     "packages/*/tests/**/*.ts",
-    "templates/*/smoke.test.ts"
+    "templates/*/smoke.test.ts",
+    "templates/*/smoke.test.mts"
   ],
   "exclude": ["**/node_modules", "out", "dist", "scripts/sync/compat-inputs", "packages/standards", "packages/integration", "packages/site", "packages/sdk", "packages/orivon-sdk"]
 }

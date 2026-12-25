@@ -1,7 +1,7 @@
-// The compatibility table of @orivon/standards as the checks read it, and the choice of the Orivon a check targets.
+// The compatibility table of orivon-standards as the checks read it, and the choice of the Orivon a check targets.
 // Every bound, type name, code list and reserved name a rule uses is read from here, never typed in a rule.
-import type { INTEGRATION_LIMITS, USE_LIMITS } from '@orivon/contracts'
-import compatTable from '@orivon/standards/compat' with { type: 'json' }
+import type { INTEGRATION_LIMITS, USE_LIMITS } from 'orivon-contracts'
+import compatTable from 'orivon-standards/compat' with { type: 'json' }
 
 export interface ShapeProperty {
   name: string

@@ -1,0 +1,164 @@
+---
+title: WASIX support
+sidebar_label: WASIX support
+sidebar_position: 5
+description: Everything a Linux program can ask for, and what it gets when it is compiled with WASIX and runs in a Web3site. System functions, options, files, headers, WASIX functions and limits, for C, C++, Rust, Go and Python.
+---
+
+A program written in C, C++, Rust or Go for Linux runs in a Web3site once it is compiled to WebAssembly with WASIX. This page lists what such a program can ask for on Linux, and what it gets here: the functions it calls, the options it passes, the files it opens, and the limits no function shows.
+
+**Linux here means what the program expects, not what your visitors use.** You compile it once, and it runs in Orivon on Windows, macOS and Linux. A program made only for Windows, such as an `.exe`, does not run.
+
+:::warning[WASIX programs need an Orivon newer than 0.1.2]
+
+This page describes `orivon-shim` 0.12.0. The first version under that name is 0.10.0: up to 0.9.0 the package was `@orivon/shim`. Programs also need an Orivon newer than 0.1.2: in 0.1.2 and earlier, a program built for WASIX does not start, or finds fewer functions than are listed here.
+
+:::
+
+:::info[One line in `orivon.json`]
+
+Set `"crossOriginIsolated": true` in the site's [`orivon.json`](./web3sites#manifest-metadata). Threads and processes share memory, and a browser gives shared memory only to a site that asks for it this way. Without the line the program does not start, and the error says so.
+
+:::
+
+## The whole picture
+
+<LinuxLegend />
+
+<LinuxOverview />
+
+### Which part counts for your language
+
+| Language | What counts | What to compile with |
+|---|---|---|
+| C, C++, and programs written in them, such as Python | [System functions](#system-functions) | [Orivon's C library](#compile-it) |
+| Rust | [System functions](#system-functions) for crates that use `libc`, [WASIX functions](#wasix-functions) for its standard library | [Orivon's C library](#compile-it), with `orivon-cargo` |
+| Go | [WASIX functions](#wasix-functions) only: Go uses no C library | Go itself |
+
+**The system functions are those of Orivon's C library.** A program compiled with the plain WASIX tools runs too, with fewer of them: signals, job control, Unix sockets and much of `/proc` are what it misses most.
+
+The limits and the files count for all of them. A Rust crate can also have code of its own for each system: one that does not know WASIX needs a patched version, even when all it calls is **Full** here.
+
+## Look up a program
+
+Type a name, or paste the list of functions a Linux program or library uses. This command prints the list:
+
+```bash
+nm -D --undefined-only ./program
+```
+
+<LinuxCheck />
+
+`nm` is a Linux command: on Windows, use it in WSL. The list names functions only. The options a program passes, the files it opens under `/proc` and the calls it makes straight to Linux are not in it.
+
+## Limits of every program
+
+These come first when you judge a program: no list of functions shows them.
+
+<LinuxLimits />
+
+## System functions
+
+The functions of the C library, through which most programs reach the system, by what they are for. Open a line to read them. The small number beside a missing function says how many of the 3,920 programs and libraries of a Linux laptop use it, and the most used come first.
+
+<LinuxSupport part="functions" />
+
+### Why a function is missing
+
+Three are left. They compile, and always fail: memory in WebAssembly is always writable and never runs as code (`mprotect`), and a site may not act on the computer itself (`ptrace`, and `clone` with namespaces).
+
+## Options and flags
+
+Functions that are there and refuse some of what Linux accepts. The table lists each option that works on Linux.
+
+<LinuxSupport part="options" />
+
+## Behaviour
+
+Small programs that check one thing each, run on Linux and here. Each passes on Linux.
+
+<LinuxSupport part="behaviour" />
+
+## Files every Linux has
+
+<LinuxSupport part="paths" />
+
+## Header files
+
+<LinuxSupport part="headers" />
+
+## WASIX functions
+
+Underneath, the C library and the standard libraries of Rust and Go reach files, the network and other programs through a fixed list of 140 functions. WASI preview 1 has 46 of them, for files, clocks and output. WASIX keeps those and adds 94, for processes, threads, sockets and signals. Here **Full** means as WASIX and WASI say, and a difference is one from [Wasmer](https://wasmer.io), the reference runtime of WASIX.
+
+<WasixSupport />
+
+## Start a program
+
+### Compile it
+
+For C, C++ and Rust, take the archive `orivon-wasix` for your computer from the [releases of `orivon-shim`](https://github.com/OrivonBrowser/orivon-shim/releases). It holds Orivon's C library and the commands to use it, for Linux and macOS (on Windows, in WSL):
+
+```bash
+tar -xf orivon-wasix-*.tar.xz
+export PATH="$(echo "$PWD"/orivon-wasix-*/bin):$PATH"
+orivon-setup                          # fetches the compiler once, about 210 MB
+orivon-cc hello.c -o hello.wasm       # C; orivon-c++ for C++
+npx --package=orivon-shim wasix-run hello.wasm
+```
+
+For Rust, `orivon-setup rust` fetches its compiler, and `orivon-cargo build --release` takes the place of `cargo build`. A program that calls `fork` is built with `ORIVON_BUILD=fork`. `GUIDE.md` in the archive has the rest: `configure`, CMake, Meson and plugins.
+
+:::note[Temporary]
+
+How the library is offered will change, so treat the archive as temporary. The macOS archives were not run on a Mac yet, and there is no Rust for a Mac with an Intel processor.
+
+:::
+
+For Go, use `GOOS=wasip1`. Sockets in Go need the [WASIX version of Go](https://github.com/wasix-org/go), and its 1.25.5 needs a small patch before a server works.
+
+### Start it from the page
+
+1. **Put the `.wasm` file with the site's files**, for example at `/bin/tool.wasm`.
+2. **Start it** with Node's `child_process`:
+
+```js
+import { spawn } from 'node:child_process'
+
+const tool = spawn('/bin/tool', ['--port', '8080'], { env: { PATH: '/bin' } })
+tool.stdout.on('data', (text) => console.log(String(text)))
+tool.on('exit', (code, signal) => console.log('ended', code, signal))
+```
+
+The program finds the other programs the site serves through its `PATH`, so a shell can start them: put one at `/bin/sh.wasm` and `system` and `popen` work too.
+
+### Options of spawn
+
+<LinuxSupport part="spawn" />
+
+### Show it in a terminal
+
+`spawn` takes one option that Node does not have. With `terminal` the program sees a real terminal: line editing, Ctrl-C and the size of the window.
+
+```js
+const shell = spawn('/bin/bash', ['-i'], { terminal: { columns: 80, rows: 24 } })
+term.onData((keys) => shell.stdin.write(keys))
+shell.stdout.on('data', (bytes) => term.write(bytes))
+term.onResize(({ cols, rows }) => shell.resize(cols, rows))
+```
+
+## What holds for every program
+
+- **A permission comes first.** A call that reaches a file or the network also needs the site's [permission](./web3sites#permissions). Without it the call fails, whatever its level here.
+- **Files live in one folder.** The program sees the site's private folder as `/`, and as `/orivon/app`, the path the site's own code uses.
+- **Nothing runs as machine code.** Each program runs in Web Workers inside the site's own sandbox, and holds no more permissions than the site does. It never sees the programs of the computer, nor those of another site.
+- **A program built for WASI preview 1 runs too**, alone or started by another program: `wasm32-wasip1` in Rust, C and C++, and `GOOS=wasip1` in Go.
+- **A program for WASI 0.2** must first be turned into JavaScript with `jco`: start it once with `child_process.spawn`, and the error gives you the exact command.
+
+## How this was checked
+
+- **What is compared.** The functions are those of musl, the C library WASIX is built on. The same tests ran on Linux and here, compiled with Orivon's C library. Here they ran in Node with the code of `orivon-shim` 0.10.0, on a Linux computer, not in a tab: all 427 print what they print on Linux.
+- **Full is not a promise about every corner.** A function is **Full** when it is there and no test found a difference. Not each one has a test of its own, and an option that is accepted was not always checked for its effect.
+- **Public test suites pass too**, counted against what Wasmer passes: Wasmer's own C tests 324 of 331, its Rust tests 174 of 188, musl's `libc-test` 101 of 101, and the Open POSIX tests 727 of 740.
+- **In Orivon itself,** the end-to-end tests, SQLite and the common command-line tools pass on Linux, Windows and macOS. Bash, curl, ripgrep (written in Rust), Python and ffmpeg were run in a tab on Linux only, and programs written in Go in Node only.
+- **Left out:** functions that only glibc has, such as `backtrace`, `error` and `argp_parse`, and requests to a real terminal through `ioctl`.

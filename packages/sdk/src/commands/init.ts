@@ -1,7 +1,9 @@
 // `orivon-sdk init <dir> --template <name>`: a new project written from a template, its bundle declared, ready for `check`.
 import { fileURLToPath } from 'node:url'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
+import { visitorFileAt, writeVisitorFiles } from '../bundle/visitor.ts'
+import { picturesOf } from '../bundle/visitor-pictures.ts'
 import { findTarget, loadCompat } from '../compat.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -16,6 +18,7 @@ import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
 import { initDesktop } from './init-desktop.ts'
 import { initInPlace } from './init-site.ts'
+import { inviteProject } from './init-visitor.ts'
 
 /**
  * `--template` and `--yes` are the command's own; every other flag is the key of a prompt the template holds, which `open` lets
@@ -76,6 +79,19 @@ function placeholdersOf (folder: string): Finding[] {
   return isFields(read.manifest) ? manifestPlaceholders(read.manifest) : []
 }
 
+/**
+ * What the visitor page of a project written from a template that carries it shows (`inviteProject`), with its two pictures copied into the
+ * template's folder of the visitor page, whose tag names them; the lines it says. A template of an integration carries none, and gets none.
+ */
+function invite (template: Template, target: string, io: Io): string[] {
+  const folder = template.vendor.find((path) => visitorFileAt(path) !== undefined)
+  if (folder === undefined) return []
+  const said: string[] = []
+  const gate = inviteProject(target, { ...io, out: (line) => said.push(line) })
+  if (gate !== undefined) writeVisitorFiles(join(target, dirname(dirname(folder))), picturesOf(target, gate))
+  return said
+}
+
 /** `init` over the templates under `templatesRoot`. */
 export async function initProject (parsed: Parsed, io: Io, templatesRoot: string): Promise<number> {
   const known = listTemplates(templatesRoot)
@@ -118,20 +134,23 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   const reserved = { domains: targeted?.reservedTopLevelDomains ?? [], countries: targeted?.reservedTwoLetterLabels ?? [], ...(targeted?.namespaceLabelPattern === undefined ? {} : { labelPattern: targeted.namespaceLabelPattern }) }
   const answers = await collect(template, parsed.values, parsed.switches.has('yes'), basename(target), reserved, io)
   if (answers === undefined) return 1
+  let invited: string[]
   try {
     writeProject(templateDir, template, target, answers, fileURLToPath(RUNTIME_COPY))
+    invited = invite(template, target, io)
   } catch (error) {
     io.out(words.findingLine(problem(dir, words.initCannotWrite((error as Error).message))))
     return 1
   }
   // `hash` writes the bundle's own file, so the count is taken after it ran and said before what it printed.
   const hashing: string[] = []
-  const hashed = await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
+  // A desktop app has no site to declare until `build` has made it.
+  const hashed = template.kind === 'desktop' ? 0 : await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
   io.out(words.initWrote(dir, template.name, countFiles(target)))
-  for (const line of hashing) io.out(line)
+  for (const line of [...invited, ...hashing]) io.out(line)
   if (hashed !== 0) return hashed
   for (const finding of placeholdersOf(target)) io.out(words.findingLine(finding))
-  for (const line of words.initNext(dir)) io.out(line)
+  for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : words.initNext(dir)) io.out(line)
   return 0
 }
 

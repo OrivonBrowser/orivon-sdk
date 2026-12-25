@@ -8,9 +8,10 @@
 // - `build`: the widest script that builds the page and packages nothing; `start`: a script that serves the page with its
 //   bundler's dev server (`init-electron-scripts.ts`).
 // The reading is `init-electron-find.ts`, loaded only for an Electron app. This file prints the "Electron app found" block,
-// with a row that says what to write by hand for a key it cannot find, writes orivon.json with the `electron` block alone,
-// and edits no other file. A file main or the preload reads from the app's folder is then named, with the entry of
-// `electron.files` that ships it (`electron/file-reads.ts`).
+// with a row that says what to write by hand for a key it cannot find, and writes orivon.json with the `electron` block and
+// what the visitor page shows of the app (`init-visitor.ts`, which also writes the pictures and may edit .gitignore); it edits
+// no other file. A file main or the preload reads from the app's folder is then named, with the entry of `electron.files`
+// that ships it (`electron/file-reads.ts`).
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { columns } from '../detect/table.ts'
@@ -21,6 +22,7 @@ import type { Io } from '../main.ts'
 import { DEFAULTS } from '../project-settings.ts'
 import * as words from '../words.ts'
 import type { Found } from './init-electron-find.ts'
+import { inviteProject } from './init-visitor.ts'
 
 const DESKTOP_OUT = 'dist'
 
@@ -67,13 +69,16 @@ async function initApp (root: string, pkg: Fields, files: readonly string[], io:
   const { findElectron } = await import('./init-electron-find.ts')
   const found = findElectron(root, pkg, files)
   for (const line of [words.ELECTRON_FOUND, ...columns(rowsOf(found))]) io.out(line)
+  const invited: string[] = []
   try {
     writeFileSync(join(root, words.PROJECT_FILE), projectText(found), { flag: 'wx' })
+    inviteProject(root, { ...io, out: (line) => invited.push(line) })
   } catch (error) {
     io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
     return 1
   }
   io.out(words.electronWrote)
   for (const read of found.unlisted) io.out(words.findingLine(hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path))))
+  for (const line of invited) io.out(line)
   return found.main === undefined || found.page === undefined ? 1 : 0
 }

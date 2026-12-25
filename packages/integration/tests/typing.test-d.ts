@@ -1,6 +1,6 @@
 // Compiled by `npm run typecheck` and never run: what a developer's editor says about an integration written with the helper.
 import { defineIntegration, refuse, useCode, withDeadline } from '../src/index.js'
-import type { IntegrationCallContext } from '@orivon/contracts'
+import type { IntegrationCallContext } from 'orivon-contracts'
 
 export function names (): void {
   defineIntegration({

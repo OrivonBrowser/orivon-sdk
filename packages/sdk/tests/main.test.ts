@@ -69,6 +69,31 @@ describe('main', () => {
     expect(started).toEqual(await run('dev', '--config', 'nothing-here.json'))
   })
 
+  it('opens a command with the update line on standard error, and help, the version and a wrong command line ask nothing', async () => {
+    const line = words.updateAvailable('9.0.0', SDK_VERSION, words.updateByRunning('npm install --global orivon-sdk@latest'))
+    let asked = 0
+    const run = async (...argv: string[]): Promise<{ code: number, out: string[], err: string[] }> => {
+      const out: string[] = []
+      const err: string[] = []
+      const updateNotice = (): Promise<string> => { asked += 1; return Promise.resolve(line) }
+      const code = await main(argv, { cwd: FIXTURES, env: {}, out: (said) => out.push(said), err: (said) => err.push(said), updateNotice })
+      return { code, out, err }
+    }
+    const checked = await run('check', '--config', 'bad/orivon-sdk.json')
+    expect(checked.code).toBe(1)
+    expect(checked.err[0]).toBe(line)
+    expect(checked.err.filter((said) => said === line)).toHaveLength(1)
+    expect(asked).toBe(1)
+    for (const argv of [['help'], ['--version'], [], ['deploy'], ['check', '--nope']]) await run(...argv)
+    expect(asked).toBe(1)
+  })
+
+  it('prints nothing more when there is no newer version', async () => {
+    const err: string[] = []
+    await main(['check', '--config', 'good/orivon-sdk.json'], { cwd: FIXTURES, env: {}, out: () => undefined, err: (said) => err.push(said), updateNotice: () => Promise.resolve(undefined) })
+    expect(err).toEqual([])
+  })
+
   it('runs a command and gives back its exit code: 0 for the good site, 1 for the bad one', async () => {
     expect((await run('check', '--config', 'good/orivon.json')).code).toBe(0)
     expect((await run('check', '--config=bad/orivon.json')).code).toBe(1)

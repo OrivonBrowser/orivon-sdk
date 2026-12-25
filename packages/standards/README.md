@@ -1,6 +1,6 @@
-# @orivon/standards
+# orivon-standards
 
-For a developer who tests an integration against the official codes, or who maintains this repository's copy of them, this page says what `@orivon/standards` holds.
+For a developer who tests an integration against the official codes, or who maintains this repository's copy of them, this page says what `orivon-standards` holds.
 
 The official Standard modules, the pure runner that checks an implementation against them, the validator
 for a module, and the compatibility data of the Orivon versions this repository was synced from. A
@@ -11,9 +11,9 @@ browser applies.
 
 Everything in `src/` is copied from Orivon's own sources by the sync tool and is never edited here;
 `index.ts` is written by hand; `generated/` is written by the sync's two generators. This page describes
-the package as this repository holds it, which is on npm: `npm install --save-dev @orivon/standards`.
+the package as this repository holds it, which is on npm: `npm install --save-dev orivon-standards`.
 
-Synced from Orivon at 9c7675f1f (no release)
+Synced from Orivon at 0788d9210 (no release)
 
 The commit, and a hash of every copied and generated file, are in [`SOURCE.json`](../../SOURCE.json) at
 the repository root. If a module is wrong, the fix belongs to Orivon; the next sync brings it.
@@ -40,9 +40,9 @@ record identity and record types, schemes, agent modes) are not copied;
 
 | Import | What it gives |
 |---|---|
-| `@orivon/standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
-| `@orivon/standards/codes` | `Codes` and `CODE_META`, below |
-| `@orivon/standards/compat` | the compatibility table, below |
+| `orivon-standards` | `runConformance`, `validateModule`, `checkArgs`, `checkResult`, the official registry and modules, the code grammar, and the types `StandardModule`, `FunctionSpec`, `BehaviourVector` and `TypeSpec` |
+| `orivon-standards/codes` | `Codes` and `CODE_META`, below |
+| `orivon-standards/compat` | the compatibility table, below |
 
 ## The two generated files
 
@@ -77,10 +77,10 @@ identifier of its file, how a feed file is told, and the browser's words for a r
 of a provider's files), `unpackedHostRule` (the protocol, the name and the label's pattern of the host a folder loaded for testing is served at, which
 is how the browser tells it from an installed integration when it writes the words a function gave), `pagePolicy` (the sources of the `script-src` a registered site's pages are served with, none of which admits an inline script or an `on...=` attribute), `reservedPorts` (the ports a network pattern reaches only when it writes the port as one number: a `*` host, a `*` port and a range never reach one), `publicSuffixList` (the package that says which top-level domains the internet's DNS answers, with the version Orivon pins,
 read from its `package.json`) and `integrationCapabilitiesRule` (the types that may declare no member of an integration's `capabilities` that reaches a
-network, and those members). The twenty-eight Orivon sources that state `runnable`, the default hosting, the reserved names, the
+network, and those members). The thirty Orivon sources that state `runnable`, the default hosting, the reserved names, the
 two-letter labels, the manifest size limit, the reach table, the label pattern, the engine rule, the https: address rule, the six rules that read an address
 or a file of a data integration (the search `url`, the `endpoint` of a data source, the root's `support`, the `feed` and `address`, the bucket of a verdict),
-the host of a folder loaded for testing, the script sources of a registered site's pages, the ports a pattern must write as one number, the six files that list the keys of `capabilities` and the reader of an
+the host of a folder loaded for testing, the script sources of a registered site's pages, the ports a pattern must write as one number, the eight files that list the keys of `capabilities` and the reader of an
 integration's own `capabilities` are recorded under
 `scripts/sync/compat-inputs/<short sha>/` and read with the TypeScript parser; when any changes shape
 the sync stops and says what changed, so the table never holds a guess.
@@ -88,8 +88,8 @@ the sync stops and says what changed, so the table never holds a guess.
 ## Validate a module
 
 ```ts
-import { validateModule } from '@orivon/standards'
-import type { StandardModule } from '@orivon/standards'
+import { validateModule } from 'orivon-standards'
+import type { StandardModule } from 'orivon-standards'
 
 /** The module the JSON text holds, or the problems that keep it from being one, each with its path. */
 export function readModule (text: string): StandardModule | readonly string[] {
@@ -101,8 +101,8 @@ export function readModule (text: string): StandardModule | readonly string[] {
 ## Run the vectors of a code
 
 ```ts
-import { createOfficialRegistry, runConformance } from '@orivon/standards'
-import type { ConformanceReport } from '@orivon/standards'
+import { createOfficialRegistry, runConformance } from 'orivon-standards'
+import type { ConformanceReport } from 'orivon-standards'
 
 type Implementation = Readonly<Record<string, (...args: readonly unknown[]) => Promise<unknown>>>
 
@@ -125,7 +125,7 @@ vectors and each `failed` one with its reason.
 ## Type an implementation
 
 ```ts
-import type { Codes } from '@orivon/standards/codes'
+import type { Codes } from 'orivon-standards/codes'
 
 type Resolve = Codes['NAMES_0_3']['resolve']
 

@@ -91,8 +91,8 @@ hint build/webpack.main.config.js: the main process is bundled with APP_LABEL re
 | A Node built-in the shim has no module for, imported by a file of your own | Problem, at the file and line |
 | The same in a package of `node_modules`, or a native addon | Warning: the package gets a module that throws when it is required, so the app runs until it needs it |
 | A page whose `<base>` leads outside the site | Problem: the boot script cannot be placed in it |
-| An `@orivon/shim` with no Electron boot | Problem: install the version this SDK names |
-| An `@orivon/shim` with no script for a process, in an app that lists one | Warning: the app runs until it starts one |
+| An `orivon-shim` with no Electron boot | Problem: install the version this SDK names |
+| An `orivon-shim` with no script for a process, in an app that lists one | Warning: the app runs until it starts one |
 | A path of `files` that leads outside the project or is not there, one in the out folder or `.orivon`, a link, a name with a backslash | Problem, at `orivon.json` or the file |
 | More than 800 files in `files` | Warning: the first start waits for them |
 | A process that holds the SQLite engine, in an app whose `orivon.json` does not set `"crossOriginIsolated": true` | Warning: a database file opens, and a file is read synchronously, only in an app that sets it, and a build never sets it |

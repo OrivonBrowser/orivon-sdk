@@ -26,7 +26,7 @@ const TABLE = {
  */
 function shimWith (table?: unknown, exported = true): string {
   const folder = temporary()
-  writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: '@orivon/shim', version: '0.0.0', exports: exported ? { './*.json': './src/shim/*.json' } : { '.': './index.js' } }))
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'orivon-shim', version: '0.0.0', exports: exported ? { './*.json': './src/shim/*.json' } : { '.': './index.js' } }))
   writeFileSync(join(folder, 'support.json'), '')
   if (table !== undefined) {
     mkdirSync(join(folder, 'src', 'shim'), { recursive: true })
@@ -37,7 +37,7 @@ function shimWith (table?: unknown, exported = true): string {
 
 const use = (module: string, member: string | null): Use => ({ module, member, args: [], file: 'src/a.ts', line: 1, column: 1, own: true, package: null, role: 'page' })
 const detection = (uses: Use[]): Detection => ({ uses, rows: [], capabilities: {}, warnings: [] })
-const skipped = (reason: string): { finding: { level: string, file: string, what: string } } => ({ finding: { level: 'warning', file: '@orivon/shim/support.json', what: words.supportSkipped(reason) } })
+const skipped = (reason: string): { finding: { level: string, file: string, what: string } } => ({ finding: { level: 'warning', file: 'orivon-shim/support.json', what: words.supportSkipped(reason) } })
 
 describe('the table of the shim', () => {
   it('is read from the file the shim exports as support.json, each Electron row\'s level given by its behaviour when it writes none', () => {

@@ -1,6 +1,6 @@
 // The identity script of a page that imports `electron` in a project with no main process. Such a page has no boot: its bundle
 // carries the Electron module, and nothing tells the page's code that it runs in Electron until this script has run. The shim's
-// script (`@orivon/shim/electron/identity`) reads its versions off its own tag, so a build copies it into the site under the hash
+// script (`orivon-shim/electron/identity`) reads its versions off its own tag, so a build copies it into the site under the hash
 // of its bytes and places the tag in each page that runs a script, ahead of every script of the page's own. `start` places the same
 // tag through the proxy's page hook as each page is asked for, and the proxy answers the script from memory under the same name. A
 // page of an app with a main process has the boot instead, which sets the same identity from its config: no page has both.
@@ -34,7 +34,7 @@ const IDENTITY_FILE = new RegExp(`^${ELECTRON_FOLDER}/identity\\.[0-9a-f]{8}\\.j
 /** The identity script of the shim at `shim`, as its package exports it; undefined for a shim that has none. */
 function scriptOf (shim: string): string | undefined {
   try {
-    return createRequire(join(shim, 'package.json')).resolve('@orivon/shim/electron/identity')
+    return createRequire(join(shim, 'package.json')).resolve('orivon-shim/electron/identity')
   } catch {
     return undefined
   }

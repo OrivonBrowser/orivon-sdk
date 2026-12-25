@@ -223,7 +223,7 @@ describe('the page\'s own APIs', () => {
       'await navigator.mediaDevices.getUserMedia({ video: true })',
       "if (typeof orivon === 'undefined' || 'hid' in navigator) throw new Error('no')",
       "function local (fetch) { return fetch('x') }",
-      "import { getOrivon } from '@orivon/site'",
+      "import { getOrivon } from 'orivon-site'",
       "getOrivon()?.fetch('ipfs://bafy')"
     ].join('\n')
     expect(usesOf(text, 'main.js')).toEqual([
@@ -235,10 +235,10 @@ describe('the page\'s own APIs', () => {
     ])
   })
 
-  it('are orivon\'s too where the page imports orivon from orivon-sdk or @orivon/site, by name, renamed or through the namespace; another package\'s orivon is not', () => {
+  it('are orivon\'s too where the page imports orivon from orivon-sdk or orivon-site, by name, renamed or through the namespace; another package\'s orivon is not', () => {
     const text = [
       "import { orivon } from 'orivon-sdk'",
-      "import { orivon as page } from '@orivon/site'",
+      "import { orivon as page } from 'orivon-site'",
       "import * as sdk from 'orivon-sdk'",
       "import { orivon as other } from 'another-package'",
       "await orivon.fetch('docs.orivonstack.eth')",

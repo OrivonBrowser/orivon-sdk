@@ -14,7 +14,7 @@ afterAll(async () => { await esbuild.stop() })
 
 const SHIM = shimRoot()
 /** The shim's licence line: each file of the shim that a page bundle holds carries it. */
-const NOTICE = '@orivon/shim, MIT License.'
+const NOTICE = 'orivon-shim, MIT License.'
 
 /** The one script esbuild writes for `page.js` of a project holding `files`, with the plugin over `shim`. */
 async function built (files: Readonly<Record<string, string>>, options: BuildOptions, shim = SHIM): Promise<string> {
@@ -51,10 +51,10 @@ describe('a page built with it', () => {
   }, 60_000)
 
   it('stops on a built-in the shim has no module for, by name and with the file that imports it', async () => {
-    const failure = await built({ 'page.js': "import cluster from 'node:cluster'\nexport const fork = () => cluster.fork()\n" }, { platform: 'browser' }).then(() => undefined, (error: unknown) => error as BuildFailure)
+    const failure = await built({ 'page.js': "import quic from 'node:quic'\nexport const open = () => quic.listen()\n" }, { platform: 'browser' }).then(() => undefined, (error: unknown) => error as BuildFailure)
     const texts = failure?.errors.map((error) => error.text) ?? []
     expect(texts).toHaveLength(1)
-    expect(texts[0]).toContain(words.adaptersUnmapped('node:cluster'))
+    expect(texts[0]).toContain(words.adaptersUnmapped('node:quic'))
     expect(texts[0]).toMatch(/page\.js/)
   }, 60_000)
 })
@@ -69,7 +69,7 @@ describe('a build for Node with it', () => {
   }, 60_000)
 
   it('stops on a shim that ships no compiled modules, with the sentence that says so', async () => {
-    const bare = folderOf({ 'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.1.4' }) })
+    const bare = folderOf({ 'package.json': JSON.stringify({ name: 'orivon-shim', version: '0.1.4' }) })
     const failure = await built({ 'page.js': "import { app } from 'electron'\nexport { app }\n" }, { platform: 'node' }, bare).then(() => undefined, (error: unknown) => error as BuildFailure)
     expect(failure?.errors.map((error) => error.text).join('\n')).toContain(words.adaptersShimNotBuilt(bare))
   }, 60_000)

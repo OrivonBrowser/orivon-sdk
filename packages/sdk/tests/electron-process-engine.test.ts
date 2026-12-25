@@ -48,7 +48,8 @@ describe('a process that holds the SQLite engine, forked through the shim', () =
   /** What the process forked from `forks` answers to a message, or how it ended without answering and what its module threw; and each file the engine asked the site for, from the site with `/` between folders. */
   async function answerOf (context: TestContext, files: Readonly<Record<string, string>>, forks: string, env: Readonly<Record<string, string>> = {}): Promise<{ answer: unknown, asked: string[] }> {
     const made = await built(context, { processes: Object.keys(files) }, files, { crossOriginIsolated: true })
-    expect(made.problems.filter((finding) => finding.level !== 'hint')).toEqual([])
+    // The pinned shim warns of its own SQLite engine under the shared runtime, which no author can act on.
+    expect(made.problems.filter((finding) => finding.level !== 'hint' && !finding.what.includes('@sqlite.org/sqlite-wasm'))).toEqual([])
     expect(Object.values(made.config.processes).map((bundle) => bundle.format), 'every process an ES module once one holds the engine').toEqual(Object.keys(files).map(() => 'esm'))
     const shim = await shimProcesses(context)
     const asked: string[] = []

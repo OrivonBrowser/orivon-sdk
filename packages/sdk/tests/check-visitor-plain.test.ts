@@ -52,7 +52,7 @@ describe('check of a project with no build, on a page with no visitor page', () 
     ])
   })
 
-  it('is said for a page of any mode of the project but off, and never for the five files themselves', async () => {
+  it('is said for a page of any mode of the project but off, and never for the seven files themselves', async () => {
     for (const project of [{}, { gate: 'page' }, { gate: 'card' }, { gate: { mode: 'card', address: 'mysite.eth' } }]) {
       expect(visitorFindings(await findingsFor({ 'index.html': BARE, ...FILES }, project)), JSON.stringify(project)).toEqual([NO_TAGS('index.html')])
     }
@@ -72,14 +72,14 @@ describe('check of a project with no build, on a page with no visitor page', () 
 describe('check of a project with no build, on a page that carries the visitor page', () => {
   const page = carrying(BARE, 'index.html')
 
-  it('says nothing of it when its five files are there, in any mode, with or without a gate key', async () => {
+  it('says nothing of it when its seven files are there, in any mode, with or without a gate key', async () => {
     expect(page).toContain(visitorTags('', { mode: 'page' }))
     expect(page).toContain(visitorNoscript().trim())
     for (const project of [{}, { gate: 'off' }, { gate: 'card' }]) expect(await findingsFor({ 'index.html': page, ...FILES }, project), JSON.stringify(project)).toEqual([])
   })
 
-  it('warns, naming each file of the five a tag does not load, when it is not in the site folder', async () => {
-    for (const name of ['gate.css', 'orivon-mark.png', 'noscript.html']) {
+  it('warns, naming each file of the seven a tag does not load, when it is not in the site folder', async () => {
+    for (const name of ['gate.css', 'orivon-mark.png', 'noscript.html', 'default-icon.svg', 'default-background.svg']) {
       expect(await findingsFor({ 'index.html': page, ...without(name) }), name).toEqual([warning('index.html', words.reachVisitorFileMissing(`${VISITOR_FOLDER}/${name}`))])
     }
   })
@@ -94,8 +94,8 @@ describe('check of a project with no build, on a page that carries the visitor p
 
   it('warns of every file of the folder when it is gone, once, on the first page by path that carries the tags', async () => {
     const found = await findingsFor({ 'index.html': page, 'docs/b.html': carrying(DOCS, 'docs/b.html') })
-    for (const name of ['gate.css', 'orivon-mark.png', 'noscript.html']) expect(found).toContainEqual(warning('docs/b.html', words.reachVisitorFileMissing(`${VISITOR_FOLDER}/${name}`)))
-    expect(found.filter((one) => one.what.startsWith('loads the visitor page'))).toHaveLength(3)
+    for (const name of ['gate.css', 'orivon-mark.png', 'noscript.html', 'default-icon.svg', 'default-background.svg']) expect(found).toContainEqual(warning('docs/b.html', words.reachVisitorFileMissing(`${VISITOR_FOLDER}/${name}`)))
+    expect(found.filter((one) => one.what.startsWith('loads the visitor page'))).toHaveLength(5)
   })
 
   it('warns with a project set to off too, since the page asks for the files', async () => {

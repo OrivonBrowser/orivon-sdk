@@ -1,4 +1,4 @@
-# @orivon/integration
+# orivon-integration
 
 What an integration page imports, and what its tests import. Two parts, MIT-licensed, taken into a developer's own project:
 
@@ -8,7 +8,7 @@ What an integration page imports, and what its tests import. Two parts, MIT-lice
 - **`src/test-host/`**: a fake browser for Node. It stands the same `window.orivonIntegration` up with the browser's rules, loads the
   entry page of a site folder, and runs the official vectors of a code against what the page provided.
 
-The package is on npm: `npm install --save-dev @orivon/integration`. `@orivon/standards` and `@orivon/contracts` are its only dependencies, and the
+The package is on npm: `npm install --save-dev orivon-integration`. `orivon-standards` and `orivon-contracts` are its only dependencies, and the
 test host is the only part that uses them. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
 
 ## The page runtime
@@ -47,7 +47,7 @@ defineIntegration({
 past it is dropped, and when the minute ends one line says `... <n> more lines dropped this minute`. The browser drops what a page
 writes past the same budget, so a page that logs in a loop never fills a report.
 
-**Types.** `src/index.d.ts` types `defineIntegration` against `Codes` of `@orivon/standards/codes`: `NAMES_0_3` must hold `resolve`,
+**Types.** `src/index.d.ts` types `defineIntegration` against `Codes` of `orivon-standards/codes`: `NAMES_0_3` must hold `resolve`,
 with `name` a string and the result in the standard's shape, and a wrong shape is an editor error. A code the official registry does
 not have (`TRADE_0_1@bisq.eth`) takes functions with any arguments.
 
@@ -59,7 +59,7 @@ version. `orivon-sdk init` writes the copy and `orivon-sdk doctor` compares it w
 ```ts
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
+import { createTestHost, loadEntry, runCodeVectors } from 'orivon-integration/test-host'
 
 it('passes the official vectors of NAMES_0_3', async () => {
   const manifest = JSON.parse(readFileSync('site/.well-known/orivon.json', 'utf8'))

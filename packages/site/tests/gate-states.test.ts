@@ -3,8 +3,8 @@ import { CORE_SOURCE, loadCore, sharedCore } from './gate-harness.ts'
 import type { Core, Effect, Env, State, ViewFacts } from './gate-harness.ts'
 
 const core = sharedCore()
-const STATES: State[] = ['idle', 'opening', 'opened', 'not-installed', 'unsure']
-const EVENTS = ['pressed', 'blurred', 'hidden', 'elapsed', 'again', 'continue']
+const STATES: State[] = ['idle', 'opening', 'opened', 'not-installed', 'unsure', 'downloading']
+const EVENTS = ['pressed', 'blurred', 'hidden', 'elapsed', 'again', 'download', 'continue']
 const ROWS = ['', 'chrome-windows', 'unknown']
 
 /** The rows measured to report a missing handler. Empty in this build; a test that needs one fills it in the source it loads. */
@@ -21,7 +21,13 @@ describe('the states, one event at a time', () => {
     ['opening', 'elapsed', { focused: false, row: '' }, { state: 'opened' }],
     ['opened', 'again', {}, { state: 'opening', effect: 'open' }],
     ['unsure', 'again', {}, { state: 'opening', effect: 'open' }],
-    ['not-installed', 'again', {}, { state: 'opening', effect: 'open' }]
+    ['not-installed', 'again', {}, { state: 'opening', effect: 'open' }],
+    ['idle', 'download', {}, { state: 'downloading' }],
+    ['opened', 'download', {}, { state: 'downloading' }],
+    ['unsure', 'download', {}, { state: 'downloading' }],
+    ['not-installed', 'download', {}, { state: 'downloading' }],
+    ['downloading', 'download', {}, { state: 'downloading' }],
+    ['downloading', 'pressed', {}, { state: 'opening', effect: 'open' }]
   ] as Array<[string, string, Record<string, unknown>, { state: State, effect?: Effect }]>)('%s on %s %j is %j', (state, type, extra, expected) => {
     expect(step(state, type, extra)).toEqual(expected)
   })
@@ -40,6 +46,9 @@ describe('the states, one event at a time', () => {
     expect(step('unsure', 'blurred')).toEqual({ state: 'unsure' })
     expect(step('unsure', 'pressed')).toEqual({ state: 'unsure' })
     expect(step('opened', 'hidden')).toEqual({ state: 'opened' })
+    expect(step('opening', 'download')).toEqual({ state: 'opening' })
+    expect(step('downloading', 'blurred')).toEqual({ state: 'downloading' })
+    expect(step('downloading', 'elapsed', { focused: true, row: '' })).toEqual({ state: 'downloading' })
   })
 
   it('starts from idle for a state it does not know, and ignores an event it does not know', () => {
@@ -69,7 +78,7 @@ describe('not installed', () => {
   }
 
   it('is unreachable while no row is measured, for any row, focus or event', () => {
-    expect([...reachable(core)].sort()).toEqual(['idle', 'opened', 'opening', 'unsure'])
+    expect([...reachable(core)].sort()).toEqual(['downloading', 'idle', 'opened', 'opening', 'unsure'])
     for (const row of [...ROWS, 'chrome-windows', undefined]) expect(core.reduce('opening', { type: 'elapsed', focused: true, row: row as string }).state).toBe('unsure')
   })
 
@@ -80,7 +89,7 @@ describe('not installed', () => {
     expect(measured.reduce('opening', { type: 'elapsed', focused: true, row: 'unknown' })).toEqual({ state: 'unsure' })
     expect(measured.reduce('opening', { type: 'elapsed', focused: false, row: 'chrome-windows' })).toEqual({ state: 'opened' })
     expect(measured.reduce('opening', { type: 'blurred', row: 'chrome-windows' })).toEqual({ state: 'opened' })
-    expect([...reachable(measured)].sort()).toEqual(['idle', 'not-installed', 'opened', 'opening', 'unsure'])
+    expect([...reachable(measured)].sort()).toEqual(['downloading', 'idle', 'not-installed', 'opened', 'opening', 'unsure'])
   })
 })
 
@@ -88,7 +97,7 @@ describe('no state is a dead end', () => {
   it('lets every state go on to the site, and every state but a press in progress try again', () => {
     for (const state of STATES) {
       expect(core.reduce(state, { type: 'continue' }).effect, state).toBe('continue')
-      const retry = state === 'idle' ? 'pressed' : 'again'
+      const retry = state === 'idle' || state === 'downloading' ? 'pressed' : 'again'
       if (state !== 'opening') expect(core.reduce(state, { type: retry }), state).toEqual({ state: 'opening', effect: 'open' })
     }
   })
@@ -266,7 +275,7 @@ describe('the words', () => {
     expect(words.title).toBe('You are accessing a Web3site')
     expect(words.line).toBe('To open it you need a browser that supports its advanced capabilities.')
     expect(words.open).toBe('Open in Orivon')
-    expect(words.continue).toBe('Continue in this browser. It may not work here.')
+    expect(words.continue).toBe('Continue in this browser')
     expect(words.opening).toBe('Opening Orivon\u2026')
     expect(words.notInstalled).toBe('Orivon is not installed. Starting the download\u2026')
     expect(words.unsure).toBe('Did Orivon open?')
@@ -289,11 +298,11 @@ describe('the words', () => {
   it('say, in the idle state, what the page is and offer Open in Orivon and Continue', () => {
     const view = core.viewOf('idle', { link, name: 'vitalik.eth' })
     expect([view.heading, view.line]).toEqual([words.title, words.line])
-    expect(labelsOf('idle', { link, name: 'vitalik.eth' })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(labelsOf('idle', { link, name: 'vitalik.eth' })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser'])
   })
 
   it('offer the download and a copy of the address instead of Open in Orivon when there is no link to hand over', () => {
-    expect(labelsOf('idle', { link: undefined, name: '' })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser. It may not work here.'])
+    expect(labelsOf('idle', { link: undefined, name: '' })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser'])
   })
 
   it('say after a copy that the address is copied and to open it in Orivon, and only then', () => {
@@ -305,10 +314,10 @@ describe('the words', () => {
   })
 
   it('offer the download in place of Open in Orivon on a phone, which the download address then names the link for', () => {
-    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: true })).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: true })).toEqual(['download:Download Orivon', 'continue:Continue in this browser'])
     expect(core.downloadFor(link)).toBe(`${core.DOWNLOAD}#open=vitalik.eth`)
-    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: false })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser. It may not work here.'])
-    expect(labelsOf('idle', { link: undefined, name: '', phone: true })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser. It may not work here.'])
+    expect(labelsOf('idle', { link, name: 'vitalik.eth', phone: false })).toEqual(['open:Open in Orivon', 'continue:Continue in this browser'])
+    expect(labelsOf('idle', { link: undefined, name: '', phone: true })).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser'])
   })
 
   it('leave every other state as it is on a phone', () => {

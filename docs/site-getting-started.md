@@ -15,7 +15,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 - **Node 22.18 or newer**, and whatever your framework asks for on top.
 - **Orivon**, the one this SDK version is synced to: `orivon-sdk --version` names it ([versioning.md](versioning.md#the-orivon-it-is-synced-to)), and everything here holds for it. Until the release that is the pre-release Orivon: [PRE-RELEASE.md](../PRE-RELEASE.md).
-- **Two packages**, both on npm. `orivon-sdk` is the command line, a development tool: `npm install orivon-sdk` in your project, and `npx orivon-sdk <command>` runs it. `@orivon/site` is what your page imports, at the end of this page: `npm install @orivon/site` in your project.
+- **Two packages**, both on npm. `orivon-sdk` is the command line, a development tool: `npm install orivon-sdk` in your project, and `npx orivon-sdk <command>` runs it. `orivon-site` is what your page imports, at the end of this page: `npm install orivon-site` in your project.
 
 ## 1. init
 
@@ -30,19 +30,28 @@ A dependency such as `vite` or a file such as `next.config.mjs` names the framew
 ```
 detected Vite (dependency "vite")
 wrote orivon.json
+Visitor page: wrote gate.title, gate.description, gate.icon and gate.background into orivon.json, the pictures into .orivon/visitor-page/: what a browser that is not Orivon shows of the site, so change any of the four there
 Addresses: Orivon, a name and a subdomain gateway serve a site at the root of an address, where addresses written from the root (/assets/app.js) find their files at every depth; to open the site under a path such as a gateway's /ipfs/<cid>/ as well, see section Opening under a path of docs/site-frameworks.md of the SDK.
 Routing: Vite chooses no router: history routing (/inbox/42) loads on a typed address and on a reload in Orivon, installed and through orivon-sdk preview, when the site's addresses are written from the root, and with relative addresses only for a route of one part (/about); under a gateway's /ipfs/<cid>/ no history router showed a route with either kind of address; hash routing (/#/inbox/42) keeps its route after the #, which no server is sent, so it needs no rule anywhere.
-added .orivon/ to .gitignore
+added .orivon/* and !.orivon/visitor-page/ to .gitignore
 Next:
   orivon-sdk build
   orivon-sdk check
   orivon-sdk dev
 ```
 
-It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists. The file says how your site is built and served:
+It writes `orivon.json` and two pictures in `.orivon/visitor-page/`, and adds two lines to your `.gitignore`: git ignores `.orivon/`, where the SDK keeps its own files, but for those pictures. It edits nothing else, and it stops when `orivon.json` exists. The file says how your site is built and served, and what [the visitor page](visitor-page-site.md) shows of it:
 
 ```json
-{ "framework": "vite" }
+{
+  "framework": "vite",
+  "gate": {
+    "title": "my-site",
+    "description": "To open it you need a browser that supports its advanced capabilities.",
+    "icon": ".orivon/visitor-page/icon.svg",
+    "background": ".orivon/visitor-page/background.svg"
+  }
+}
 ```
 
 The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, and a Next.js project through its own Next.js, so the file names the framework and no command, and none of your `package.json` scripts is run. A project built by its commands (Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`, with your `package.json` script run by your package manager where one runs the framework's command, and so does any project given `--build`, `--output`, `--dev` or `--dev-url`.
@@ -138,7 +147,7 @@ The address a visitor opens, and a name for it, are in [site-publishing.md](site
 
 ## A site with no build step
 
-`orivon-sdk init my-site --template site` writes a site of plain files with a page that saves a note in the site's private storage. It asks two questions, `id` and `name`, each also a flag, and `--yes` takes the defaults. You run `orivon-sdk hash` after an edit in the place of `build`, and `orivon-sdk dev` prints the command that serves `site/` and the address to open in Orivon: `python3 -m http.server 4780 --bind 127.0.0.1 --directory site` and `http://127.0.0.1:4780/`. A project of plain pages with no `build` script, in `site/`, `public/`, `www/` or `docs/`, is taken the same way by `init`, which copies the visitor page into the folder and prints the two tags to add to each page. With its `index.html` at the root of the project, `init` writes `orivon.json` with `"framework": "html"` and nothing else, and edits no file of the folder.
+`orivon-sdk init my-site --template site` writes a site of plain files with a page that saves a note in the site's private storage. It asks two questions, `id` and `name`, each also a flag, and `--yes` takes the defaults. You run `orivon-sdk hash` after an edit in the place of `build`, and `orivon-sdk dev` prints the command that serves `site/` and the address to open in Orivon: `python3 -m http.server 4780 --bind 127.0.0.1 --directory site` and `http://127.0.0.1:4780/`. A project of plain pages with no `build` script, in `site/`, `public/`, `www/` or `docs/`, is taken the same way by `init`, which copies the visitor page into the folder and prints the two tags to add to each page. With its `index.html` at the root of the project, `init` writes `orivon.json` with `"framework": "html"` and the visitor page's `gate`, and edits no file of the folder.
 
 ## A framework `init` does not know
 
@@ -148,10 +157,10 @@ A folder that holds no framework, no pages and no `build` script gets a new proj
 
 ## What your page imports
 
-`@orivon/site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too. A page starts with three calls:
+`orivon-site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too. A page starts with three calls:
 
 ```js
-import { siteState, grants, explain } from '@orivon/site'
+import { siteState, grants, explain } from 'orivon-site'
 
 const state = await siteState() // 'absent' | 'unregistered' | 'registered' | 'refused'
 const granted = await grants.request({ capability: 'fs' }) // asks the person, then reads the grants again

@@ -4,7 +4,7 @@
 // with no size; it does not decide who may define the code (mayDefine) or
 // whether an integration implements it (conformance).
 
-import { USE_LIMITS } from '@orivon/contracts'
+import { USE_LIMITS } from 'orivon-contracts'
 import { isGroupId, parseStandardCode } from './standard-code.ts'
 import { SECTIONS, SHARE_GROUP } from './floors.ts'
 import {

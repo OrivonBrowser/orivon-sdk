@@ -9,6 +9,7 @@ import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { writeFolder } from './docs-pages-support.ts'
+import { withoutInvite } from './init-invite-support.ts'
 
 const pkg = (fields: Record<string, unknown>): string => `${JSON.stringify({ name: 'app', version: '1.0.0', ...fields }, null, 2)}\n`
 const lines = (...rows: string[]): string => `${rows.join('\n')}\n`
@@ -43,7 +44,7 @@ describe('init in an app whose main serves its page over a scheme of its own', (
     const ran = await init(root)
     expect(row(ran.out, 'page')).toEqual(['page', words.electronNoneFound, words.electronPageOwnScheme('app', 'client-build/index.html')])
     expect(ran.code).toBe(1)
-    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ electron: { main: 'main/index.js' } })
+    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js' } })
   })
 
   it('offers the index.html of the folder the handler names, and nothing where the handler names no folder of the project', async () => {

@@ -30,6 +30,11 @@ export interface CrawlOptions {
   resolver: Resolver
   /** Whether a bare name of a built-in means a package where `importer` stands (`builtins.ts`); never, without one. */
   builtins?: (specifier: string, importer: string, side: Side) => boolean
+  /**
+   * Whether a plugin's module takes the place of `specifier` where `importer` loads it (`adapters/replaced.ts`): that import is
+   * not followed. It is asked of the loads a file's reading gives, never of the reading, so the cache holds nothing of it.
+   */
+  replaced?: (specifier: string, importer: string, role: Use['role']) => boolean
   /** The folder the cache is kept in; with none, nothing is kept. */
   cache?: string
   /** `false`: the walk keeps to the project's own files, and neither resolves nor reads a package they import. */
@@ -220,6 +225,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     // A page loads its own parts by names it computes; main, the preload and a process load a module so.
     if (entry.package === null && entry.role !== 'page') for (const { line } of scan.computed ?? []) computed.set(`${file}:${String(line)}`, { file, line })
     for (const found of scan.imports) {
+      if (options.replaced?.(found.specifier, entry.file, entry.role) === true) continue
       const resolved = resolver.resolve(found.specifier, entry.file, { side, inPackage: entry.package !== null, packages: withPackages })
       const from = entry.fork === undefined ? {} : { fork: entry.fork }
       if (resolved.kind === 'own') queue.push({ file: resolved.file, role: entry.role, package: null, side, ...from })

@@ -1,4 +1,4 @@
-// The visitor page `build` places: the five files `@orivon/site` ships under gate/, the two tags and the text written into a page, and what
+// The visitor page `build` places: the seven files `orivon-site` ships under gate/, the two tags and the text written into a page, and what
 // the project file may say about the page's address and mount, which is what the page's own script answers and nothing written twice.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'

@@ -11,7 +11,7 @@ import * as words from '../words.ts'
 import type { SupportLevel, SupportModule, SupportRow, SupportTable } from './support-table.ts'
 
 /** The table as the shim exports it, and the file a finding about it names. */
-export const SUPPORT_TABLE_FILE = '@orivon/shim/support.json'
+export const SUPPORT_TABLE_FILE = 'orivon-shim/support.json'
 
 const LEVELS: readonly string[] = ['full', 'partial', 'different', 'security', 'unsupported'] satisfies readonly SupportLevel[]
 /** The level an Electron row's behaviour gives it when the row writes none. */

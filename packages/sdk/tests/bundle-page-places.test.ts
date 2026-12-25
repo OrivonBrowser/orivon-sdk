@@ -78,11 +78,11 @@ describe('the meta policy of a page that is given the text', () => {
     ["script-src 'self'; style-src 'none'", ['style-src'], ['unstyled']],
     ["script-src 'self'; style-src 'sha256-AB='", ['style-src'], ['unstyled']],
     ["script-src 'self'; style-src-elem 'none'; style-src 'self'", ['style-src-elem'], ['unstyled']],
-    ["script-src 'self'; img-src data:", ['img-src'], ['without its mark']],
-    ["script-src 'self'; style-src 'none'; img-src 'none'", ['style-src', 'img-src'], ['unstyled', 'without its mark']],
-    ["default-src 'none'; script-src 'self'", ['default-src'], ['unstyled', 'without its mark']],
-    ["default-src 'none'; script-src 'self'; style-src 'self'", ['default-src'], ['without its mark']],
-    ["DEFAULT-SRC 'none'; Script-Src 'self'", ['default-src'], ['unstyled', 'without its mark']]
+    ["script-src 'self'; img-src data:", ['img-src'], ['without its pictures']],
+    ["script-src 'self'; style-src 'none'; img-src 'none'", ['style-src', 'img-src'], ['unstyled', 'without its pictures']],
+    ["default-src 'none'; script-src 'self'", ['default-src'], ['unstyled', 'without its pictures']],
+    ["default-src 'none'; script-src 'self'; style-src 'self'", ['default-src'], ['without its pictures']],
+    ["DEFAULT-SRC 'none'; Script-Src 'self'", ['default-src'], ['unstyled', 'without its pictures']]
   ])('is not edited, and one warning names what the visitor page then lacks: %s', (content, directives, shows) => {
     const fitted = fit(content)
     expect(fitted.findings).toEqual([warning('index.html', words.pageMetaPolicyVisitor(1, directives, shows))])
@@ -98,7 +98,7 @@ describe('the meta policy of a page that is given the text', () => {
 
   it('says the sentence as a developer reads it', () => {
     expect(words.pageMetaPolicyVisitor(4, ['style-src'], ['unstyled'])).toBe("line 4: the style-src of this meta policy has no 'self', so the visitor page placed in this page shows unstyled: the policy was left as written, add 'self' to it")
-    expect(words.pageMetaPolicyVisitor(4, ['style-src', 'img-src'], ['unstyled', 'without its mark'])).toBe("line 4: the style-src and the img-src of this meta policy have no 'self', so the visitor page placed in this page shows unstyled and without its mark: the policy was left as written, add 'self' to each")
+    expect(words.pageMetaPolicyVisitor(4, ['style-src', 'img-src'], ['unstyled', 'without its pictures'])).toBe("line 4: the style-src and the img-src of this meta policy have no 'self', so the visitor page placed in this page shows unstyled and without its pictures: the policy was left as written, add 'self' to each")
   })
 })
 

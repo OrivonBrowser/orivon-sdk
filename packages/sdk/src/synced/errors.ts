@@ -7,7 +7,7 @@
 // layer. This directory is pure by structural rule and has no engine error to
 // report, so a plain Object.assign is the whole of what's needed here.
 
-import type { OrivonError, OrivonErrorCode } from '@orivon/contracts'
+import type { OrivonError, OrivonErrorCode } from 'orivon-contracts'
 
 /**
  * OrivonError is an interface, not a class -- src/contracts/ emits no

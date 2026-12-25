@@ -42,10 +42,10 @@ describe('the block the Web3sites page prints', () => {
     const block = page.fences.find((fence) => fence.lang === 'text' && fence.body.startsWith(words.SUPPORT_TITLE))
     if (block === undefined) throw new Error('web3sites.mdx has no support report block')
     const pageTable = table([
-      electron('electron.net', [row('unsupported', ['request'], 'throws: use net.fetch')]),
-      node('fs', [row('partial', ['readFileSync'], 'a read over 2 MiB is refused')]),
+      electron('electron.dialog', [row('unsupported', ['showOpenDialogSync'], 'throws: a page cannot wait for a pick')]),
+      node('fs', [row('different', ['readFileSync'], 'large files need the helper listed in assets')]),
       node('os', [row('different', ['hostname'], 'answers a fixed placeholder')]),
-      node('tls', [row('security', ['connect'], 'minVersion is dropped: the browser negotiates TLS')])
+      node('tls', [row('security', ['connect'], 'the browser checks the certificate, not your code')])
     ])
     const { uses } = await detected(reportSite())
     expect(supportReport(uses, pageTable).join('\n')).toBe(block.body.trimEnd())

@@ -12,12 +12,12 @@ const run = promisify(execFile)
 
 afterEach(removeTrees)
 
-const aliases = JSON.stringify({ schema: 1, modules: { fs: '@orivon/shim/node/fs', 'node:fs': '@orivon/shim/node/fs', path: '@orivon/shim/node/path', electron: '@orivon/shim/electron' }, unmapped: [] })
+const aliases = JSON.stringify({ schema: 1, modules: { fs: 'orivon-shim/node/fs', 'node:fs': 'orivon-shim/node/fs', path: 'orivon-shim/node/path', electron: 'orivon-shim/electron' }, unmapped: [] })
 
 /** A repository with a package folder generated from a shim that has `fs` and `path`. */
 async function generated (): Promise<{ root: string, shim: string }> {
   const root = await makeTree({ 'packages/orivon-sdk/package.json': '{}' })
-  const shim = await makeTree({ 'package.json': JSON.stringify({ name: '@orivon/shim' }), 'dist/aliases.json': aliases })
+  const shim = await makeTree({ 'package.json': JSON.stringify({ name: 'orivon-shim' }), 'dist/aliases.json': aliases })
   generateOrivonSdk(root, shim)
   return { root, shim }
 }
@@ -43,7 +43,7 @@ describe('checkOrivonSdk', () => {
 
   it('names a module the shim gained since the files were written', async () => {
     const { root } = await generated()
-    const newer = await makeTree({ 'package.json': JSON.stringify({ name: '@orivon/shim' }), 'dist/aliases.json': aliases.replace('"electron"', '"os":"@orivon/shim/node/os","electron"') })
+    const newer = await makeTree({ 'package.json': JSON.stringify({ name: 'orivon-shim' }), 'dist/aliases.json': aliases.replace('"electron"', '"os":"orivon-shim/node/os","electron"') })
     expect(await checkOrivonSdk(root, newer)).toEqual([
       { file: 'packages/orivon-sdk/node/os.cjs', what: expect.stringContaining('is missing') },
       { file: 'packages/orivon-sdk/node/os.js', what: expect.stringContaining('is missing') }
@@ -52,7 +52,7 @@ describe('checkOrivonSdk', () => {
 
   it('says so when the shim cannot be read, instead of passing', async () => {
     const { root } = await generated()
-    const none = await makeTree({ 'package.json': JSON.stringify({ name: '@orivon/shim' }) })
+    const none = await makeTree({ 'package.json': JSON.stringify({ name: 'orivon-shim' }) })
     expect(await checkOrivonSdk(root, none)).toEqual([{ file: 'packages/orivon-sdk', what: expect.stringContaining('aliases.json') }])
   })
 })

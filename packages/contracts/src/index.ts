@@ -28,12 +28,18 @@ export type {
   PeerCertificate,
   TcpServer,
   UdpSocket,
+  UdpMulticast,
+  GroupOptions,
   Datagram,
   SendRefusal,
   LookupAddress,
   FileHandle,
   FileStat,
+  DirectoryEntry,
   DirectoryHandle,
+  FolderChange,
+  FolderWatch,
+  FolderWatchOptions,
   IdentityHandle,
   WebContext
 } from './handles.ts'
@@ -59,7 +65,6 @@ export type {
   Grant,
   GrantId,
   CapabilityKind,
-  ConsentGranularity,
   PackageInfo,
   Pattern
 } from './manifest.ts'
@@ -112,10 +117,11 @@ export type { NameGateway } from './name-gateways.ts'
 export type { SearchIntegration } from './integration-search.ts'
 export { SEARCH_KEYWORD_PATTERN } from './integration-search.ts'
 
+export type { OrivonFs } from './fs.ts'
+
 export type {
   Orivon,
   OrivonNet,
-  OrivonFs,
   OrivonId,
   OrivonWeb,
   EmbedPopup,
@@ -124,6 +130,12 @@ export type {
   WebContextOptions,
   OrivonSecrets,
   ConnectOptions,
+  IpFamily,
+  ListenAddress,
+  OutgoingPort,
+  ResolveOptions,
+  DnsRecord,
+  DnsRecordType,
   SecureConnectOptions,
   SecureListenOptions,
   BindScope
@@ -198,6 +210,10 @@ export type {
 } from './integration-host.ts'
 
 export type { DevicesCapability, HidDeviceFilter } from './devices.ts'
+export type { ResourcesCapability } from './resources.ts'
+export type { ConsentGranularity } from './consent.ts'
+
+export type { LanPort } from './lan.ts'
 
 export type { Limits } from './limits.ts'
 export { LIMITS } from './limits.ts'

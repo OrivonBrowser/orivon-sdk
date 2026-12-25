@@ -1,5 +1,5 @@
 // `orivon-sdk init` with no folder and no template, in the folder it runs in. It decides in this order: an `orivon.json` that is
-// there stops it; an Electron app gets `orivon.json` with the `electron` block alone and no other file is touched
+// there stops it; an Electron app gets `orivon.json` with the `electron` block and touches no file of the app
 // (`init-electron.ts`), and a flag that chooses a new project or answers a question of a site is refused there by name; the root
 // of a workspace that is no project it knows, one of whose packages is an Electron app, is told which folder to run it in
 // (`init-workspace.ts`), and writes nothing; a framework it knows gets `orivon.json` naming it, with what makes the framework
@@ -7,13 +7,15 @@
 // "html"`; a project with a build of its own it does not know is asked how it builds; anything else is a new project, written
 // from a framework template (`init-scaffold.ts`). A framework the SDK builds itself (Vite, and React, Vue and Svelte on it, and
 // Next.js) gets `"framework"` alone, and one built by its commands gets its `build` and `start` beside it; a Next.js project that
-// lacks a setting the SDK's build needs is told so in one line, and `build` names each. It edits no file the framework owns: what it
-// writes is new, and the only lines it adds to an existing file are the out folder and `.orivon/` in `.gitignore`.
+// lacks a setting the SDK's build needs is told so in one line, and `build` names each. Each gets what the visitor page shows of it
+// (`init-visitor.ts`). It edits no file the framework owns: what it writes is new, and the only lines it changes in an existing file are
+// those of the out folder and of `.orivon/` in `.gitignore`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Parsed } from '../args.ts'
 import { nextSettingsMissing } from '../adapters/next-check.ts'
-import { VISITOR_FOLDER, visitorFolderTaken, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
+import { VISITOR_FOLDER, visitorFolderTaken, visitorSettingsOf, visitorTags, writeVisitorFiles } from '../bundle/visitor.ts'
+import { picturesOf } from '../bundle/visitor-pictures.ts'
 import { detect, detectedBy, hasDependency } from '../framework-detect.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
@@ -31,7 +33,9 @@ import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
-import { CHOICE_FLAGS, ignoreFolders, scaffold } from './init-scaffold.ts'
+import { inviteProject } from './init-visitor.ts'
+import { ignoreFolders } from './init-ignore.ts'
+import { CHOICE_FLAGS, scaffold } from './init-scaffold.ts'
 import { electronPackagesOf, managerOf } from './init-workspace.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
@@ -237,19 +241,22 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
     io.out(words.findingLine(problem(gateFolder, words.initVisitorTaken)))
     return 1
   }
+  const invited: string[] = []
+  let gate: ReturnType<typeof inviteProject>
   try {
     writeFileSync(join(root, words.PROJECT_FILE), text, { flag: 'wx' })
     if (manifestFile !== undefined) {
       mkdirSync(dirname(join(root, manifestFile)), { recursive: true })
       writeFileSync(join(root, manifestFile), manifestTextOf(pkg, basename(root), INDEX_PAGE), { flag: 'wx' })
     }
-    if (gateFolder !== undefined) writeVisitorFiles(join(root, plan.site as string))
+    gate = inviteProject(root, { ...io, out: (line) => invited.push(line) })
+    if (gateFolder !== undefined) writeVisitorFiles(join(root, plan.site as string), picturesOf(root, gate ?? {}))
   } catch (error) {
     io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
     return 1
   }
   const lines = row === 'unknown' ? [words.initNoFramework] : [words.initDetected(row.name, detectedBy(row, files, pkg))]
-  lines.push(words.initWroteSite([words.PROJECT_FILE, ...(manifestFile === undefined ? [] : [manifestFile])]))
+  lines.push(words.initWroteSite([words.PROJECT_FILE, ...(manifestFile === undefined ? [] : [manifestFile])]), ...invited)
   if (plan.build !== undefined) lines.push(words.initBuildLine(plan.build.command, plan.build.output, plan.scripts?.build))
   if (plan.start !== undefined) lines.push(words.initDevLine(plan.start.command, plan.start.url, plan.scripts?.start), words.initDevServes(startPortFor(plan.start.url)))
   if (row !== 'unknown') lines.push(...advice(row))
@@ -258,7 +265,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const asItIs = !made && plan.site === undefined
   const ignored = asItIs ? [] : ignoreFolders(root, made ? [outFolderFor(plan.build?.output), STATE_FOLDER] : [STATE_FOLDER])
   if (ignored.length > 0) lines.push(words.initIgnored(ignored))
-  if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', { mode: 'page' })))
+  if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', visitorSettingsOf({ mode: 'page', ...gate }, false))))
   lines.push(...await nextMissingLine(root))
   for (const line of [...lines, ...words.initNextSite(made || asItIs)]) io.out(line)
   return 0

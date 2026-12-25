@@ -20,6 +20,8 @@ const INTEGRATION_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'in
 const SITE_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'site')
 /** The framework templates: `init` writes one in a folder that holds no project, and their README stays in this repository. */
 const WEB3SITE_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'web3site')
+/** A desktop app, built by `orivon-sdk build` from its dependencies. */
+const DESKTOP_TEMPLATES = TEMPLATES.filter((name) => KINDS.get(name) === 'desktop')
 
 /** The section of a page that starts at `## <title>`, up to the next `## `. */
 function section (text: string, title: string): string {
@@ -30,11 +32,12 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight integration templates, the one site template and the eight framework ones, and each says which it is', () => {
+  it('are the eight integration templates, the one site template, the eight framework ones and the one desktop one, and each says which it is', () => {
     expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
     expect(SITE_TEMPLATES).toEqual(['site'])
     expect(WEB3SITE_TEMPLATES).toEqual(['web3site-next', 'web3site-next-js', 'web3site-react', 'web3site-react-js', 'web3site-svelte', 'web3site-svelte-js', 'web3site-vue', 'web3site-vue-js'])
-    expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length + WEB3SITE_TEMPLATES.length).toBe(TEMPLATES.length)
+    expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length + WEB3SITE_TEMPLATES.length + DESKTOP_TEMPLATES.length).toBe(TEMPLATES.length)
+    expect(DESKTOP_TEMPLATES).toEqual(['pear-desktop'])
   })
 
   describe.each(TEMPLATES)('%s, of any kind', (name) => {
@@ -100,11 +103,11 @@ describe.each(SITE_TEMPLATES)('the README of %s, a site', (name) => {
     for (const line of ['Unpacked integrations', 'Add folder...', 'onTheFly', 'Unpacked view']) expect(text, line).not.toContain(line)
   })
 
-  it('says to install @orivon/site from npm, and that vitest alone runs its test', async () => {
+  it('says to install orivon-site from npm, and that vitest alone runs its test', async () => {
     const text = await readme()
     expect(text).toContain('`npm install --save-dev vitest`')
     expect(text).toContain('`"type": "module"`')
-    expect(text).toContain('`npm install --save-dev @orivon/site`')
+    expect(text).toContain('`npm install --save-dev orivon-site`')
     expect(text).toContain('`npx vitest run`')
   })
 })
@@ -191,9 +194,9 @@ describe('the pages a developer reads', () => {
 
   it.each(SKILL_NAMES)('say, in the README of the %s skill, where the folder is after an install of the command line and that its pages work outside the repository', async (skill) => {
     const text = await read(`skills/${skill}/README.md`)
-    expect(text).toContain(`\`node_modules/@orivon/sdk/skills/${skill}\``)
-    expect(text).toContain('`npm install orivon-sdk` puts `orivon-sdk` in your project, and the same folder is inside the package it installs, `@orivon/sdk`')
-    expect(text).toContain(`cp -r node_modules/@orivon/sdk/skills/${skill} .claude/skills/`)
+    expect(text).toContain(`\`node_modules/orivon-cli/skills/${skill}\``)
+    expect(text).toContain('`npm install orivon-sdk` puts `orivon-sdk` in your project, and the same folder is inside the package it installs, `orivon-cli`')
+    expect(text).toContain(`cp -r node_modules/orivon-cli/skills/${skill} .claude/skills/`)
     expect(text).not.toContain('npm root -g')
     expect(text).toContain(`cp -r path/to/orivon-sdk/skills/${skill} .claude/skills/`)
     expect(text).toContain('so a copy works outside it')
@@ -226,13 +229,13 @@ describe('the pages a developer reads', () => {
 
   it('tell the install of the test dependencies to install vitest first, then the packages from npm, then run vitest', async () => {
     const text = await read('docs/testing.md')
-    expect(inOrder(text, ['`npm install --save-dev vitest`', '`npm install --save-dev @orivon/integration @orivon/standards`', '`npx vitest run`'])).toBe(true)
+    expect(inOrder(text, ['`npm install --save-dev vitest`', '`npm install --save-dev orivon-integration orivon-standards`', '`npx vitest run`'])).toBe(true)
     expect(text).toContain('`"type": "module"`')
     expect(text).not.toContain('allowImportingTsExtensions')
-    expect(text).not.toContain('npm install --save-dev vitest @orivon/integration')
+    expect(text).not.toContain('npm install --save-dev vitest orivon-integration')
   })
 
-  it.each([['name-resolution', ['@orivon/integration']], ['protocol', ['@orivon/integration']], ['tunnel', ['@orivon/integration']], ['network-node', ['@orivon/integration', '@orivon/standards']]])('say the same in the %s template README', async (name, packages) => {
+  it.each([['name-resolution', ['orivon-integration']], ['protocol', ['orivon-integration']], ['tunnel', ['orivon-integration']], ['network-node', ['orivon-integration', 'orivon-standards']]])('say the same in the %s template README', async (name, packages) => {
     const text = await read(`templates/${name}/README.md`)
     expect(inOrder(text, ['`npm install --save-dev vitest`', `\`npm install --save-dev ${packages.join(' ')}\``, '`npx vitest run`']), name).toBe(true)
     expect(text, name).toContain('`"type": "module"`')
@@ -260,12 +263,12 @@ describe('the pages of this repository', () => {
     expect(found).toEqual([])
   })
 
-  it('install the command line in the project as `orivon-sdk`, never as `@orivon/sdk` and never with `--global`', async () => {
+  it('install the command line in the project as `orivon-sdk`, never as `orivon-cli` and never with `--global`', async () => {
     const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && file !== 'CHANGELOG.md')
     const found: string[] = []
     for (const page of pages) {
       for (const [index, line] of (await read(page)).split('\n').entries()) {
-        if (/npm (?:install|i|add)\b[^`\n]*(?:@orivon\/sdk(?![\w@/-])|(?:--global|\s-g)\b)|npm root -g/.test(line)) found.push(`${page}:${String(index + 1)}`)
+        if (/npm (?:install|i|add)\b[^`\n]*(?:orivon-cli(?![\w@/-])|(?:--global|\s-g)\b)|npm root -g/.test(line)) found.push(`${page}:${String(index + 1)}`)
       }
     }
     expect(found).toEqual([])

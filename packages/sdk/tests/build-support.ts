@@ -11,7 +11,8 @@ import { FIXTURES } from './support.ts'
  * The environment a command that starts `node` runs in: nothing but the folder of this Node, and on Windows the shell the command runs
  * in, which is found by ComSpec there and is not on that PATH.
  */
-export const ENV = { PATH: dirname(process.execPath), ...(process.env['ComSpec'] === undefined ? {} : { ComSpec: process.env['ComSpec'] }) }
+const passed = (name: string): Record<string, string> => (process.env[name] === undefined ? {} : { [name]: process.env[name] as string })
+export const ENV = { PATH: dirname(process.execPath), ...passed('ComSpec'), ...passed('ORIVON_SHIM_ROOT') }
 export const BUILT = `${FIXTURES}built`
 /** The committed project of three pages: one at the root, one in a folder two deep, one under `<base href="/">`. Its project file says nothing of the gate, which is the page. */
 export const PAGES = `${FIXTURES}built-pages`

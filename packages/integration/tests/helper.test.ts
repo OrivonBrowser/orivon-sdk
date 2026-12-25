@@ -1,7 +1,7 @@
 import { getEventListeners } from 'node:events'
 import { mkdtemp, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import compatTable from '@orivon/standards/compat' with { type: 'json' }
+import compatTable from 'orivon-standards/compat' with { type: 'json' }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agent, defineIntegration, progress, provideTunnel, refuse, useCode, withDeadline } from '../src/index.js'
 import { createTestHost, loadEntry } from '../src/test-host/index.ts'

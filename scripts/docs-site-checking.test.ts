@@ -105,15 +105,15 @@ describe('site-checking.md, the lines it prints', () => {
     for (const [name, pattern] of kinds) expect(text, String(pattern)).toContain(lineOf(name, pattern))
   })
 
-  it('names a key at any level, and reads keys and two values: a "*" where a listen or a bind takes ports, and one in a host', async () => {
+  it('names a key at any level, and reads keys, value shapes, and a "*" where a listen or a bind takes ports or in a host', async () => {
     const text = await page('site-checking')
     expect(lineOf('nested', /capabilities\.net\.https\.connectt is not a key/)).toMatch(/^problem /)
     expect(text).toContain('capabilities.net.https.connectt')
-    expect(lines('values').filter((line) => /^problem /.test(line))).toEqual([])
+    expect(lineOf('values', /^problem /)).toContain('capabilities.fs.quotaBytes is "plenty"')
     expect(lineOf('listen', /^problem \.well-known\/orivon\.json:1: capabilities\.net\.tcp\.listen\.local\[0\] is "\*"/)).toContain('a listen takes a port or a range of ports')
     expect(lines('hosts').filter((line) => /^problem /.test(line))).toEqual([`problem .well-known/orivon.json:1: ${words.hostPublicSuffix('capabilities.net.https.connect[1]', '*.co.uk:443', 'co.uk', '*.example.co.uk:443')}`])
-    expect(text).toContain('`check` reads keys, a `*` in a listen or a bind, and a `*` in a host ([site-manifest.md](site-manifest.md#other-servers))')
-    expect(text).toContain('`manifest.schema.json` of `@orivon/contracts` checks keys and types')
+    expect(text).toContain('`check` reads keys, the shape of each value, and a `*` in a listen, a bind or a host ([site-manifest.md](site-manifest.md#other-servers))')
+    expect(text).toContain('`manifest.schema.json` of `orivon-contracts` checks keys and types')
   })
 
   it('shows the summary and the closing line the command ends with, and the policy the pages are served under', async () => {
@@ -150,7 +150,7 @@ describe('site-checking.md, what each section says', () => {
     expect(lines('integration').some((line) => line.includes('has no visitor page'))).toBe(false)
   })
 
-  it('has the schema check values, which `check` does not', async () => {
+  it('has the schema check types', async () => {
     const schema = JSON.parse(await read(MANIFEST_SCHEMA_FILE)) as Schema
     expect(schemaProblems(schema, { orivonApiVersion: 0, id: 'com.acme.shop', name: 'Acme shop', version: '0.1.0', entry: 'index.html', capabilities: { fs: { quotaBytes: 'plenty' } } })).toEqual(['$.capabilities.fs.quotaBytes must be number'])
     expect(await read('packages/contracts/README.md')).toContain('`manifest.schema.json`: a JSON Schema for the manifest')
@@ -213,7 +213,7 @@ describe('site-checking.md, levels and exit codes', () => {
       'An entry page of a project with a `build` that loads no script or style sheet of its own through a tag or an `@import`, so what `build` wrote into it is relative': [['built', /^hint index\.html: the entry page loads no script or style sheet of its own through a tag or an @import, so the addresses build wrote into it/]],
       'A page in a folder, such as `about/index.html`': [['folder', /1 page stands in a folder/]],
       'A file of the folder that `assets` does not list: run `orivon-sdk hash`': [['unlisted', /x\.js is in the site folder but not in assets: run orivon-sdk hash/]],
-      'A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site`': [['carrier', /^warning index\.html: loads the visitor page, whose five files are copied together from the gate\/ folder of @orivon\/site, and orivon-gate\/gate\.css is not in the site folder/]],
+      'A page that loads the visitor page while a file of its seven is not in the folder: copy it again from `orivon-site`': [['carrier', /^warning index\.html: loads the visitor page, whose seven files are copied together from the gate\/ folder of orivon-site, and orivon-gate\/gate\.css is not in the site folder/]],
       'A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon"': [['built', /^hint orivon\.json: gate has no address, so a visitor on an ordinary domain is offered the download and a copy of the address, never Open in Orivon/]],
       'A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle': [['other', /^hint CNAME: /], ['other', /^hint x\.js\.gz: /], ['other', /source maps \(\.map files\)/]],
       '`_redirects`, which Orivon does not read': [['other', /^hint _redirects: _redirects is not read by Orivon/]]

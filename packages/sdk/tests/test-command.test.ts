@@ -1,8 +1,8 @@
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createHash } from 'node:crypto'
-import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
-import { OFFICIAL_MODULES } from '@orivon/standards'
+import { hash } from 'node:crypto'
+import { createTestHost, loadEntry, runCodeVectors } from 'orivon-integration/test-host'
+import { OFFICIAL_MODULES } from 'orivon-standards'
 import { describe, expect, it } from 'vitest'
 import { loadCompat, nameOf } from '../src/compat.ts'
 import { run as testRun, spec } from '../src/commands/test.ts'
@@ -218,7 +218,7 @@ describe('test on a code the site defines itself', () => {
   const base = OFFICIAL_MODULES.find((module) => module.code === 'BTC_PRICE_0_1') as unknown as Record<string, unknown>
   const text = JSON.stringify({ ...base, code: 'PRICE_0_1@acme.example' })
   const entries = [
-    { type: 'standard', id: 'price-standard', name: 'Price', code: 'PRICE_0_1@acme.example', module: 'price.json', hash: createHash('sha256').update(text).digest('hex') },
+    { type: 'standard', id: 'price-standard', name: 'Price', code: 'PRICE_0_1@acme.example', module: 'price.json', hash: hash('sha256', text) },
     { type: 'network-node', id: 'price', name: 'Price', codes: ['PRICE_0_1@acme.example'], entry: 'price.html' }
   ]
   const files = {

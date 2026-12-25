@@ -79,6 +79,7 @@ orivon-sdk check [--target <commit|version>] [--score-hints] [--config <path>]
 
 - **Options:** `--target` names the Orivon the manifest is checked against, by the commit ([versioning.md](versioning.md)). `--score-hints` adds hints about what caps a Web3 Score level ([getting-judged.md](getting-judged.md)).
 - **Reads the data of a project:** a catalogue's `feed`, a score provider's `address` and a verdict's bucket file as the browser does, and the feed file's CID the way `ipfs add --cid-version 1` prints it. An address in `url`, `suggest`, `endpoint` or `address` on `example.com`, `example.net` or `example.org` is a warning, as is a `feed` that is the CID of no feed file of the site.
+- **Plugins:** asked too ([plugins.md](plugins.md)).
 - **Writes:** nothing.
 - **Exit 1:** there is a problem, or `orivon` in the project file names no Orivon the SDK holds. An unknown `--target` is exit 2.
 
@@ -194,7 +195,7 @@ The table of keys: the [package page](../packages/sdk/README.md).
 | An ssh address, `git@github.com:acme/names.git` or `ssh://...`, which only someone the host knows can clone | Warns; the listing draft is still written |
 | Anything else: no address, a bare host, `http://` or `git://`, a local path, a space, a password in the address | A problem in `orivon.json`, from every command that reads it |
 
-In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
+In Orivon's docs: [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md), how `hash` and `pack` identify a folder.
 
 ---
 

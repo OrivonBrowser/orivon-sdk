@@ -30,6 +30,9 @@ describe('the boot config', () => {
     const own = interfacesOf(OWN)
     const theirs = interfacesOf(THEIRS)
     expect(Object.keys(own).sort()).toEqual(['BootConfig', 'BundleRef', 'FilesIndex', 'PackedFile'])
-    for (const name of Object.keys(own)) expect(own[name], name).toEqual(theirs[name])
+    // The members a plugin's program brings are written for a shim that has them, which an older one does not declare.
+    const newer = ['sources?', 'early?']
+    const known = (members: string[] = []): string[] => members.filter((member) => !newer.some((name) => member.startsWith(name)) || theirs['BootConfig']?.some((one) => one.startsWith(member.slice(0, member.indexOf(':')))) === true)
+    for (const name of Object.keys(own)) expect(known(own[name]), name).toEqual(theirs[name])
   })
 })

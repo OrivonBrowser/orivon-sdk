@@ -180,7 +180,8 @@ describe('the capabilities', () => {
     const off = (written: string[]): string[] => composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { udp: { bind: { network: written } } } } }), detected).problems.map((found) => found.file)
     expect(off(['6771', '1024-65535'])).toEqual([])
     expect(off(['50000-65535'])).toEqual([])
-    expect(off([])).toEqual(['src/App.tsx:9'])
+    // The list left empty is one Orivon refuses, beside the range it leaves out.
+    expect(off([])).toEqual(['orivon.json:1', 'src/App.tsx:9'])
   })
 
   it('give a listen or a bind of port 0 the ports the file writes for it, under local and under network, for a server and a socket, and the free range only where the file writes none', () => {
@@ -200,7 +201,7 @@ describe('the capabilities', () => {
     expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: empty }, udp: { bind: empty } } } }), detected).manifest.capabilities).toEqual({
       net: { tcp: { listen: { local: [FREE], network: ['9200'] } }, udp: { bind: { local: [FREE], network: ['9200'] } } }
     })
-    expect(composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { tcp: { listen: empty }, udp: { bind: empty } } } }), detected).problems.map((found) => found.file)).toEqual(['src/App.tsx:4', 'src/App.tsx:6'])
+    expect(composeManifest(projectOf({ detectPermissions: false, capabilities: { net: { tcp: { listen: empty }, udp: { bind: empty } } } }), detected).problems.map((found) => found.file)).toEqual(['orivon.json:1', 'orivon.json:1', 'src/App.tsx:4', 'src/App.tsx:6'])
     expect(composeManifest(projectOf({ capabilities: { net: { tcp: { listen: { local: ['not a port'] } } } } }), detected).manifest.capabilities).toMatchObject({ net: { tcp: { listen: { local: ['not a port', FREE] } } } })
   })
 

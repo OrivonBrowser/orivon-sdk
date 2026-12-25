@@ -92,6 +92,7 @@ describe.skipIf(real === undefined)(`the real shim (${real === undefined ? 'none
     expect(modules.specifiers.filter((name) => !existsSync(modules.fileOf(name, 'page') ?? ''))).toEqual([])
     expect(modules.fileOf('electron', 'server')).toBe(join(real as string, 'dist/ssr/electron.cjs'))
     expect(modules.fileOf('node:fs', 'server')).toBeUndefined()
-    expect(modules.isUnmapped('node:cluster')).toBe(true)
+    expect(modules.isUnmapped('node:cluster')).toBe(false)
+    expect(modules.isUnmapped('node:no-such-module')).toBe(true)
   })
 })

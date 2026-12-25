@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import { writeFolder } from './docs-pages-support.ts'
+import { withoutInvite } from './init-invite-support.ts'
 
 const reads = vi.hoisted(() => [] as string[])
 
@@ -61,6 +62,6 @@ describe('init in an Electron app', () => {
     expect(all.filter((path) => path.includes('/node_modules/'))).toEqual([])
     expect(all.filter((path) => path.endsWith('/main.js') || path.endsWith('/window.js')).sort()).toEqual([`${slashed(root)}/main.js`, `${slashed(root)}/window.js`])
     expect(out.find((line) => line.startsWith('  main'))?.trim().split(/ {3,}/)).toEqual(['main', 'main.js', '1 ipcMain handler'])
-    expect(JSON.parse(readFileSync(`${root}/orivon.json`, 'utf8'))).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
+    expect(withoutInvite(JSON.parse(readFileSync(`${root}/orivon.json`, 'utf8')) as Record<string, unknown>)).toEqual({ electron: { main: 'main.js', page: 'index.html' } })
   })
 })

@@ -1,0 +1,83 @@
+// What a plugin of the SDK is given and what it answers. A package is a plugin when its package.json holds
+// `"orivon": { "plugin": "./plugin/index.js" }`, a path below the package; the module's default export is the `Plugin`.
+// Types only, and the number of the interface they are.
+
+export const PLUGIN_API = 1
+
+export interface Plugin {
+  readonly api: 1
+  setup (app: PluginApp): PluginSetup | Promise<PluginSetup>
+}
+
+export interface PluginApp {
+  /** The folder that holds orivon.json, absolute. */
+  readonly dir: string
+  readonly mode: 'start' | 'build' | 'check'
+  /** What orivon.json writes for this plugin: `plugins["<package>"]`, `{}` when nothing. */
+  readonly options: Readonly<Record<string, unknown>>
+  readonly env: Readonly<Record<string, string | undefined>>
+  /** Where the site serves the plugin's files, from its root: `/orivon-plugins/<package>/` (a scope's `@` and `/` kept: `/orivon-plugins/@a/b/`). */
+  readonly address: string
+  /** The folder the app's source tree has while it runs: `/orivon/app/.orivon/install/app` for an Electron app, `/orivon/app` for any other site. */
+  readonly appPath: string
+  /** A folder of the plugin's own in the project's state folder (`.orivon/plugins/<package>/`), there when `setup` runs and kept between runs. */
+  readonly scratch: string
+  /** The Electron parts orivon.json names, from `dir`; left out for a site that is no Electron app. */
+  readonly electron?: { readonly main: string, readonly preload?: string, readonly processes: readonly string[] }
+  /** The largest values a manifest may hold, of the Orivon this SDK knows (LIMITS of the contracts). */
+  readonly limits: Readonly<Record<string, number>>
+  /** The project's own JavaScript and TypeScript: nothing of node_modules, the state folder, the output, or hidden folders. Read once, kept. */
+  sources (): readonly PluginSource[]
+}
+
+export interface PluginSource {
+  /** From `dir`, with `/`. */
+  readonly path: string
+  readonly text: string
+  /** Each module the text loads by a written name. `file`: the project's own file it leads to, from `dir`, where it does. */
+  readonly loads: readonly { readonly specifier: string, readonly line: number, readonly file?: string }[]
+}
+
+export interface PluginFinding { readonly level: 'problem' | 'warning' | 'hint', readonly file: string, readonly what: string }
+
+export interface PluginSetup {
+  /** By the name code imports: the absolute file of a JavaScript module that takes its place in the page, main, preload and processes. */
+  readonly imports?: Readonly<Record<string, string | Replacement>>
+  /** Native add-on packages whose binding throws when it is called and not when it is required. */
+  readonly deferAddons?: readonly string[]
+  /** Added to the served manifest under what orivon.json writes, which wins. Every value added is printed. */
+  readonly manifest?: { readonly crossOriginIsolated?: true, readonly capabilities?: Readonly<Record<string, unknown>> }
+  /** Files of the project, from `dir`, that the running app may name with `require.resolve` though the site does not hold them. */
+  readonly sources?: readonly string[]
+  readonly findings?: readonly PluginFinding[]
+  /** The slow part, for `start` and `build` only. Nothing of the site is written unless every plugin's succeeds. */
+  build? (): Promise<PluginBuild>
+}
+
+/** `since`: only where the version of the package installed for the importing file has this major version or a later one. */
+export interface Replacement { readonly file: string, readonly since?: number }
+
+export interface PluginBuild {
+  /** By path below the plugin's folder: the bytes, or the absolute path of a file to copy. */
+  readonly files?: Readonly<Record<string, string | Uint8Array>>
+  /** The program the app starts first, started while the page still loads. Its values are what the app's `spawn` of it will say. */
+  readonly early?: EarlyProgram
+  readonly findings?: readonly PluginFinding[]
+}
+
+export interface EarlyProgram {
+  /** From the site's root: `/orivon-plugins/<package>/tool.wasm`. */
+  readonly command: string
+  readonly argv0: string
+  /** The arguments known before the app asks: the first is the file the program is to run. The app's own come after them. */
+  readonly args: readonly string[]
+  readonly env: Readonly<Record<string, string>>
+  readonly cwd: string
+  /** The descriptors past stderr that are pipes. */
+  readonly pipes: readonly number[]
+  readonly sha256: string
+  readonly files: readonly ProgramFile[]
+}
+
+/** `path`: absolute, as the app has it, below `/orivon/app`. `url`: from the site's root. `sha256`: hex, lower case. */
+export interface ProgramFile { readonly path: string, readonly url: string, readonly sha256: string }

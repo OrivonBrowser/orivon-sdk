@@ -13,6 +13,7 @@ import type { BundleFile } from '../bundle/walk.ts'
 import { isFittedFile } from '../bundle/page.ts'
 import { isVisitorFile } from '../bundle/visitor.ts'
 import { requestRefusal } from '../host-guard.ts'
+import { isolate } from '../isolation.ts'
 import * as words from '../words.ts'
 import { answerRequest, nearerFile } from './answer.ts'
 import type { Held } from './answer.ts'
@@ -23,6 +24,8 @@ export interface ServeOptions {
   root: string
   /** The port on 127.0.0.1; 0 asks the system for a free one. */
   port: number
+  /** The site's manifest, for the headers of an isolated one. */
+  manifest?: object
   /** One line for each request, as the command prints it; not called with `--quiet`. */
   onRequest?: (line: string) => void
   /** Set when the folder is the output of the project's `build`: a file named like one `build` writes is then said to be `build`'s, and in any other folder it is the developer's. */
@@ -140,6 +143,7 @@ export async function listen (options: ServeOptions): Promise<{ running: Running
   let port = options.port
   const said: Said = { relative: false }
   const made = createServer((req, res) => {
+    isolate(res, () => options.manifest)
     respond(options.held, inside, options.built === true, port, req, res, said).then((lines) => { for (const line of lines) options.onRequest?.(line) }, () => { res.destroy() })
   })
   return new Promise((done) => {

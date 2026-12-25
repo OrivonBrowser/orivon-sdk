@@ -1,5 +1,5 @@
-import { createOfficialRegistry, runConformance } from '@orivon/standards'
-import type { ConformanceReport } from '@orivon/standards'
+import { createOfficialRegistry, runConformance } from 'orivon-standards'
+import type { ConformanceReport } from 'orivon-standards'
 
 type Implementation = Readonly<Record<string, (...args: readonly unknown[]) => Promise<unknown>>>
 

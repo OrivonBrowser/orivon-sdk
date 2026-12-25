@@ -5,6 +5,7 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 | Question | Short answer | Section |
 |---|---|---|
 | Which SDK version do I have? | One version for all six packages, the root `package.json`'s | [The SDK's version](#the-sdks-version) |
+| Is there a newer SDK? | An installed `orivon-sdk` opens each command with a line that says so, and what to run | [Updating the SDK](#updating-the-sdk) |
 | Which Orivon is it built for? | One commit, named at the top of the README | [The Orivon it is synced to](#the-orivon-it-is-synced-to) |
 | What does `check` judge against? | The newest entry of the compatibility table, or the target you name | [The compatibility table](#the-compatibility-table) |
 | My Orivon is newer or older | Newer: use no field the SDK does not know. Older: `check --target` reports what it lacks | [Newer and older Orivon](#newer-and-older-orivon) |
@@ -12,10 +13,30 @@ For a developer deciding which SDK version and which Orivon to build against: wh
 
 ## The SDK's version
 
-The six packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site`, `@orivon/sdk`, `orivon-sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
+The six packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, `orivon-site`, `orivon-cli`, `orivon-sdk`) carry one version, the root `package.json`'s. `npm run check:version` fails when one differs.
 
 - **While `orivonApiVersion` in the manifest is 0,** the SDK's version is 0.x.
-- **This SDK version is on npm.** The `reproduce` line of a listing names it (`npx @orivon/sdk@<version>`), which runs that version.
+- **This SDK version is on npm.** The `reproduce` line of a listing names it (`npx orivon-cli@<version>`), which runs that version.
+
+## Updating the SDK
+
+An `orivon-sdk` installed from npm asks npm whether a newer version of it is published. When one is, every command opens with one line on standard error that says what to run, here for a project that installed it with `npm install orivon-sdk`:
+
+```
+orivon-sdk 0.2.0 is on npm and this is 0.1.0: run npm install orivon-sdk@latest to update
+```
+
+- **When it asks.** At most once a day. The answer is kept in `orivon-sdk/update-check.json` of your cache folder: `$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows. The command that asks waits for npm for 1.5 seconds at most. An npm that does not answer in time is asked again a day later, and until then the line names the version known before, if any.
+- **What it sends.** One request, `GET https://registry.npmjs.org/-/package/orivon-sdk/dist-tags`, which names nothing of you or your project. Only a version such as `1.2.3` or `1.2.3-beta.1` is printed or kept.
+- **When it never asks.** In a clone of this repository, whose `package.json` is private and never on npm (update a clone with git); when standard error is not a terminal (a pipe, a file, a script); in CI (`CI` set to anything but `false` or `0`); and when `ORIVON_SDK_NO_UPDATE_CHECK` or `NO_UPDATE_NOTIFIER` is set to anything but the empty text. `help`, `--version` and a wrong command line do not ask either.
+
+What the line says to run follows where the running package is installed:
+
+| Installed | The line says to run |
+|---|---|
+| In a project: the folder above `node_modules` holds a `package.json` | The project's package manager, from `packageManager` or the lock file: `npm install`, `pnpm add`, `yarn add` or `bun add`, then `orivon-sdk@latest`, with `--save-dev` (`--dev` for Yarn and Bun) when `devDependencies` lists `orivon-sdk` |
+| By npx, with no install in the project | `npx orivon-sdk@latest`, in place of `npx orivon-sdk` |
+| Anywhere else | The global install of npm, or of pnpm, Bun or Yarn when their global folder holds it |
 
 ## The Orivon it is synced to
 
@@ -33,15 +54,16 @@ Everything these pages say about the browser, such as the hostings, the refusals
 
 ### How the sync works
 
-The SDK never writes Orivon's rules a second time: it **copies** them from one exact Orivon commit, so `check`, `test` and `hash` answer as the browser does. That copy is the *sync*.
+The SDK never writes Orivon's rules a second time: it **copies** them from one exact Orivon commit, so `check`, `preview`, `test` and `hash` answer as the browser does. That copy is the *sync*.
 
 | Copied from | Into | Used by |
 |---|---|---|
-| The capability API and integration types | `@orivon/contracts` | your editor |
-| The official codes, their test vectors and their validator | `@orivon/standards` | `test` |
-| The manifest and install rules, read into a compatibility table | `@orivon/standards` | `check` |
-| The browser's bundle hash | `@orivon/sdk` | `hash`, `pack` |
-| The Store site's listing reader | `@orivon/sdk` | `listing` |
+| The capability API and integration types | `orivon-contracts` | your editor |
+| How Orivon answers each path of an installed site | `orivon-cli` | `preview` |
+| The official codes, their test vectors and their validator | `orivon-standards` | `test` |
+| The manifest and install rules and the policy a site's pages are served under, read into a compatibility table | `orivon-standards` | `check` |
+| The browser's bundle hash | `orivon-cli` | `build`, `hash`, `pack` |
+| The Store site's listing reader | `orivon-cli` | `listing` |
 
 - **You never run it.** Maintainers sync when Orivon changes ([CONTRIBUTING.md](../CONTRIBUTING.md#the-sync)).
 - **A copied file is never edited by hand.** `npm run check:synced` fails on a change to one.
@@ -87,7 +109,7 @@ Against its target, `check` warns or refuses for:
 
   Use a field of a newer Orivon only after the SDK is synced to an Orivon that has it.
 - **An Orivon older than the entry you target** may lack a type, a hosting or a code that your manifest uses. `check --target` reports each. It may also lack Unpacked integrations (`developerMode` is `false` in its entry), and then the from-source path of `dev --recipe` is its way to run a folder.
-- **The vendored runtime.** `init` copies `site/vendor/orivon-integration.js` into a project, and its first line carries the SDK version. `orivon-sdk doctor` warns when a project's copy differs from the SDK's own: copy it again after updating the SDK. The five files of the visitor page that a site template copies into `site/orivon-gate/` are held the same way.
+- **The vendored runtime.** `init` copies `site/vendor/orivon-integration.js` into a project, and its first line carries the SDK version. `orivon-sdk doctor` warns when a project's copy differs from the SDK's own: copy it again after updating the SDK. The seven files of the visitor page that a site template copies into `site/orivon-gate/` are held the same way.
 
 ## What changes at a release
 
@@ -101,7 +123,7 @@ A release re-syncs from Orivon's public repository, so that no published package
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).
 
-In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
+In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
 
 ---
 

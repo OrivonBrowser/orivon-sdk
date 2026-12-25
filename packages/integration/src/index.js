@@ -1,13 +1,13 @@
-// @orivon/integration 0.1.0 (MIT): the page runtime of an Orivon integration.
+// orivon-integration 0.2.0 (MIT): the page runtime of an Orivon integration.
 // One plain file with no imports, copied into a site as vendor/orivon-integration.js. Never edit the copy:
 // `orivon-sdk doctor` compares it with the SDK's. Everything here is sugar over `window.orivonIntegration`.
 
-/** @typedef {import('@orivon/contracts').IntegrationCallContext} IntegrationCallContext */
-/** @typedef {import('@orivon/contracts').OrivonIntegrationHost} OrivonIntegrationHost */
-/** @typedef {import('@orivon/contracts').OrivonAgentHost} OrivonAgentHost */
-/** @typedef {import('@orivon/contracts').TunnelOpener} TunnelOpener */
-/** @typedef {import('@orivon/contracts').UseOptions} UseOptions */
-/** @typedef {import('@orivon/contracts').CodeHandle} CodeHandle */
+/** @typedef {import('orivon-contracts').IntegrationCallContext} IntegrationCallContext */
+/** @typedef {import('orivon-contracts').OrivonIntegrationHost} OrivonIntegrationHost */
+/** @typedef {import('orivon-contracts').OrivonAgentHost} OrivonAgentHost */
+/** @typedef {import('orivon-contracts').TunnelOpener} TunnelOpener */
+/** @typedef {import('orivon-contracts').UseOptions} UseOptions */
+/** @typedef {import('orivon-contracts').CodeHandle} CodeHandle */
 /** @typedef {'invalid' | 'unavailable' | 'limit' | 'denied' | 'timeout'} RefusalCode */
 /** @typedef {Record<string, (context: IntegrationCallContext, ...args: any[]) => unknown>} CodeFunctions */
 
@@ -194,7 +194,7 @@ export function progress (context, detail, fraction) {
 /**
  * Asks the browser for a code on the integration's own grants, or for a call's own (`context`). The handle holds the code's
  * functions by name, or the result is `null` when the person granted none or nothing provides the code.
- * @param {{ use: import('@orivon/contracts').OrivonUse }} hostOrContext the host `defineIntegration` returned, or a call's `context`
+ * @param {{ use: import('orivon-contracts').OrivonUse }} hostOrContext the host `defineIntegration` returned, or a call's `context`
  * @param {string} code
  * @param {UseOptions} [options]
  * @returns {Promise<CodeHandle | null>}

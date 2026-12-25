@@ -1,6 +1,6 @@
 // A site that waits for its permissions, behind the proxy: each page it sends carries the visitor page's two tags, marked as `build`
 // marks them, ahead of every script of the site and of the dev server, behind the link to the manifest and the one script that reloads
-// a waiting page. The proxy answers the five files of the visitor page and that script itself, and a stream that tells a page when what
+// a waiting page. The proxy answers the seven files of the visitor page and that script itself, and a stream that tells a page when what
 // the site asks for changed. Whether the site waits is read at every page, so an edit shows on the next load.
 import { describe, expect, it, vi } from 'vitest'
 import { fitPage } from '../src/bundle/page.ts'
@@ -214,11 +214,11 @@ describe('a site that does not wait, behind the proxy', () => {
 })
 
 describe('what the proxy answers for a page that waits', () => {
-  it('the five files of the visitor page, byte for byte, each with its type, once a page carries the tags', async () => {
+  it('the seven files of the visitor page, byte for byte, each with its type, once a page carries the tags', async () => {
     const { port } = await waiting(serves(PAGE))
     expect((await ask(port, '/orivon-gate/core.js')).text(), 'no page carries the tags yet: the dev server answers').toBe(FROM_DEV)
     await page(port, '/')
-    const types: Record<string, string> = { 'core.js': 'text/javascript; charset=utf-8', 'gate.js': 'text/javascript; charset=utf-8', 'gate.css': 'text/css; charset=utf-8', 'orivon-mark.png': 'image/png', 'noscript.html': 'text/html; charset=utf-8' }
+    const types: Record<string, string> = { 'core.js': 'text/javascript; charset=utf-8', 'gate.js': 'text/javascript; charset=utf-8', 'gate.css': 'text/css; charset=utf-8', 'orivon-mark.png': 'image/png', 'noscript.html': 'text/html; charset=utf-8', 'default-icon.svg': 'image/svg+xml', 'default-background.svg': 'image/svg+xml' }
     for (const name of VISITOR_FILES) {
       const got = await ask(port, `/orivon-gate/${name}`)
       expect([name, got.status, got.headers['content-type'], got.headers['cache-control']]).toEqual([name, 200, types[name], 'no-store'])

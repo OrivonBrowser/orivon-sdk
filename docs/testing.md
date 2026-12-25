@@ -12,7 +12,7 @@ For a developer testing an integration before it meets the browser: the official
 
 ## Run the official vectors
 
-`orivon-sdk test` loads each page-hosted entry of the manifest in Node through `@orivon/integration`'s test host. It runs the official vectors of every code the entry provides, the browser's way: its rules for `provide`, its argument checks and its runner.
+`orivon-sdk test` loads each page-hosted entry of the manifest in Node through `orivon-integration`'s test host. It runs the official vectors of every code the entry provides, the browser's way: its rules for `provide`, its argument checks and its runner.
 
 The browser runs the same vectors when it installs an integration, so a vector that passes here passes there. The host's `use` is granted nothing, as at install.
 
@@ -44,7 +44,7 @@ What each line means: [`packages/sdk/commands.md`](../packages/sdk/commands.md).
 The template writes `test/resolver.test.ts`. Set the test dependencies up once, in this order, then run vitest:
 
 1. `npm install --save-dev vitest`.
-2. `npm install --save-dev @orivon/integration @orivon/standards`.
+2. `npm install --save-dev orivon-integration orivon-standards`.
 3. `npx vitest run`.
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.
@@ -53,7 +53,7 @@ The project's `package.json` holds `"type": "module"`: keep it, or Node warns on
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
+import { createTestHost, loadEntry, runCodeVectors } from 'orivon-integration/test-host'
 
 const SITE = 'site'
 const manifest = JSON.parse(readFileSync(join(SITE, '.well-known', 'orivon.json'), 'utf8'))
@@ -108,8 +108,8 @@ const t = createTestHost({
 **Results are not checked.** Scripted answers and the results of your own functions are returned as given. The browser checks them against the Standard's result shape and the test host does not. A wrong shape, such as a record `type` that is not one of the Standard's, is an `invalid` answer in the browser and passes silently here. Assert it:
 
 ```ts
-// needs @orivon/standards: install it as the section above says
-import { checkResult, createOfficialRegistry } from '@orivon/standards'
+// needs orivon-standards: install it as the section above says
+import { checkResult, createOfficialRegistry } from 'orivon-standards'
 
 const spec = createOfficialRegistry().lookup('NAMES_0_3')?.functions['resolve']
 expect(spec !== undefined && checkResult(spec, answer)).toEqual({ ok: true, bytes: expect.any(Number) })
@@ -146,8 +146,8 @@ The browser installs the folder the way it installs a site's, with the same chec
 - **The card's title** is the name of each integration the folder loaded, once each and joined by commas. Its first detail line is `Unpacked` and the folder's path, then the bundle hash and the host. A folder whose first add was refused is titled with the folder's own name, and its card says why. An older Orivon may not load a folder: `orivon-sdk dev --recipe` is the way there.
 - **One `id`, one folder.** The manifest's `id` is the package's name, and the first folder or site to add it holds it. A second folder with the same `id`, such as a copy of a project folder, is refused, and its card says: `<its host> cannot add the package <id>: <the first host> added a package of that name to this browser first, and only it may add to it or update it. Remove that package to free the name.` Give each folder an `id` of its own (`init --package`), or press Remove on the first card and Reload the second.
 
-In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
+In Orivon's docs: [Integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed; [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/standard-boundary-module.md), what an official code is and where its boundary sits.
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Hosting](hosting.md) · Next: [Debugging ->](debugging.md)
+[All docs](../INTEGRATIONS.md#documentation) · Previous: [<- Hosting](hosting.md) · Next: [Debugging ->](debugging.md)

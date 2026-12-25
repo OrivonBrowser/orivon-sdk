@@ -33,6 +33,11 @@ import type { Io } from '../main.ts'
 import type { Detection } from '../detect/types.ts'
 import { identityHook } from '../electron/identity-script.ts'
 import { detectionOf } from '../manifest/compose.ts'
+import type { PluginManifest } from '../manifest/compose.ts'
+import { NO_PLUGINS, bundleExtras, pluginManifests } from '../plugins/find.ts'
+import { livePlugins } from '../plugins/live.ts'
+import type { Answer } from '../plugins/live.ts'
+import { servedPlugins } from '../plugins/site.ts'
 import { gateOf, loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
@@ -79,10 +84,14 @@ export interface SiteProject {
   file: string
 }
 
+/** What an answer of the plugins says, as lines. */
+const pluginLines = (answer: Answer): string[] =>
+  [...(answer.line === undefined ? [] : [answer.line]), ...answer.findings.map(words.findingLine), ...(answer.kept ? [words.PLUGINS_KEPT] : [])]
+
 /** The manifest the proxy serves, composed again from `orivon.json` as it is now, so an edit there shows on the next request; none while the file is refused. */
-function servedManifest (dir: string, detected: Detection): Source['bytes'] | undefined {
+function servedManifest (dir: string, detected: Detection, plugins: readonly PluginManifest[]): Source['bytes'] | undefined {
   const { project } = readProject(dir)
-  return project === undefined ? undefined : sourceOf(project, detected).source?.bytes
+  return project === undefined ? undefined : sourceOf(project, detected, plugins).source?.bytes
 }
 
 /**
@@ -203,19 +212,36 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     }
   }
   const say = (lines: readonly string[]): void => { for (const line of lines) io.out(line) }
+  const served = servedPlugins()
   const report = { full: parsed.switches.has('full') }
-  /** What `project` as it is now serves and says of itself. */
-  const read = async (now: Project): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection, wait: PageWait | undefined }> => {
-    const detected = await detectionOf(now)
-    const source = sourceOf(now, detected)
-    return { manifest: source.source?.bytes, lines: [...siteReport(now, detected, report), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
+  const electron = project.settings.electron !== undefined
+  const live = livePlugins(project, { env: io.env })
+  const atStart = await live.answer()
+  // An Electron app's own stage places its plugins' files; the lines of its plugins are said apart from the report.
+  const take = (answer: Answer): void => { if (!electron && !answer.failed) served.take(answer.built) }
+  take(atStart)
+  let toldPlugins = pluginLines(atStart).join('\n')
+  if (electron) say(pluginLines(atStart))
+  if (atStart.failed) {
+    if (!electron) say(pluginLines(atStart))
+    live.close()
+    return 1
   }
-  const first = await read(project)
+  /** What `project` as it is now serves and says of itself. */
+  const read = async (now: Project, answer: Answer): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection, wait: PageWait | undefined }> => {
+    const detected = await detectionOf(now, answer.loaded)
+    const source = sourceOf(now, detected, pluginManifests(answer.loaded))
+    return { manifest: source.source?.bytes, lines: [...(electron ? [] : pluginLines(answer)), ...siteReport(now, detected, report), ...source.findings.map(words.findingLine)], detected, wait: waitOf(now, source.source?.waits === true) }
+  }
+  const first = await read(project, atStart)
   // An Electron app's own build writes files the reading takes (the scripts of its pages, a main process that build makes), and
   // its adapter may run that build as it starts: what is said and served is then the reading made once it has started.
   const readOnceStarted = project.settings.electron?.build !== undefined
   if (!readOnceStarted || first.manifest === undefined) say(first.lines)
-  if (first.manifest === undefined) return 1
+  if (first.manifest === undefined) {
+    live.close()
+    return 1
+  }
   let manifest: Buffer | undefined = first.manifest
   /** What the pages wait with, as the last reading that gave a manifest found it: a project that cannot be read keeps the answer it had. */
   let wait = first.wait
@@ -223,23 +249,25 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   let current = { project, detected: first.detected }
   let said = first.lines.join('\n')
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
-  const closing: (() => Promise<void> | void)[] = [ending.release]
+  const closing: (() => Promise<void> | void)[] = [ending.release, () => { live.close() }]
   try {
     let upstream: string
     let pages: PageHook
+    let adapterId: Adapter['id'] | undefined
     try {
       const shim = shimRoot(io.env)
       const adapter = options.adapter ?? await adapterFor(project)
-      const started = await adapter.start({ project, mode: 'start', shim, log: (line) => { io.out(line) } })
+      adapterId = adapter.id
+      const started = await adapter.start({ project, mode: 'start', shim, log: (line) => { io.out(line) }, live, manifest: () => manifest })
       closing.push(() => started.close())
       upstream = started.upstream
-      pages = started.pages ?? identityHook(() => current, shim)
+      pages = served.pages(started.pages ?? identityHook(() => current, shim))
     } catch (error) {
       say(failureFindings(error).map(words.findingLine))
       return 1
     }
     if (readOnceStarted) {
-      const started = await read(project)
+      const started = await read(project, await live.answer())
       say(started.lines)
       if (started.manifest === undefined) return 1
       manifest = started.manifest
@@ -247,12 +275,20 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       current = { project, detected: started.detected }
       said = started.lines.join('\n')
     }
+    // Next.js and a project's own dev server read what an import leads to once, when they start.
+    const readOnce = ['next', 'command'].includes(adapterId ?? '')
+    let toldAgain = false
+    const sayStartAgain = (answer: Answer): void => {
+      if (!readOnce || toldAgain || answer.asks === atStart.asks) return
+      toldAgain = true
+      io.out(words.PLUGINS_START_AGAIN)
+    }
     const wanted = options.port ?? project.settings.port
-    const forked = forkedServer({ now: () => current, shim: shimRoot(io.env), say: (finding) => { io.out(words.findingLine(finding)) } })
+    const forked = forkedServer({ now: () => current, shim: shimRoot(io.env), extras: () => bundleExtras(project, live.held()?.loaded ?? NO_PLUGINS), say: (finding) => { io.out(words.findingLine(finding)) } })
     closing.push(() => forked.close())
     let proxy: DevProxy
     try {
-      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait, forked: forked.answer })
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait, forked: (pathname) => served.answer(pathname) ?? forked.answer(pathname) })
     } catch (error) {
       const failed = error as NodeJS.ErrnoException
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
@@ -268,7 +304,23 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
         proxy.reread()
         return
       }
-      const now = await read(loaded.project)
+      const answer = await live.answer()
+      const lines = pluginLines(answer)
+      if (lines.join('\n') !== toldPlugins) {
+        toldPlugins = lines.join('\n')
+        if (electron) say(lines)
+      }
+      // A plugin that failed leaves the running page and its manifest as they were.
+      if (answer.failed) {
+        if (!electron && lines.join('\n') !== said) {
+          said = lines.join('\n')
+          say(lines)
+        }
+        return
+      }
+      take(answer)
+      sayStartAgain(answer)
+      const now = await read(loaded.project, answer)
       manifest = now.manifest
       current = { project: loaded.project, detected: now.detected }
       if (now.lines.join('\n') !== said) {
@@ -307,21 +359,37 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
       return 2
     }
   }
-  const detected = await detectionOf(project.project)
-  const source = sourceOf(project.project, detected)
+  const served = servedPlugins()
+  const live = livePlugins(project.project, { env: io.env })
+  const atStart = await live.answer()
+  let plugins = atStart
+  const manifests = (): PluginManifest[] => pluginManifests(plugins.loaded)
+  served.take(plugins.built)
+  const detected = await detectionOf(project.project, plugins.loaded)
+  const source = sourceOf(project.project, detected, manifests())
+  for (const line of pluginLines(plugins)) io.out(line)
+  if (plugins.failed) {
+    live.close()
+    return 1
+  }
   for (const line of siteReport(project.project, detected, { full: parsed.switches.has('full') })) io.out(line)
   for (const finding of source.findings) io.out(words.findingLine(finding))
-  if (source.source === undefined) return 1
+  if (source.source === undefined) {
+    live.close()
+    return 1
+  }
   // A framework run by its own command is stopped before its command runs when its config lacks the plugin the code needs (`plugin-line.ts`).
   const lacking = parsed.switches.has('no-run') ? undefined : await pluginLineMissing(project.project, detected)
   if (lacking !== undefined) {
     io.out(words.findingLine(lacking))
+    live.close()
     return 1
   }
   const ending = options.signal === undefined ? interrupts() : { signal: options.signal, release: () => undefined }
   // A dev server started where another program answers moves to the next port, and the proxy would serve that program as the site.
   if (!parsed.switches.has('no-run') && (await accepts(new URL(dev.url), ending.signal)) !== undefined) {
     ending.release()
+    live.close()
     io.out(words.findingLine(problem(file, words.devAddressTaken(dev.url))))
     return 1
   }
@@ -329,26 +397,27 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   let wait = waitOf(project.project, source.source.waits)
   const waitNow = (): PageWait | undefined => {
     const now = readProject(root).project
-    const made = now === undefined ? undefined : sourceOf(now, detected).source
+    const made = now === undefined ? undefined : sourceOf(now, detected, manifests()).source
     if (now !== undefined && made !== undefined) wait = waitOf(now, made.waits)
     return wait
   }
   const wanted = options.port ?? settings.port
-  const forked = forkedServer({ now: () => ({ project: project.project, detected }), shim: shimRoot(io.env), say: (finding) => { io.out(words.findingLine(finding)) } })
+  const forked = forkedServer({ now: () => ({ project: project.project, detected }), shim: shimRoot(io.env), extras: () => bundleExtras(project.project, plugins.loaded), say: (finding) => { io.out(words.findingLine(finding)) } })
   let proxy: DevProxy
   try {
     proxy = await startDevProxy({
       upstream: new URL(dev.url),
       port: wanted,
-      manifest: () => servedManifest(root, detected),
+      manifest: () => servedManifest(root, detected, manifests()),
       log: (line) => { io.out(line) },
-      pages: identityHook(() => ({ project: project.project, detected }), shimRoot(io.env)),
+      pages: served.pages(identityHook(() => ({ project: project.project, detected }), shimRoot(io.env))),
       wait: waitNow,
-      forked: forked.answer
+      forked: (pathname) => served.answer(pathname) ?? forked.answer(pathname)
     })
   } catch (error) {
     ending.release()
     await forked.close()
+    live.close()
     const failed = error as NodeJS.ErrnoException
     io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
     return 1
@@ -356,7 +425,22 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   options.listening?.({ port: proxy.port })
   // An edit of the project's file is read when the next page or the manifest is asked; the watch says when the site starts or stops to wait, and tells the pages that wait.
   let waits = wait !== undefined
+  let told = pluginLines(plugins).join('\n')
+  let toldAgain = false
   const unwatch = watchProject(project.project, options.quietMs ?? QUIET_MS, async () => {
+    // An edit of what a plugin reads changes what it gives; the dev server's own bundler reads what an import leads to once.
+    const again = await live.answer()
+    const lines = pluginLines(again).join('\n')
+    if (lines !== told) for (const line of pluginLines(again)) io.out(line)
+    told = lines
+    if (!again.failed) {
+      plugins = again
+      served.take(again.built)
+      if (!toldAgain && again.asks !== atStart.asks) {
+        toldAgain = true
+        io.out(words.PLUGINS_START_AGAIN)
+      }
+    }
     const now = waitNow() !== undefined
     if (now !== waits) io.out(now ? words.startWaits : words.startWaitsNoMore)
     waits = now
@@ -376,6 +460,7 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
     return await hold(io, project, dev, proxy, server, ending.signal, options)
   } finally {
     unwatch()
+    live.close()
     await proxy.close()
     await forked.close()
     await server?.stop()

@@ -3,6 +3,10 @@
 // Split from manifest.ts, which re-exports every name here, so an import from
 // ./manifest.js is unchanged. Transcribed from capability-api.md's "Manifest" section.
 
+import type { UdpCapability } from './datagram.ts'
+
+export type { UdpCapability }
+
 /**
  * A host:port pattern such as `"*:*"` or `"api.example.com:443"`, or a port
  * range such as `"6881-6889"`.
@@ -84,22 +88,12 @@ export interface TcpCapability {
   readonly router?: readonly Pattern[]
 }
 
-export interface UdpCapability {
-  /**
-   * Port ranges to receive datagrams on, split by who may reach them
-   * (ADR-0034). Same rules as `TcpCapability.listen`.
-   */
-  readonly bind?: BindScopes
-  /** host:port patterns, same rules as tcp.connect. */
-  readonly send?: readonly Pattern[]
-}
-
 /**
  * ADR-0034. Two separately declared and granted ways to accept inbound
  * traffic on a port, because the two claims are materially different: one
  * program on this device asking to be reachable by other programs on this
  * SAME device reads nothing like a program asking to be reachable by every
- * device on the network, and the internet if the port is forwarded. A
+ * device on the network, and the internet if the router lets it in. A
  * manifest declaring `network` also covers `local` -- the broader grant
  * subsumes the narrower one, so an app never needs both to get the wider
  * reach.
@@ -115,12 +109,12 @@ export interface BindScopes {
    * Reachable only by other programs on this same computer -- other
    * Orivon apps included, since nothing here is scoped to one app's own
    * processes. Never reachable from the local network or the internet,
-   * whatever the port is forwarded to.
+   * whatever the router lets in.
    */
   readonly local?: readonly Pattern[]
   /**
    * Reachable from every device on the local network, and from the
-   * internet if the port is forwarded. The distinct, more serious prompt
+   * internet if the router lets it in. The distinct, more serious prompt
    * (capability-api.md's open item A9, point 1) names this reach in
    * plain words, the same way `tcp.connect: ["*:*"]` must.
    */

@@ -14,6 +14,11 @@ export const READS_TCP_LISTEN_NETWORK = 'accept connections from the local netwo
 export const READS_UDP_BIND_LOCAL = 'receive UDP messages on this device'
 export const READS_UDP_BIND_NETWORK = 'receive UDP messages from the local network'
 export const READS_UDP_SEND = 'send UDP messages to this server'
+export const READS_UDP_DISCOVERY = 'find devices on the local network'
+export const READS_OPEN_FILES = 'hold this many files open at once'
+export const READS_PROGRAMS = 'run this many programs at once'
+export const READS_THREADS = 'run this many threads at once'
+export const READS_SHARED_MEMORY = 'use this many bytes of shared memory'
 export const READS_FS = 'keep files in a private folder'
 export const READS_FS_QUOTA = 'keep files in a private folder, up to this many bytes'
 export const READS_SECRETS = 'encrypt its data with a key the system keeps'
@@ -25,6 +30,9 @@ export const READS_SCREEN = 'capture the screen'
 export const READS_INTEGRATIONS_LIST = 'list the standards the browser supports'
 export const READS_DEVICES_HID = 'use the USB devices this filter matches'
 export const READS_PROTOCOLS = 'be offered links of this scheme'
+
+/** `reads`, what the permission `value` is of lets the site do, where the value names every host: `*:*`, or `*` with a port. */
+export const readsOfHosts = (reads: string, value: string): string => (value.startsWith('*:') ? reads.replace(/this server$/, 'any public address') : reads)
 
 /** A connection whose host the code does not write; `example` is a pattern with the port when the code writes it. */
 export const warnHost = (path: string, example: string): string =>

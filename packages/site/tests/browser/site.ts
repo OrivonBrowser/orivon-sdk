@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 
-// A small site on a loopback port, for a real browser to open. It serves the five gate files exactly as `packages/site/gate/` holds
+// A small site on a loopback port, for a real browser to open. It serves the seven gate files exactly as `packages/site/gate/` holds
 // them, under `orivon/gate/`, an `index.html` that carries the two gate tags as the contract places them, and a site script and
 // stylesheet after them. A site script sets a marker when it runs, so a test can tell a held site from one that started.
 
 export const GATE_DIR = join(import.meta.dirname, '..', '..', 'gate')
-export const GATE_FILES = ['core.js', 'gate.js', 'gate.css', 'noscript.html', 'orivon-mark.png'] as const
-const TYPES: Record<string, string> = { js: 'text/javascript', css: 'text/css', html: 'text/html; charset=utf-8', png: 'image/png' }
+export const GATE_FILES = ['core.js', 'gate.js', 'gate.css', 'noscript.html', 'orivon-mark.png', 'default-icon.svg', 'default-background.svg'] as const
+const TYPES: Record<string, string> = { js: 'text/javascript', css: 'text/css', html: 'text/html; charset=utf-8', png: 'image/png', svg: 'image/svg+xml' }
 
 export interface SiteOptions {
   /** A path the whole site is served under, as an IPFS path gateway does: `/ipfs/<cid>`. Default none. */

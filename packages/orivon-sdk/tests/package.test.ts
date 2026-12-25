@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as site from '@orivon/site'
+import * as site from 'orivon-site'
 
 const PACKAGE = join(import.meta.dirname, '..')
 const ROOT = join(PACKAGE, '..', '..')
@@ -26,9 +26,9 @@ describe('the package', () => {
   })
 
   it('depends on the command line, the page library, the contracts and the shim, and on nothing else', () => {
-    expect(Object.keys(own['dependencies'] as object).sort()).toEqual(['@orivon/contracts', '@orivon/sdk', '@orivon/shim', '@orivon/site'])
-    const shim = (json(join(ROOT, 'packages', 'sdk', 'package.json'))['dependencies'] as Record<string, string>)['@orivon/shim']
-    expect((own['dependencies'] as Record<string, string>)['@orivon/shim']).toBe(shim)
+    expect(Object.keys(own['dependencies'] as object).sort()).toEqual(['orivon-cli', 'orivon-contracts', 'orivon-shim', 'orivon-site'])
+    const shim = (json(join(ROOT, 'packages', 'sdk', 'package.json'))['dependencies'] as Record<string, string>)['orivon-shim']
+    expect((own['dependencies'] as Record<string, string>)['orivon-shim']).toBe(shim)
   })
 
   it('carries a LICENSE that is the MIT text, a NOTICE, and a README, all in the files it publishes', () => {
@@ -37,7 +37,7 @@ describe('the package', () => {
   })
 
   it('names the specifiers a project uses and no others', () => {
-    expect(Object.keys(exportsMap)).toEqual(['.', './globals', './types/electron', './vite', './next', './webpack', './esbuild', './electron', './node/*', './package.json'])
+    expect(Object.keys(exportsMap)).toEqual(['.', './globals', './types/electron', './vite', './next', './webpack', './esbuild', './plugin', './electron', './node/*', './package.json'])
   })
 
   it('has the electron specifier carry the conditions the shim carries, each for a module and for require', () => {
@@ -66,7 +66,7 @@ describe('the package', () => {
 })
 
 describe('the import', () => {
-  it('re-exports everything @orivon/site does, isOrivon among it', async () => {
+  it('re-exports everything orivon-site does, isOrivon among it', async () => {
     const mine = await import('../index.js')
     expect(Object.keys(mine).sort()).toEqual(Object.keys(site).sort())
     expect(Object.keys(mine)).toContain('isOrivon')
@@ -79,10 +79,11 @@ describe('the import', () => {
   })
 
   it.each([
-    ['vite', () => import('../vite.js'), () => import('@orivon/sdk/vite')],
-    ['next', () => import('../next.js'), () => import('@orivon/sdk/next')],
-    ['webpack', () => import('../webpack.js'), () => import('@orivon/sdk/webpack')],
-    ['esbuild', () => import('../esbuild.js'), () => import('@orivon/sdk/esbuild')]
+    ['vite', () => import('../vite.js'), () => import('orivon-cli/vite')],
+    ['next', () => import('../next.js'), () => import('orivon-cli/next')],
+    ['webpack', () => import('../webpack.js'), () => import('orivon-cli/webpack')],
+    ['esbuild', () => import('../esbuild.js'), () => import('orivon-cli/esbuild')],
+    ['plugin', () => import('../plugin.js'), () => import('orivon-cli/plugin')]
   ] as const)('has ./%s re-export the module of the command line that holds that adapter, without a copy', async (_name, mine, theirs) => {
     const [ours, adapter] = await Promise.all([mine(), theirs()]) as Array<Record<string, unknown>>
     expect(Object.keys(adapter as object).length).toBeGreaterThan(0)

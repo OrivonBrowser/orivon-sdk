@@ -1,4 +1,4 @@
-// The entry page the browser tests of `@orivon/site` serve at a route (`packages/site/tests/browser/deep.test.ts`) is what `build` writes for
+// The entry page the browser tests of `orivon-site` serve at a route (`packages/site/tests/browser/deep.test.ts`) is what `build` writes for
 // that page, not a copy kept by hand. The browser server holds the gate and those tests only, never this package's source, so the pages are
 // made here and kept beside them as `built-entry.html` and `built-entry-relative.html`: this test fails when `build` writes another page, and
 // `ORIVON_WRITE_BROWSER_ENTRY=1` writes the files again.

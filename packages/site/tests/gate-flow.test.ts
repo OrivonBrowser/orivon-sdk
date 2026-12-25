@@ -9,6 +9,10 @@ const KEY = 'orivon-gate:state:'
 const NAMED = 'https://vitalik.eth.limo/'
 const OPEN = 'orivon:open?u=vitalik.eth'
 const DOWNLOAD = 'https://latest.orivonstack.com/'
+/** The newest installer of the system the fake page names by default, Linux. */
+const DEB = 'https://latest.orivonstack.eth.limo/orivon_latest_amd64.deb'
+/** A computer of a system the gate has no installer for, which gets the download address a phone gets. */
+const SYSTEMLESS = { userAgent: 'Mozilla/5.0 (Haiku; x86_64; rv:150.0) Gecko/20100101 Firefox/150.0' }
 const MEASURED_ROW_OF_THE_PAGE = CORE_SOURCE.replace(/const MEASURED = Object\.freeze\(\[\]\)/, "const MEASURED = Object.freeze([''])")
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -122,7 +126,7 @@ describe('what the page learns from the browser while Orivon opens', () => {
     page.flush()
     expect(page.status().line).toBe(words.unsure)
     expect(labels(page)).toEqual(['download:Download Orivon', 'again:Try again', 'continue:Continue'])
-    expect(page.controls().map((control) => control.className)).toEqual(['primary', 'secondary', 'text'])
+    expect(page.controls().map((control) => control.className)).toEqual(['primary', 'secondary', 'secondary'])
   })
 
   it('takes a page that lost the focus without saying so as Orivon opening', () => {
@@ -191,14 +195,22 @@ describe('not installed, through a list that names the page\'s row', () => {
     return page
   }
 
-  it('says Orivon is not installed and starts the download through a link the gate makes', () => {
+  it('says Orivon is not installed and starts the newest installer through a link the gate makes, and the page stays', () => {
     const page = reached()
     expect(page.status().line).toBe(words.notInstalled)
     expect(labels(page)).toEqual(['download:Download Orivon', 'again:Try again', 'continue:Continue'])
     expect(page.world.navigations).toEqual([
       { href: OPEN, rel: null, referrerpolicy: null },
-      { href: `${DOWNLOAD}#open=vitalik.eth`, rel: 'noreferrer', referrerpolicy: 'no-referrer' }
+      { href: DEB, rel: 'noreferrer', referrerpolicy: 'no-referrer' }
     ])
+    expect(page.world.reloads).toBe(0)
+  })
+
+  it('sends a system it has no installer for to the download address, as before', () => {
+    const page = shown({ coreSource: MEASURED_ROW_OF_THE_PAGE, ...SYSTEMLESS })
+    pressOpen(page)
+    vi.advanceTimersByTime(core.WAIT_MS)
+    expect(page.world.navigations.at(-1)).toEqual({ href: `${DOWNLOAD}#open=vitalik.eth`, rel: 'noreferrer', referrerpolicy: 'no-referrer' })
   })
 
   it('leaves no link of its own behind in the page', () => {
@@ -225,11 +237,11 @@ describe('not installed, through a list that names the page\'s row', () => {
   })
 })
 
-describe('the download', () => {
+describe('the download address, for a system the gate has no installer for', () => {
   const ADDRESS = 'https://vitalik.eth.limo/blog/post?x=1&token=T#key=SECRET'
 
   it('is a link that carries no referrer, to the download address with the name and the path of the link and not its query or fragment', () => {
-    const page = shown({ address: ADDRESS })
+    const page = shown({ address: ADDRESS, ...SYSTEMLESS })
     const link = page.controls()[0]?.href ?? ''
     pressOpen(page)
     page.windowEvent('blur')
@@ -241,7 +253,7 @@ describe('the download', () => {
   })
 
   it('is followed in the same tab by a click, never by the page assigning a location', () => {
-    const page = shown()
+    const page = shown(SYSTEMLESS)
     pressOpen(page)
     page.windowEvent('blur')
     page.flush()
@@ -317,8 +329,9 @@ function held (page: Page): boolean { return page.world.log.includes('write') }
 describe('a site with no address the gate can hand over', () => {
   it('offers Download Orivon first, with no value after the address, and a way to copy the address', () => {
     const page = shown({ address: 'https://example.com/about?x=1' })
-    expect(labels(page)).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser. It may not work here.'])
-    expect(page.controls()[0]).toMatchObject({ tag: 'a', href: DOWNLOAD, rel: 'noreferrer', referrerpolicy: 'no-referrer', className: 'primary' })
+    expect(labels(page)).toEqual(['download:Download Orivon', 'copy:Copy this address', 'continue:Continue in this browser'])
+    expect(page.controls()[0]).toMatchObject({ tag: 'a', href: DEB, rel: 'noreferrer', referrerpolicy: 'no-referrer', className: 'primary' })
+    expect(shown({ address: 'https://example.com/about?x=1', ...SYSTEMLESS }).controls()[0]?.href, 'the download address, with no value after it').toBe(DOWNLOAD)
     expect(page.controls()[1]).toMatchObject({ tag: 'button', className: 'secondary' })
     expect(page.all().some((node) => (node.getAttribute('href') ?? '').startsWith('orivon:'))).toBe(false)
   })
@@ -376,7 +389,7 @@ describe('a phone', () => {
     ['says Mobi in its user agent', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/150.0 Mobile Safari/537.36' }]
   ] as Array<[string, PageOptions]>)('is recognised when it %s, and goes straight to the download address that names the link', (_name, options) => {
     const page = shown(options)
-    expect(labels(page)).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(labels(page)).toEqual(['download:Download Orivon', 'continue:Continue in this browser'])
     expect(page.controls()[0]).toMatchObject({ tag: 'a', href: `${DOWNLOAD}#open=vitalik.eth`, rel: 'noreferrer', referrerpolicy: 'no-referrer' })
     expect(page.all().some((node) => (node.getAttribute('href') ?? '').startsWith('orivon:'))).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
@@ -408,7 +421,7 @@ describe('a tablet', () => {
     ['an iPad of a system that names it', { userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Safari/604.1', touchPoints: 5 }]
   ] as Array<[string, PageOptions]>)('is told what a phone is told, with the download address that names the link: %s', (_name, options) => {
     const page = shown(options)
-    expect(labels(page)).toEqual(['download:Download Orivon', 'continue:Continue in this browser. It may not work here.'])
+    expect(labels(page)).toEqual(['download:Download Orivon', 'continue:Continue in this browser'])
     expect(page.controls()[0]).toMatchObject({ tag: 'a', href: `${DOWNLOAD}#open=vitalik.eth`, rel: 'noreferrer', referrerpolicy: 'no-referrer' })
     expect(page.all().some((node) => (node.getAttribute('href') ?? '').startsWith('orivon:'))).toBe(false)
     expect(vi.getTimerCount()).toBe(0)

@@ -9,7 +9,7 @@
 // build of its own is read once that build has run, since it writes what the reading takes: the block is then said after it. A
 // framework that runs its own Vite is stopped before its command runs when its config lacks the SDK's plugin and the code
 // imports a Node module.
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { clearOwnOut, isFolder, rawOf, runCommand } from '../adapters/command.ts'
 import { failureFindings } from '../adapters/failure.ts'
@@ -28,20 +28,28 @@ import { prepareAndWrite } from '../bundle/prepare.ts'
 import { withoutSourceMaps } from '../bundle/source-maps.ts'
 import { fitTree } from '../bundle/tree.ts'
 import type { FittedTree } from '../bundle/tree.ts'
-import { visitorOptions, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
+import { visitorOptions, visitorSettingsOf, visitorTaken, writeVisitorFiles } from '../bundle/visitor.ts'
+import { largePictures, picturesOf } from '../bundle/visitor-pictures.ts'
 import { walkSite } from '../bundle/walk.ts'
 import type { BundleFile } from '../bundle/walk.ts'
 import type { Detection } from '../detect/types.ts'
+import { layoutOf } from '../electron/app.ts'
 import { placeIdentity } from '../electron/identity-script.ts'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { detectionOf } from '../manifest/compose.ts'
+import { NOTHING_BUILT, buildPlugins } from '../plugins/build.ts'
+import type { BuiltPlugins } from '../plugins/build.ts'
+import { bundleExtras, loadPlugins, pluginManifests, pluginsLine } from '../plugins/find.ts'
+import { placeInSite } from '../plugins/site.ts'
+import type { LoadedPlugins } from '../plugins/find.ts'
+import { saidEnv } from '../plugins/said.ts'
 import { gateOf, makingOf, projectAt, siteOf } from '../project.ts'
 import type { Build, Project, ResolvedGate } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { shimRoot } from '../shim-location.ts'
-import { MANIFEST_PATH, fileName } from '../site.ts'
+import { MANIFEST_PATH, PLUGINS_FOLDER, fileName } from '../site.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 import { siteReport } from './site-report.ts'
@@ -127,20 +135,25 @@ function outNotBuilt (project: Project, own: string | undefined): Finding[] {
  * `identify` runs on the staged pages before they are fitted: what it places in a page is then a script of the page as the fitting
  * reads it, behind the visitor page. Findings when it cannot be made.
  */
-function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate, identify: (staging: string) => Finding[]): { fitted?: FittedTree, findings: Finding[] } {
+function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate, identify: (staging: string) => Finding[], plugins: BuiltPlugins): { fitted?: FittedTree, findings: Finding[] } {
   const staging = join(project.stateDir, STAGING)
   try {
     mkdirSync(project.stateDir, { recursive: true })
     stage(staging, files, source)
     const identified = identify(staging)
-    const fitted = fitTree(staging, visitorOptions({ ...gate, wait: source.waits }))
+    const fitted = fitTree(staging, visitorOptions(visitorSettingsOf(gate, source.waits)))
     if (fitted.findings.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings] }
-    if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging)
+    if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging, picturesOf(project.dir, gate))
+    // A site that is no Electron app's: the app's own stage places the files of one that is.
+    const placed = project.settings.electron === undefined && plugins.files.size > 0
+      ? placeInSite(staging, plugins, files.filter((file) => PAGE.test(file.relative)).map((file) => file.relative))
+      : []
+    if (placed.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings, ...placed] }
     writeFileSync(join(project.stateDir, RECORD_FILE), unfinishedRecord(project.settings.out))
     rmSync(project.outDir, { recursive: true, force: true })
     mkdirSync(dirname(project.outDir), { recursive: true })
     renameSync(staging, project.outDir)
-    return { fitted, findings: [...identified, ...fitted.findings] }
+    return { fitted, findings: [...identified, ...fitted.findings, ...placed] }
   } catch (error) {
     return { findings: [problem(project.settings.out, words.cannotWrite(project.settings.out, (error as Error).message))] }
   } finally {
@@ -171,9 +184,20 @@ function writeRecord (project: Project, record: Parameters<typeof recordText>[0]
   }
 }
 
+/** A problem where the site's own files are in the folder the plugins' files go to. */
+function ownPluginsFolder (project: Project, plugins: LoadedPlugins, files: readonly BundleFile[]): Finding[] {
+  if (plugins.plugins.length === 0) return []
+  const { electron } = project.settings
+  // An Electron app's own stage has placed the plugins' files in the output by now, so its page folder is what is asked.
+  const own = electron === undefined
+    ? files.some((file) => file.relative.startsWith(`${PLUGINS_FOLDER}/`))
+    : existsSync(join(project.dir, layoutOf(electron).folder, PLUGINS_FOLDER))
+  return own ? [problem(PLUGINS_FOLDER, words.pluginOwnFolder(PLUGINS_FOLDER))] : []
+}
+
 /** Everything after the project is built: stage, fit, declare, record. The exit code, and the lines it printed. */
-async function assemble (parsed: Parsed, io: Io, project: Project, detected: Detection, made: Made): Promise<number> {
-  const composed = sourceOf(project, detected)
+async function assemble (parsed: Parsed, io: Io, project: Project, detected: Detection, made: Made, plugins: LoadedPlugins, built: BuiltPlugins): Promise<number> {
+  const composed = sourceOf(project, detected, pluginManifests(plugins))
   const raw = composed.source === undefined ? undefined : made.raw()
   const output = composed.source === undefined || raw?.dir === undefined ? undefined : readOutput(raw.dir, made.output, composed.source.entry)
   if (composed.source === undefined || raw?.dir === undefined || output === undefined || output.findings.length > 0) {
@@ -181,11 +205,17 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     return 1
   }
   const { source } = composed
+  const clash = ownPluginsFolder(project, plugins, output.files)
+  if (clash.length > 0) {
+    show(io, clash)
+    return 1
+  }
   const { files, findings: compressed } = shipped(project, made.output, output.files)
   const left = made.byCommand ? pluginFinding(project, made.output, files) : undefined
   show(io, [...composed.findings, ...compressed, ...(left === undefined ? [] : [left])])
   if (left?.level === 'problem') return 1
   const gate = gateOf(project.settings)
+  show(io, gate.mode === 'off' ? [] : largePictures(project.dir, gate))
   const taken = gate.mode === 'off' ? [] : visitorTaken(made.output, files)
   if (taken.length > 0) {
     show(io, taken)
@@ -193,13 +223,13 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
   }
   const outputHash = digestOfFiles(output.files)
   const scratch = join(project.stateDir, FORKED)
-  const forked = await bundleForked({ project, forks: detected.forks ?? [], files, shim: shimRoot(io.env), scratch })
+  const forked = await bundleForked({ project, forks: detected.forks ?? [], files, shim: shimRoot(io.env), scratch, extras: bundleExtras(project, plugins) })
   show(io, forked.findings)
   if (forked.findings.some((found) => found.level === 'problem')) {
     rmSync(scratch, { recursive: true, force: true })
     return 1
   }
-  const installed = install(project, forked.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }))
+  const installed = install(project, forked.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }), built)
   rmSync(scratch, { recursive: true, force: true })
   if (installed.fitted === undefined) {
     show(io, installed.findings)
@@ -223,7 +253,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     out: project.settings.out,
     manifest: sourceDigest(project),
     output: outputHash,
-    gate: gateRecord(gate),
+    gate: gateRecord(gate, project.dir),
     site: declaration.bundleHash,
     written: outputDigest(project.outDir) ?? ''
   })
@@ -238,7 +268,7 @@ function byCommand (io: Io, project: Project, build: Build, shown: string, noRun
   if (!noRun) {
     clearOwnOut(project, build)
     io.out(words.buildRunning(build.command))
-    const failed = runCommand(build.command, project.dir, io.env)
+    const failed = runCommand(build.command, project.dir, { ...io.env, ...saidEnv() })
     if (failed !== undefined) {
       show(io, [problem(shown, failed.why)])
       return { status: failed.status }
@@ -248,12 +278,12 @@ function byCommand (io: Io, project: Project, build: Build, shown: string, noRun
 }
 
 /** The project built by the adapter of its framework into `.orivon/raw` (the last one it built there, with `--no-run`); the exit code to end in when it could not be. */
-async function byAdapter (io: Io, project: Project, noRun: boolean): Promise<Made | { status: number }> {
+async function byAdapter (io: Io, project: Project, noRun: boolean, plugins: LoadedPlugins): Promise<Made | { status: number }> {
   const output = `${STATE_FOLDER}/${RAW}`
   if (noRun) return { output, raw: () => (isFolder(rawDirOf(project)) ? { dir: rawDirOf(project), findings: [] } : { findings: [problem(output, words.buildNoOutputNoRun)] }), byCommand: false }
   try {
     const adapter = await adapterFor(project)
-    const { rawDir } = await adapter.build({ project, mode: 'build', shim: shimRoot(io.env), log: (line) => { io.out(line) } })
+    const { rawDir } = await adapter.build({ project, mode: 'build', shim: shimRoot(io.env), log: (line) => { io.out(line) }, plugins })
     return { output, raw: () => ({ dir: rawDir, findings: [] }), byCommand: false }
   } catch (error) {
     show(io, failureFindings(error))
@@ -284,9 +314,22 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   const noRun = parsed.switches.has('no-run')
+  const plugins = await loadPlugins(project, { mode: 'build', env: io.env })
+  const found = pluginsLine(plugins)
+  if (found !== undefined) io.out(found)
+  show(io, plugins.findings)
+  if (plugins.findings.some((finding) => finding.level === 'problem')) return 1
+  // A module a bundle takes may be one a plugin's build writes, so every build ends before the site is made. An Electron app's own stage runs them.
+  let built = NOTHING_BUILT
+  if (project.settings.electron === undefined && plugins.plugins.length > 0) {
+    const prepared = await buildPlugins(project, plugins)
+    show(io, prepared.findings)
+    if (prepared.built === undefined) return 1
+    built = prepared.built
+  }
   /** What the source needs as it is now, said. */
   const read = async (): Promise<Detection> => {
-    const detected = await detectionOf(project)
+    const detected = await detectionOf(project, plugins)
     for (const line of siteReport(project, detected, { full: parsed.switches.has('full') })) io.out(line)
     return detected
   }
@@ -300,6 +343,6 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     show(io, [lacking])
     return 1
   }
-  const made = making.build === undefined ? await byAdapter(io, project, noRun) : byCommand(io, project, making.build, loaded.shown, noRun)
-  return 'status' in made ? made.status : assemble(parsed, io, project, before ?? await read(), made)
+  const made = making.build === undefined ? await byAdapter(io, project, noRun, plugins) : byCommand(io, project, making.build, loaded.shown, noRun)
+  return 'status' in made ? made.status : assemble(parsed, io, project, before ?? await read(), made, plugins, built)
 }

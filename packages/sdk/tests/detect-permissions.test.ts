@@ -254,7 +254,7 @@ describe('the permissions that are not about the network', () => {
 
   it('read every permission a row prints in the words of the block: detection\'s, and the ones of the page\'s table only orivon.json writes', () => {
     const printed = ['net.https.connect', 'net.tcp.connect', 'net.tcp.listen.local', 'net.tcp.listen.network', 'net.udp.bind.local', 'net.udp.bind.network', 'net.udp.send', 'fs', 'secrets', 'fetch', 'web.embed', 'media.camera', 'media.microphone', 'media.screen', 'integrations.list', 'protocols']
-    const written = ['fs.quotaBytes', 'devices.hid']
+    const written = ['fs.quotaBytes', 'devices.hid', 'net.udp.discovery', 'resources.openFiles', 'resources.programs', 'resources.threads', 'resources.sharedMemoryBytes']
     expect(Object.keys(READS).sort()).toEqual([...printed, ...written].sort())
     expect(Object.values(READS).every((text) => /^[a-z]/.test(text))).toBe(true)
   })

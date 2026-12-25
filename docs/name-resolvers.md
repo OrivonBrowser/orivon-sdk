@@ -71,4 +71,4 @@ A resolver that reads a chain, IPFS or another resolver lists the code in `uses`
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Types and codes](types-and-codes.md) · Next: [Own codes ->](own-codes.md)
+[All docs](../INTEGRATIONS.md#documentation) · Previous: [<- Types and codes](types-and-codes.md) · Next: [Own codes ->](own-codes.md)

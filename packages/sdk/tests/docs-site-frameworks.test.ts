@@ -18,6 +18,7 @@ import { REPO_ROOT } from '../../../scripts/lib.ts'
 import { anchorsOf, fences, page, read, section } from '../../../scripts/docs-site-support.ts'
 import { ENV, builtCopy, projectFile } from './build-support.ts'
 import { run, temporary } from './bundle-support.ts'
+import { withoutInvite } from './init-invite-support.ts'
 
 const PAGE = 'docs/site-frameworks.md'
 const BEGIN = '<!-- frameworks-table:begin -->'
@@ -140,7 +141,7 @@ describe('site-frameworks.md, Vite', () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { vite: '1' }, scripts: { build: 'tsc -b && vite build' } }))
     const ran = await run(root, ENV, 'init')
-    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
+    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ framework: 'vite' })
     expect(ran.out.filter((line) => line.startsWith('build: '))).toEqual([])
     expect(await read('docs/site-start.md')).toContain('`build` runs Vite, not your `build` script (`tsc -b && vite build` in the React template), so run the type check yourself.')
     expect(await heading('Vite')).not.toContain('`build` runs Vite')
@@ -157,7 +158,7 @@ describe('site-frameworks.md and site-start.md, Next.js built by its own command
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', dependencies: { next: '16.5.1' }, scripts: { build: 'next build', dev: 'next dev' } }))
     await run(root, ENV, 'init')
-    expect(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8'))).toEqual({ framework: 'next' })
+    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ framework: 'next' })
     const text = await heading('Next.js')
     expect(text).toContain('**A project `init` ran in**, new or one that exists, writes no `build`: the SDK builds it through its own Next.js and moves the export to `.orivon/raw`, so no `out` is left.')
     expect(text).toContain('First it stops on each setting still missing, with the line to add ([site-start.md](site-start.md#nextjs)); the scaffold of `create-next-app` 16.4.6 sets two, `cacheComponents` and `partialPrefetching`, to remove.')
@@ -263,7 +264,7 @@ describe('site-frameworks.md, Next.js', () => {
     const root = temporary()
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'next-app', dependencies: { next: '16' } }))
     writeFileSync(join(root, '.gitignore'), 'node_modules\n')
-    expect((await run(root, ENV, 'init')).out).toContain(words.initIgnored(['dist', '.orivon']))
+    expect((await run(root, ENV, 'init')).out).toContain(words.initIgnored(['dist/', '.orivon/*', '!.orivon/visitor-page/']))
     writeFileSync(join(root, 'orivon.json'), JSON.stringify({ framework: 'next', build: { command: 'next build', output: 'out' } }))
     mkdirSync(join(root, 'out'))
     writeFileSync(join(root, 'out', 'index.html'), `<!doctype html><html><head>${inline}</head><body></body></html>`)

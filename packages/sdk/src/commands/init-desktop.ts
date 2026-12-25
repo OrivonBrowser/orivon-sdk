@@ -22,9 +22,11 @@ import type { PackageManager } from '../project-scripts.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 import { isElectronApp } from './init-electron.ts'
-import { CHOICE_FLAGS, FRAMEWORK_NAMES, LANG_NAMES, SHELL_FOLDER, choose, ignoreFolders, mergePackage, scaffold, templateFolder, templatePlan, unignored, withName } from './init-scaffold.ts'
+import { INVITE_FOLDER, ignoreFolders, unignored } from './init-ignore.ts'
+import { CHOICE_FLAGS, FRAMEWORK_NAMES, LANG_NAMES, SHELL_FOLDER, choose, mergePackage, scaffold, templateFolder, templatePlan, withName } from './init-scaffold.ts'
 import type { Named } from './init-scaffold.ts'
 import { initInPlace, readPackage } from './init-site.ts'
+import { inviteProject } from './init-visitor.ts'
 
 const PACKAGE_FILE = 'package.json'
 const IGNORE_FILE = '.gitignore'
@@ -194,12 +196,17 @@ function addShell (root: string, io: Io, templatesRoot: string, dry: boolean): {
   if (Array.isArray(plan)) return { code: stop(io, plan) }
   io.out(words.initDesktopAdding(FRAMEWORK_NAMES[framework] as string, dry))
   say(plan, dry, io)
-  if (dry) return { code: 0, manager: plan.manager }
+  // A Web3site written before the visitor page took its title and pictures from orivon.json gets them now.
+  if (dry) {
+    inviteProject(root, io, true)
+    return { code: 0, manager: plan.manager }
+  }
   try {
     for (const file of plan.writes) writeFileSync(join(root, file.to), file.text, { flag: 'wx' })
     writeFileSync(join(root, PACKAGE_FILE), plan.packageText)
     writeFileSync(join(root, words.PROJECT_FILE), plan.projectText)
     ignoreFolders(root, plan.ignored)
+    inviteProject(root, io)
   } catch (error) {
     return { code: stop(io, [problem(root, words.initCannotWrite((error as Error).message))]) }
   }
@@ -237,6 +244,7 @@ function dryNew (root: string, io: Io, own: Fields | undefined, files: readonly 
   if (merged.added.length > 0) io.out(words.initDesktopPackage(merged.added, true))
   if (named !== undefined) io.out(words.initNamed(named.name, named.fromFolder, true))
   say(plan, true, io)
+  io.out(words.initVisitorInvite(['title', 'description', 'icon', 'background'], INVITE_FOLDER, true))
   io.out(words.initDesktopInstall(installLine(plan.manager)))
   return 0
 }

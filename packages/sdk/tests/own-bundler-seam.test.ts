@@ -20,7 +20,8 @@ const BANNER = '// by the esbuild of the project'
 /** A project's own esbuild: the SDK's `esbuild-wasm` behind the package's name, which signs what it builds. */
 const ownEsbuild = (version: string, transform = 'wasm.transform'): Record<string, string> => ({
   'node_modules/esbuild/package.json': JSON.stringify({ name: 'esbuild', version, main: 'index.js' }),
-  'node_modules/esbuild/index.js': `const wasm = require(${JSON.stringify(ESBUILD_WASM)})\nmodule.exports = { version: ${JSON.stringify(version)}, stop: () => {}, transform: ${transform}, build: (options) => wasm.build({ ...options, banner: { js: ${JSON.stringify(BANNER)} } }) }\n`
+  'node_modules/esbuild/own.json': JSON.stringify({ engine: ESBUILD_WASM, version, js: BANNER }),
+  'node_modules/esbuild/index.js': `const { engine, version, js } = require('./own.json')\nconst wasm = require(engine)\nmodule.exports = { version, stop: () => {}, transform: ${transform}, build: (options) => wasm.build({ ...options, banner: { js } }) }\n`
 })
 
 describe('the esbuild the SDK\'s own bundler runs', () => {
@@ -95,7 +96,7 @@ describe('a bundle over the one runtime the boot loads', () => {
     try {
       const built = await bundler.bundle(shared({ main: join(project.dir, 'main.js') }, out))
       expect(built.problems).toEqual([])
-      expect(options()).toEqual({ modules: 'shared', role: 'main', dirname: 'main-folder', appRoot: project.dir, standIns: true })
+      expect(options()).toEqual({ modules: 'shared', role: 'main', forks: false, dirname: 'main-folder', appRoot: project.dir, standIns: true })
       const text = read(out, built.files['main'])
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("fs")')
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("electron")')
@@ -104,7 +105,7 @@ describe('a bundle over the one runtime the boot loads', () => {
 
       const preload = await bundler.bundle(shared({ preload: join(project.dir, 'app.js') }, out, { role: 'preload', dirname: null }))
       expect(preload.problems).toEqual([])
-      expect(options(), 'no folder rule: the option and the project folder are left out').toEqual({ modules: 'shared', role: 'preload', standIns: true })
+      expect(options(), 'no folder rule: the option and the project folder are left out').toEqual({ modules: 'shared', role: 'preload', forks: false, standIns: true })
       expect(preload.notes).toEqual([])
 
       const own = await bundler.bundle(shared({ own: join(project.dir, 'own.js') }, out))
@@ -167,8 +168,11 @@ describe('a bundle over the one runtime the boot loads', () => {
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("fs")')
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("electron")')
       expect(text).toContain('globalThis.__orivonElectron.runtime.process("main")')
-      expect(text, 'none of the shim\'s own modules').not.toContain('node_modules/@orivon/shim/src/shim/fs/')
-      expect(text.length).toBeLessThan(4096)
+      expect(text, 'none of the shim\'s own modules').not.toContain('node_modules/orivon-shim/src/shim/fs/')
+      // Over a shared runtime the shim's plugin carries the async context into every bundle, so that module is in it.
+      const held = [...text.matchAll(/^\s*\/\/ (node_modules\/orivon-shim\/\S+)$/gm)].map((one) => one[1])
+      expect(held).toEqual(['node_modules/orivon-shim/src/shim/async-context/carrier.ts'])
+      expect(text.length - (text.indexOf('// orivon-shim-entry:only') - text.indexOf(`// ${held[0] ?? ''}`))).toBeLessThan(4096)
       expect(text.includes(dir), 'the folder of the main process is asked of the runtime, not written').toBe(false)
     })
 
@@ -185,7 +189,8 @@ describe('a bundle over the one runtime the boot loads', () => {
       try {
         const module = await own.bundle(pageInput({ 'db/open': join(project.dir, 'db/open.mjs') }, join(into, 'module'), 'esm'))
         expect(module.problems).toEqual([])
-        expect(readdirSync(join(into, 'module/db')).sort()).toEqual([(module.files['db/open'] ?? '').slice(3), 'sqlite3.wasm'])
+        // The last two are the helpers the shim asks for beside a bundle that opens a database, for its synchronous calls.
+        expect(readdirSync(join(into, 'module/db')).sort()).toEqual([(module.files['db/open'] ?? '').slice(3), 'orivon-node.js', 'orivon-shim-sync-agent.js', 'sqlite3.wasm'])
         const script = await own.bundle(pageInput({ 'db/open': join(project.dir, 'db/open.mjs') }, join(into, 'script'), 'iife'))
         expect(script.problems).toEqual([{ level: 'warning', file: 'db/open.mjs', what: words.bundleSqliteInScript }])
         expect(existsSync(join(into, 'script', script.files['db/open'] ?? 'none'))).toBe(true)
@@ -202,13 +207,13 @@ describe('the names of the files a bundle holds', () => {
   const SHIM_DIR = '/opt/checkouts/shim'
 
   it('names a file of the shim, and of a package outside the project, by its place under node_modules', () => {
-    expect(stableName('../../opt/checkouts/shim/src/shim/fs/index.ts', ROOT, SHIM_DIR, '@orivon/shim')).toBe('node_modules/@orivon/shim/src/shim/fs/index.ts')
-    expect(stableName('../../opt/checkouts/shim/node_modules/buffer/index.js', ROOT, SHIM_DIR, '@orivon/shim')).toBe('node_modules/@orivon/shim/node_modules/buffer/index.js')
-    expect(stableName('../node_modules/.pnpm/left@1.0.0/node_modules/left/index.js', ROOT, SHIM_DIR, '@orivon/shim')).toBe('node_modules/left/index.js')
-    expect(stableName('src/app.js', ROOT, SHIM_DIR, '@orivon/shim')).toBeUndefined()
-    expect(stableName('node_modules/left/index.js', ROOT, SHIM_DIR, '@orivon/shim')).toBeUndefined()
-    expect(stableName('orivon-shim:process', ROOT, SHIM_DIR, '@orivon/shim')).toBeUndefined()
-    expect(stableName('../shared/util.js', ROOT, SHIM_DIR, '@orivon/shim')).toBeUndefined()
+    expect(stableName('../../opt/checkouts/shim/src/shim/fs/index.ts', ROOT, SHIM_DIR, 'orivon-shim')).toBe('node_modules/orivon-shim/src/shim/fs/index.ts')
+    expect(stableName('../../opt/checkouts/shim/node_modules/buffer/index.js', ROOT, SHIM_DIR, 'orivon-shim')).toBe('node_modules/orivon-shim/node_modules/buffer/index.js')
+    expect(stableName('../node_modules/.pnpm/left@1.0.0/node_modules/left/index.js', ROOT, SHIM_DIR, 'orivon-shim')).toBe('node_modules/left/index.js')
+    expect(stableName('src/app.js', ROOT, SHIM_DIR, 'orivon-shim')).toBeUndefined()
+    expect(stableName('node_modules/left/index.js', ROOT, SHIM_DIR, 'orivon-shim')).toBeUndefined()
+    expect(stableName('orivon-shim:process', ROOT, SHIM_DIR, 'orivon-shim')).toBeUndefined()
+    expect(stableName('../shared/util.js', ROOT, SHIM_DIR, 'orivon-shim')).toBeUndefined()
   })
 
   it('rewrites the comment above a module and the key of its wrapper, and nothing else', () => {
@@ -225,12 +230,12 @@ describe('the names of the files a bundle holds', () => {
       '  // src/app.js',
       '})();'
     ].join('\n')
-    const named = withStableNames(text, [outside, 'src/app.js'], ROOT, SHIM_DIR, '@orivon/shim')
+    const named = withStableNames(text, [outside, 'src/app.js'], ROOT, SHIM_DIR, 'orivon-shim')
     expect(named.split('\n')).toEqual([
       '(() => {',
-      '  // node_modules/@orivon/shim/src/shim/path.ts',
+      '  // node_modules/orivon-shim/src/shim/path.ts',
       '  var require_path = __commonJS({',
-      '    "node_modules/@orivon/shim/src/shim/path.ts"(exports, module) {',
+      '    "node_modules/orivon-shim/src/shim/path.ts"(exports, module) {',
       `      module.exports = "${outside}"`,
       `      // see ${outside}`,
       '    }',
@@ -238,6 +243,6 @@ describe('the names of the files a bundle holds', () => {
       '  // src/app.js',
       '})();'
     ])
-    expect(withStableNames(text, ['src/app.js'], ROOT, SHIM_DIR, '@orivon/shim')).toBe(text)
+    expect(withStableNames(text, ['src/app.js'], ROOT, SHIM_DIR, 'orivon-shim')).toBe(text)
   })
 })

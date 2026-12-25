@@ -8,12 +8,12 @@ import { CSP_SOURCE } from './orivon-fixture-csp.ts'
 import { RESERVED_PORTS_SOURCE } from './orivon-fixture-reserved.ts'
 import { CONTENT_TYPE_SOURCE, PATH_DECISION_POLICY, PATH_SOURCE } from './orivon-fixture-serve.ts'
 import { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE } from './orivon-fixture-types.ts'
-import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
+import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CONTRACTS_CAPABILITIES, CONTRACTS_DEVICES, CONTRACTS_EMBED, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE, RESOURCES_SOURCE, WEB_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export { CSP_SOURCE, RESERVED_PORTS_SOURCE }
 export { INTEGRATION_CAPABILITIES_SOURCE, INTEGRATION_TYPES_SOURCE }
 export { CATALOGUE_FEED_SOURCE, FAILURE_LOG_SOURCE, PIN_SOURCE, PROVIDER_CHECKS_SOURCE, RUN_REFUSALS_SOURCE, SCORE_CLIENT_SOURCE, SCORE_PROVIDER_SOURCE, UNPACKED_ORIGIN_SOURCE }
-export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE } from './orivon-fixture-capabilities.ts'
+export { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, DEVICES_SOURCE, EMBED_SOURCE, FIXTURE_CAPABILITIES_SHAPE, MEDIA_SOURCE, PRESENCE_SOURCE, RESOURCES_SOURCE, WEB_SOURCE } from './orivon-fixture-capabilities.ts'
 
 export const MODULE_NAMES = {
   format: 'orivon-standard/1',
@@ -391,6 +391,8 @@ export function orivonTree (): Record<string, string> {
     'src/loader/manifest/media.ts': MEDIA_SOURCE,
     'src/loader/manifest/devices.ts': DEVICES_SOURCE,
     'src/loader/manifest/embed.ts': EMBED_SOURCE,
+    'src/loader/manifest/web.ts': WEB_SOURCE,
+    'src/loader/manifest/resources.ts': RESOURCES_SOURCE,
     'src/loader/manifest/presence-capabilities.ts': PRESENCE_SOURCE,
     'src/loader/manifest/browser-reads.ts': BROWSER_READS_SOURCE,
     'src/main/integrations/reach-tables.ts': REACH_TABLES,
@@ -428,7 +430,7 @@ export function storeTree (): Record<string, string> {
 
 /** The documentation's build pages, their examples and the support table in the smallest form that has their paths. */
 export function docsTree (): Record<string, string> {
-  const pages = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions'].map((name): [string, string] => [`docs/build/${name}.mdx`, `# ${name}\n`])
+  const pages = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions'].map((name): [string, string] => [`docs/build/${name}.mdx`, `# ${name}\n`])
   const examples = ['first-app', 'node-modules', 'electron-modules'].map((name): [string, string] => [`docs/build/_examples/${name}.mdx`, `<Variant framework="react" file="src/App.tsx">\n\n\`\`\`tsx\nexport {}\n\`\`\`\n\n</Variant>\n`])
   return Object.fromEntries([...pages, ...examples, ['src/components/NodeSupport/data.js', "export const NODE_VERSION = '24.11.1'\n"], ['docs/intro.mdx', 'not copied\n']])
 }
