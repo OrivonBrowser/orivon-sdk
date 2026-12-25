@@ -6,6 +6,10 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+The same command and libraries as 0.2.0, and the first version GitHub publishes: npm shows the commit and the workflow each package came from.
+
 ### Changed
 
 - A GitHub release publishes the packages, through npm's trusted publishing: no npm token is stored, every version carries provenance, and `release.yml` runs
