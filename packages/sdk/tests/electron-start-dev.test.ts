@@ -34,7 +34,7 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(held, 'the page is the one the dev server answers').toContain(SERVED_BY)
     const boot = bootOf(held)
     expect(boot).not.toBe('none')
-    const tags = [...held.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
+    const tags = [...held.matchAll(/<script\b[^>]*>/gi)].map((found) => found[0])
     expect(tags.slice(0, 3), 'an app waits for its permissions: the visitor page\'s tags stand first, as build places them, behind the script that reloads a waiting page').toEqual(['<script src="/orivon-start/wait/reload.js">', '<script src="orivon-gate/core.js">', '<script src="orivon-gate/gate.js" data-wait="grant">'])
     expect(`${tags[3] ?? ''}</script>`, 'the reload script, then the boot, ahead of every script of the page').toBe(RELOAD_TAG)
     expect(tags[4]).toMatch(BOOT_TAG)

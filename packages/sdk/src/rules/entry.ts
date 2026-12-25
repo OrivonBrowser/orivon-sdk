@@ -62,9 +62,18 @@ export function hashRule (ec: EntryContext): Finding[] {
   return found
 }
 
+/** Read part by part: one expression over all of them takes time that doubles with each comment. */
 function isSvg (bytes: Buffer): boolean {
-  const head = bytes.subarray(0, 2048).toString('utf8').replace(/^﻿/, '').trimStart()
-  return /^(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)
+  let head = bytes.subarray(0, 2048).toString('utf8').replace(/^\uFEFF/, '').trimStart()
+  const past = (end: string, from: number): boolean => {
+    const at = head.indexOf(end, from)
+    if (at !== -1) head = head.slice(at + end.length).trimStart()
+    return at !== -1
+  }
+  if (/^<\?xml/i.test(head) && !past('?>', 5)) return false
+  while (head.startsWith('<!--')) if (!past('-->', 4)) return false
+  if (/^<!DOCTYPE/i.test(head) && !past('>', 9)) return false
+  return /^<svg[\s>]/i.test(head)
 }
 
 /** Whether the first bytes say PNG, WebP, ICO or SVG, the images the browser draws beside an integration's name. */

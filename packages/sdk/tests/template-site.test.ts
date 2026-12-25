@@ -127,7 +127,7 @@ describe('the pages of the site template', () => {
     for (const { path, text: whole } of files.filter((file) => !file.path.startsWith(`${VISITOR_FOLDER}/`))) {
       const text = whole.replace(visitorNoscript(), '')
       if (path.endsWith('.html')) {
-        const scripts = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+        const scripts = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script[^>]*>/gi)]
         expect(scripts.length, path).toBeGreaterThan(0)
         for (const [, attributes, body] of scripts) {
           expect(attributes, path).toMatch(/\bsrc="[^"]+"/)

@@ -412,7 +412,7 @@ describe('what init, start and build do', () => {
   holds(`${at(heading('Permissions'))} Orivon reads the manifest before any of your code runs: the page \`start\` serves for the first example names the manifest and waits for the grant ahead of every script of the site`, async () => {
     const answer = await servedAt(react(), '/')
     expect(answer.status).toBe(200)
-    const tags = [...answer.text.matchAll(/<(?:script|link)\b[^>]*>/g)].map((found) => found[0])
+    const tags = [...answer.text.matchAll(/<(?:script|link)\b[^>]*>/gi)].map((found) => found[0])
     const link = tags.findIndex((tag) => tag.startsWith('<link rel="orivon-manifest"'))
     const gate = tags.findIndex((tag) => /^<script src="[^"]*orivon-gate\/gate\.js"[^>]* data-wait="grant"/.test(tag))
     const own = tags.map((tag, index) => ({ tag, index })).filter(({ tag }) => tag.startsWith('<script') && !/orivon-gate\/|orivon-start\/wait\//.test(tag))

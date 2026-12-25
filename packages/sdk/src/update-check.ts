@@ -85,7 +85,7 @@ function remember (file: string, kept: Remembered): void {
 /** The `latest` dist-tag of `name` at `registry`, or undefined when the registry gives no plain version within `timeoutMs`. */
 export async function latestOnNpm (name: string, registry: string = REGISTRY, timeoutMs: number = LOOKUP_TIMEOUT_MS): Promise<string | undefined> {
   try {
-    const response = await fetch(`${registry}/-/package/${name.replace('/', '%2f')}/dist-tags`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
+    const response = await fetch(`${registry}/-/package/${name.replaceAll('/', '%2f')}/dist-tags`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
     if (!response.ok) {
       await response.body?.cancel()
       return undefined

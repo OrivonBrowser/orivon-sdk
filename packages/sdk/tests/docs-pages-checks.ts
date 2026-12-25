@@ -77,7 +77,7 @@ export function lineOf (name: string, needle: RegExp): string {
 /** The `<script>` block of a single-file component, or the text itself for a file that is a script. */
 export function scriptOf (file: string, text: string): string {
   if (!/\.(vue|svelte)$/.test(file)) return text
-  return /<script[^>]*>([\s\S]*?)<\/script>/.exec(text)?.[1] ?? ''
+  return /<script[^>]*>([\s\S]*?)<\/script[^>]*>/i.exec(text)?.[1] ?? ''
 }
 
 type Typescript = typeof import('typescript')

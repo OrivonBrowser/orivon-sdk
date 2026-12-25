@@ -20,7 +20,8 @@ const BANNER = '// by the esbuild of the project'
 /** A project's own esbuild: the SDK's `esbuild-wasm` behind the package's name, which signs what it builds. */
 const ownEsbuild = (version: string, transform = 'wasm.transform'): Record<string, string> => ({
   'node_modules/esbuild/package.json': JSON.stringify({ name: 'esbuild', version, main: 'index.js' }),
-  'node_modules/esbuild/index.js': `const wasm = require(${JSON.stringify(ESBUILD_WASM)})\nmodule.exports = { version: ${JSON.stringify(version)}, stop: () => {}, transform: ${transform}, build: (options) => wasm.build({ ...options, banner: { js: ${JSON.stringify(BANNER)} } }) }\n`
+  'node_modules/esbuild/own.json': JSON.stringify({ engine: ESBUILD_WASM, version, js: BANNER }),
+  'node_modules/esbuild/index.js': `const { engine, version, js } = require('./own.json')\nconst wasm = require(engine)\nmodule.exports = { version, stop: () => {}, transform: ${transform}, build: (options) => wasm.build({ ...options, banner: { js } }) }\n`
 })
 
 describe('the esbuild the SDK\'s own bundler runs', () => {

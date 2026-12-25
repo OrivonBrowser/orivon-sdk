@@ -116,7 +116,7 @@ describe.skipIf(!shimIdentifies())('start in a site with no main process, with a
     const { index, about, port } = await startedSite({}, IMPORTS)
     const tags = index.match(IDENTITY_TAG) ?? []
     expect(tags).toHaveLength(1)
-    const scripts = [...index.matchAll(/<script\b[^>]*>/g)].map((found) => found[0])
+    const scripts = [...index.matchAll(/<script\b[^>]*>/gi)].map((found) => found[0])
     expect(scripts.slice(0, 3), 'a site that imports electron waits for its permissions: the visitor page\'s tags stand first, as build places them').toEqual(['<script src="/orivon-start/wait/reload.js">', '<script src="orivon-gate/core.js">', '<script src="orivon-gate/gate.js" data-wait="grant">'])
     expect(`${scripts[3] ?? ''}</script>`, 'the identity script is the first script behind the visitor page').toBe(tags[0])
     expect(about.match(IDENTITY_TAG), 'a page that runs no script of its own gets none').toBeNull()
