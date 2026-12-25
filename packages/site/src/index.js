@@ -1,4 +1,4 @@
-// orivon-site 0.2.0 (MIT): what a Web3site's page imports to work with window.orivon.
+// orivon-site 0.2.1 (MIT): what a Web3site's page imports to work with window.orivon.
 // One plain file with no imports and no build step, so a site may copy it. It needs no window, which makes it safe to import where there
 // is none (server rendering, a prerender step, a unit test): the only global it reads when it is loaded is `globalThis.orivon`, for the
 // export `orivon`, and every other global waits until a function is called.

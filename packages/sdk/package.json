@@ -1,6 +1,6 @@
 {
   "name": "orivon-cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "The orivon-sdk command line: check, test, hash, pack and list an integration",
@@ -48,11 +48,11 @@
     "esbuild-wasm": "0.28.2",
     "ipfs-unixfs-importer": "^17.1.1",
     "multiformats": "^14.0.6",
-    "orivon-contracts": "0.2.0",
-    "orivon-integration": "0.2.0",
+    "orivon-contracts": "0.2.1",
+    "orivon-integration": "0.2.1",
     "orivon-shim": "0.12.0",
-    "orivon-site": "0.2.0",
-    "orivon-standards": "0.2.0",
+    "orivon-site": "0.2.1",
+    "orivon-standards": "0.2.1",
     "parse5": "8.1.1",
     "tldts": "7.4.16",
     "typescript": "5.9.3"

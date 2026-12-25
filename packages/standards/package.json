@@ -1,6 +1,6 @@
 {
   "name": "orivon-standards",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "The official integration codes, their conformance runner and the compatibility data",
@@ -26,6 +26,6 @@
     "NOTICE"
   ],
   "dependencies": {
-    "orivon-contracts": "0.2.0"
+    "orivon-contracts": "0.2.1"
   }
 }

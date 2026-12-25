@@ -1,6 +1,6 @@
 {
   "name": "orivon-integration",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "The page runtime and the Node test host for writing an Orivon integration",
@@ -23,7 +23,7 @@
     "NOTICE"
   ],
   "dependencies": {
-    "orivon-contracts": "0.2.0",
-    "orivon-standards": "0.2.0"
+    "orivon-contracts": "0.2.1",
+    "orivon-standards": "0.2.1"
   }
 }
