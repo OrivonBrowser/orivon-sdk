@@ -282,6 +282,9 @@ export function bootConfigOf (files: Readonly<Record<string, string>>): Record<s
   return JSON.parse(call[1] as string) as Record<string, unknown>
 }
 
+/** How long `start` and `preview` may take to say where they serve: a runner of GitHub's takes up to 20 seconds, a test 60 at most. */
+const READY_MS = 45_000
+
 /** What the running `start` answers at `path`: the project of `files` takes a free port, and the run ends once it has answered. */
 export async function servedAt (files: Readonly<Record<string, string>>, path: string): Promise<{ status: number, text: string }> {
   return await whileServing(files, async (port) => {
@@ -299,7 +302,7 @@ export async function whileServing<T> (files: Readonly<Record<string, string>>, 
   try {
     await new Promise<void>((resolve, reject) => {
       let text = ''
-      const timer = setTimeout(() => { reject(new Error(`start printed no ready line in 20 s: ${text}`)) }, 20_000)
+      const timer = setTimeout(() => { reject(new Error(`start printed no ready line in ${String(READY_MS / 1000)} s: ${text}`)) }, READY_MS)
       const take = (chunk: Buffer): void => {
         text += chunk.toString()
         if (/^Web3site ready/m.test(text)) {
@@ -341,7 +344,7 @@ export async function whilePreviewing<T> (dir: string, task: (port: number, prin
   let text = ''
   try {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => { reject(new Error(`preview printed no address in 20 s: ${text}`)) }, 20_000)
+      const timer = setTimeout(() => { reject(new Error(`preview printed no address in ${String(READY_MS / 1000)} s: ${text}`)) }, READY_MS)
       const take = (chunk: Buffer): void => {
         text += chunk.toString()
         if (/^Open that address in Orivon/m.test(text)) {

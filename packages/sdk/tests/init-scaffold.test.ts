@@ -390,7 +390,7 @@ describe('init installs a new project', () => {
     const bin = managers()
     const ran = spawnSync(process.execPath, [BIN, 'init', '--yes'], { cwd: root, env: { ...process.env, PATH: pathWith(bin) }, encoding: 'utf8' })
     expect(ran.status, ran.stderr).toBe(0)
-    expect(readFileSync(join(bin, 'log'), 'utf8')).toBe(`npm install in ${root}\n`)
+    expect(readFileSync(join(bin, 'log'), 'utf8')).toBe(`npm install in ${realpathSync(root)}\n`)
     expect(ran.stderr).not.toContain('Warning')
   })
 })
