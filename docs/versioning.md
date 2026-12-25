@@ -47,7 +47,7 @@ Three places say which Orivon that is:
 | Where | What it says |
 |---|---|
 | The line `Synced from Orivon ...` at the top of [`README.md`](../README.md) | The release version when the commit is one a `v<semver>` tag names, and `Orivon at <short sha> (no release)` otherwise |
-| `SOURCE.json` | `commit` is the full commit. `published` says whether it is reachable from Orivon's public repository (a release refuses `false`) |
+| `SOURCE.json` | `commit` is the full commit. `published` says whether it is reachable from Orivon's public repository (from Orivon's release of integrations on, a release of the SDK refuses `false`) |
 | `orivon-sdk doctor` | The row `Synced Orivon` |
 
 Everything these pages say about the browser, such as the hostings, the refusals, the limits and the log lines, holds for that Orivon. An Orivon that differs may behave otherwise.
@@ -113,13 +113,14 @@ Against its target, `check` warns or refuses for:
 
 ## What changes at a release
 
-A release re-syncs from Orivon's public repository, so that no published package carries a contract Orivon has not released, and adds an entry to the table.
+From Orivon's release of integrations on, a release re-syncs from Orivon's public repository, so that no published package carries a contract Orivon has not released, and adds an entry to the table. Until then the packages carry the pre-release Orivon's ([PRE-RELEASE.md](../PRE-RELEASE.md)).
 
 | Step | What it is |
 |---|---|
 | Checks | `npm run check:published` |
 | Build | The five packages that are TypeScript are built to JavaScript; `orivon-sdk` is JavaScript already |
 | Proof | The release uses their tarballs alone (`npm run verify:packed`) before it publishes any |
+| Publish | GitHub sends them to npm with provenance, so npm shows the commit and the workflow each came from |
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).
 

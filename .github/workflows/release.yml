@@ -1,18 +1,17 @@
 name: Release
 
-# A release is cut by hand, from a tag. A run builds the five packages and proves them as a consumer meets them; only a
-# run started with `publish` sends them to npm, with provenance, and needs the repository secret NPM_TOKEN.
+# A GitHub release published for a tag publishes that tag's six packages to npm, with provenance. The publish job proves to
+# npm which repository and workflow it is, with an OIDC token (npm's trusted publishing), so no npm token is stored anywhere:
+# each package's settings on npm name this repository and this file. Started by hand, it checks a tag and publishes nothing.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: The release tag to build, such as v0.1.0; it must exist and name the version of the packages
+        description: The release tag to check, such as v0.1.0; it must exist and name the version of the packages
         type: string
         required: true
-      publish:
-        description: Publish the five packages to npm after every check passed (a run without it only checks)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -21,55 +20,65 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
 jobs:
-  release:
+  tag:
+    name: the tag is v + the version, on main
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # Provenance: npm asks GitHub to attest which workflow built the packages.
-      id-token: write
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+
+      # The tag is read as data, never spliced into a script.
+      - name: The tag names the version of every package
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$TAG" = "v$version" || { echo "::error::the tag $TAG does not name version $version of package.json"; exit 1; }
+
+      # Only what a pull request brought to main is ever published.
+      - name: The tagged commit is on main
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "::error::the commit of $TAG is not on main"; exit 1; }
+
+  # The checks of a pull request, with the tests on Windows and macOS too.
+  ci:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      all_systems: true
+      ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
+  packages:
+    name: build and prove the packages
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          registry-url: https://registry.npmjs.org
           cache: npm
-
-      # The tag is read as data, never spliced into a script.
-      - name: The tag names the version of every package
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          test "$TAG" = "v$version" || { echo "the tag $TAG does not name version $version of package.json"; exit 1; }
 
       - run: npm ci
 
-      # The checks of ci.yml, in its order.
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run check:size
-      - run: npm run check:comments
-      - run: npm run check:no-secrets
-      - run: npm run check:version
-      - run: npm run check:licence-files
-      - run: npm run check:orivon-sdk
-      - run: npm run check:templates
-      - run: npm run check:synced
-      - run: npm run check:pure
-      - run: npm run check:ambient
-      - run: npm run check:docs-links
-      - run: npm run check:lock
-      - run: npm run smoke
-
-      # What a release adds to those: the synced commit is public now.
+      # What a release adds to CI. While PRE-RELEASE.md is in the tree the synced commit may be ahead of the public Orivon,
+      # so the two steps after it run only for a record that says it is public.
       - run: npm run check:published
 
+      - name: Whether the synced Orivon commit is recorded as public
+        id: source
+        run: echo "published=$(node -p "require('./SOURCE.json').published === true")" >> "$GITHUB_OUTPUT"
+
       - name: The synced Orivon commit is in the public repository's main
+        if: ${{ steps.source.outputs.published == 'true' }}
         run: |
           repository="$(node -p "require('./SOURCE.json').repository")"
           commit="$(node -p "require('./SOURCE.json').commit")"
@@ -79,8 +88,9 @@ jobs:
           git -C "$RUNNER_TEMP/public" fetch --quiet --filter=blob:none --no-tags "$repository" main
           git -C "$RUNNER_TEMP/public" merge-base --is-ancestor "$commit" FETCH_HEAD || { echo "$commit is not an ancestor of the public main"; exit 1; }
 
-      # Every link of a page into Orivon names a file that the public repository holds at the synced commit.
-      - run: npm run check:docs-links -- --against "$RUNNER_TEMP/public"
+      - name: Every link of a page into Orivon names a file that the public repository holds at the synced commit
+        if: ${{ steps.source.outputs.published == 'true' }}
+        run: npm run check:docs-links -- --against "$RUNNER_TEMP/public"
 
       - run: npm run build:packages
       - run: npm run stage:packages
@@ -94,18 +104,50 @@ jobs:
       # library, and the packed orivon-sdk writes, checks, tests and packs a project on its own.
       - run: npm run verify:packed -- --install
 
-      - name: The npm token is set
-        if: ${{ inputs.publish }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: test -n "$NODE_AUTH_TOKEN" || { echo "the repository secret NPM_TOKEN is not set"; exit 1; }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tarballs
+          path: out/tarballs/*.tgz
+          if-no-files-found: error
 
+  # The one job that may ask GitHub for the token npm trusts. It runs nothing of this repository or its dependencies: it
+  # sends the tarballs the job before it proved.
+  publish:
+    name: npm publish
+    if: ${{ github.event_name == 'release' }}
+    needs: [tag, ci, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Node 24 carries npm 11, and trusted publishing needs npm 11.5.1 or later.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: tarballs
+          path: tarballs
+
+      # A version that is on npm already is passed over, so a run that stopped halfway can be run again. A prerelease version
+      # (1.2.0-rc.1) goes to the `next` dist-tag, so `npm install orivon-sdk` never gets it.
       - name: Publish, dependencies first
-        if: ${{ inputs.publish }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          version="$(node -p "require('./package.json').version")"
+          version="${TAG#v}"
+          case "$version" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
           for name in contracts standards integration site sdk orivon-sdk; do
-            npm publish "./out/tarballs/$name-$version.tgz" --provenance --access public
+            tarball="./tarballs/$name-$version.tgz"
+            package="$(tar -xzOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).name")"
+            if curl -sf -o /dev/null "https://registry.npmjs.org/$package/$version"; then
+              echo "$package $version is on npm already"
+              continue
+            fi
+            npm publish "$tarball" --provenance --access public --tag "$dist_tag"
           done

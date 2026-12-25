@@ -108,18 +108,30 @@ and compares each byte; `--against-store <store checkout>` does the same for the
 
 ## Releasing
 
-[`release.yml`](.github/workflows/release.yml) is started by hand with a tag (`v<version>`) and a `publish` switch, off by
-default. In order, it:
+A GitHub release publishes the packages: publish one for the tag `v<version>` on a commit of `main`, and
+[`release.yml`](.github/workflows/release.yml) does the rest. In order, it:
 
-1. runs CI's checks and the release's own: `check:published` (the synced commits are public, the compatibility table holds
-   no unpublished entry, and `PRE-RELEASE.md` is gone) and `check:docs-links --against` the
-   public Orivon;
-2. builds the packages that are TypeScript to `dist/` (`npm run build:packages`) and lays all six out with a `package.json` that names
+1. checks that the tag names the version of every package and that its commit is on `main`;
+2. runs CI on the tag, with the tests on Windows and macOS too;
+3. runs the release's own checks: `check:published`, and, for a sync whose commit is recorded as public, that the public Orivon
+   holds it and every file a page links to (`check:docs-links --against`);
+4. builds the packages that are TypeScript to `dist/` (`npm run build:packages`) and lays all six out with a `package.json` that names
    `dist/` where a package has one (`npm run stage:packages`; `orivon-sdk` is plain JavaScript and has none); the source `package.json` files keep naming `.ts`;
-3. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
-4. with `publish` on, runs `npm publish --provenance --access public`, which needs the secret `NPM_TOKEN`.
+5. installs the packed tarballs alone, as a consumer meets them (`npm run verify:packed`);
+6. publishes those tarballs with provenance, in a job that runs nothing else. A version such as `1.2.0-rc.1` goes to the `next` dist-tag.
 
-[`sync.yml`](.github/workflows/sync.yml), also by hand, syncs from the commits it is given and opens a pull request labelled
+Started by hand with a tag, it does all but the last step: a way to try a tag before its release. A run that failed is run again from its page
+on GitHub (Re-run failed jobs), and passes over what is on npm already.
+
+**No npm token is stored.** npm takes the packages because GitHub vouches for the workflow (npm's trusted publishing): the settings of each of the
+six packages on npm name the repository `OrivonBrowser/orivon-sdk`, in that very case, and the file `release.yml`. Renaming the file or the repository
+stops publishing until all six are set again, and npm drops a new setting that has published nothing within two days.
+
+**`check:published`** refuses a sync of a commit the public Orivon does not hold, and an entry for one in the compatibility table. While
+[`PRE-RELEASE.md`](PRE-RELEASE.md) is in the tree, which says that Orivon has not released integrations yet, both are allowed. Once every synced
+commit is public it refuses the page instead, which is then deleted.
+
+[`sync.yml`](.github/workflows/sync.yml), started by hand, syncs from the commits it is given and opens a pull request labelled
 `sync`; its header names the optional secrets `SYNC_TOKEN` and `STORE_TOKEN`.
 
 ## Code

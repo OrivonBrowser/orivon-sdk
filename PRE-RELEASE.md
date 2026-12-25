@@ -2,7 +2,7 @@
 
 **Integrations are not in a public Orivon release yet.** This SDK is public and its packages are on npm; until
 the release, the Orivon that runs integrations is shared privately, with the people writing the first ones. This page
-says how to work in that period. It is deleted at the release: `npm run check:published` refuses a release while it exists.
+says how to work in that period. It is deleted at the release: `npm run check:published` refuses it once every commit the SDK is synced from is public.
 
 ## What you need
 
@@ -58,7 +58,7 @@ newer one: when you update the SDK, pull Orivon too, and run `orivon-sdk doctor`
 | | Until the release | From the release |
 |---|---|---|
 | **Links into Orivon's repository** | Name the synced commit, which the public repository does not hold yet, so GitHub answers 404. Read the file in your clone: `git -C orivon show <commit>:<path>` | Open on GitHub |
-| **[`SOURCE.json`](SOURCE.json)** | Says `"published": false`, for the same reason | The SDK is synced from public Orivon; a release refuses anything else |
+| **[`SOURCE.json`](SOURCE.json)** | Says `"published": false`, for the same reason | The SDK is synced from public Orivon, and `npm run check:published` refuses anything else |
 | **Publishing** | The Store does not take listings yet (*provisional*). `orivon-sdk listing` already checks a draft with the Store's own reader: stop there | [Publishing](docs/publishing.md) applies |
 
 The pre-release Orivon repository stays private until the release; this repository is public.

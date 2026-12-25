@@ -9,6 +9,17 @@ on:
         description: Also run the typecheck and the tests on Windows and macOS (once per release)
         type: boolean
         default: false
+  # A release runs the same jobs on its tag.
+  workflow_call:
+    inputs:
+      all_systems:
+        description: Also run the typecheck and the tests on Windows and macOS
+        type: boolean
+        default: false
+      ref:
+        description: The ref to check out; empty takes the one that started the run
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -25,6 +36,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -42,6 +55,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

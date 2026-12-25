@@ -27,15 +27,33 @@ function shell (text: string): string {
   return found.join('\n')
 }
 
-describe.each(['release.yml', 'sync.yml'])('%s', (name) => {
-  it('starts only by hand', async () => {
-    const text = await workflow(name)
+/** The text of each job of a workflow, by its key. */
+function jobsOf (text: string): Map<string, string> {
+  const parts = text.slice(text.indexOf('\njobs:\n')).split(/^ {2}([\w-]+):$/m).slice(1)
+  const found = new Map<string, string>()
+  for (let index = 0; index < parts.length; index += 2) found.set(parts[index] as string, parts[index + 1] as string)
+  return found
+}
+
+const TAG = '${{ github.event.release.tag_name || inputs.tag }}'
+
+describe('how each starts', () => {
+  it('sync.yml starts only by hand', async () => {
+    const text = await workflow('sync.yml')
     expect(text).toMatch(/^on:\n {2}workflow_dispatch:\n {4}inputs:\n/m)
-    expect(text).not.toMatch(/^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run):/m)
+    expect(text).not.toMatch(/^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run|release):/m)
   })
 
+  it('release.yml starts when a GitHub release is published, or by hand with a tag', async () => {
+    const text = await workflow('release.yml')
+    expect(text).toMatch(/^on:\n {2}release:\n {4}types: \[published\]\n {2}workflow_dispatch:\n {4}inputs:\n {6}tag:\n(?: {8}.*\n)*? {8}type: string\n {8}required: true\n\n/m)
+    expect(text).not.toMatch(/^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run):/m)
+  })
+})
+
+describe.each(['release.yml', 'sync.yml'])('%s', (name) => {
   it('pins every action it uses to a full commit', async () => {
-    const uses = usesLines(await workflow(name))
+    const uses = usesLines(await workflow(name)).filter((line) => !line.startsWith('./'))
     expect(uses.length).toBeGreaterThan(0)
     for (const line of uses) expect(line, line).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}(?: #.*)?$/)
   })
@@ -46,76 +64,74 @@ describe.each(['release.yml', 'sync.yml'])('%s', (name) => {
 })
 
 describe('release.yml', () => {
-  it('takes a tag and a publish switch that is off by default', async () => {
+  it('builds the tag it is given, in every job that checks the repository out', async () => {
     const text = await workflow('release.yml')
-    expect(text).toMatch(/^ {6}tag:\n(?: {8}.*\n)*? {8}type: string\n(?: {8}.*\n)*? {8}required: true\n/m)
-    expect(text).toMatch(/^ {6}publish:\n(?: {8}.*\n)*? {8}type: boolean\n(?: {8}.*\n)*? {8}default: false\n/m)
+    expect(text).toContain(`TAG: ${TAG}`)
+    for (const [name, job] of jobsOf(text)) if (job.includes('actions/checkout@')) expect(job, name).toContain(`ref: refs/tags/${TAG}`)
+    expect(jobsOf(text).get('ci')).toContain(`ref: refs/tags/${TAG}`)
   })
 
-  it('builds the tag it is given and checks that the tag names the version of the packages', async () => {
-    const text = await workflow('release.yml')
-    expect(text).toContain('ref: refs/tags/${{ inputs.tag }}')
-    expect(text).toContain('TAG: ${{ inputs.tag }}')
-    expect(shell(text)).toContain('test "$TAG" = "v$version"')
+  it('goes on only for a tag that names the version of the packages, on a commit of main', async () => {
+    const jobs = jobsOf(await workflow('release.yml'))
+    const tag = shell(jobs.get('tag') ?? '')
+    expect(tag).toContain('test "$TAG" = "v$version"')
+    expect(tag).toContain('git merge-base --is-ancestor HEAD refs/remotes/origin/main')
+    expect(jobs.get('tag')).toContain('fetch-depth: 0')
+    expect(jobs.get('ci')).toMatch(/^ {4}needs: tag$/m)
+    expect(jobs.get('packages')).toMatch(/^ {4}needs: tag$/m)
   })
 
-  it('runs every check of ci.yml, in its order, before it builds anything', async () => {
-    const release = commands(await workflow('release.yml'))
-    const ci = commands(await readFile(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')).filter((command) => command.startsWith('npm run') || command === 'npm test')
-    expect(ci.length).toBeGreaterThan(10)
-    let from = 0
-    for (const command of ci) {
-      const at = release.indexOf(command, from)
-      expect(at, `${command} is not in release.yml after the step before it`).toBeGreaterThanOrEqual(from)
-      from = at + 1
-    }
-    expect(release.indexOf('npm ci')).toBeLessThan(release.indexOf('npm run typecheck'))
-    expect(release.indexOf('npm run smoke')).toBeLessThan(release.indexOf('npm run build:packages'))
+  it('runs ci.yml itself, on the three systems', async () => {
+    const ci = jobsOf(await workflow('release.yml')).get('ci') ?? ''
+    expect(ci).toContain('uses: ./.github/workflows/ci.yml')
+    expect(ci).toMatch(/^ {6}all_systems: true$/m)
   })
 
-  it('then runs the checks only a release owes, builds, shows what each package publishes and proves the tarballs as a consumer meets them', async () => {
-    const text = await workflow('release.yml')
-    const release = commands(text)
-    const order = ['npm run check:published', 'npm run build:packages', 'npm run stage:packages', 'npm run verify:packed -- --install']
+  it('runs the checks only a release owes, builds, shows what each package publishes and proves the tarballs as a consumer meets them', async () => {
+    const packages = jobsOf(await workflow('release.yml')).get('packages') ?? ''
+    const release = commands(packages)
+    const order = ['npm ci', 'npm run check:published', 'npm run build:packages', 'npm run stage:packages', 'npm run verify:packed -- --install']
     const at = order.map((command) => release.indexOf(command))
     expect(at.every((index) => index >= 0), order.join(', ')).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
-    expect(text).toContain('npm pack --dry-run "./out/release/$name"')
-    expect(text).toMatch(/for name in contracts standards integration site sdk orivon-sdk; do\n\s+npm pack --dry-run/)
+    expect(packages).toContain('npm pack --dry-run "./out/release/$name"')
+    expect(packages).toMatch(/for name in contracts standards integration site sdk orivon-sdk; do\n\s+npm pack --dry-run/)
+    expect(packages.indexOf('npm run verify:packed')).toBeLessThan(packages.indexOf('actions/upload-artifact@'))
   })
 
-  it('asks the public repository whether the synced commit is in its main, by ancestry', async () => {
-    const run = shell(await workflow('release.yml'))
+  it('asks the public repository for the synced commit and every linked path, by ancestry and before it builds, whenever the record says the commit is public', async () => {
+    const packages = jobsOf(await workflow('release.yml')).get('packages') ?? ''
+    const run = shell(packages)
+    expect(run).toContain("published=$(node -p \"require('./SOURCE.json').published === true\")")
     expect(run).toContain('git ls-remote --exit-code "$repository" refs/heads/main')
     expect(run).toContain('merge-base --is-ancestor "$commit" FETCH_HEAD')
     expect(run).toContain('https://github.com/OrivonBrowser/orivon-mvp')
-  })
-
-  it('asks the public checkout it fetched whether every linked Orivon path exists at the synced commit, before it builds', async () => {
-    const text = await workflow('release.yml')
     const against = 'npm run check:docs-links -- --against "$RUNNER_TEMP/public"'
-    expect(text).toContain(against)
-    expect(text).toContain('git init --quiet "$RUNNER_TEMP/public"')
-    expect(text.indexOf('merge-base --is-ancestor')).toBeLessThan(text.indexOf(against))
-    expect(commands(text).indexOf(against)).toBeLessThan(commands(text).indexOf('npm run build:packages'))
+    expect(run).toContain(against)
+    expect(run).toContain('git init --quiet "$RUNNER_TEMP/public"')
+    expect(packages.indexOf('merge-base --is-ancestor')).toBeLessThan(packages.indexOf(against))
+    expect(packages.indexOf(against)).toBeLessThan(packages.indexOf('npm run build:packages'))
+    expect(packages.match(/if: .*/g)).toEqual(["if: ${{ steps.source.outputs.published == 'true' }}", "if: ${{ steps.source.outputs.published == 'true' }}"])
   })
 
-  it('checks that each package carries its licence and notice files before anything is published', async () => {
+  it('publishes only for a GitHub release, after every other job, dependencies first, with provenance and from the tarballs it verified', async () => {
     const text = await workflow('release.yml')
-    expect(text.indexOf('npm run check:licence-files')).toBeGreaterThan(0)
-    expect(text.indexOf('npm run check:licence-files')).toBeLessThan(text.indexOf('- name: Publish'))
-  })
-
-  it('publishes only when asked, dependencies first, with provenance and from the tarballs it verified', async () => {
-    const text = await workflow('release.yml')
-    const publish = text.slice(text.indexOf('- name: Publish'))
-    expect(publish).toContain('if: ${{ inputs.publish }}')
-    expect(publish).toContain('npm publish "./out/tarballs/$name-$version.tgz" --provenance --access public')
+    const publish = jobsOf(text).get('publish') ?? ''
+    expect(publish).toMatch(/^ {4}if: \$\{\{ github\.event_name == 'release' \}\}$/m)
+    expect(publish).toMatch(/^ {4}needs: \[tag, ci, packages\]$/m)
     expect(publish).toMatch(/for name in contracts standards integration site sdk orivon-sdk; do/)
-    expect(publish).toContain('NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}')
-    expect(text.match(/npm publish/g)).toHaveLength(1)
-    expect(text).toMatch(/^ {6}id-token: write$/m)
-    expect(text).toContain('the repository secret NPM_TOKEN is not set')
+    expect(publish).toContain('tarball="./tarballs/$name-$version.tgz"')
+    expect(publish).toContain('npm publish "$tarball" --provenance --access public --tag "$dist_tag"')
+    expect(shell(text).match(/npm publish/g)).toHaveLength(1)
+  })
+
+  it('holds no npm token, and gives the right to ask for one to the publish job alone, which runs none of this repository', async () => {
+    const text = await workflow('release.yml')
+    expect(text).not.toMatch(/secrets\.|NPM_TOKEN|NODE_AUTH_TOKEN/)
+    for (const [name, job] of jobsOf(text)) expect(job.includes('id-token: write'), name).toBe(name === 'publish')
+    const publish = jobsOf(text).get('publish') ?? ''
+    expect(publish).not.toContain('actions/checkout@')
+    expect(shell(publish)).not.toMatch(/npm (?:ci|install|run|test)\b/)
   })
 })
 

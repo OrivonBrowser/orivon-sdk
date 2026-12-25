@@ -6,6 +6,12 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A GitHub release publishes the packages, through npm's trusted publishing: no npm token is stored, every version carries provenance, and `release.yml` runs
+  the tests on Windows and macOS and publishes only a tag on `main`. Started by hand it checks a tag and publishes nothing.
+- `check:published` accepts a sync of a commit that is not public while `PRE-RELEASE.md` is in the tree, and refuses that page once every synced commit is public.
+
 ## [0.2.0] - 2026-12-25
 
 The packages have new names: `@orivon/...` became `orivon-...`, so install the new one.
