@@ -1,8 +1,8 @@
 // Every path of `init` that writes or completes orivon.json writes what the visitor page shows of the project: a new project from a template, a
 // new Web3site from a framework template, a project of a framework it knows, a folder of pages, an Electron app and `--desktop`. A template of
 // an integration, which shows no visitor page, gets none of it.
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { visitorBytes, visitorSettingsOf, visitorTags } from '../src/bundle/visitor.ts'
@@ -12,6 +12,7 @@ import { gateOf, loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { pathWith, writeStandIn } from './stand-in.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
 const LINE = 'To open it you need a browser that supports its advanced capabilities.'
@@ -20,10 +21,9 @@ const PICTURES = { icon: '.orivon/visitor-page/icon.svg', background: '.orivon/v
 /** `init` with `argv` in `cwd`, a stand-in npm first on the PATH so that no install runs. */
 async function init (cwd: string, argv: string[] = []): Promise<{ code: number, out: string[] }> {
   const bin = temporary()
-  writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "npm: added 0 packages"\n')
-  chmodSync(join(bin, 'npm'), 0o755)
+  writeStandIn(bin, 'npm', 'console.log("npm: added 0 packages")\n')
   const out: string[] = []
-  const io: Io = { cwd, env: { PATH: `${bin}:${dirname(process.execPath)}` }, out: (line) => out.push(line), err: (line) => out.push(line) }
+  const io: Io = { cwd, env: { PATH: pathWith(bin) }, out: (line) => out.push(line), err: (line) => out.push(line) }
   return { code: await main(['init', ...argv], io), out }
 }
 

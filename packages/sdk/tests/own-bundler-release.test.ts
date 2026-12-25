@@ -1,10 +1,11 @@
 // The SDK's own bundler as `build` asks it: minified, with the names of functions kept, and with a source map beside each script
 // when the project keeps them. What `start` asks for is the plain bundle, which `own-bundler.test.ts` holds.
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { transform } from 'esbuild-wasm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { ownBundler } from '../src/bundle/own-bundler.ts'
+import { ownBundler, stableMap } from '../src/bundle/own-bundler.ts'
 import type { WritingBundler } from '../src/bundle/own-bundler.ts'
 import type { Project } from '../src/project.ts'
 import { SHIM, SHIM_REAL, folder, importBuilt, linesOfCode, pageInput, projectOf, read } from './own-bundler-support.ts'
@@ -115,6 +116,15 @@ describe('the SDK\'s own bundler, asked as build asks it', () => {
       for (const place of [project.dir, SHIM_REAL, SHIM]) expect(source.includes(place), `${source} names ${place}`).toBe(false)
     }
     expect(map.sourcesContent[map.sources.indexOf('js/lib/describe.js')]).toContain('bad row')
+  })
+
+  it('names a source that esbuild writes as a file: address, as it does for one on another drive of Windows, as any other file', () => {
+    const at = join(SHIM_REAL, 'package.json')
+    const from = join(project.dir, 'dist', 'js')
+    const written = JSON.stringify({ version: 3, sources: ['../../js/app.js', pathToFileURL(at).href, 'orivon-stub:fs'], sourcesContent: ['a', `import "${at}"`, `import ${JSON.stringify(at)}`], mappings: '' })
+    const map = JSON.parse(stableMap(written, 'js/app.1234.js', from, (file) => (file === at ? 'node_modules/orivon-shim/package.json' : relative(project.dir, file).split(sep).join('/')))) as { sources: string[], sourcesContent: string[] }
+    expect(map.sources).toEqual(['js/app.js', 'node_modules/orivon-shim/package.json', 'orivon-stub:fs'])
+    expect(map.sourcesContent).toEqual(['a', `import "${at}"`, 'import "node_modules/orivon-shim/package.json"'])
   })
 
   it('writes the same script and the same map from the same source in another folder', async () => {

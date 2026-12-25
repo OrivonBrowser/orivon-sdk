@@ -1,7 +1,7 @@
 // `init --desktop`: the desktop app beside the Web3site. In a folder with no project it writes the framework template and the
 // desktop shell and installs once; in a Web3site it adds the shell and changes nothing the developer wrote; `--dry-run` names
 // what it would do and writes nothing. The install runs a stand-in package manager put first on the PATH.
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { firstExampleFinds, firstExampleOf } from '../../../scripts/smoke-web3site.ts'
@@ -81,7 +81,7 @@ describe('init --desktop in a folder that holds no project', () => {
     expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react', electron: BLOCK })
     expect(parseProjectText(snapshot(root)['orivon.json'] as string).findings).toEqual([])
     expect(snapshot(root)['.gitignore']).toBe(`node_modules/\ndist/\n${STATE_IGNORE}dist-orivon/\n`)
-    expect(ran.installs).toEqual([`npm install in ${root}`])
+    expect(ran.installs).toEqual([`npm install in ${realpathSync(root)}`])
     expect(ran.out).toContain(words.initDesktopWrote(SHELL, false))
     expect(ran.out.slice(-words.initDesktopNext(undefined, 'npm').length)).toEqual(words.initDesktopNext(undefined, 'npm'))
   })

@@ -16,7 +16,7 @@ async function scripted (...flags: string[]): Promise<{ root: string, dev: numbe
   const seen = await witness()
   const dev = await unusedPort()
   const root = siteProject({ command: 'npm run dev', url: `http://localhost:${String(dev)}` })
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', scripts: { dev: fakeCommand(dev, `--witness ${String(seen.port)}`, ...flags) } }))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'app', scripts: { dev: `${fakeCommand(dev, `--witness ${String(seen.port)}`, ...flags)} && :` } }))
   // The commands here run with the folder of this Node as their whole PATH, so npm is told where the shell is, and not to write logs or look for a newer version of itself.
   writeFileSync(join(root, '.npmrc'), `script-shell=/bin/sh\nupdate-notifier=false\nfund=false\naudit=false\nlogs-max=0\ncache=${temporary()}\n`)
   return { root, dev, seen }

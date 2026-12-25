@@ -62,7 +62,9 @@ export function placeholderProgram (dir: string, linked: readonly string[]): str
 }
 
 function run (command: string, argv: string[], cwd: string, program: string): { status: number | null, text: string } {
-  const ran = spawnSync(command, argv, { cwd, encoding: 'utf8', env: { ...process.env, ...NPM_QUIET, NODE_OPTIONS: '', ORIVON_BARE_PROGRAM: program }, timeout: 600_000 })
+  // Windows starts npm from its `.cmd` file, which only a shell runs; npm's arguments here hold no space.
+  const shell = command === 'npm' && process.platform === 'win32'
+  const ran = spawnSync(shell ? [command, ...argv].join(' ') : command, shell ? [] : argv, { cwd, encoding: 'utf8', env: { ...process.env, ...NPM_QUIET, NODE_OPTIONS: '', ORIVON_BARE_PROGRAM: program }, timeout: 600_000, shell })
   return { status: ran.status, text: `${ran.stdout}${ran.stderr}`.trim() }
 }
 

@@ -3,14 +3,15 @@
 // own and not the `Electron` every Electron app without a name shares, and the id of a site built from the project is still the one
 // its folder gave. The install runs a stand-in package manager put first on the PATH.
 import { builtinModules } from 'node:module'
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import { FALLBACK_NAME, packageFields, packageNameFor } from '../src/site-project.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { pathWith, writeStandIn } from './stand-in.ts'
 
 const SHELL = ['main.cjs', 'vite.desktop.config.ts']
 const SHELL_KEYS = ['main', 'scripts.desktop', 'scripts.desktop:build', 'scripts.desktop:dev', 'dependencies.@electron/remote', 'devDependencies.electron']
@@ -27,10 +28,9 @@ async function init (cwd: string, argv: string[] = ['--yes']): Promise<Result> {
   const err: string[] = []
   const bin = temporary()
   for (const name of ['npm', 'pnpm', 'yarn', 'bun']) {
-    writeFileSync(join(bin, name), '#!/bin/sh\nexit 0\n')
-    chmodSync(join(bin, name), 0o755)
+    writeStandIn(bin, name, '')
   }
-  const io: Io = { cwd, env: { PATH: `${bin}:${dirname(process.execPath)}` }, out: (line) => out.push(line), err: (line) => err.push(line) }
+  const io: Io = { cwd, env: { PATH: pathWith(bin) }, out: (line) => out.push(line), err: (line) => err.push(line) }
   const code = await main(['init', ...argv], io)
   return { code, out, err }
 }

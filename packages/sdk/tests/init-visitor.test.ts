@@ -2,7 +2,7 @@
 // pictures in `.orivon/visitor-page/`, and a .gitignore that keeps them. Each source of the title and of the icon, the defaults, and what is never
 // written over.
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { visitorBytes } from '../src/bundle/visitor.ts'
 import { visitorDefaultLine } from '../src/bundle/visitor-core.ts'
@@ -66,7 +66,7 @@ describe('the title and the description init takes', () => {
     expect(found({ 'package.json': JSON.stringify({ productName: 'Acme Shop', name: '@acme/shop' }) }).title).toBe('Acme Shop')
     expect(found({ 'package.json': JSON.stringify({ name: '@acme/shop' }) }).title).toBe('shop')
     const root = project({})
-    expect(findInvite(root, {}, {}, LINE).title).toBe(root.split('/').at(-1))
+    expect(findInvite(root, {}, {}, LINE).title).toBe(basename(root))
   })
 
   it('take package.json\'s description, then the visitor page\'s line', () => {

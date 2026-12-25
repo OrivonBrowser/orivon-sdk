@@ -43,7 +43,7 @@ describe.skipIf(!SHIM_BOOTS)('an app whose electron.main is the file its own bui
     expect(said(made.findings, 'problem')).toEqual([])
     expect(made.parts?.main.format).toBe('iife')
     // The context carrier is a module of the shim's inside the bundle.
-    expect(made.inputs.filter((file) => !file.endsWith('/async-context/carrier.ts'))).toEqual([join(project.dir, 'dist/main.js')])
+    expect(made.inputs.filter((file) => !file.replaceAll('\\', '/').endsWith('/async-context/carrier.ts'))).toEqual([join(project.dir, 'dist/main.js')])
     const text = made.text('main')
     expect(text).toContain('globalThis.__orivonElectron.runtime.require("electron")')
     const ran = runBundle(text, { electron: { app: { whenReady: () => ({ then: (start: () => void) => { start() } }) } } })
