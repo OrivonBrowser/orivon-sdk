@@ -21,7 +21,7 @@ on:
         type: string
         default: ''
       allow_unpublished:
-        description: Accept a commit the public repositories do not hold yet, recorded as unpublished (a release refuses it)
+        description: Accept a commit the public repositories do not hold yet, recorded as unpublished (a release refuses it once PRE-RELEASE.md is gone)
         type: boolean
         default: false
 

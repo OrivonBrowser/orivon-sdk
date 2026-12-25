@@ -25,7 +25,17 @@ describe('checkPublished', () => {
     expect(found[2]?.what).toContain('--docs <docs checkout>')
   })
 
-  it('fails while the page for the time before the release is still in the tree', async () => {
+  it('accepts commits that are not public while the page for the time before the release is in the tree', async () => {
+    expect(await checkPublished(await makeTree({ ...cleanFiles(false), [PRE_RELEASE_PAGE]: '# Before the release\n' }))).toEqual([])
+  })
+
+  it('still refuses a record or a table it cannot read, with that page in the tree', async () => {
+    const page = { [PRE_RELEASE_PAGE]: '# Before the release\n' }
+    expect(await checkPublished(await makeTree({ ...cleanFiles(false), ...page, 'SOURCE.json': '{' }))).toEqual([{ file: 'SOURCE.json', what: 'is not valid JSON' }])
+    expect(await checkPublished(await makeTree({ ...cleanFiles(false), ...page, [COMPAT_FILE]: '[]' }))).toContainEqual({ file: COMPAT_FILE, what: expect.stringContaining('restore it from git') })
+  })
+
+  it('fails while that page is still in the tree and every synced commit is public', async () => {
     expect(await checkPublished(await makeTree({ ...cleanFiles(), [PRE_RELEASE_PAGE]: '# Before the release\n' }))).toEqual([
       { file: PRE_RELEASE_PAGE, what: expect.stringContaining('delete it, and every link to it') }
     ])

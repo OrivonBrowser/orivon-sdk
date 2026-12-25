@@ -9,6 +9,8 @@ on:
         description: Also run the typecheck and the tests on Windows and macOS (once per release)
         type: boolean
         default: false
+  # A release runs the same jobs on its tag.
+  workflow_call:
 
 permissions:
   contents: read

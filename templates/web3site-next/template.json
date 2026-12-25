@@ -7,6 +7,14 @@
   "page": "app/page.tsx",
   "smoke": {
     "cid": "bafybeifjaon2bj6pos27cnxdwj4sb2h7ybdcvtnuchf7rvwgqu3t26heze",
-    "jsCid": "bafybeieev2zk5qcoofk5tlu55ucgup5apdvuus3jg4ttaey2keaf2carsa"
+    "otherCids": [
+      "bafybeieccnfdplkt47wq6a4qgsphg277kl6exkjlisawlyr2ocyqjzq2we",
+      "bafybeiefplotsujsxbyxkmroxtul5egsogiupky7kusfpjhcb236wj4wjm"
+    ],
+    "jsCid": "bafybeieev2zk5qcoofk5tlu55ucgup5apdvuus3jg4ttaey2keaf2carsa",
+    "jsOtherCids": [
+      "bafybeiggnd62kl3lxibgz7jxcwevjsmewq6nbdgh3w2tkilfecdqtjcbei",
+      "bafybeigslqse4knieqyhjw5ap5fnzgitfug4ujutuupzhkmh2ak2n5urjq"
+    ]
   }
 }

@@ -19,6 +19,12 @@ describe('ci.yml', () => {
     expect(text).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}all_systems:\n(?: {8}.*\n)*? {8}type: boolean\n(?: {8}.*\n)*? {8}default: false\n/m)
   })
 
+  it('can be called by a release, and checks out only the commit the run is on', async () => {
+    const { text, jobs: found } = await jobs()
+    expect(text).toMatch(/^ {2}workflow_call:\n\n/m)
+    for (const [name, job] of found) expect(job, name).not.toMatch(/^ +ref:/m)
+  })
+
   it('runs the typecheck and the tests on Node 22.18 and 24, on ubuntu, and on Windows and macOS only for all_systems', async () => {
     const test = (await jobs()).jobs.get('test') ?? ''
     expect(test).toMatch(/node: \['22\.18', '24'\]/)

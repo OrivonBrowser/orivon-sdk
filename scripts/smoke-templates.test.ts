@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkFirst, testNoIntegrations, testSummary } from '../packages/sdk/src/words.ts'
 import { bundleHashProblem, cidProblem, expectedCheckProblem, expectedRefusal, folderOf, kindOf, ownTestsRanNothing, smokeTemplate, stepsOf, templateNames, testedNothingProblem } from './smoke-templates.ts'
-import { oneBuildProblems, portProblem, shellRow } from './smoke-web3site.ts'
+import { oneBuildProblems, portProblem, shellRow, siteCidProblem } from './smoke-web3site.ts'
 
 describe('smoke templates', () => {
   it('lists the folders that hold a template.json, in order', () => {
@@ -101,6 +101,15 @@ describe('smoke templates', () => {
     } finally {
       if (result.kept !== undefined) rmSync(result.kept, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the frozen CIDs of a framework template', () => {
+  it('takes each site the framework is known to make of the same files, and no other', () => {
+    expect(siteCidProblem('web3site-x', ['bafy-a', 'bafy-b'], 'bafy-a', 'here')).toBeUndefined()
+    expect(siteCidProblem('web3site-x', ['bafy-a', 'bafy-b'], 'bafy-b', 'here')).toBeUndefined()
+    expect(siteCidProblem('web3site-x', ['bafy-a', 'bafy-b'], 'bafy-c', 'here')).toContain('packs to bafy-c and templates/web3site-x/template.json freezes bafy-a, bafy-b')
+    expect(siteCidProblem('web3site-x', [], 'bafy-c', 'here')).toContain('holds no smoke.cid: freeze bafy-c here')
   })
 })
 

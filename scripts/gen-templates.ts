@@ -61,8 +61,9 @@ export function twinFile (name: string, path: string, text: string): { path: str
     const meta = JSON.parse(text) as Record<string, unknown>
     const page = typeof meta['page'] === 'string' ? { page: javascriptName(meta['page']) } : {}
     // A twin that packs to other bytes (a Vue component in TypeScript compiles through `defineComponent`) has its own CID.
-    const { jsCid, ...smoke } = isRecord(meta['smoke']) ? meta['smoke'] : {}
-    const frozen = isRecord(meta['smoke']) ? { smoke: typeof jsCid === 'string' ? { ...smoke, cid: jsCid } : smoke } : {}
+    const { jsCid, jsOtherCids, ...smoke } = isRecord(meta['smoke']) ? meta['smoke'] : {}
+    const { otherCids, ...own } = smoke
+    const frozen = isRecord(meta['smoke']) ? { smoke: typeof jsCid === 'string' ? { ...own, cid: jsCid, ...(jsOtherCids === undefined ? {} : { otherCids: jsOtherCids }) } : smoke } : {}
     return { path, text: jsonText({ ...meta, name: `${name}${TWIN_SUFFIX}`, lang: 'js', ...page, ...frozen }) }
   }
   if (path === 'smoke.test.ts') return { path, text: text.replaceAll(`'${name}'`, `'${name}${TWIN_SUFFIX}'`) }
