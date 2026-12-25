@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, wri
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { VISITOR_FILES, visitorBytes, visitorTags } from '../src/bundle/visitor.ts'
+import { VISITOR_FILES, visitorBytes, visitorSettingsOf, visitorTags } from '../src/bundle/visitor.ts'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
@@ -19,6 +19,7 @@ import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
 import type { Schema } from '../../../scripts/sync/ts-schema.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { INVITE_FILES, INVITE_LINE, STATE_IGNORE, invited } from './init-invite-support.ts'
 import { context } from './support.ts'
 
 const TREES = fileURLToPath(new URL('./fixtures/frameworks/', import.meta.url))
@@ -92,6 +93,7 @@ describe('init in a project, with a framework it knows', () => {
     expect(ran.out).toEqual([
       words.initDetected('Astro', words.initByDependency('astro')),
       words.initWroteSite(['orivon.json']),
+      INVITE_LINE,
       words.initBuildLine('astro build', 'dist'),
       words.initDevLine('astro dev', 'http://localhost:4321'),
       words.initDevServes(4780),
@@ -103,7 +105,8 @@ describe('init in a project, with a framework it knows', () => {
     expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({
       framework: 'astro',
       build: { command: 'astro build', output: 'dist' },
-      start: { command: 'astro dev', url: 'http://localhost:4321' }
+      start: { command: 'astro dev', url: 'http://localhost:4321' },
+      gate: invited('astro-app')
     }, null, 2)}\n`)
     expect(composedOf(root)).toMatchObject({ orivonApiVersion: 0, name: 'astro-app', version: '0.0.1', entry: 'index.html', capabilities: {} })
   })
@@ -114,11 +117,12 @@ describe('init in a project, with a framework it knows', () => {
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
+      INVITE_LINE,
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(words.fwViteRouting),
       ...words.initNextSite(true)
     ])
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'react' }, null, 2)}\n`)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'react', gate: invited('shop-site') }, null, 2)}\n`)
     expect(composedOf(root)).toMatchObject({ orivonApiVersion: 0, name: 'shop-site', version: '1.2.0', entry: 'index.html', capabilities: {} })
   })
 
@@ -170,38 +174,39 @@ describe('init in a project, with a framework it knows', () => {
     const ran = await init(root)
     expect(ran.code).toBe(0)
     expect(configOf(root)).toMatchObject({ build: { command: 'ng build', output: 'dist/demo-app/browser' }, out: 'dist-orivon' })
-    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('node_modules\ndist-orivon/\n.orivon/\n')
-    expect(ran.out).toContain(words.initIgnored(['dist-orivon', '.orivon']))
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe(`node_modules\ndist-orivon/\n${STATE_IGNORE}`)
+    expect(ran.out).toContain(words.initIgnored(['dist-orivon/', '.orivon/*', '!.orivon/visitor-page/']))
     const next = copyOf('next')
     await init(next)
     expect(configOf(next)).toMatchObject({ framework: 'next', out: 'dist' })
     expect(configOf(next).build).toBeUndefined()
   })
 
-  it('adds the out folder and .orivon to a .gitignore the project has, each once, and makes none the project lacks', async () => {
+  it('adds the out folder and .orivon, but for the visitor page\'s pictures, to a .gitignore the project has, each once, and makes none the project lacks', async () => {
     const without = copyOf('vite')
     await init(without)
     expect(existsSync(join(without, '.gitignore'))).toBe(false)
     const plain = copyOf('vite')
     writeFileSync(join(plain, '.gitignore'), 'node_modules\ndist')
     const first = await init(plain)
-    expect(readFileSync(join(plain, '.gitignore'), 'utf8')).toBe('node_modules\ndist\n.orivon/\n')
-    expect(first.out).toContain(words.initIgnored(['.orivon']))
+    expect(readFileSync(join(plain, '.gitignore'), 'utf8')).toBe(`node_modules\ndist\n${STATE_IGNORE}`)
+    expect(first.out).toContain(words.initIgnored(['.orivon/*', '!.orivon/visitor-page/']))
     const listed = copyOf('vite')
     writeFileSync(join(listed, '.gitignore'), 'dist\n/.orivon\n')
     const second = await init(listed)
-    expect(readFileSync(join(listed, '.gitignore'), 'utf8')).toBe('dist\n/.orivon\n')
+    expect(readFileSync(join(listed, '.gitignore'), 'utf8')).toBe('dist\n/.orivon/*\n!/.orivon/visitor-page/\n')
     expect(second.out.some((line) => line.startsWith('added '))).toBe(false)
+    expect(second.out).toContain(words.initVisitorIgnore(false))
   })
 
-  it('changes no file of the project: it adds orivon.json and the lines of .gitignore, nothing else', async () => {
+  it('changes no file of the project: it adds orivon.json, the visitor page\'s pictures and the lines of .gitignore, nothing else', async () => {
     for (const id of ['vite', 'next', 'sveltekit', 'angular']) {
       const root = copyOf(id)
       writeFileSync(join(root, '.gitignore'), 'node_modules\n')
       const before = snapshot(root)
       await init(root)
       const after = snapshot(root)
-      expect(Object.keys(after).filter((path) => before[path] === undefined).sort(), id).toEqual(['orivon.json'])
+      expect(Object.keys(after).filter((path) => before[path] === undefined).sort(), id).toEqual([...INVITE_FILES, 'orivon.json'].sort())
       expect(Object.keys(before).filter((path) => before[path] !== after[path]), id).toEqual(['.gitignore'])
     }
   })
@@ -253,7 +258,7 @@ describe('init in a project, with plain HTML', () => {
     const root = copyOf('plain')
     const ran = await init(root)
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'html', site: 'public' }, null, 2)}\n`)
+    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: 'html', site: 'public', gate: invited('plain-site') }, null, 2)}\n`)
     expect(json(root, 'public/.well-known/orivon.json')).toMatchObject({ orivonApiVersion: 0, name: 'plain-site', entry: 'index.html' })
     expect(ran.out).toContain(words.initWroteSite(['orivon.json', 'public/.well-known/orivon.json']))
     expect(ran.out.slice(-4)).toEqual(words.initNextSite(false))
@@ -261,7 +266,7 @@ describe('init in a project, with plain HTML', () => {
     expect(ran.out.some((line) => line.startsWith('build:') || line.startsWith('start:'))).toBe(false)
   })
 
-  it('copies the five files of the visitor page into the site folder, says how to add the two tags to a page and the text first in its body, and edits no page', async () => {
+  it('copies the seven files of the visitor page into the site folder, says how to add the two tags to a page and the text first in its body, and edits no page', async () => {
     const root = copyOf('plain')
     writeFileSync(join(root, 'public', 'index.html'), '<!doctype html>\n<title>a</title>\n')
     const before = snapshot(root)
@@ -270,9 +275,10 @@ describe('init in a project, with plain HTML', () => {
     for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'public/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
     const after = snapshot(root)
     for (const page of ['public/index.html', 'public/style.css', 'package.json']) expect(after[page], page).toBe(before[page])
-    expect(Object.keys(after).filter((path) => !(path in before)).sort()).toEqual(['orivon.json', 'public/.well-known/orivon.json', ...VISITOR_FILES.map((name) => `public/orivon-gate/${name}`)].sort())
-    const lines = words.initVisitorTags('public', visitorTags('', { mode: 'page' }))
-    expect(lines[1]).toBe('  <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script>')
+    const pictures = ['public/orivon-gate/site-icon.svg', 'public/orivon-gate/site-background.svg']
+    expect(Object.keys(after).filter((path) => !(path in before)).sort()).toEqual(['orivon.json', 'public/.well-known/orivon.json', ...INVITE_FILES, ...pictures, ...VISITOR_FILES.map((name) => `public/orivon-gate/${name}`)].sort())
+    const lines = words.initVisitorTags('public', visitorTags('', visitorSettingsOf({ mode: 'page', ...invited('a') }, false)))
+    expect(lines[1]).toBe(`  <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js" data-title="a" data-description="${invited('a')['description'] as string}" data-icon="site-icon.svg" data-background="site-background.svg"></script>`)
     expect(ran.out.slice(ran.out.indexOf(words.initVisitorCopied('public/orivon-gate')))).toEqual([words.initVisitorCopied('public/orivon-gate'), ...lines, ...words.initNextSite(false)])
   })
 
@@ -281,7 +287,7 @@ describe('init in a project, with plain HTML', () => {
     await init(root)
     const checked: string[] = []
     await main(['check'], { cwd: root, env: NO_ENV, out: (line) => checked.push(line), err: () => undefined })
-    expect(checked.filter((line) => line.includes('visitor page'))).toEqual([words.findingLine({ level: 'hint', file: 'index.html', what: words.pageNoVisitor(visitorTags('', { mode: 'page' })) })])
+    expect(checked.filter((line) => line.includes('visitor page'))).toEqual([words.findingLine({ level: 'hint', file: 'index.html', what: words.pageNoVisitor(visitorTags('', visitorSettingsOf({ mode: 'page', ...invited('plain-site') }, false))) })])
   })
 
   it('writes nothing and says which folder when the site already holds an orivon-gate/ with other content, and takes one that holds the package\'s own files', async () => {
@@ -312,13 +318,14 @@ describe('init in a project, with plain HTML', () => {
     expect(existsSync(join(root, 'public', 'orivon-gate'))).toBe(false)
   })
 
-  it('takes pages at the root of the project as they are: orivon.json names html, and nothing else is written or changed', async () => {
+  it('takes pages at the root of the project as they are: orivon.json names html, and nothing else is written or changed but the visitor page\'s pictures', async () => {
     const root = copyOf('plain-at-root')
     const before = snapshot(root)
     const ran = await init(root)
     expect(ran.code).toBe(0)
     expect(configOf(root).framework).toBe('html')
-    expect(snapshot(root)).toEqual({ ...before, 'orivon.json': `${JSON.stringify({ framework: 'html' }, null, 2)}\n` })
+    const pictures = Object.fromEntries(INVITE_FILES.map((path) => [path, readFileSync(join(root, path), 'utf8')]))
+    expect(snapshot(root)).toEqual({ ...before, ...pictures, 'orivon.json': `${JSON.stringify({ framework: 'html', gate: invited('root-site') }, null, 2)}\n` })
     expect(ran.out.at(-4)).toBe('Next:')
   })
 
@@ -362,7 +369,7 @@ describe('init in a project, with a framework it does not know', () => {
     const ran = await init(root, ['--build', 'make site', '--output', 'web'])
     expect(ran.code).toBe(0)
     expect(ran.out[0]).toBe(words.initNoFramework)
-    expect(configOf(root)).toEqual({ ...DEFAULT_SETTINGS, build: { command: 'make site', output: 'web' } })
+    expect(configOf(root)).toEqual({ ...DEFAULT_SETTINGS, build: { command: 'make site', output: 'web' }, gate: invited('library') })
     expect(ran.out.some((line) => line.startsWith('For a static site') || line.startsWith('Addresses') || line.startsWith('Routing'))).toBe(false)
     const served = copyOf('nothing')
     await init(served, ['--build', 'make site', '--output', 'web', '--dev', 'make serve', '--dev-url', 'http://localhost:4000'])

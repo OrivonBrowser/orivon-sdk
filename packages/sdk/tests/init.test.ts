@@ -214,6 +214,8 @@ describe('init names the package after the folder', () => {
     for (const name of listTemplates()) {
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
+      // A desktop app has no manifest until `build` writes one from its `orivon.json`.
+      if (read.template.kind === 'desktop') continue
       const cwd = temporary()
       const ran = await plain(cwd, 'init', 'my-project', '--template', name, '--yes')
       expect(ran.code, `${name}: ${ran.out.join('\n')}`).toBe(0)

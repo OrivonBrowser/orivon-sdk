@@ -3,7 +3,7 @@ import { shown } from './shared.ts'
 
 /** The shim's own sentence for a Node built-in it has no module for, as its bundler plugin says it. */
 export const adaptersUnmapped = (specifier: string): string => `'${specifier}' is a Node builtin the Orivon shim has no module for`
-export const adaptersShimNotBuilt = (folder: string): string => `the shim at ${shown(folder)} has no compiled modules (no dist/aliases.json): install a version of @orivon/shim that ships them, or run its build`
+export const adaptersShimNotBuilt = (folder: string): string => `the shim at ${shown(folder)} has no compiled modules (no dist/aliases.json): install a version of orivon-shim that ships them, or run its build`
 export const adaptersNoVite = 'this project is built with Vite, and vite is not installed in it: run npm install here, or add "build" and "start" commands to orivon.json'
 export const adaptersViteUnreadable = (reason: string): string => `the vite installed in this project could not be loaded: ${reason}`
 export const adaptersBuilding = (tool: string, version: string): string => `> ${tool} ${version} build`
@@ -46,3 +46,10 @@ export const adaptersEnded = (code: number): string => `it ended with code ${Str
 export const adaptersSignalled = (signal: string): string => `it was ended by ${signal}`
 /** Said once, after ten seconds with no answer, while the dev server the adapter started still runs. */
 export const adaptersStillStarting = (tool: string, address: string): string => `Still waiting for ${tool} to answer at ${address}: it is still running, and a first start can take a while. Ctrl+C stops.`
+
+// What Turbopack cannot be told of a plugin's replaced import: it takes an alias for the whole app and reads no file outside the project.
+export const turbopackOutside = (plugin: string, name: string): string =>
+  `${plugin} replaces '${name}' with a module outside the project, which Turbopack does not read, so a Turbopack build keeps the package: build with next build --webpack`
+export const turbopackWraps = (plugin: string, name: string): string =>
+  `${plugin} replaces '${name}' with a module that loads '${name}' itself, which Turbopack cannot tell apart, so a Turbopack build keeps the package: build with next build --webpack`
+export const pluginShimName = (name: string): string => `replaces the import '${name}', which the Orivon shim answers itself: a plugin replaces an npm package`

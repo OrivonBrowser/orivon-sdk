@@ -1,4 +1,4 @@
-// The part of the small Orivon that holds the manifest's `capabilities`: the contracts' interfaces, and the six files of
+// The part of the small Orivon that holds the manifest's `capabilities`: the contracts' interfaces, and the files of
 // the browser's manifest folder that list the keys each level accepts, with the shapes the generators read (the key
 // lists, and which of them say where a level lies) and none of the code around them.
 
@@ -18,6 +18,7 @@ export interface Capabilities {
   readonly integrations?: IntegrationsCapability
   readonly install?: InstallCapability
   readonly devices?: DevicesCapability
+  readonly resources?: ResourcesCapability
   readonly protocols?: readonly string[]
 }
 
@@ -36,6 +37,7 @@ export interface TcpCapability {
 export interface UdpCapability {
   readonly bind?: BindScopes
   readonly send?: readonly Pattern[]
+  readonly discovery?: true
 }
 
 export interface BindScopes {
@@ -70,12 +72,21 @@ export interface ClipboardCapability {
   readonly read?: true
 }
 
+export interface ResourcesCapability {
+  readonly openFiles?: number
+  readonly threads?: number
+}
+
 export interface SecretsCapability {}
 
 export interface TrustCapability { readonly score?: true }
 export interface IntegrationsCapability { readonly list?: true }
 export interface InstallCapability { readonly id?: true }
 export interface FetchCapability {}
+
+  readonly pack: string
+  readonly entries: readonly string[]
+}
 `
 
 export const CONTRACTS_DEVICES = `export interface HidDeviceFilter {
@@ -99,21 +110,21 @@ export const CONTRACTS_EMBED = `export interface EmbedCapability {
 export const CAPABILITIES_SOURCE = `import type { Capabilities } from '../../contracts/index.js'
 import { readBrowserReads } from './browser-reads.js'
 import { readDevices } from './devices.js'
-import { readEmbed } from './embed.js'
+import { readWeb } from './web.js'
+import { readResources } from './resources.js'
 import { readMedia } from './media.js'
 import { readPresenceCapabilities } from './presence-capabilities.js'
 
-const CAPABILITIES_KEYS = ['net', 'fs', 'id', 'web', 'secrets', 'media', 'trust', 'fetch', 'integrations', 'install', 'devices', 'protocols']
+const CAPABILITIES_KEYS = ['net', 'fs', 'id', 'web', 'secrets', 'media', 'trust', 'fetch', 'integrations', 'install', 'devices', 'resources', 'protocols']
 const NET_KEYS = ['tcp', 'udp', 'https', 'concurrentSockets']
 const TCP_KEYS = ['connect', 'listen']
-const UDP_KEYS = ['bind', 'send']
+const UDP_KEYS = ['bind', 'send', 'discovery']
 const BIND_SCOPES_KEYS = ['local', 'network']
 const HTTPS_KEYS = ['connect']
 const FS_KEYS = ['quotaBytes']
 const ID_CAPABILITY_KEYS = ['curves']
-const WEB_CAPABILITY_KEYS = ['contexts', 'embed']
 
-export const readers = [CAPABILITIES_KEYS, NET_KEYS, TCP_KEYS, UDP_KEYS, BIND_SCOPES_KEYS, HTTPS_KEYS, FS_KEYS, ID_CAPABILITY_KEYS, WEB_CAPABILITY_KEYS, readBrowserReads, readDevices, readEmbed, readMedia, readPresenceCapabilities]
+export const readers = [CAPABILITIES_KEYS, NET_KEYS, TCP_KEYS, UDP_KEYS, BIND_SCOPES_KEYS, HTTPS_KEYS, FS_KEYS, ID_CAPABILITY_KEYS, readBrowserReads, readDevices, readResources, readWeb, readMedia, readPresenceCapabilities]
 export type Read = Capabilities
 `
 
@@ -153,6 +164,22 @@ export function readDevices (raw: unknown): readonly string[] {
 }
 `
 
+export const WEB_SOURCE = `import { readEmbed } from './embed.js'
+
+const WEB_CAPABILITY_KEYS = ['contexts', 'embed']
+
+export function readWeb (raw: unknown): readonly string[] {
+  return raw === undefined ? [] : [...WEB_CAPABILITY_KEYS, ...readEmbed(raw)]
+}
+`
+
+export const RESOURCES_SOURCE = `const RESOURCES_KEYS = ['openFiles', 'threads']
+
+export function readResources (raw: unknown): readonly string[] {
+  return raw === undefined ? [] : RESOURCES_KEYS
+}
+`
+
 export const EMBED_SOURCE = `const EMBED_CAPABILITY_KEYS = ['origins']
 
 export function readEmbed (raw: unknown): readonly string[] {
@@ -162,13 +189,13 @@ export function readEmbed (raw: unknown): readonly string[] {
 
 /** What the generators read of the fixture's six files, level by level. */
 export const FIXTURE_CAPABILITIES_SHAPE = {
-  keys: ['net', 'fs', 'id', 'web', 'secrets', 'media', 'trust', 'fetch', 'integrations', 'install', 'devices', 'protocols'],
+  keys: ['net', 'fs', 'id', 'web', 'secrets', 'media', 'trust', 'fetch', 'integrations', 'install', 'devices', 'resources', 'protocols'],
   below: {
     net: {
       keys: ['tcp', 'udp', 'https', 'concurrentSockets'],
       below: {
         tcp: { keys: ['connect', 'listen'], below: { listen: { keys: ['local', 'network'] } } },
-        udp: { keys: ['bind', 'send'], below: { bind: { keys: ['local', 'network'] } } },
+        udp: { keys: ['bind', 'send', 'discovery'], below: { bind: { keys: ['local', 'network'] } } },
         https: { keys: ['connect'] }
       }
     },
@@ -181,6 +208,7 @@ export const FIXTURE_CAPABILITIES_SHAPE = {
     fetch: { keys: [] },
     integrations: { keys: ['list'] },
     install: { keys: ['id'] },
-    devices: { keys: ['hid'], below: { hid: { keys: ['vendorId', 'productId', 'usagePage', 'usage'], list: true } } }
+    devices: { keys: ['hid'], below: { hid: { keys: ['vendorId', 'productId', 'usagePage', 'usage'], list: true } } },
+    resources: { keys: ['openFiles', 'threads'] }
   }
 }

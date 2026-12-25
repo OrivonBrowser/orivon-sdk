@@ -13,6 +13,7 @@ import { TEMPLATES_ROOT } from '../src/scaffold.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
 import { managerScript, pathWith, writeStandIn } from './stand-in.ts'
+import { INVITE_FILES, STATE_IGNORE, withoutInvite } from './init-invite-support.ts'
 
 const TS_FILES = ['.gitignore', 'index.html', 'orivon.json', 'package.json', 'src/App.tsx', 'src/main.tsx', 'tsconfig.json', 'vite.config.ts']
 const SHELL = ['main.cjs', 'vite.desktop.config.ts']
@@ -68,7 +69,7 @@ describe('init --desktop in a folder that holds no project', () => {
     const ran = await init(root, ['--desktop', '--yes'])
     expect(ran.err).toEqual([])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(Object.keys(snapshot(root)).sort()).toEqual([...TS_FILES, ...SHELL].sort())
+    expect(Object.keys(snapshot(root)).sort()).toEqual([...TS_FILES, ...SHELL, ...INVITE_FILES].sort())
     expect(snapshot(root)['main.cjs']).toBe(template('web3site-react', 'desktop/main.cjs'))
     expect(snapshot(root)['vite.desktop.config.ts']).toBe(template('web3site-react', 'desktop/vite.desktop.config.ts'))
     const pkg = json(root, 'package.json') as ReturnType<typeof fragment>
@@ -77,9 +78,9 @@ describe('init --desktop in a folder that holds no project', () => {
     expect(pkg.scripts).toEqual({ start: 'orivon-sdk start', build: 'orivon-sdk build', desktop: 'electron .', 'desktop:build': 'vite build --config vite.desktop.config.ts', 'desktop:dev': 'vite --config vite.desktop.config.ts' })
     expect(pkg.devDependencies['electron']).toBe(shell.devDependencies['electron'])
     expect(pkg.dependencies['@electron/remote']).toBe(shell.dependencies['@electron/remote'])
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'react', electron: BLOCK })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react', electron: BLOCK })
     expect(parseProjectText(snapshot(root)['orivon.json'] as string).findings).toEqual([])
-    expect(snapshot(root)['.gitignore']).toBe('node_modules/\ndist/\n.orivon/\ndist-orivon/\n')
+    expect(snapshot(root)['.gitignore']).toBe(`node_modules/\ndist/\n${STATE_IGNORE}dist-orivon/\n`)
     expect(ran.installs).toEqual([`npm install in ${root}`])
     expect(ran.out).toContain(words.initDesktopWrote(SHELL, false))
     expect(ran.out.slice(-words.initDesktopNext(undefined, 'npm').length)).toEqual(words.initDesktopNext(undefined, 'npm'))
@@ -100,7 +101,7 @@ describe('init --desktop in a folder that holds no project', () => {
       const ran = await init(root, ['--desktop', '--yes', '--framework', framework, '--lang', lang])
       expect(ran.code, ran.out.join('\n')).toBe(0)
       expect(Object.keys(snapshot(root)), framework).toEqual(expect.arrayContaining(['main.cjs', config]))
-      expect(json(root, 'orivon.json'), framework).toEqual({ framework, electron: BLOCK })
+      expect(withoutInvite(json(root, 'orivon.json')), framework).toEqual({ framework, electron: BLOCK })
       expect((json(root, 'package.json')['scripts'] as Record<string, string>)['desktop:build'], framework).toBe(`vite build --config ${config}`)
       expect((json(root, 'package.json')['scripts'] as Record<string, string>)['desktop:dev'], framework).toBe(`vite --config ${config}`)
     }
@@ -108,8 +109,8 @@ describe('init --desktop in a folder that holds no project', () => {
 
   it('leaves the shell out of a project written without --desktop', async () => {
     const root = await web3site()
-    expect(Object.keys(snapshot(root)).sort()).toEqual([...TS_FILES].sort())
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'react' })
+    expect(Object.keys(snapshot(root)).sort()).toEqual([...TS_FILES, ...INVITE_FILES].sort())
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react' })
   })
 
   it('refuses Next.js as a usage error that says so, before it writes anything', async () => {
@@ -135,7 +136,7 @@ describe('init --desktop in a Web3site', () => {
     const pkg = json(root, 'package.json') as Record<string, Record<string, string>>
     const shell = fragment('web3site-react')
     expect(pkg).toEqual({ ...own, main: 'main.cjs', scripts: { ...own['scripts'], ...shell.scripts }, dependencies: { ...own['dependencies'], ...shell.dependencies }, devDependencies: { ...own['devDependencies'], ...shell.devDependencies } })
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'react', electron: BLOCK })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react', electron: BLOCK })
     expect(after['.gitignore']).toBe(`${before['.gitignore'] as string}dist-orivon/\n`)
     expect(ran.installs, 'the developer runs the install').toEqual([])
     expect(ran.out).toEqual([
@@ -222,7 +223,8 @@ describe('init --desktop in a Web3site', () => {
     writeFileSync(join(root, 'orivon.json'), `${JSON.stringify({ name: 'Mine', framework: 'react', port: 5000 }, null, 4)}\n`)
     expect((await init(root, ['--desktop'])).code).toBe(0)
     expect(readFileSync(join(root, 'package.json'), 'utf8')).toMatch(/^\{\n\t"name"/)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ name: 'Mine', framework: 'react', port: 5000, electron: BLOCK }, null, 4)}\n`)
+    const text = readFileSync(join(root, 'orivon.json'), 'utf8')
+    expect(text).toBe(`${JSON.stringify({ name: 'Mine', framework: 'react', port: 5000, electron: BLOCK, gate: (JSON.parse(text) as { gate: unknown }).gate }, null, 4)}\n`)
   })
 
   it('lays the build settings over the configuration the project has, whatever its ending', async () => {
@@ -278,7 +280,7 @@ describe('init --desktop in a Web3site', () => {
     expect(existsSync(join(root, 'orivon.json'))).toBe(false)
     const ran = await init(root, ['--desktop'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(json(root, 'orivon.json')).toEqual({ framework: 'react', electron: BLOCK })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ framework: 'react', electron: BLOCK })
     expect(existsSync(join(root, 'main.cjs'))).toBe(true)
   })
 

@@ -7,7 +7,10 @@
 // `images.unoptimized`: Next.js stops such an export at a page that uses `next/image`, whose default loader needs a server. One that
 // writes a static export and sets no `trailingSlash` gets `trailingSlash: true`, so each route is exported as a folder. It is
 // written against the shape of Next's configuration and of webpack's hooks, with no import of either: the project's own Next.js
-// calls it.
+// calls it. An import a plugin of the SDK replaces leads to the plugin's module (`replaced.ts`) in a page's bundle: asked file
+// by file under webpack, and an alias for the whole app under Turbopack, which asks no importer, so there a module that loads the
+// package it stands for is left out and said. A project with a plugin gets a function for its configuration, since a plugin's
+// `setup` may take time.
 import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { isFields } from '../findings.ts'
@@ -16,6 +19,9 @@ import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
 import { linksOf } from './next-links.ts'
 import { fewerChunks, nextVersionOf } from './next-output.ts'
+import { NOTHING_REPLACED, hasPlugins, refuseShimNames, replacedFor } from './replaced.ts'
+import type { Replaced } from './replaced.ts'
+import { turbopackAliases } from './next-replaced.ts'
 import type { Links } from './next-links.ts'
 
 export interface WithOrivonOptions {
@@ -128,12 +134,17 @@ function aliasesOf (config: WebpackSettings): Map<string, unknown> {
 const answers = (written: string, request: string): boolean => (written.endsWith('$') ? request === written.slice(0, -1) : request === written || request.startsWith(`${written}/`))
 
 /** The plugin over the project's files: `theirs` are the aliases the developer's own webpack function wrote, which stay theirs. */
-function pluginOf (links: Links, context: WebpackContext, theirs: readonly string[]): { name: string, apply (compiler: Compiler): void } {
+function pluginOf (links: Links, context: WebpackContext, theirs: readonly string[], replaced: Replaced): { name: string, apply (compiler: Compiler): void } {
   const answer = (asked: Asked): void => {
     const { request } = asked
     if (theirs.some((written) => answers(written, request))) return
     if (context.isServer) {
       asked.request = links.serverFile(request) ?? request
+      return
+    }
+    const swapped = replaced.fileOf(request, asked.contextInfo?.issuer === '' ? undefined : asked.contextInfo?.issuer)
+    if (swapped !== undefined) {
+      asked.request = swapped
       return
     }
     const file = links.pageFile(request)
@@ -155,18 +166,18 @@ function pluginOf (links: Links, context: WebpackContext, theirs: readonly strin
 }
 
 /** The `webpack` function of a configuration whose own is `written`. */
-function webpackOf (links: Links, written: unknown): (config: WebpackSettings, context: WebpackContext) => WebpackSettings {
+function webpackOf (links: Links, written: unknown, replaced: Replaced): (config: WebpackSettings, context: WebpackContext) => WebpackSettings {
   return (config, context) => {
     const before = aliasesOf(config)
     const made = typeof written === 'function' ? (written as (config: WebpackSettings, context: WebpackContext) => WebpackSettings)(config, context) : config
     const theirs = [...aliasesOf(made)].filter(([name, to]) => before.get(name) !== to).map(([name]) => name)
-    made.plugins = [...(made.plugins ?? []), pluginOf(links, context, theirs)]
+    made.plugins = [...(made.plugins ?? []), pluginOf(links, context, theirs, replaced)]
     return made
   }
 }
 
 /** The `turbopack` settings of a configuration whose own are `written`: an alias for every name, and the developer's own over them. */
-function turbopackOf (links: Links, project: string, written: unknown): Fields {
+function turbopackOf (links: Links, project: string, written: unknown, replaced: Replaced): Fields {
   const own = isFields(written) ? written : {}
   const from = (file: string): string => `./${relative(project, file).split(sep).join('/')}`
   const alias: Record<string, unknown> = {}
@@ -177,6 +188,7 @@ function turbopackOf (links: Links, project: string, written: unknown): Fields {
     alias[name] = server === undefined ? { browser: from(page) } : { browser: from(page), default: from(server) }
   }
   for (const [name, standIn] of Object.entries(NEXT_STAND_INS)) if (alias[name] !== undefined) alias[standIn] = alias[name]
+  Object.assign(alias, turbopackAliases(replaced, project))
   return { ...own, resolveAlias: { ...alias, ...(isFields(own['resolveAlias']) ? own['resolveAlias'] : {}) } }
 }
 
@@ -219,14 +231,20 @@ export function withOrivon<Config extends object> (config: Config, options: With
   const project = options.project ?? process.cwd()
   const links = linksOf(project, options.shim ?? shimRoot())
   const version = nextVersionOf(project)
-  const over = (written: NextSettings): NextSettings => {
+  const over = (written: NextSettings, replaced: Replaced = NOTHING_REPLACED): NextSettings => {
     say(written)
-    return { ...written, webpack: webpackOf(links, written.webpack), turbopack: turbopackOf(links, project, written.turbopack), ...fewerChunks(written, version), ...imagesOf(written), ...slashOf(written) }
+    return { ...written, webpack: webpackOf(links, written.webpack, replaced), turbopack: turbopackOf(links, project, written.turbopack, replaced), ...fewerChunks(written, version), ...imagesOf(written), ...slashOf(written) }
   }
-  if (typeof config !== 'function') return over(config as NextSettings) as Config
+  const plugins = hasPlugins(project)
+  if (!plugins && typeof config !== 'function') return over(config as NextSettings) as Config
   say({})
   const made = (...given: unknown[]): unknown => {
-    const answer: unknown = (config as (...given: unknown[]) => unknown)(...given)
+    const answer: unknown = typeof config === 'function' ? (config as (...given: unknown[]) => unknown)(...given) : config
+    if (plugins) {
+      // The first of Next's arguments names the phase: its development server, or a build.
+      const mode = given[0] === 'phase-development-server' ? 'start' : 'build'
+      return Promise.all([answer, replacedFor(project, mode).then((found) => refuseShimNames(found, (name) => links.pageFile(name) !== undefined && links.specifiers.includes(name)))]).then(([settled, replaced]) => over(settled as NextSettings, replaced))
+    }
     return answer instanceof Promise ? answer.then((settled: NextSettings) => over(settled)) : over(answer as NextSettings)
   }
   return made as Config

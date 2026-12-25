@@ -5,15 +5,17 @@
 // holds it, the minified bundle `build` writes with a source map beside it where the project keeps them, and every refusal as a
 // finding.
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BuildFailure, BuildOptions, Loader, Message, Metafile, OutputFile, Plugin } from 'esbuild-wasm'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
+import { keptImports } from './kept-imports.ts'
 import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
 
@@ -87,11 +89,29 @@ export interface WritingBundler extends OwnBundler {
   bundle (input: OwnBundleInput, written?: Readonly<Record<string, string>>): Promise<OwnBundleResult>
 }
 
-interface ShimPluginOptions {
+/** What the project's plugins ask of every bundle: modules that take an import's place, and add-ons whose binding throws only when called. */
+export interface BundleExtras {
+  replace?: Readonly<Record<string, string | { readonly file: string, readonly since?: number }>>
+  deferAddons?: readonly string[]
+  /** Absolute files of the app that run apart from the page: a `require.resolve` of one answers its path, and no bundle holds it. */
+  apart?: readonly string[]
+  /** By replaced name, the folders whose files keep the import as it is. This bundler's own, never the shim's. */
+  kept?: Readonly<Record<string, readonly string[]>>
+}
+
+/** `extras` with the members that hold nothing left out: a bundle with none is asked for exactly as one of a project with no plugin. */
+const extrasOf = ({ replace, deferAddons, apart }: BundleExtras): Omit<BundleExtras, 'kept'> => ({
+  ...(replace === undefined || Object.keys(replace).length === 0 ? {} : { replace }),
+  ...(deferAddons === undefined || deferAddons.length === 0 ? {} : { deferAddons }),
+  ...(apart === undefined || apart.length === 0 ? {} : { apart })
+})
+
+interface ShimPluginOptions extends BundleExtras {
   modules?: 'bundled' | 'shared'
   role?: OwnBundleInput['role']
   dirname?: 'main-folder' | 'source-folder'
   appRoot?: string
+  forks?: false
   standIns?: BundleNote[]
 }
 
@@ -108,6 +128,8 @@ interface ShimBundler {
 export const PROCESS_EXPORTS = '__orivonElectronProcess'
 /** How a bundle built over the shared runtime asks it for a module: what tells a shim whose plugin has that mode from one that ignores the option. */
 const RUNTIME_REQUIRE = 'globalThis.__orivonElectron.runtime.require('
+/** How the module the shim's plugin stands in for an entry names the file it imports (`bundler/sync-agent.ts`). */
+const SHIM_HELD = 'orivon-shim-held:'
 /** The namespace of an entry whose text was handed in, and what its entry point is written as. */
 const WRITTEN = 'orivon-written'
 /** The namespace of the module an entry that holds the SQLite engine is built behind, and what its entry point is written as. */
@@ -119,6 +141,11 @@ const SQLITE_ENGINE = '/@sqlite.org/sqlite-wasm/'
 /** The shim's module that waits for the engine, by the name its plugin resolves: one `await` outside every function, so what is imported after it runs once the engine has started. */
 const SQLITE_READY = 'orivon-node-shim/sqlite-ready'
 const HASH_LENGTH = 8
+/** What the shim's plugin names its warning for a program whose synchronous calls need a helper served beside the bundle. */
+const SYNC_WARNING = 'orivon-shim-sync-agent'
+/** The helper, and the module it loads to run a synchronous child, by the names the shim asks for them. */
+const SYNC_AGENT = 'orivon-shim-sync-agent.js'
+const SYNC_RUN = 'orivon-shim-sync-run.js'
 const LOADERS: Readonly<Record<string, Loader>> = { '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx' }
 
 const posix = (path: string): string => path.split(sep).join('/')
@@ -184,6 +211,13 @@ function entryPlugin (written: ReadonlyMap<string, EntryText>, waiting: Readonly
   }
 }
 
+/** `text` with each absolute path it quotes written as a finding shows the file. */
+const withShownPaths = (text: string, shown: (file: string) => string): string =>
+  text.replace(/"(?:[^"\\\n]|\\.)*"/g, (quoted) => {
+    const value = JSON.parse(quoted) as string
+    return isAbsolute(value) && existsSync(value) ? JSON.stringify(shown(value)) : quoted
+  })
+
 /**
  * The source map esbuild wrote for a script, made the one any computer writes: it names the file the script was renamed to, and each
  * of its sources as `shown` names a file (esbuild writes them from `from`, the folder of the script).
@@ -191,11 +225,50 @@ function entryPlugin (written: ReadonlyMap<string, EntryText>, waiting: Readonly
 function stableMap (text: string, file: string, from: string, shown: (file: string) => string): string {
   const map = JSON.parse(text) as Record<string, unknown>
   const sources = Array.isArray(map['sources']) ? map['sources'] as string[] : []
-  return `${JSON.stringify({ ...map, file: basename(file), sources: sources.map((source) => (NAMESPACED.test(source) ? source : shown(resolve(from, source)))) })}\n`
+  const contents = map['sourcesContent']
+  return `${JSON.stringify({
+    ...map,
+    file: basename(file),
+    sources: sources.map((source) => (NAMESPACED.test(source) ? source : shown(resolve(from, source)))),
+    // A module that is no file is the shim's own text, which names the files it loads by their paths on this computer.
+    ...(Array.isArray(contents) ? { sourcesContent: contents.map((content: unknown, index) => (NAMESPACED.test(sources[index] ?? '') && typeof content === 'string' ? withShownPaths(content, shown) : content)) } : {})
+  })}\n`
+}
+
+/**
+ * Whether the shim's plugin takes `replace`: asked of it with a made-up package handed one, never of its version. The same
+ * releases take `deferAddons`.
+ */
+async function takesReplacements (bundler: ShimBundler, engine: Awaited<ReturnType<typeof loadEngine>>): Promise<boolean> {
+  const dir = mkdtempSync(join(tmpdir(), 'orivon-sdk-probe-'))
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"orivon-sdk-probe"}\n')
+    writeFileSync(join(dir, 'probe.js'), 'module.exports = "orivon-sdk-probe-taken"\n')
+    const built = await engine.esbuild.build({
+      stdin: { contents: 'require("orivon-sdk-probe-replaced")', loader: 'js', resolveDir: dir },
+      bundle: true,
+      write: false,
+      format: 'iife',
+      logLevel: 'silent',
+      plugins: [bundler.orivonShimPlugin({ replace: { 'orivon-sdk-probe-replaced': join(dir, 'probe.js') } })]
+    })
+    return built.outputFiles?.[0]?.text.includes('orivon-sdk-probe-taken') === true
+  } catch {
+    return false
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Whether the plugin of the shim at `shim` takes what a project's plugins replace and defer, asked of it with the esbuild a build of `projectDir` uses. */
+export async function shimTakesReplacements (shim: string, projectDir: string): Promise<boolean> {
+  const { bundler } = await shimBundler(shim)
+  return takesReplacements(bundler, await loadEngine(projectDir, shim))
 }
 
 /** The bundler for `project`: its own `esbuild` when it resolves one, else `esbuild-wasm`. `shim` is the shim's folder. */
-export async function ownBundler (project: Project, shim: string): Promise<WritingBundler> {
+export async function ownBundler (project: Project, shim: string, extras: BundleExtras = {}): Promise<WritingBundler> {
+  const asked = extrasOf(extras)
   const { bundler, name: shimName } = await shimBundler(shim)
   const engine = await loadEngine(project.dir, shim)
   const root = real(project.dir)
@@ -206,6 +279,9 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     const path = posix(relative(root, real(file)))
     return stableName(path, root, shimDir, shimName) ?? path
   }
+  /** Asked once, and only of a project whose plugins ask for something. */
+  let replacing: Promise<boolean> | undefined
+  const replaces = (): Promise<boolean> => (replacing ??= takesReplacements(bundler, engine))
   let shared: Promise<boolean> | undefined
   /** Whether the shim's plugin builds a bundle over the shared runtime: asked once, of a bundle of one line. */
   const buildsShared = (): Promise<boolean> => {
@@ -220,6 +296,28 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     return shared
   }
 
+  /**
+   * Writes the helpers `warned` names into `folder`, and answers the warnings that are left. The shim's plugin writes them only
+   * when esbuild writes the bundle itself, and asks for them to be listed by hand: here the bundler writes each file, and the
+   * site's `assets` is made from the files of its folder.
+   */
+  const placeSyncHelpers = async (warned: readonly Message[], folders: ReadonlySet<string>): Promise<Message[]> => {
+    const left: Message[] = []
+    for (const message of warned) {
+      if (message.id !== SYNC_WARNING) {
+        left.push(message)
+      } else if (message.text.includes(SYNC_RUN)) {
+        const built = await engine.esbuild.build({ absWorkingDir: root, entryPoints: [join(shimDir, 'src/shim/child-process/sync-run.ts')], bundle: true, write: false, format: 'esm', platform: 'browser', minify: true, legalComments: 'eof', logLevel: 'silent', plugins: [bundler.orivonShimPlugin()] })
+        for (const folder of folders) writeFileSync(join(folder, SYNC_RUN), built.outputFiles[0]?.text ?? '')
+      } else {
+        const agent = bundler.shimAssets?.().find((asset) => asset.name === SYNC_AGENT)
+        if (agent === undefined) left.push(message)
+        else for (const folder of folders) copyFileSync(agent.path, join(folder, SYNC_AGENT))
+      }
+    }
+    return left
+  }
+
   async function bundle (input: OwnBundleInput, written: Readonly<Record<string, string>> = {}): Promise<OwnBundleResult> {
     const names = Object.keys(input.entries).sort()
     const sources = names.map((name) => real(input.entries[name] as string))
@@ -227,6 +325,7 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     const notes: BundleNote[] = []
     const nothing = (problems: Finding[], topLevelAwait = false, inputs: readonly string[] = sources): OwnBundleResult => ({ files: {}, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] })
     if ((input.shimModules === 'shared' || input.dirname !== null) && !await buildsShared()) return nothing([problem(shimShown, words.bundleShimNotShared(shim))])
+    if (Object.keys(asked).length > 0 && !await replaces()) return nothing([problem(shimShown, words.bundleShimNoReplace(shim))])
     const texts = new Map(names.flatMap((name, index) => (written[name] === undefined ? [] : [[name, { text: written[name], source: sources[index] as string }] as const])))
     /** Where a message of esbuild's is about: the file from the project folder and the line; an entry that is no file read as it is is shown as its source file. */
     const placeOf = (message: Message): string => {
@@ -251,7 +350,9 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       platform: input.role === 'page' && input.shimModules === 'bundled' ? 'browser' : 'node',
       define: input.define,
       alias: input.alias,
-      plugins: [entryPlugin(texts, waiting), bundler.orivonShimPlugin({ modules: input.shimModules, role: input.role, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
+      // bundle none of its own.
+      plugins: [entryPlugin(texts, waiting), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),
@@ -272,6 +373,9 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
         return { errors, warnings: warnings ?? [] }
       }
     }
+    /** Whether a built module holds an `await` outside every function: what esbuild says when it is told to write none. */
+    const holdsAwait = async (text: string): Promise<boolean> => await engine.esbuild.transform(text, { loader: 'js', format: 'esm', supported: { 'top-level-await': false }, logLevel: 'silent' })
+      .then(() => false, (failure: unknown) => (failure as Partial<BuildFailure>).errors?.some((error) => error.text.startsWith(words.BUNDLE_AWAIT)) === true)
     /** What a build that failed said, as nothing written: each error but an `await` outside every function, which `topLevelAwait` carries. */
     const refused = (failed: { errors: Message[], warnings: Message[] }, topLevelAwait: boolean): OwnBundleResult => {
       const said = failed.errors.filter((error) => !error.text.startsWith(words.BUNDLE_AWAIT))
@@ -282,15 +386,23 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     /** What a build wrote for the entry `name`, as its metafile tells it. */
     const chunkOf = (metafile: Metafile, name: string): Metafile['outputs'][string] | undefined => metafile.outputs[posix(relative(root, join(input.outDir, `${name}.js`)))]
     const holdsEngine = (metafile: Metafile, name: string): boolean => Object.keys(chunkOf(metafile, name)?.inputs ?? {}).some((held) => `/${held}`.includes(SQLITE_ENGINE))
-    let built = await attempt(false)
+    // A module may `await` outside every function, and the shim's own wait before a page's program does: it is built once, as it
+    // is, and what was written says whether it holds one. A script cannot, and its first build says where the `await` is.
+    let built: Built
+    try {
+      built = await attempt(input.format === 'esm')
+    } catch (error) {
+      return nothing([problem(first, (error as Error).message)])
+    }
     let topLevelAwait = false
-    if ('errors' in built) {
-      const awaiting = built.errors.filter((error) => error.text.startsWith(words.BUNDLE_AWAIT))
+    if (input.format === 'esm' && !('errors' in built)) {
+      for (const file of built.outputFiles) topLevelAwait ||= file.path.endsWith('.js') && await holdsAwait(file.text)
+    } else if ('errors' in built) {
+      if (input.format === 'esm') built = await attempt(false) as typeof built
+      const failed = built as { errors: Message[], warnings: Message[] }
+      const awaiting = failed.errors.filter((error) => error.text.startsWith(words.BUNDLE_AWAIT))
       topLevelAwait = awaiting.length > 0
-      if (topLevelAwait && awaiting.length === built.errors.length) {
-        if (input.format === 'iife') return nothing([problem(placeOf(awaiting[0] as Message), words.bundleAwaitInScript), ...warningsOf(built.warnings)], true)
-        built = await attempt(true)
-      }
+      if (topLevelAwait && awaiting.length === failed.errors.length && input.format === 'iife') return nothing([problem(placeOf(awaiting[0] as Message), words.bundleAwaitInScript), ...warningsOf(failed.warnings)], true)
     }
     if ('errors' in built) return refused(built, topLevelAwait)
     if (input.format === 'esm') {
@@ -299,7 +411,9 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
       const waiting = new Map(names.flatMap((name, index) => {
         const chunk = chunkOf(metafile, name)
         if (chunk === undefined || !holdsEngine(metafile, name)) return []
-        const entry = { commonJs: metafile.inputs[chunk.entryPoint ?? '']?.format === 'cjs', default: chunk.exports.includes('default') }
+        // The shim's plugin may stand a module of its own in for an entry, which waits and then imports the file: the file is asked.
+        const held = metafile.inputs[chunk.entryPoint ?? '']?.imports.find((one) => one.original?.startsWith(SHIM_HELD) === true)
+        const entry = { commonJs: metafile.inputs[held?.path ?? chunk.entryPoint ?? '']?.format === 'cjs', default: chunk.exports.includes('default') }
         const source = sources[index] as string
         return [[name, { text: waitingText(texts.has(name) ? `${WRITTEN}:${name}` : `./${basename(source)}`, entry), source }] as const]
       }))
@@ -308,7 +422,7 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
     }
 
     const { metafile, outputFiles } = built
-    const problems = warningsOf(built.warnings)
+    const problems: Finding[] = []
     const inputNames = Object.keys(metafile.inputs)
     const scripts = new Map(names.map((name) => [join(input.outDir, `${name}.js`), name]))
     const maps = new Map<string, string>([...scripts].map(([path, name]) => [`${path}.map`, name]))
@@ -333,6 +447,12 @@ export async function ownBundler (project: Project, shim: string): Promise<Writi
         return nothing([problem(posix(relative(root, join(input.outDir, file))), words.cannotWrite(file, (error as Error).message))], topLevelAwait)
       }
       files[name] = file
+    }
+    try {
+      const folders = new Set(Object.values(files).map((file) => join(input.outDir, dirname(file))))
+      problems.unshift(...warningsOf(await placeSyncHelpers(built.warnings, folders)))
+    } catch (error) {
+      return nothing([problem(first, (error as Error).message)], topLevelAwait)
     }
     const inputs = [...sources, ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
     return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] }

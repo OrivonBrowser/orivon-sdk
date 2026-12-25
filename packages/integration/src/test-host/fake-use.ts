@@ -1,9 +1,9 @@
 // The `use` of a fake browser: the handles an integration asks for, answered from a script, with each call's arguments held to the
 // shape the standard declares, exactly as the browser holds them.
-import { USE_LIMITS } from '@orivon/contracts'
-import type { CodeHandle, CodeStream, OrivonUse } from '@orivon/contracts'
-import { checkArgs, createOfficialRegistry, parseStandardCode } from '@orivon/standards'
-import type { FunctionSpec } from '@orivon/standards'
+import { USE_LIMITS } from 'orivon-contracts'
+import type { CodeHandle, CodeStream, OrivonUse } from 'orivon-contracts'
+import { checkArgs, createOfficialRegistry, parseStandardCode } from 'orivon-standards'
+import type { FunctionSpec } from 'orivon-standards'
 
 /** The standards the fake knows: the official ones and any a test installs. */
 export type Registry = ReturnType<typeof createOfficialRegistry>

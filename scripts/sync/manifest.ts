@@ -35,7 +35,7 @@ export const STORE_READER_DIR = 'packages/sdk/src/synced-store/'
 export const DOCS_DIR = 'packages/sdk/tests/synced-docs/'
 
 /** The pages of the build section of the documentation, and the three example files they import. */
-const DOCS_PAGES = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions']
+const DOCS_PAGES = ['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions']
 const DOCS_EXAMPLES = ['first-app', 'node-modules', 'electron-modules']
 
 /** Where the generators' recorded Orivon sources land, one directory per synced commit. */
@@ -85,6 +85,8 @@ export const MANIFEST: readonly SyncEntry[] = [
   { from: 'src/loader/manifest/media.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/devices.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/embed.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/web.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
+  { from: 'src/loader/manifest/resources.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/presence-capabilities.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/loader/manifest/browser-reads.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },
   { from: 'src/main/integrations/reach-tables.ts', to: COMPAT_INPUTS_DIR, transforms: [], recordedInput: true },

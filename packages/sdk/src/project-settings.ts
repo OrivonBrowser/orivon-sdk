@@ -2,6 +2,7 @@
 // defaults, and the reading of each one. Nothing here throws or reads a file: what is wrong is a finding, named after the
 // file as the caller shows it.
 import { visitorAcceptsAddress, visitorAcceptsMount } from './bundle/visitor-core.ts'
+import { GATE_TEXT_MOST, PICTURE_KEYS, isGateLine, isPicturePath } from './bundle/visitor-pictures.ts'
 import { isFields, problem } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import { FRAMEWORKS } from './frameworks.ts'
@@ -14,7 +15,7 @@ export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -31,7 +32,7 @@ export const PORT_RANGE = { min: 1024, max: 65535 } as const
 const FRAMEWORK_NAMES = ['react', 'vue', 'svelte', 'html'] as const
 const BUILD_KEYS = ['command', 'output']
 const START_KEYS = ['command', 'url']
-const GATE_KEYS = ['mode', 'address', 'mount']
+const GATE_KEYS = ['mode', 'address', 'mount', 'title', 'description', 'icon', 'background']
 const ELECTRON_KEYS = ['main', 'preload', 'page', 'build', 'start', 'processes', 'files']
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
 const LISTING_TEXT_KEYS = ['title', 'description', 'git', 'reproduce', 'license', 'changelog', 'bzz', 'picture'] as const
@@ -158,7 +159,10 @@ function readStart (raw: unknown, port: number, file: string, findings: Finding[
   return command === undefined || !isLoopbackUrl(url) || clash ? undefined : { command, url }
 }
 
-/** The `gate` key: a mode as a bare word, or an object with a mode, an address and a mount, the last two held to what the visitor page itself accepts. */
+/**
+ * The `gate` key: a mode as a bare word, or an object with a mode, an address and a mount, held to what the visitor page itself accepts, and
+ * what the page shows of the site: a title and a description, each one line, and the paths of an icon and a background picture.
+ */
 function readGate (raw: unknown, file: string, findings: Finding[]): Gate | GateSettings | undefined {
   if (typeof raw === 'string' || !isFields(raw)) {
     if (!GATES.includes(raw as Gate)) findings.push(problem(file, words.mustBeOneOf('gate', GATES, raw)))
@@ -181,6 +185,16 @@ function readGate (raw: unknown, file: string, findings: Finding[]): Gate | Gate
     const verdict = asked(accepts, value, file, findings)
     if (verdict === true) settings[key] = value
     else if (verdict === false) findings.push(problem(file, sentence(value)))
+  }
+  for (const key of ['title', 'description'] as const) {
+    const value = raw[key]
+    if (isGateLine(value, GATE_TEXT_MOST[key])) settings[key] = value
+    else if (value !== undefined) findings.push(problem(file, words.projectGateText(`gate.${key}`, GATE_TEXT_MOST[key], value)))
+  }
+  for (const key of PICTURE_KEYS) {
+    const value = raw[key]
+    if (isPicturePath(value)) settings[key] = value
+    else if (value !== undefined) findings.push(problem(file, words.projectGatePicture(`gate.${key}`, value)))
   }
   return settings
 }
@@ -216,6 +230,16 @@ function readListing (raw: unknown, file: string, findings: Finding[]): Listing 
 
 /** A path the `electron` block names: text that starts at the folder of `orivon.json`, so never an absolute one. */
 const isSourcePath = (value: unknown): value is string => typeof value === 'string' && value !== '' && !value.startsWith('/') && !value.includes('\\') && !/^[A-Za-z]:/.test(value)
+
+/** The `plugins` key: by package name, an object of options or `false`. */
+function readPlugins (raw: unknown, file: string, findings: Finding[]): ProjectSettings['plugins'] {
+  if (!isFields(raw)) {
+    findings.push(problem(file, words.projectObject('plugins', raw)))
+    return undefined
+  }
+  for (const [name, value] of Object.entries(raw)) if (value !== false && !isFields(value)) findings.push(problem(file, words.projectPlugin(name, value)))
+  return raw as ProjectSettings['plugins']
+}
 
 function readElectron (raw: unknown, file: string, findings: Finding[]): ElectronSettings | undefined {
   const block = readBlock(raw, 'electron', ELECTRON_KEYS, file, findings)
@@ -307,6 +331,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   if (orivon !== undefined && (typeof orivon !== 'string' || orivon === '')) findings.push(problem(file, words.projectText('orivon', orivon)))
   const gate = raw['gate'] === undefined ? DEFAULTS.gate : readGate(raw['gate'], file, findings)
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
+  const plugins = raw['plugins'] === undefined ? undefined : readPlugins(raw['plugins'], file, findings)
   if (findings.length > before || out === undefined || gate === undefined) return undefined
   return {
     ...(framework === undefined ? {} : { framework }),
@@ -321,6 +346,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     gate,
     ...(typeof site === 'string' ? { site } : {}),
     ...(listing === undefined ? {} : { listing }),
+    ...(plugins === undefined ? {} : { plugins }),
     ...(typeof orivon === 'string' ? { orivon } : {})
   }
 }

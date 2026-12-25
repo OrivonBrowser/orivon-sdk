@@ -114,9 +114,9 @@ describe('whyNotAllowed', () => {
     expect(whyNotAllowed('packages/standards/src/decoders/h.ts', '../canonical-json.ts', 'standards')).toBeUndefined()
   })
 
-  it('allows @orivon/contracts everywhere but inside contracts', () => {
-    expect(whyNotAllowed('packages/standards/src/a.ts', '@orivon/contracts', 'standards')).toBeUndefined()
-    expect(whyNotAllowed('packages/contracts/src/a.ts', '@orivon/contracts', 'contracts')).toContain('the package itself')
+  it('allows orivon-contracts everywhere but inside contracts', () => {
+    expect(whyNotAllowed('packages/standards/src/a.ts', 'orivon-contracts', 'standards')).toBeUndefined()
+    expect(whyNotAllowed('packages/contracts/src/a.ts', 'orivon-contracts', 'contracts')).toContain('the package itself')
   })
 
   it('lets a plain JavaScript file import the .js files beside it, and nothing else', () => {
@@ -127,9 +127,9 @@ describe('whyNotAllowed', () => {
     expect(whyNotAllowed(file, './address.ts', 'sdk')).toBe('is not a .js file beside the importing one')
     expect(whyNotAllowed(file, './data.json', 'sdk')).toBe('is not a .js file beside the importing one')
     expect(whyNotAllowed(file, '../../../standards/src/a.js', 'sdk')).toBe('leaves packages/sdk/')
-    expect(whyNotAllowed(file, '@orivon/contracts', 'sdk')).toContain('outside the package')
+    expect(whyNotAllowed(file, 'orivon-contracts', 'sdk')).toContain('outside the package')
     expect(whyNotAllowed(file, 'node:fs', 'sdk')).toContain('outside the package')
-    expect(whyNotAllowed('packages/sdk/src/a.ts', '@orivon/contracts', 'sdk')).toBeUndefined()
+    expect(whyNotAllowed('packages/sdk/src/a.ts', 'orivon-contracts', 'sdk')).toBeUndefined()
     expect(purityViolations(file, "import { a } from './address.js'\nimport { b } from '../other/b.js'\n", 'sdk').map((violation) => violation.line)).toEqual([2])
   })
 
@@ -138,8 +138,8 @@ describe('whyNotAllowed', () => {
     expect(whyNotAllowed('packages/contracts/src/a.ts', './b.js', 'contracts')).toBe('is not a .ts or .json file')
     expect(whyNotAllowed('packages/contracts/src/a.ts', 'node:fs', 'contracts')).toContain('outside the package')
     expect(whyNotAllowed('packages/contracts/src/a.ts', 'electron', 'contracts')).toContain('outside the package')
-    expect(whyNotAllowed('packages/standards/src/a.ts', '@orivon/standards', 'standards')).toContain('outside the package')
-    expect(whyNotAllowed('packages/standards/src/a.ts', '@orivon/contracts/src/x.ts', 'standards')).toContain('outside the package')
+    expect(whyNotAllowed('packages/standards/src/a.ts', 'orivon-standards', 'standards')).toContain('outside the package')
+    expect(whyNotAllowed('packages/standards/src/a.ts', 'orivon-contracts/src/x.ts', 'standards')).toContain('outside the package')
     expect(whyNotAllowed('packages/contracts/src/a.ts', '<computed>', 'contracts')).toBe('is a computed module name')
   })
 })
@@ -150,7 +150,7 @@ describe('purityViolations', () => {
     const found = purityViolations('packages/contracts/src/a.ts', "import type { B } from './b.ts'\nimport fs from 'node:fs'\n", 'contracts')
     expect(found).toHaveLength(1)
     expect(describeViolation(found[0]!)).toBe(
-      'packages/contracts/src/a.ts:2: imports "node:fs", which is a module outside the package (a node: module, a third-party package or another @orivon package)'
+      'packages/contracts/src/a.ts:2: imports "node:fs", which is a module outside the package (a node: module, a third-party package or another package of the SDK)'
     )
   })
 })

@@ -15,6 +15,8 @@ export interface Io {
   ask?(question: string): Promise<string | undefined>
   /** True when `ask` reads answers a script wrote ahead (a pipe or a file) and not a person who can correct one: a refused answer ends `init`, and the end of the input leaves each question its default. */
   scripted?: boolean
+  /** The line that says npm holds a newer orivon-sdk, or undefined; absent when this run does not ask (`update-check.ts`). */
+  updateNotice?(): Promise<string | undefined>
 }
 
 interface Command {
@@ -74,5 +76,7 @@ export async function main (argv: readonly string[], io: Io): Promise<number> {
     io.err(words.usageError(parsed.message))
     return 2
   }
+  const notice = await io.updateNotice?.()
+  if (notice !== undefined) io.err(notice)
   return command.run(parsed.parsed, io)
 }

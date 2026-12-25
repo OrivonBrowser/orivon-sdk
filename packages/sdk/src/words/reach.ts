@@ -61,7 +61,7 @@ export const reachVisitorNoAddress = 'gate has no address, so a visitor on an or
 
 /** `file` is a file of the visitor page that no tag of a page loads, so the rule for a file a page loads and the site lacks does not say it. */
 export const reachVisitorFileMissing = (file: string): string =>
-  `loads the visitor page, whose five files are copied together from the gate/ folder of @orivon/site, and ${file} is not in the site folder: copy it again from there`
+  `loads the visitor page, whose seven files are copied together from the gate/ folder of orivon-site, and ${file} is not in the site folder: copy it again from there`
 
 /** What a page loads from a file the site folder does not hold, which the sentence says by what it is. */
 export type MissingUse = Exclude<OwnFilesUse, 'frame'>

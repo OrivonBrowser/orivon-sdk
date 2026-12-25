@@ -1,6 +1,6 @@
 # A site's manifest
 
-For a developer whose Web3site is built with any framework: where its manifest lives, which capabilities a page can ask the person for, and what `@orivon/site` gives a page to follow them.
+For a developer whose Web3site is built with any framework: where its manifest lives, which capabilities a page can ask the person for, and what `orivon-site` gives a page to follow them.
 
 | Section | Read it to |
 |---|---|
@@ -9,7 +9,7 @@ For a developer whose Web3site is built with any framework: where its manifest l
 | [Capabilities](#capabilities) | Pick the keys your page needs |
 | [Other servers](#other-servers) | Let a page reach a server of its own |
 | [What the person decides](#what-the-person-decides) | Know what is asked, and when |
-| [In the page](#in-the-page) | Follow the grants with `@orivon/site` |
+| [In the page](#in-the-page) | Follow the grants with `orivon-site` |
 
 Everything here holds for the Orivon this SDK version is synced to; `orivon-sdk check --target <commit|version>` checks against another. [manifest.md](manifest.md) is the page for the manifest of an integration.
 
@@ -55,7 +55,7 @@ A page can ask only for what the manifest declares: `grants.request` answers fal
 
 | Key | Value | The page can |
 |---|---|---|
-| `net` | `{ "https": { "connect": ["api.acme.dev:443"] } }` | Reach servers: `https` for its own requests and `orivon.net.connectSecure`; `tcp` and `udp` for raw sockets and listening ports ([below](#other-servers)) |
+| `net` | `{ "https": { "connect": ["api.acme.dev:443"] } }` | Reach servers: `https` for its own requests and `orivon.net.connectSecure`; `tcp` and `udp` for raw sockets and listening ports, and `udp.discovery: true` for multicast and broadcast on the local network ([below](#other-servers)) |
 | `fs` | `{ "quotaBytes": 10485760 }` | Keep files in a private folder of the site with `orivon.fs`; the quota is shown to the person and enforced |
 | `id` | `{ "curves": ["secp256k1"] }` | Get a public key and signatures for this site alone with `orivon.id`, on the curves listed |
 | `web` | `{ "contexts": ["https://www.youtube.com"] }` | Run another site's script as that site in a private, empty context (`contexts`), or show a site inside the page (`embed`), with `orivon.web` |
@@ -66,9 +66,10 @@ A page can ask only for what the manifest declares: `grants.request` answers fal
 | `integrations` | `{ "list": true }` | List what is installed with `orivon.integrations.installed`, and the standards the browser answers with `orivon.getStandards()`; asking the person to add a package needs no grant |
 | `install` | `{ "id": true }` | Get this computer's id for this site alone with `orivon.app.clientId`, unavailable while usage statistics are off |
 | `devices` | `{ "hid": [{ "vendorId": 4660 }] }` | Use the USB HID devices that match a filter, through the web's `navigator.hid` |
+| `resources` | `{ "openFiles": 200000 }` | Use more than a site may without asking: `openFiles`, `programs`, `threads` and `sharedMemoryBytes`, each a positive whole number; the person is asked about a number above `LIMITS.undeclaredResources` of `orivon-contracts` |
 | `protocols` | `["magnet"]` | Be offered links of a scheme, heard with `onOpenUrl`; the person chooses per scheme which app opens it |
 
-`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `tcp.router`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`.
+`clipboard` is declared in the contracts and the browser refuses it: reading the clipboard is not built, so `check` says it is not a key Orivon reads. `grants.request({ capability })` takes the kind a grant is named with: `tcp.connect`, `tcp.listen.local`, `tcp.listen.network`, `tcp.router`, `udp.bind.local`, `udp.bind.network`, `udp.send`, `udp.send.lan`, `udp.discovery`, `https.connect`, `fs`, `id`, `web.context`, `web.embed`, `media.camera`, `media.microphone`, `media.screen`, `secrets`, `trust.score`, `fetch`, `integrations.list`, `install.id`, `devices.hid`, `resources`.
 
 ## Other servers
 
@@ -85,7 +86,7 @@ Scripts, style sheets and frames from another server are refused whatever the ma
 
 ## In the page
 
-`@orivon/site` is one plain JavaScript file with no import and no framework. It needs no window, so it can be imported where there is none: a server-rendering pass, a prerender step, a test. It is on npm: a project with a framework installs it with `npm install @orivon/site`, and the `site` template copies it to `site/vendor/orivon-site.js`, as [the template's README](../templates/site/README.md) says.
+`orivon-site` is one plain JavaScript file with no import and no framework. It needs no window, so it can be imported where there is none: a server-rendering pass, a prerender step, a test. It is on npm: a project with a framework installs it with `npm install orivon-site`, and the `site` template copies it to `site/vendor/orivon-site.js`, as [the template's README](../templates/site/README.md) says.
 
 | Export | What it does |
 |---|---|
@@ -112,7 +113,7 @@ One store, three frameworks. Each re-renders when a grant changes in Settings:
 ```js
 // React
 import { useSyncExternalStore } from 'react'
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export const useGrants = () => useSyncExternalStore(grants.subscribe, grants.get, grants.get)
 ```
@@ -120,7 +121,7 @@ export const useGrants = () => useSyncExternalStore(grants.subscribe, grants.get
 ```js
 // Vue
 import { onUnmounted, shallowRef } from 'vue'
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export function useGrants () {
   const snapshot = shallowRef(grants.get())
@@ -131,14 +132,14 @@ export function useGrants () {
 
 ```js
 // Svelte: the store contract calls the callback at once, then on each change
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export const grantsStore = {
   subscribe: (run) => { run(grants.get()); return grants.subscribe(() => run(grants.get())) }
 }
 ```
 
-A link reaches `onOpenUrl((url) => openLink(url))` when its scheme is in `protocols` and the person chose this site to open it. `@orivon/site/testing` has a fake `window.orivon` for a site's unit tests.
+A link reaches `onOpenUrl((url) => openLink(url))` when its scheme is in `protocols` and the person chose this site to open it. `orivon-site/testing` has a fake `window.orivon` for a site's unit tests.
 
 ---
 

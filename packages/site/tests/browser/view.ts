@@ -3,6 +3,14 @@ import type { Page } from './driver.ts'
 // What a test reads of the gate in a real page: one snapshot of everything the gate shows and where the focus is, and the waits that
 // bring a test to a state.
 
+/** The folder of the newest installers, as a test answers it itself, with what a browser downloads and does not show. */
+export const INSTALLERS = 'https://latest.orivonstack.eth.limo/**'
+export const AN_INSTALLER = { body: 'an installer', headers: { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment' } }
+/** Download Orivon on a computer: the newest installer of the system the engine runs on, by its name that holds no version. */
+export const INSTALLER = /^https:\/\/latest\.orivonstack\.eth\.limo\/(?:Orivon-Setup-latest-x64\.exe|Orivon-latest-(?:arm64|x64)\.dmg|orivon_latest_amd64\.deb)$/
+/** A computer of a system the gate has no installer for: its agent and its platform name none it knows. */
+export const SYSTEMLESS = 'for (const [name, value] of [["platform", ""], ["userAgentData", undefined], ["userAgent", "Mozilla/5.0 (Haiku; x86_64) Gecko/20100101 Firefox/150.0"]]) Object.defineProperty(Navigator.prototype, name, { configurable: true, get: () => value })'
+
 export interface ControlView { id: string | null, tag: string, text: string, href: string | null, rel: string | null, referrerpolicy: string | null, disabled: boolean, className: string, hidden: boolean }
 
 export interface Snapshot {
@@ -103,15 +111,17 @@ export async function boxes (page: Page): Promise<{ host: { x: number, y: number
 }
 
 export interface Placed {
-  /** The page's content: the mark, the heading, the status, the controls and the address field, whatever is shown, in pixels from the window's top left. */
+  /** The word Orivon and the card below it, which holds the site's name, the status, the controls and the address field, in pixels from the window's top left. */
   top: number, bottom: number, left: number, right: number, height: number, width: number
-  /** The middle of the content, from the window's top. */
+  /** The middle of the two, from the window's top. */
   middle: number
   /** The window the page is drawn in, without a scrollbar of its own. */
   window: { width: number, height: number }
   /** The page's own scroll: where it is, how much it holds, and whether it scrolls sideways. */
   scroll: { top: number, height: number, sideways: boolean }
-  /** The top padding of the page, which is where its content starts when it does not fit. */
+  /** Where the first thing the page draws starts, the word Orivon above the card, from the window's top. */
+  start: number
+  /** The top padding of the page, which is where what it draws starts when it does not fit. */
   padding: number
 }
 
@@ -125,16 +135,17 @@ export async function placed (page: Page): Promise<Placed> {
     const host = document.querySelector('orivon-gate') as HTMLElement
     const root = host.shadowRoot as ShadowRoot
     const area = host.getBoundingClientRect()
-    const parts = [...root.querySelectorAll('.brand, .title, .status, .actions, input.field')].filter((node) => node.getClientRects().length > 0).map((node) => node.getBoundingClientRect())
+    const parts = [...root.querySelectorAll('.brand, main.card')].filter((node) => node.getClientRects().length > 0).map((node) => node.getBoundingClientRect())
+    const start = Math.min(...[...root.querySelectorAll('.brand, main.card')].map((node) => node.getBoundingClientRect().top)) - area.top
     const top = Math.min(...parts.map((part) => part.top)) - area.top
     const bottom = Math.max(...parts.map((part) => part.bottom)) - area.top
     const left = Math.min(...parts.map((part) => part.left)) - area.left
     const right = Math.max(...parts.map((part) => part.right)) - area.left
     return {
-      top, bottom, left, right, height: bottom - top, width: right - left, middle: (top + bottom) / 2,
+      top, bottom, left, right, height: bottom - top, width: right - left, middle: (top + bottom) / 2, start,
       window: { width: host.clientWidth, height: host.clientHeight },
       scroll: { top: host.scrollTop, height: host.scrollHeight, sideways: host.scrollWidth > host.clientWidth },
-      padding: parseFloat(getComputedStyle(root.querySelector('main') as Element).paddingTop)
+      padding: parseFloat(getComputedStyle(root.querySelector('.page') as Element).paddingTop)
     }
   }) as Promise<Placed>
 }

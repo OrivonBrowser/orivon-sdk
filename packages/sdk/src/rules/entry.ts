@@ -1,6 +1,6 @@
 // The rules every integration shares, whatever its type: its id and name, the files it names, the hash of its module,
 // its icon, the codes it uses and its two switches.
-import { parseStandardCode } from '@orivon/standards'
+import { parseStandardCode } from 'orivon-standards'
 import { integrationLimit } from '../compat.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'

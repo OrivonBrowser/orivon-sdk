@@ -2,6 +2,8 @@
 // and a header sent twice (a duplicated Set-Cookie) stays twice. Host and Origin are never touched.
 import type { IncomingHttpHeaders } from 'node:http'
 
+export { isolate } from '../isolation.ts'
+
 /** What belongs to one connection and is not passed on: the proxy makes its own to each side. */
 const HOP_BY_HOP: ReadonlySet<string> = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'])
 

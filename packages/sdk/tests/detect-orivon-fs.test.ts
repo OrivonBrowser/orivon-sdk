@@ -11,7 +11,7 @@ describe('a call of orivon.fs', () => {
     ['through self', "await self.orivon.fs.mkdir('notes')\n"],
     ['as the global orivon', "await orivon.fs.readdir('.')\n"],
     ['a name that holds it', "const files = window.orivon.fs\nawait files.readFile('notes.txt')\n"],
-    ['through getOrivon', "import { getOrivon } from '@orivon/site'\nconst site = getOrivon()\nawait site.fs.unlink('notes.txt')\n"]
+    ['through getOrivon', "import { getOrivon } from 'orivon-site'\nconst site = getOrivon()\nawait site.fs.unlink('notes.txt')\n"]
   ])('%s declares fs, at the line of the use', async (_form, code) => {
     const found = await readSite(code)
     expect(found.detection.capabilities).toEqual({ fs: {} })

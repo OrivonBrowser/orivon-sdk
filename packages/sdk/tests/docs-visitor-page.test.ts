@@ -21,7 +21,7 @@ const read = (path: string): Promise<string> => readFile(join(ROOT, path), 'utf8
 const CID = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi'
 
 interface Place { hostname: string, pathname: string, search: string, hash: string }
-interface View { heading: string, line: string, hint: string, actions: Array<{ id: string, label: string, disabled: boolean }> }
+interface View { heading: string, line: string, hint: string, actions: Array<{ id: string, label: string, disabled: boolean }>, note: string }
 interface Core {
   WAIT_MS: number
   WORDS: Record<string, string | ((name: string) => string)>
@@ -29,6 +29,8 @@ interface Core {
   targetOf: (place: Place, config: { address?: string, mount?: string }) => string | undefined
   linkFor: (target: string) => string | undefined
   downloadFor: (link: string | undefined) => string
+  INSTALLERS: string
+  installerFor: (system: string, arch?: string) => string | undefined
   mountOf: (place: Place, config: { address?: string, mount?: string }) => string
   createMemory: (env: { storage: () => Storage, history: { state: unknown, replaceState: (state: unknown, title: string) => void }, mount: string }) => { read: () => string | undefined, write: (value: string) => boolean }
   reduce: (state: string, event: { type: string, focused?: boolean, row?: string }) => { state: string, effect?: string }
@@ -64,17 +66,19 @@ const STATES: ReadonlyArray<readonly [string, string, Parameters<Core['viewOf']>
   ['Presses Open in Orivon', 'opening', { link: LINK, name: '' }],
   ['Then the page loses the focus or is hidden', 'opened', { link: LINK, name: 'mysite.eth' }],
   [`Then the page keeps the focus for ${String(core.WAIT_MS / 1000)} s`, 'unsure', { link: LINK, name: '' }],
+  ['Presses Download Orivon on a computer', 'downloading', { link: LINK, name: '' }],
   ['Is on a phone', 'idle', { link: LINK, name: '', phone: true }],
-  ['Is on an ordinary domain, and the project names no `address`', 'idle', { link: undefined, name: '' }]
+  ['Is on an ordinary domain, and the project names no `address`', 'idle', { link: undefined, name: '' }],
+  ['Presses Download Orivon on a computer', 'downloading', { link: undefined, name: '' }]
 ]
 
-/** The table the page holds between its markers: the words of `viewOf` for each state, with the ellipsis spelled as three dots. */
+/** The table the page holds between its markers: the words of `viewOf` for each state, with the ellipsis spelled as three dots, and the note said under the controls. */
 function generated (): string {
   const cell = (text: string): string => ascii(text).replaceAll('|', '\\|')
   const rows = STATES.map(([visitor, state, facts]) => {
     const view = core.viewOf(state, facts)
     const says = [view.line, view.hint].filter((part) => part !== '').join(' ')
-    const offers = view.actions.map((action) => `${action.label}${action.disabled ? ' (held down)' : ''}`).join('; ')
+    const offers = view.actions.map((action) => `${action.label}${action.disabled ? ' (held down)' : ''}`).join('; ') + (view.note === '' ? '' : `, with "${view.note}" under them`)
     return `| ${visitor} | ${cell(says)} | ${cell(offers)} |`
   })
   return ['| The visitor | The page says | And offers |', '|---|---|---|', ...rows].join('\n')
@@ -92,7 +96,7 @@ describe('visitor-page.md, what a visitor sees', () => {
 
   it('quotes the heading, the words of copying, of a browser that keeps no choice and of the card, and the state that is never reached', async () => {
     const text = await page()
-    for (const key of ['title', 'copied', 'selected', 'stuck', 'card']) expect(text, key).toContain(`"${ascii(word(key))}"`)
+    for (const key of ['title', 'copied', 'selected', 'stuck', 'card', 'invited']) expect(text, key).toContain(`"${ascii(word(key))}"`)
     expect(await read('packages/site/tests/README.md'), 'notInstalled, which the section of what is not measured quotes').toContain(`"${ascii(word('notInstalled'))}"`)
     expect(core.viewOf('not-installed', { link: LINK, name: '' }).line).toBe(word('notInstalled'))
   })
@@ -113,6 +117,18 @@ describe('visitor-page.md, what a visitor sees', () => {
     for (const part of ['`https://latest.orivonstack.com/#open=<the name and the path of the site>`', '`orivon:open?u=<address>`, made from the address the visitor is on when it is pressed, query and fragment included', 'to Orivon on the visitor\'s own computer', 'goes, in the same tab and with no referrer,']) expect(text, part).toContain(part)
     expect(text).not.toContain('does not learn which site sent the visitor')
     expect(LINK).toBe('orivon:open?u=mysite.eth')
+  })
+
+  it('names in the contract the installer Download Orivon starts on each computer, as core.js holds it, and that the page relies on those names', async () => {
+    const contract = await read('packages/site/gate/README.md')
+    expect(contract).toContain(`\`${core.INSTALLERS}\``)
+    for (const [system, arch] of [['windows'], ['mac'], ['mac', 'x86'], ['linux']] as Array<[string, string?]>) {
+      const installer = core.installerFor(system, arch) as string
+      expect(installer.startsWith(core.INSTALLERS), installer).toBe(true)
+      expect(contract, installer).toContain(`\`${installer.slice(core.INSTALLERS.length)}\``)
+    }
+    expect(contract).toContain("The page relies on these names, which Orivon's `scripts/hosting/pin-releases.sh` keeps in that folder at every release.")
+    expect(await page()).toContain('- **Download Orivon** on a computer starts the newest installer of its system ([which](../packages/site/gate/README.md#what-it-stores-and-the-addresses)) and the page stays')
   })
 
   it('has the links made when they are pressed, from the address the visitor is on then, and the card back where a page took it out, as the gate\'s own tests hold', async () => {
@@ -168,8 +184,8 @@ describe('visitor-page.md, in Orivon before the grant', () => {
   it('quotes the words of the page that waits as core.js writes them, and the mark build writes for it', async () => {
     const text = await page()
     for (const key of ['waiting', 'needs', 'needsLocal']) expect(text, key).toContain(`"${word(key)}"`)
-    expect(core.viewOf('idle', { link: LINK, name: '', wait: true })).toEqual({ heading: word('waiting'), line: word('needs'), hint: '', actions: [] })
-    expect(core.viewOf('idle', { link: LINK, name: '', wait: true, local: true })).toEqual({ heading: word('waiting'), line: word('needsLocal'), hint: '', actions: [] })
+    expect(core.viewOf('idle', { link: LINK, name: '', wait: true })).toEqual({ heading: word('waiting'), line: word('needs'), hint: '', actions: [], note: '' })
+    expect(core.viewOf('idle', { link: LINK, name: '', wait: true, local: true })).toEqual({ heading: word('waiting'), line: word('needsLocal'), hint: '', actions: [], note: '' })
     expect(visitorTags('', { mode: 'page', wait: true })).toContain(' data-wait="grant"></script>')
     expect(text).toContain('`build` adds `data-wait="grant"` to the second tag')
     expect(text).toContain('## In Orivon, before the grant')
@@ -258,9 +274,9 @@ describe('visitor-page.md, address and mount', () => {
 })
 
 describe('visitor-page.md, what build writes', () => {
-  it('names the five files and the folder, the two tags as build writes them, the text for no JavaScript and the line build prints', async () => {
+  it('names the seven files and the folder, the two tags as build writes them, the text for no JavaScript and the line build prints', async () => {
     const text = await page()
-    expect([...VISITOR_FILES]).toEqual(['core.js', 'gate.js', 'gate.css', 'orivon-mark.png', 'noscript.html'])
+    expect([...VISITOR_FILES]).toEqual(['core.js', 'gate.js', 'gate.css', 'orivon-mark.png', 'noscript.html', 'default-icon.svg', 'default-background.svg'])
     for (const name of VISITOR_FILES) expect(text, name).toContain(`\`${name}\``)
     expect(text).toContain(`<out>/${VISITOR_FOLDER}/`)
     expect(text).toContain(visitorTags('', { mode: 'page', address: 'mysite.eth' }))
@@ -314,10 +330,10 @@ describe('visitor-page.md, a page\'s own policy', () => {
 
   it('is left as written, with one warning that names the directive and what the visitor page then lacks, when it would refuse its stylesheet or mark', async () => {
     const fitted = fit("script-src 'self'; style-src 'none'; img-src data:")
-    expect(fitted.findings.map((finding) => [finding.level, finding.what])).toEqual([['warning', words.pageMetaPolicyVisitor(1, ['style-src', 'img-src'], ['unstyled', 'without its mark'])]])
+    expect(fitted.findings.map((finding) => [finding.level, finding.what])).toEqual([['warning', words.pageMetaPolicyVisitor(1, ['style-src', 'img-src'], ['unstyled', 'without its pictures'])]])
     expect(fitted.text).toContain(`content="script-src 'self'; style-src 'none'; img-src data:"`)
     const text = await page()
-    for (const part of ['`style-src`', '`img-src`', '`default-src`', 'unstyled', 'without its mark']) expect(text, part).toContain(part)
+    for (const part of ['`style-src`', '`img-src`', '`default-src`', 'unstyled', 'without its pictures']) expect(text, part).toContain(part)
   })
 
   it('is warned of when its script-src has \'strict-dynamic\', which ignores \'self\'', async () => {
@@ -379,7 +395,7 @@ describe('visitor-page-promise.md, what is promised', () => {
     const flow = readFileSync(join(ROOT, 'packages', 'site', 'tests', 'gate-flow.test.ts'), 'utf8')
     for (const part of ['starts the site by a reload once at most, whatever the storage does', 'does not reload where nothing can keep the choice', 'keeps the choice but does not reload a page that is itself a reload']) expect(choice, part).toContain(part)
     for (const part of ['is told what a phone is told, with the download address that names the link', 'stays a computer and is offered Open in Orivon']) expect(flow, part).toContain(part)
-    expect(await page()).toContain('A phone or a tablet (an Android browser, an iPad) is offered it in place of Open in Orivon.')
+    expect(await page()).toContain('a phone or a tablet (an Android browser, an iPad) and a system the page cannot tell go to `https://latest.orivonstack.com/#open=')
     const text = await promise()
     for (const part of ['It does so by one reload, where the choice can be kept and the load is known not to be a reload; else, and for a hiding the browser does not report (a clip, a scale of zero, an element on top), the page stays blank.', 'for that history entry and not the tab']) expect(text, part).toContain(part)
   })
@@ -425,7 +441,7 @@ describe('visitor-page-promise.md, what is promised', () => {
   it('leaves what is not measured to the tests\' page, which holds the section whole, and points to it', async () => {
     const tests = await read('packages/site/tests/README.md')
     const section = tests.slice(tests.indexOf('## Not measured'))
-    for (const part of ['*Provisional*, each with what would settle it:', '`MEASURED` in `core.js` is empty', "(Playwright's WebKit, not Safari)", 'That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.']) expect(section, part).toContain(part)
+    for (const part of ['*Provisional*, each with what would settle it:', '`MEASURED` in `core.js` is empty', "(Playwright's WebKit, not Safari)", 'That `https://latest.orivonstack.com/` reads `#open=`, and that `https://latest.orivonstack.eth.limo/` serves each', 'are not held by a test of this repository: the browser tests answer both addresses themselves.']) expect(section, part).toContain(part)
     expect(await promise()).not.toContain('## Not measured')
     expect(await promise()).toContain('what is not measured, with what would settle it, is in [the tests\' page](../packages/site/tests/README.md#not-measured)')
   })

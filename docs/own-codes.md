@@ -20,7 +20,7 @@ A code you define is written `CODE@host`, such as `ACME_PRICE_0_1@acme.eth`. The
 
 A page of the site that calls `orivon.use('ACME_PRICE_0_1@acme.eth')` may also list the code in the root `standards`, so the browser can show it before the first call. An integration of yours that calls the code lists it in `uses`.
 
-`test` loads your own `standard` modules by itself, and `check` refuses a module whose `code` is not its entry's, or that is not a valid standard. `@orivon/standards` validates a module (`validateModule`) and runs its vectors.
+`test` loads your own `standard` modules by itself, and `check` refuses a module whose `code` is not its entry's, or that is not a valid standard. `orivon-standards` validates a module (`validateModule`) and runs its vectors.
 
 ## An example module
 
@@ -111,8 +111,8 @@ Adding the pieces one by one leaves the resolver or node that uses the code at "
 | [Testing](testing.md) | You run the vectors of your module |
 | [Publishing](publishing.md) | You offer the integrations from your site |
 
-In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/standard-boundary-module.md), the grammar and the module format.
+In Orivon's docs: [Standard modules](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/standard-boundary-module.md), the grammar and the module format.
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Name resolvers](name-resolvers.md) · Next: [Hosting ->](hosting.md)
+[All docs](../INTEGRATIONS.md#documentation) · Previous: [<- Name resolvers](name-resolvers.md) · Next: [Hosting ->](hosting.md)

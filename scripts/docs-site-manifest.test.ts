@@ -1,4 +1,4 @@
-// What docs/site-manifest.md promises about a site's manifest and about `@orivon/site`, held to the files that define them: the capability
+// What docs/site-manifest.md promises about a site's manifest and about `orivon-site`, held to the files that define them: the capability
 // keys are the compatibility table's, every value the page shows is one the schema and `check` accept, the grant kinds, the `orivon.*`
 // members and the quoted sentences are the contracts' and the words', and the package has the exports and the four answers the page lists.
 import { readdir } from 'node:fs/promises'
@@ -86,6 +86,7 @@ describe('site-manifest.md, the capabilities', () => {
       integrations: ['Which packages and integrations are installed in this browser', '`list: true` is the only value the loader accepts'],
       install: ['This computer\'s id for this site alone', '`id: true` is the only value the loader accepts'],
       devices: ['USB HID devices, bounded by filters; each device is still asked'],
+      resources: ['Files open at once, for the whole site', 'each takes any positive whole number'],
       protocols: ['Schemes the shell may route to this app']
     }
     expect(Object.keys(said)).toEqual(table.map((row) => code(row[0])))
@@ -221,7 +222,7 @@ describe('site-manifest.md, the file and its fields', () => {
   })
 })
 
-describe('site-manifest.md, @orivon/site', () => {
+describe('site-manifest.md, orivon-site', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
   it('lists the exports of the package, and no other', async () => {
@@ -262,10 +263,10 @@ describe('site-manifest.md, @orivon/site', () => {
 
   it('says the package is on npm, and how a project takes it', async () => {
     const text = await page('site-manifest')
-    expect(await read('packages/site/README.md')).toContain('The package is on npm: `npm install @orivon/site`')
-    expect(text).toContain('It is on npm: a project with a framework installs it with `npm install @orivon/site`, and the `site` template copies it to `site/vendor/orivon-site.js`')
-    expect(await read('templates/site/README.md')).toContain('| `site/vendor/orivon-site.js` | the runtime of `@orivon/site`, copied in by `init`')
-    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev @orivon/site`')
+    expect(await read('packages/site/README.md')).toContain('The package is on npm: `npm install orivon-site`')
+    expect(text).toContain('It is on npm: a project with a framework installs it with `npm install orivon-site`, and the `site` template copies it to `site/vendor/orivon-site.js`')
+    expect(await read('templates/site/README.md')).toContain('| `site/vendor/orivon-site.js` | the runtime of `orivon-site`, copied in by `init`')
+    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev orivon-site`')
     expect(contracts).toContain('a URL whose scheme the manifest declares in `protocols` and that the person chose to open here')
   })
 })

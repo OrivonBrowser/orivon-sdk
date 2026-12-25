@@ -21,6 +21,7 @@ export const idTooLong = (length: number, max: number): string => `id is ${Strin
 export const nameEmpty = (got: string): string => `name must contain a non-whitespace character, got ${shown(got)}`
 export const versionNotSemver = (got: string): string => `version does not parse as orderable semver: ${shown(got)}`
 export const capabilitiesNotObject = (got: unknown, path = 'capabilities'): string => `${path} must be an object, got ${shown(got)}`
+export const capabilityValue = (path: string, got: unknown, right: string): string => `${path} is ${JSON.stringify(got)}, which Orivon refuses the whole manifest for when it loads the site: ${right}`
 export const capabilityKeyUnknown = (path: string, accepted: readonly string[], target: string): string => `${path} is not a key ${target} reads there (${accepted.length === 0 ? 'it reads none' : `it reads ${orList(accepted)}`}): it refuses the whole manifest`
 export const capabilityKeysNotRecorded = (target: string): string => `capabilities: ${target} was synced before the keys it reads inside capabilities were recorded, so none is checked: check against a later Orivon with --target`
 /** A `"*"` in a list of ports a site listens or binds on, which the browser refuses the whole manifest for: only a port or a range names one. */

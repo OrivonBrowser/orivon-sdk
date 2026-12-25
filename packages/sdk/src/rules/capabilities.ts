@@ -13,6 +13,7 @@ import type { Fields, Finding } from '../findings.ts'
 import type { JsonPath } from '../json-position.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import * as words from '../words.ts'
+import { capabilityValues } from './capability-values.ts'
 import type { Context, EntryContext } from './context.ts'
 import { hostSpecOf, parsePattern } from './host-pattern.ts'
 import type { HostSpec } from './host-pattern.ts'
@@ -83,6 +84,9 @@ function hostWildcards (capabilities: Fields, place: (path: JsonPath) => string)
   })
 }
 
+/** Each value of `capabilities` of a shape the browser refuses the whole manifest for. */
+export const capabilityValuesRule = (ctx: Context): Finding[] => capabilityValues(ctx.manifest['capabilities'], 'capabilities', ['capabilities'], ctx.place ?? (() => MANIFEST_PATH))
+
 /** The keys of `capabilities` the targeted Orivon reads, each `"*"` where a listen or a bind takes ports and each `*` a host may not write, whether or not the keys were recorded. */
 export function capabilitiesRule (ctx: Context): Finding[] {
   const capabilities = ctx.manifest['capabilities']
@@ -119,5 +123,6 @@ export function entryCapabilitiesRule (ec: EntryContext): Finding[] {
   if (!isFields(capabilities)) return [problem(MANIFEST_PATH, words.capabilitiesNotObject(capabilities, field))]
   const shape = ec.ctx.target.capabilitiesShape
   const keys = shape === undefined ? [] : keysOf(capabilities, shape, field, nameOf(ec.ctx.target))
-  return keys.length > 0 ? keys : typeFindings(ec, capabilities, rule)
+  const values = capabilityValues(capabilities, field, ['integrations', Number(ec.at.replace(/\D/g, '')), 'capabilities'], ec.ctx.place ?? (() => MANIFEST_PATH))
+  return keys.length > 0 || values.length > 0 ? [...keys, ...values] : typeFindings(ec, capabilities, rule)
 }

@@ -3,7 +3,7 @@
 // manager the folder already uses. A package.json with no name gets the folder's (`packageNameFor`). It writes nothing over a file
 // that is there: one such file, and nothing at all is written.
 import { spawn } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Parsed } from '../args.ts'
@@ -12,9 +12,12 @@ import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { installCommand, packageManagerOf, runInstalled } from '../project-scripts.ts'
 import { ASKS, TEMPLATE_FILE, projectFiles, projectPath } from '../scaffold.ts'
+import { STATE_FOLDER } from '../project-settings.ts'
 import { packageNameFor } from '../site-project.ts'
 import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
+import { STATE_LINES, ignoreFolders } from './init-ignore.ts'
+import { inviteProject } from './init-visitor.ts'
 
 /** The `kind` a template.json gives a framework template, which `init <dir> --template` does not list. */
 export const WEB3SITE_KIND = 'web3site'
@@ -24,7 +27,7 @@ export const FRAMEWORK_NAMES: Readonly<Record<string, string>> = { react: 'React
 export const LANG_NAMES: Readonly<Record<string, string>> = { ts: 'TypeScript', js: 'JavaScript' }
 const DEFAULTS: Readonly<Record<string, string>> = { framework: 'react', lang: 'ts' }
 /** The files of a framework template that describe and test it (the lock its smoke installs from among them), and its own licence: none goes into a project. */
-const TEMPLATE_ONLY = new Set([TEMPLATE_FILE, 'smoke.test.ts', 'smoke.lock.json', 'README.md', 'LICENSE'])
+const TEMPLATE_ONLY = new Set([TEMPLATE_FILE, 'smoke.test.ts', 'smoke.test.mts', 'smoke.lock.json', 'README.md', 'LICENSE'])
 /** The folder of a framework template that holds its desktop shell, which `init --desktop` adds (`init-desktop.ts`) and a project written without it never gets. */
 export const SHELL_FOLDER = 'desktop'
 const PACKAGE_FILE = 'package.json'
@@ -156,21 +159,8 @@ export function mergePackage (own: Fields | undefined, template: Fields, tool: R
   return { pkg, added, kept }
 }
 
-/** Those of `folders` a .gitignore of the text `text` does not name. */
-export function unignored (text: string, folders: readonly string[]): string[] {
-  const lines = text.split(/\r?\n/).map((line) => line.trim())
-  return folders.filter((folder) => ![folder, `/${folder}`, `${folder}/`, `/${folder}/`].some((named) => lines.includes(named)))
-}
-
-/** Adds each of `folders` to the project's .gitignore, as `<folder>/`, when it has one that does not name it; the folders it added. */
-export function ignoreFolders (root: string, folders: readonly string[]): string[] {
-  const path = join(root, IGNORE_FILE)
-  if (!existsSync(path)) return []
-  const text = readFileSync(path, 'utf8')
-  const added = unignored(text, folders)
-  if (added.length > 0) appendFileSync(path, `${text === '' || text.endsWith('\n') ? '' : '\n'}${added.map((folder) => `${folder}/\n`).join('')}`)
-  return added
-}
+/** The folders a template's .gitignore names, each line a folder but the two of the working folder, which name it together. */
+const foldersOf = (text: string): string[] => [...new Set(text.split('\n').map((line) => line.trim()).filter((line) => line !== '').map((line) => (STATE_LINES.includes(line) ? STATE_FOLDER : line.replace(/\/$/, ''))))]
 
 /**
  * Runs `program` with `args` in `root`, its lines passed on as they come; why it did not succeed, or undefined when it did. On
@@ -222,11 +212,12 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   const ignoring = existsSync(join(root, IGNORE_FILE))
   const written: string[] = []
   let ignored: string[] = []
+  const invited: string[] = []
   try {
     for (const { from, to } of paths) {
       if (to === PACKAGE_FILE) continue
       if (to === IGNORE_FILE && ignoring) {
-        ignored = ignoreFolders(root, readFileSync(join(folder, from), 'utf8').split('\n').map((line) => line.trim().replace(/\/$/, '')).filter((line) => line !== ''))
+        ignored = ignoreFolders(root, foldersOf(readFileSync(join(folder, from), 'utf8')))
         continue
       }
       mkdirSync(dirname(join(root, to)), { recursive: true })
@@ -236,6 +227,7 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
     const indent = own === undefined ? '  ' : /^([ \t]+)"/m.exec(readFileSync(join(root, PACKAGE_FILE), 'utf8'))?.[1] ?? '  '
     writeFileSync(join(root, PACKAGE_FILE), `${JSON.stringify(merged.pkg, null, indent)}\n`)
     if (own === undefined) written.push(PACKAGE_FILE)
+    inviteProject(root, { ...io, out: (line) => invited.push(line) })
   } catch (error) {
     io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
     return 1
@@ -246,6 +238,7 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   if (named !== undefined) io.out(words.initNamed(named.name, named.fromFolder, false))
   if (merged.kept.length > 0) io.out(words.initPackageKept(merged.kept))
   if (ignored.length > 0) io.out(words.initIgnored(ignored))
+  for (const line of invited) io.out(line)
   const added = more?.(folder) ?? 0
   if (added !== 0) return added
   const manager = packageManagerOf(merged.pkg, files)

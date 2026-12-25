@@ -11,7 +11,7 @@ describe('checkPure', () => {
     const files = cleanFiles()
     const root = await makeTree({
       ...files,
-      'packages/standards/src/a.ts': "import type { Orivon } from '@orivon/contracts'\nimport b from './b.json' with { type: 'json' }\nexport type X = Orivon\n",
+      'packages/standards/src/a.ts': "import type { Orivon } from 'orivon-contracts'\nimport b from './b.json' with { type: 'json' }\nexport type X = Orivon\n",
       'packages/standards/src/b.json': '{}'
     })
     expect(await checkPure(root, { directories: ['packages/contracts/src/', 'packages/standards/src/'] })).toEqual([])
@@ -33,7 +33,7 @@ describe('checkPure', () => {
   it('refuses contracts importing itself, an untransformed .js specifier and a computed import', async () => {
     const root = await makeTree({
       ...cleanFiles(),
-      [COPY]: "import type { A } from '@orivon/contracts'\nimport type { B } from './b.js'\nconst c = import(name)\n"
+      [COPY]: "import type { A } from 'orivon-contracts'\nimport type { B } from './b.js'\nconst c = import(name)\n"
     })
     expect((await checkPure(root)).map((problem) => problem.line)).toEqual([1, 2, 3])
   })

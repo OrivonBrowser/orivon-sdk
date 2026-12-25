@@ -12,6 +12,7 @@ import { main } from '../src/main.ts'
 import { packageManagerOf, runScript, scriptRunning } from '../src/project-scripts.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
+import { textWithoutInvite } from './init-invite-support.ts'
 
 /** A project folder holding the package.json given and the empty files named. */
 function projectOf (pkg: Record<string, unknown>, files: readonly string[] = []): string {
@@ -135,7 +136,7 @@ describe('init in a project of a framework the SDK builds itself', () => {
     const ran = await init(root)
     expect(ran.err).toEqual([])
     expect(ran.code).toBe(0)
-    expect(readFileSync(join(root, 'orivon.json'), 'utf8')).toBe(`${JSON.stringify({ framework: isFields(pkg['dependencies']) && 'next' in pkg['dependencies'] ? 'next' : 'vite' }, null, 2)}\n`)
+    expect(textWithoutInvite(readFileSync(join(root, 'orivon.json'), 'utf8'))).toBe(`${JSON.stringify({ framework: isFields(pkg['dependencies']) && 'next' in pkg['dependencies'] ? 'next' : 'vite' }, null, 2)}\n`)
     expect(ran.out.some((line) => line.startsWith('build: ') || line.startsWith('start: ') || line.includes('package.json script'))).toBe(false)
   })
 })

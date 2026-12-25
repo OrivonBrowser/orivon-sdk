@@ -1,11 +1,11 @@
 // What docs/site-getting-started.md promises, held to the code it describes: what `init` prints and writes for a project made by
 // a framework's tool (run here over a project of the shape `create-vite` writes), the lines `dev`, `build`, `preview`, `check`
 // and `pack` print as their words write them (and, for `build`, `check` and `pack`, as a real run prints them), the questions of
-// the two other ways in, and the three calls of `@orivon/site` (run here against its own fake `window.orivon`).
+// the two other ways in, and the three calls of `orivon-site` (run here against its own fake `window.orivon`).
 import { cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createFakeOrivon } from '@orivon/site/testing'
-import * as site from '@orivon/site'
+import { createFakeOrivon } from 'orivon-site/testing'
+import * as site from 'orivon-site'
 import { describe, expect, it, vi } from 'vitest'
 import { FRAMEWORKS } from '../src/frameworks.ts'
 import { SITE_FLAGS } from '../src/commands/init-site.ts'
@@ -15,6 +15,7 @@ import * as words from '../src/words.ts'
 import { anchorsOf, fences, page, read, section } from '../../../scripts/docs-site-support.ts'
 import { ENV } from './build-support.ts'
 import { run, temporary } from './bundle-support.ts'
+import { INVITE_FILES, INVITE_LINE, STATE_IGNORE, invited } from './init-invite-support.ts'
 import { FIXTURES } from './support.ts'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -55,7 +56,7 @@ describe('site-getting-started.md, before you start', () => {
     const siteFile = JSON.parse(await read('packages/site/package.json')) as { name: string }
     expect(sdk.engines.node).toBe('>=22.18.0')
     expect(text).toContain('**Node 22.18 or newer**')
-    expect([sdk.name, siteFile.name]).toEqual(['@orivon/sdk', '@orivon/site'])
+    expect([sdk.name, siteFile.name]).toEqual(['orivon-cli', 'orivon-site'])
     expect(text).toContain('**Two packages**, both on npm.')
     expect(text).not.toContain('npm link')
   })
@@ -63,9 +64,9 @@ describe('site-getting-started.md, before you start', () => {
   it('gives the commands that install the packages as the page of the integration start and the template of a site give them', async () => {
     const text = await read(PAGE)
     expect(await read('docs/getting-started.md')).toContain('`npm install orivon-sdk`')
-    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev @orivon/site`')
+    expect(await read('templates/site/README.md')).toContain('`npm install --save-dev orivon-site`')
     expect(text).toContain('`npm install orivon-sdk`')
-    expect(text).toContain('`npm install @orivon/site` in your project')
+    expect(text).toContain('`npm install orivon-site` in your project')
   })
 
   it('says which Orivon it holds for and where `--version` names it, and names the pre-release page', async () => {
@@ -89,30 +90,31 @@ describe('site-getting-started.md, init', () => {
     expect(ran.out).toEqual([
       words.initDetected('Vite', words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
+      INVITE_LINE,
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
-      words.initIgnored(['.orivon']),
+      words.initIgnored(['.orivon/*', '!.orivon/visitor-page/']),
       ...words.initNextSite(true)
     ])
   })
 
-  it('writes the orivon.json the page shows, adds the one line to .gitignore, and changes nothing else; it stops when orivon.json is there', async () => {
+  it('writes the orivon.json the page shows and the visitor page\'s pictures, adds the two lines to .gitignore, and changes nothing else; it stops when orivon.json is there', async () => {
     const root = viteProject()
     const before = snapshot(root)
     await run(root, ENV, 'init')
     const after = snapshot(root)
-    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'orivon.json'].sort())
+    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'orivon.json', ...INVITE_FILES].sort())
     expect(Object.keys(before).filter((name) => after[name] !== before[name])).toEqual(['.gitignore'])
-    expect(after['.gitignore']).toBe(`${before['.gitignore']}.orivon/\n`)
+    expect(after['.gitignore']).toBe(`${before['.gitignore']}${STATE_IGNORE}`)
     const [project, ...more] = fences(await read(PAGE)).filter((one) => one.lang === 'json').map((one) => JSON.parse(one.body) as object)
     expect(more).toEqual([])
     expect(project).toEqual(JSON.parse(after['orivon.json'] as string))
-    expect(project).toEqual({ framework: 'vite' })
+    expect(project).toEqual({ framework: 'vite', gate: invited('my-site') })
     const again = await run(root, ENV, 'init')
     expect(again.code).toBe(1)
     expect(again.out).toEqual([words.findingLine({ level: 'problem', file: 'orivon.json', what: words.initFileExists })])
     const text = await read(PAGE)
-    expect(text).toContain('It writes one file, `orivon.json`, and adds `.orivon/`, where the SDK keeps its own files, to your `.gitignore`; it edits nothing else, and it stops when `orivon.json` exists.')
+    expect(text).toContain('It writes `orivon.json` and two pictures in `.orivon/visitor-page/`, and adds two lines to your `.gitignore`: git ignores `.orivon/`, where the SDK keeps its own files, but for those pictures. It edits nothing else, and it stops when `orivon.json` exists.')
     expect(text).toContain('`id`, `name` and `version` come from your `package.json` until you write them in `orivon.json`')
     expect(text).toContain('The SDK builds and starts a Vite project, and React, Vue and Svelte on it, through its own Vite, and a Next.js project through its own Next.js, so the file names the framework and no command, and none of your `package.json` scripts is run.')
     expect(text).toContain('A project built by its commands (Nuxt, SvelteKit, Astro, Angular and the other rows of the table) gets its `build` and `start` beside `framework`')
@@ -259,11 +261,11 @@ describe('site-getting-started.md, the two other ways in', () => {
     const atRoot = temporary()
     cpSync(join(FRAMEWORK_TREES, 'plain-at-root'), atRoot, { recursive: true })
     expect((await run(atRoot, ENV, 'init')).code).toBe(0)
-    expect(JSON.parse(readFileSync(join(atRoot, 'orivon.json'), 'utf8'))).toEqual({ framework: 'html' })
+    expect(JSON.parse(readFileSync(join(atRoot, 'orivon.json'), 'utf8'))).toEqual({ framework: 'html', gate: invited('root-site') })
     const text = await read(PAGE)
     expect(text).toContain('A project of plain pages with no `build` script, in `site/`, `public/`, `www/` or `docs/`, is taken the same way by `init`')
     expect(text).toContain('which copies the visitor page into the folder and prints the two tags to add to each page')
-    expect(text).toContain('With its `index.html` at the root of the project, `init` writes `orivon.json` with `"framework": "html"` and nothing else')
+    expect(text).toContain('With its `index.html` at the root of the project, `init` writes `orivon.json` with `"framework": "html"` and the visitor page\'s `gate`')
   })
 
   it('names the questions and the flags for a framework the table lacks, the line it prints, and what `dev` says without a dev section', async () => {
@@ -293,10 +295,10 @@ describe('site-getting-started.md, the two other ways in', () => {
   })
 })
 
-describe('site-getting-started.md, the three calls of @orivon/site', () => {
+describe('site-getting-started.md, the three calls of orivon-site', () => {
   const SNIPPET = async (): Promise<string> => {
     const body = fences(section(await read(PAGE), 'What your page imports')).find((one) => one.lang === 'js')?.body ?? ''
-    expect(body.split('\n')[0]).toBe("import { siteState, grants, explain } from '@orivon/site'")
+    expect(body.split('\n')[0]).toBe("import { siteState, grants, explain } from 'orivon-site'")
     return body.split('\n').slice(1).join('\n')
   }
   type Result = { state: string, granted: unknown, said: string[] }
@@ -322,7 +324,7 @@ describe('site-getting-started.md, the three calls of @orivon/site', () => {
     expect(typeof (globalThis as Record<string, unknown>)['window']).toBe('undefined')
     expect(await site.siteState()).toBe('absent')
     expect(await read('packages/site/README.md')).toContain('every other global waits until a function is called')
-    expect(await read(PAGE)).toContain('`@orivon/site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too.')
+    expect(await read(PAGE)).toContain('`orivon-site` is one file of plain JavaScript that needs no window, so it works in a server-rendering pass too.')
   })
 
   it('answers each of the four states the comment lists, and the first three of them are the ones the page describes', async () => {

@@ -34,7 +34,7 @@ export const TOY_ORDER = [
 
 function shimHas (subpath: string): boolean {
   try {
-    createRequire(join(SHIM, 'package.json')).resolve(`@orivon/shim/${subpath}`)
+    createRequire(join(SHIM, 'package.json')).resolve(`orivon-shim/${subpath}`)
     return true
   } catch {
     return false
@@ -75,6 +75,7 @@ export function copied (from: string, to: string, files: readonly string[]): str
 export const BOOT_SCRIPT = 'globalThis.__orivonElectronBoot = (config) => { globalThis.__booted = config }\n'
 export const RUNTIME_SCRIPT = 'globalThis.__orivonElectron = { env: null, runtime: { require: () => ({}) } }\n'
 export const PROCESS_SCRIPT = 'globalThis.__orivonProcessStarted = true\n'
+export const KERNEL_SCRIPT = 'globalThis.__orivonProgramStarted = true\n'
 
 /**
  * A folder that holds a package named as the shim is, with the boot and the runtime script of an Electron app, the script a
@@ -82,12 +83,13 @@ export const PROCESS_SCRIPT = 'globalThis.__orivonProcessStarted = true\n'
  * shim has fewer.
  */
 export function bootShim (without: readonly string[] = []): string {
-  const exports = { './electron/boot': './dist/electron/boot.js', './electron/runtime': './dist/electron/runtime.js', './electron/utility-process': './dist/electron/utility-process.js' }
+  const exports = { './electron/boot': './dist/electron/boot.js', './electron/runtime': './dist/electron/runtime.js', './electron/utility-process': './dist/electron/utility-process.js', './electron/program-kernel': './dist/electron/program-kernel.js' }
   return writeFiles(folder(), {
-    'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.0.0', type: 'module', exports: Object.fromEntries(Object.entries(exports).filter(([name]) => !without.includes(name))) }),
+    'package.json': JSON.stringify({ name: 'orivon-shim', version: '0.0.0', type: 'module', exports: Object.fromEntries(Object.entries(exports).filter(([name]) => !without.includes(name))) }),
     'dist/electron/boot.js': BOOT_SCRIPT,
     'dist/electron/runtime.js': RUNTIME_SCRIPT,
     'dist/electron/utility-process.js': PROCESS_SCRIPT,
+    'dist/electron/program-kernel.js': KERNEL_SCRIPT,
     'src/shim-electron/generated/electron-exports.json': '{ "electronVersion": "44.9.3", "exports": [] }\n'
   })
 }

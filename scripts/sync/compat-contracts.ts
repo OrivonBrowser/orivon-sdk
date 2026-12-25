@@ -74,7 +74,7 @@ function aliasesOf (sources: readonly ts.SourceFile[]): Map<string, ts.TypeNode>
   return aliases
 }
 
-/** The string literals a type is a union of, through parentheses, `readonly`, `[]` and aliases of the same files. */
+/** The string literals a type is a union of, through parentheses, `readonly`, `[]` and the aliases of every contracts file. */
 function literalUnion (type: ts.TypeNode, aliases: ReadonlyMap<string, ts.TypeNode>, depth: number): string[] | undefined {
   if (depth > MAX_ALIAS_DEPTH) return undefined
   if (ts.isParenthesizedTypeNode(type)) return literalUnion(type.type, aliases, depth)
@@ -140,7 +140,7 @@ export function readManifestShape (files: readonly SourceText[]): ManifestShape 
   const source = parseSource(file.text, file.path)
   const declaration = source.statements.find((statement): statement is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(statement) && statement.name.text === 'Manifest')
   if (declaration === undefined) return fail(file.path, 'declares no interface Manifest')
-  return { root: propertiesOf(declaration, file.path, source, aliasesOf([source])) }
+  return { root: propertiesOf(declaration, file.path, source, aliasesOf(files.map((each) => parseSource(each.text, each.path)))) }
 }
 
 /**
@@ -157,5 +157,5 @@ export function readNetNeedShape (files: readonly SourceText[]): ShapeProperty[]
     const declaresNet = protocol?.members.some((member) => ts.isPropertySignature(member) && nameOf(member.name) === 'net') === true
     return declaresNet ? fail(file.path, 'declares no interface IntegrationNet') : undefined
   }
-  return propertiesOf(declaration, file.path, source, aliasesOf([source]))
+  return propertiesOf(declaration, file.path, source, aliasesOf(files.map((each) => parseSource(each.text, each.path))))
 }

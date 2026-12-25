@@ -1,0 +1,7 @@
+{
+  "name": "orivon-plugin-example",
+  "version": "1.2.3",
+  "type": "module",
+  "orivon": { "plugin": "./plugin/index.js" },
+  "exports": { "./stamp.js": "./plugin/stamp.js", "./package.json": "./package.json" }
+}

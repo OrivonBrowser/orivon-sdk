@@ -24,7 +24,7 @@ describe('the plugin a webpack project builds with', () => {
   })
 
   it('stops at once on a shim that ships no compiled modules, with the sentence that says so', () => {
-    const bare = folderOf({ 'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.1.4' }) })
+    const bare = folderOf({ 'package.json': JSON.stringify({ name: 'orivon-shim', version: '0.1.4' }) })
     expect(() => pluginFor({ shim: bare })).toThrow(words.adaptersShimNotBuilt(bare))
   })
 })

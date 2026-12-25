@@ -75,20 +75,47 @@ describe('holding the site', () => {
     expect(log).toContain('insert:orivon-gate')
   })
 
-  it('leaves the parsed title and the og: tags as they are, and adds only a viewport', () => {
+  it('leaves the parsed title and the og: tags as they are, and adds only a viewport and one lock that asks dark-mode extensions to leave the page as drawn', () => {
     const page = loadPage({ address: NAMED })
     const head = page.document.head
     // The fake page parsed these before the script ran.
     expect(page.world.log).not.toContain('title')
     const added = head.children.map((node) => `${node.tag}:${node.getAttribute('name')}`)
-    expect(added).toEqual(['meta:viewport'])
+    expect(added).toEqual(['meta:viewport', 'meta:darkreader-lock'])
     expect(head.children[0]?.getAttribute('content')).toBe('width=device-width, initial-scale=1')
+    expect(page.document.documentElement.find((node) => node !== head.children[1] && node.getAttribute('name') === 'darkreader-lock'), 'one lock').toBeUndefined()
   })
 
-  it('keeps the viewport a site already has, and the title and og: tags beside it', () => {
-    const page = loadPage({ address: NAMED, viewport: true })
-    expect(page.document.head.children).toHaveLength(1)
-    expect(page.document.head.children[0]?.getAttribute('content')).toBeNull()
+  it('keeps the viewport and the lock a site already has, adds neither twice and removes neither, on the page and on the card', async () => {
+    for (const [metas, mode, names] of [
+      [['viewport'], 'page', ['viewport', 'darkreader-lock']],
+      [['darkreader-lock'], 'page', ['darkreader-lock', 'viewport']],
+      [['viewport', 'darkreader-lock'], 'page', ['viewport', 'darkreader-lock']],
+      [['darkreader-lock'], 'card', ['darkreader-lock']]
+    ] as Array<[string[], string, string[]]>) {
+      const page = loadPage({ address: NAMED, metas, data: { mode } })
+      const own = [...page.document.head.children].slice(0, metas.length)
+      page.settle()
+      page.parse()
+      await page.mutations()
+      vi.runAllTimers()
+      const head = page.document.head.children
+      expect(head.map((node) => node.getAttribute('name')), metas.join()).toEqual(names)
+      expect(head.slice(0, metas.length), 'the site\'s own, as they were').toEqual(own)
+      expect(head.slice(0, metas.length).map((node) => node.getAttribute('content'))).toEqual(metas.map(() => null))
+    }
+  })
+
+  it.each<[string, PageOptions]>([
+    ['in card mode', { data: { mode: 'card' } }],
+    ['after Continue', { stored: { [KEY]: 'continue' } }],
+    ['where it cannot hold the site', { readyState: 'interactive' }]
+  ])('adds nothing to the head of a site that runs, %s: a lock would turn the visitor\'s dark mode off for the whole site', async (_name, options) => {
+    const page = shown(options)
+    await page.mutations()
+    vi.runAllTimers()
+    expect(page.host()?.getAttribute('data-mode')).toBe('card')
+    expect(page.document.head.children).toEqual([])
   })
 
   it('removes the text the parser holds once the document is parsed, and not before', () => {
@@ -237,11 +264,11 @@ describe('the page', () => {
     expect(page.all().some((node) => node.textContent === 'Orivon' && node.tag === 'span')).toBe(true)
   })
 
-  it('offers Open in Orivon as a real link to the orivon: address, and the text button to continue', () => {
+  it('offers Open in Orivon as a real link to the orivon: address, and a second button to continue', () => {
     const page = shown()
     const [open, goOn] = page.controls()
     expect(open).toMatchObject({ id: 'open', tag: 'a', text: 'Open in Orivon', href: 'orivon:open?u=vitalik.eth', className: 'primary', disabled: false })
-    expect(goOn).toMatchObject({ id: 'continue', tag: 'button', text: 'Continue in this browser. It may not work here.', className: 'text', disabled: false })
+    expect(goOn).toMatchObject({ id: 'continue', tag: 'button', text: 'Continue in this browser', className: 'secondary', disabled: false })
     expect(page.controls()).toHaveLength(2)
   })
 

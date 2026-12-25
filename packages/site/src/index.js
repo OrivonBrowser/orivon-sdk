@@ -1,12 +1,12 @@
-// @orivon/site 0.1.0 (MIT): what a Web3site's page imports to work with window.orivon.
+// orivon-site 0.2.0 (MIT): what a Web3site's page imports to work with window.orivon.
 // One plain file with no imports and no build step, so a site may copy it. It needs no window, which makes it safe to import where there
 // is none (server rendering, a prerender step, a unit test): the only global it reads when it is loaded is `globalThis.orivon`, for the
 // export `orivon`, and every other global waits until a function is called.
 
-/** @typedef {import('@orivon/contracts').Orivon} Orivon */
-/** @typedef {import('@orivon/contracts').Grant} Grant */
-/** @typedef {import('@orivon/contracts').CapabilityRequest} CapabilityRequest */
-/** @typedef {import('@orivon/contracts').OrivonErrorCode} OrivonErrorCode */
+/** @typedef {import('orivon-contracts').Orivon} Orivon */
+/** @typedef {import('orivon-contracts').Grant} Grant */
+/** @typedef {import('orivon-contracts').CapabilityRequest} CapabilityRequest */
+/** @typedef {import('orivon-contracts').OrivonErrorCode} OrivonErrorCode */
 /** @typedef {'absent' | 'unregistered' | 'registered' | 'refused'} SiteState */
 /** @typedef {{ readonly loaded: boolean, readonly grants: readonly Grant[] }} GrantsSnapshot */
 
@@ -309,11 +309,11 @@ export function onOpenUrl (listener) {
   return () => { linkListeners.delete(entry) }
 }
 
-// The objects of `orivon` and the functions each holds, as `@orivon/contracts` declares them; tests/orivon-export.test.ts holds this list to its types.
+// The objects of `orivon` and the functions each holds, as `orivon-contracts` declares them; tests/orivon-export.test.ts holds this list to its types.
 const OBJECTS = {
-  app: ['manifest', 'grants', 'requestGrant', 'onOpenUrl', 'requestSchemeHandler', 'isSchemeHandler', 'clientId'],
-  net: ['connect', 'connectSecure', 'listen', 'listenSecure', 'udpBind', 'lookup'],
-  fs: ['readFile', 'writeFile', 'readFileSync', 'open', 'mkdir', 'readdir', 'stat', 'rm', 'rename', 'userSelected'],
+  app: ['manifest', 'grants', 'requestGrant', 'onOpenUrl', 'requestSchemeHandler', 'isSchemeHandler', 'clientId', 'setProgress', 'openDevTools'],
+  net: ['connect', 'connectSecure', 'listen', 'listenSecure', 'udpBind', 'lookup', 'resolve', 'localAddresses'],
+  fs: ['readFile', 'writeFile', 'readFileSync', 'open', 'mkdir', 'readdir', 'stat', 'rm', 'rename', 'rmdir', 'chmod', 'utimes', 'userSelected'],
   id: ['publicKey', 'sign', 'requestIdentity'],
   web: ['openContext', 'setEmbedScript'],
   secrets: ['available', 'encrypt', 'decrypt'],
@@ -357,6 +357,14 @@ function standIn () {
   for (const [object, names] of Object.entries(OBJECTS)) {
     stand[object] = Object.fromEntries(names.map((name) => [name, member([object, name])]))
   }
+  // The one member of an object that is a value, as `version` is of `orivon`: it answers from the browser or throws.
+  Object.defineProperty(/** @type {object} */ (stand['app']), 'undeclaredResources', {
+    get () {
+      const here = getOrivon()
+      if (here === null) throw absent(['app', 'undeclaredResources'])
+      return here.app.undeclaredResources
+    }
+  })
   stand['site'] = stand['app']
   Object.defineProperty(stand, 'version', {
     get () {

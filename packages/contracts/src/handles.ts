@@ -8,9 +8,9 @@
 // presented by orivon-node-shim one layer ABOVE this one, not here.
 //
 // ReadableStream, WritableStream and Uint8Array are ambient globals, available
-// via tsconfig.json's lib: ["ES2023", "DOM", "DOM.Iterable"]. The only import
-// below is OrivonErrorCode from ./errors.js -- a sibling, which
-// scripts/guards/contracts-pure.mjs treats as fine and necessary.
+// via tsconfig.json's lib: ["ES2023", "DOM", "DOM.Iterable"]. Every import
+// below is a sibling, which scripts/guards/contracts-pure.mjs treats as fine
+// and necessary.
 //
 // FOUR RULES THAT APPLY TO EVERYTHING BELOW. Each is a contract a future
 // implementer will otherwise violate:
@@ -39,6 +39,13 @@
 //    connect event. The shim reconciles this by buffering.
 
 import type { OrivonErrorCode } from './errors.ts'
+import type { Datagram, SendRefusal, UdpMulticast } from './datagram.ts'
+import type { DirectoryEntry, FileStat } from './fs-entries.ts'
+import type { FolderChange, FolderWatch, FolderWatchOptions } from './fs-watch.ts'
+
+export type { Datagram, SendRefusal }
+export type { GroupOptions, UdpMulticast } from './datagram.ts'
+export type { DirectoryEntry, FileStat, FolderChange, FolderWatch, FolderWatchOptions }
 
 /** The base every handle returned by `orivon.*` shares. */
 export interface Handle {
@@ -62,6 +69,7 @@ export interface Handle {
  * | both of the above   | --   | closed        | closed   | resolves       |
  * | socket.close()      | FIN  | closed        | closed   | resolves       |
  * | writable.abort(e)   | RST  | errored       | errored  | rejects 'reset'|
+ * | socket.reset()      | RST  | errored       | errored  | rejects 'reset'|
  * | peer resets         | RST  | errored       | errored  | rejects 'reset'|
  * | grant revoked       | RST  | errored       | errored  | rejects 'revoked' |
  *
@@ -97,6 +105,15 @@ export interface TcpSocket extends Handle {
   setNoDelay(on: boolean): Promise<void>
   /** Enables TCP keepalive probes; `initialDelayMs` is the delay before the first one. */
   setKeepAlive(on: boolean, initialDelayMs?: number): Promise<void>
+  /**
+   * Cuts the connection at once: sends RST and drops everything not yet sent,
+   * a write under way included, which rejects `'reset'`. `writable.abort()`
+   * waits for that write, so it never returns while the other side has
+   * stopped reading. Does nothing on a connection already closed, by `close()`
+   * or by both halves ending. Through the person's proxy or tunnel only the
+   * connection to the proxy is reset. `undefined` in a browser without it.
+   */
+  reset?(): Promise<void>
 }
 
 /**
@@ -183,36 +200,12 @@ export interface TcpServer extends Handle {
    * Resolved before the acquisition promise settles, so requesting `port: 0`
    * (ask the OS to pick) still yields a real, populated value. Rule 3 above.
    * Reports which interface `listen`'s `scope` actually bound (ADR-0034):
-   * `127.0.0.1` for `'local'`, `0.0.0.0` for `'network'`.
+   * `127.0.0.1` for `'local'`, `0.0.0.0` for `'network'`; `::1` and `::`
+   * under `IpFamily` `'ipv6'` or `'both'` (./net-options.js); the chosen
+   * address under `ListenAddress`.
    */
   readonly localAddress: string
   readonly localPort: number
-}
-
-/** One UDP packet. The broker never splits or coalesces a datagram. */
-export interface Datagram {
-  data: Uint8Array
-  address: string
-  port: number
-  family: 'IPv4' | 'IPv6'
-}
-
-/**
- * One outbound datagram the broker did not send, delivered on
- * `UdpSocket.refusals` (open-questions.md A87).
- *
- * `address` and `port` are exactly what the app passed to the write that
- * produced this refusal -- never a resolved form, and never anything about
- * WHICH granted pattern excluded it. Handing back more would let an app map
- * the shape of its own grant by probing addresses and reading the reason,
- * which is the same hazard `errors.ts` already avoids by keeping every
- * 'denied' uniform. `code` is that same closed enum, so 'denied' here never
- * carries a `platformCode` either.
- */
-export interface SendRefusal {
-  readonly address: string
-  readonly port: number
-  readonly code: OrivonErrorCode
 }
 
 /**
@@ -230,19 +223,19 @@ export interface SendRefusal {
  * UDP has no delivery guarantee, and DHT/tracker traffic is built to tolerate
  * loss. Buffering to avoid losing a datagram would convert a loss-tolerant
  * protocol into an unbounded memory growth path.
- *
- * No multicast in v0 -- addMembership/dropMembership are deliberately absent,
- * matching the recorded v0 limitation that local peer discovery is
- * unavailable.
  */
-export interface UdpSocket extends Handle {
+export interface UdpSocket extends Handle, UdpMulticast {
   readonly readable: ReadableStream<Datagram>
   readonly writable: WritableStream<Datagram>
   /**
    * Reports which interface `udpBind`'s `scope` actually bound (ADR-0034):
-   * `127.0.0.1` for `'local'`, `0.0.0.0` for `'network'`.
+   * `127.0.0.1` for `'local'`, `0.0.0.0` for `'network'`; `::1` and `::`
+   * under `IpFamily` `'ipv6'` or `'both'` (./net-options.js); the chosen
+   * address under `ListenAddress`.
    */
   readonly localAddress: string
+  /** `true` where `Datagram.ttl` is applied; absent in a browser that ignores it. */
+  readonly datagramTtl?: true
   /**
    * Resolved and populated at acquisition. THIS IS WHAT REMOVES THE
    * SYNCHRONOUS address() PROBLEM that the week-0 spike's dgram shim worked
@@ -309,13 +302,6 @@ export interface LookupAddress {
   readonly family: 'IPv4' | 'IPv6'
 }
 
-export interface FileStat {
-  size: number
-  isFile: boolean
-  isDirectory: boolean
-  mtimeMs: number
-}
-
 /**
  * An open file, confined to the app's files directory.
  *
@@ -360,11 +346,11 @@ export interface FileHandle extends Handle {
   readonly name?: string
   /** Short read at EOF. */
   read(opts: { position: number, length: number }): Promise<Uint8Array>
-  /** Returns bytes written. */
+  /** Returns bytes written. A handle opened to append (`a`, `a+` and the like) writes at the end of the file, whatever `position` says. */
   write(opts: { position: number, data: Uint8Array }): Promise<number>
   /** A stream over `[start, end)`, or the whole file when omitted. For bulk reads; see this interface's own doc. */
   readable(opts?: { start?: number, end?: number }): ReadableStream<Uint8Array>
-  /** A stream that writes starting at `start` (default 0). For bulk writes; see this interface's own doc. */
+  /** A stream that writes starting at `start` (default 0); on a handle opened to append, at the end of the file. For bulk writes; see this interface's own doc. */
   writable(opts?: { start?: number }): WritableStream<Uint8Array>
   stat(): Promise<FileStat>
   /** Sets the file's length, extending with zeros or discarding trailing bytes. */
@@ -388,9 +374,11 @@ export interface FileHandle extends Handle {
  * absolute paths, and symlinks that would escape the root are rejected
  * with 'denied' before any filesystem access (security-model.md T1/T10).
  * `path` is always relative to THIS root, never to the app's files
- * directory; omitting it on `readdir`/`stat` targets the root itself.
+ * directory; omitting it on `readdir`/`stat` targets the root itself, and so
+ * does '.'.
  *
- * SAME METHOD SET AS `OrivonFs`, MINUS `readFileSync` AND `userSelected` --
+ * SAME METHOD SET AS `OrivonFs`, MINUS `readFileSync`, `userSelected`, `utimes`
+ * AND `chmod` (dates and modes are set on the app's own files only) --
  * deliberately, not by omission. `readFileSync`'s one narrow exception
  * (`OrivonFs.readFileSync`'s own doc comment) is justified by a ported
  * dependency reading ITS OWN startup config before anything else runs; a
@@ -409,15 +397,25 @@ export interface FileHandle extends Handle {
  * grant.
  */
 export interface DirectoryHandle extends Handle {
+  /** `kinds: true` as `OrivonFs.readdir`'s; `path` is then given as `undefined` or '.' for the folder itself. */
+  readdir(path: string | undefined, opts: { kinds: true }): Promise<readonly DirectoryEntry[]>
   readdir(path?: string): Promise<readonly string[]>
   stat(path?: string): Promise<FileStat>
   mkdir(path: string, opts?: { recursive?: boolean }): Promise<void>
   rm(path: string, opts?: { recursive?: boolean }): Promise<void>
+  /** As `OrivonFs.rmdir`, on a folder inside this one. `undefined` on a browser without it. */
+  rmdir(path: string): Promise<void>
   rename(from: string, to: string): Promise<void>
   readFile(path: string): Promise<Uint8Array>
   writeFile(path: string, data: Uint8Array): Promise<void>
   /** Positional access rooted inside this folder -- same shape as `OrivonFs.open`, for the same reason: piece N of a torrent lands at offset N * pieceLength, not appended sequentially. */
   open(path: string, flags: string): Promise<FileHandle>
+  /**
+   * Hears changes inside this folder, other programs' included (./fs-watch.js), without asking again and again.
+   * Rejects 'notFound' for a path that is no folder, and 'limit' past `LIMITS.watchedFolders`, on Linux with every folder
+   * below a `recursive` one counted: an app then lists the folder from time to time instead. `undefined` on a browser without it.
+   */
+  watch(opts?: FolderWatchOptions): Promise<FolderWatch>
 }
 
 /**

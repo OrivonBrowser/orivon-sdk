@@ -15,12 +15,12 @@ function packageFolder (name: string): string {
 
 describe('shimRoot', () => {
   it('answers the folder ORIVON_SHIM_ROOT names when its package.json is the shim\'s', () => {
-    const folder = packageFolder('@orivon/shim')
+    const folder = packageFolder('orivon-shim')
     expect(shimRoot({ ORIVON_SHIM_ROOT: folder })).toBe(folder)
   })
 
   it('makes a relative name absolute', () => {
-    const folder = packageFolder('@orivon/shim')
+    const folder = packageFolder('orivon-shim')
     const named = relative(process.cwd(), folder)
     expect(named).not.toBe(folder)
     expect(shimRoot({ ORIVON_SHIM_ROOT: named })).toBe(folder)
@@ -45,15 +45,15 @@ describe('shimRoot', () => {
     expect(() => shimRoot({ ORIVON_SHIM_ROOT: gone })).toThrow(words.shimRootNotShim('ORIVON_SHIM_ROOT', gone))
   })
 
-  it('answers the installed @orivon/shim when the variable is not set, or is empty', () => {
+  it('answers the installed orivon-shim when the variable is not set, or is empty', () => {
     const installed = shimRoot({})
-    expect(JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8')).name).toBe('@orivon/shim')
-    expect(realpathSync(installed)).toBe(realpathSync(join(import.meta.dirname, '..', '..', '..', 'node_modules', '@orivon', 'shim')))
+    expect(JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8')).name).toBe('orivon-shim')
+    expect(realpathSync(installed)).toBe(realpathSync(join(import.meta.dirname, '..', '..', '..', 'node_modules', 'orivon-shim')))
     expect(shimRoot({ ORIVON_SHIM_ROOT: '' })).toBe(installed)
   })
 
   it('reads process.env when it is given no environment', () => {
-    const folder = packageFolder('@orivon/shim')
+    const folder = packageFolder('orivon-shim')
     const before = process.env['ORIVON_SHIM_ROOT']
     process.env['ORIVON_SHIM_ROOT'] = folder
     try {

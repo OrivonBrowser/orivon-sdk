@@ -47,7 +47,7 @@ describe.skipIf(missing !== '')(`a React project on Vite with the real shim (${m
     expect(code).toContain(PRODUCTION_MARKER)
     expect(code).not.toMatch(/\brequire\(["'](?:node:)?(?:fs|http|events|path)/)
     // The shim's own licence line, read from its files: a minified build drops it, and the plugin puts it back once in each file.
-    const own = shimModules(shim as string).noticesOf(readdirSync(join(shim as string, 'dist/chunks')).map((name) => join(shim as string, 'dist/chunks', name))).filter((notice) => notice.includes('@orivon/shim'))
+    const own = shimModules(shim as string).noticesOf(readdirSync(join(shim as string, 'dist/chunks')).map((name) => join(shim as string, 'dist/chunks', name))).filter((notice) => notice.includes('orivon-shim'))
     expect(own).toHaveLength(1)
     for (const file of filesOf(join(root, 'dist/assets'))) expect(readFileSync(file, 'utf8').split(own[0] as string), file).toHaveLength(2)
     const manifest = JSON.parse(readFileSync(join(root, 'dist/.well-known/orivon.json'), 'utf8')) as Record<string, unknown>

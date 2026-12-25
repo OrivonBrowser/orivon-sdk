@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll } from 'vitest'
 import { loadProject } from '../src/project.ts'
+import { shimRoot } from '../src/shim-location.ts'
 import type { Project } from '../src/project.ts'
 
 const folders: string[] = []
@@ -55,13 +56,13 @@ const moduleText = (name: string): string => [
 
 /** A folder shaped as the shim package: six Node modules, `electron`, a table that names them and three built-ins it has no module for. */
 export function smallShim (): string {
-  const modules: Record<string, string> = { electron: '@orivon/shim/electron', '@electron/remote': '@orivon/shim/electron' }
+  const modules: Record<string, string> = { electron: 'orivon-shim/electron', '@electron/remote': 'orivon-shim/electron' }
   for (const name of SMALL_NODE) {
-    if (name !== 'sqlite') modules[name] = `@orivon/shim/node/${name}`
-    modules[`node:${name}`] = `@orivon/shim/node/${name}`
+    if (name !== 'sqlite') modules[name] = `orivon-shim/node/${name}`
+    modules[`node:${name}`] = `orivon-shim/node/${name}`
   }
   const files: Record<string, string> = {
-    'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.0.0', type: 'module', exports: SMALL_EXPORTS }),
+    'package.json': JSON.stringify({ name: 'orivon-shim', version: '0.0.0', type: 'module', exports: SMALL_EXPORTS }),
     'dist/aliases.json': JSON.stringify({ schema: 1, modules, unmapped: ['cluster', 'punycode', 'node:test'] }),
     'dist/chunks/chunk-SMALL.js': `${SMALL_NOTICE}\nexport const mark = (name) => \`small-shim:\${name}\`\n`,
     'dist/electron/index.js': "import { mark } from '../chunks/chunk-SMALL.js'\nexport const ipcRenderer = { name: mark('electron') }\nexport default { ipcRenderer }\n",
@@ -74,10 +75,10 @@ export function smallShim (): string {
   return folderOf(files)
 }
 
-/** The folder of the real shim the environment names, when its compiled modules are there; undefined otherwise. */
+/** The folder of the shim in reach, when its compiled modules are there; undefined otherwise. */
 export function builtShim (): string | undefined {
-  const named = process.env['ORIVON_SHIM_ROOT']
-  return named !== undefined && named !== '' && existsSync(join(named, 'dist', 'aliases.json')) ? realpathSync(named) : undefined
+  const root = shimRoot()
+  return existsSync(join(root, 'dist', 'aliases.json')) ? realpathSync(root) : undefined
 }
 
 /** The variable that names a `node_modules` folder holding what the React project of the tests installs: react, react-dom, vite and @vitejs/plugin-react. */

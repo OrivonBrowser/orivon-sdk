@@ -16,16 +16,16 @@ export function firstFolder (folders: readonly string[]): string {
 
 /**
  * Where the templates are: beside `dist/` in an installed package, and at the root of the repository from source, which
- * is the folder the package copies in at release. The page runtime is the file the `@orivon/integration` package holds,
+ * is the folder the package copies in at release. The page runtime is the file the `orivon-integration` package holds,
  * found as any other package is, from source and installed alike.
  */
 export const TEMPLATES_ROOT = firstFolder([
   fileURLToPath(new URL('../../templates/', import.meta.url)),
   fileURLToPath(new URL('../../../templates/', import.meta.url))
 ])
-export const RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('@orivon/integration'))
-/** The runtime a Web3site's page imports: the file the `@orivon/site` package holds, which a site template vendors as `vendor/orivon-site.js`. */
-export const SITE_RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('@orivon/site'))
+export const RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('orivon-integration'))
+/** The runtime a Web3site's page imports: the file the `orivon-site` package holds, which a site template vendors as `vendor/orivon-site.js`. */
+export const SITE_RUNTIME_COPY = pathToFileURL(createRequire(import.meta.url).resolve('orivon-site'))
 
 export const TEMPLATE_FILE = 'template.json'
 /** The flags `init` takes for itself: every other flag answers the question of a template, so no question may be keyed as one of these. */
@@ -33,7 +33,7 @@ export const INIT_FLAGS: { values: readonly string[], switches: readonly string[
 /** How often a person is asked again after an answer is refused or left empty; a script that wrote its answers ahead cannot correct one, so it is asked once. */
 export const ASKS = 3
 /** A file of the template folder that tests the template and is never part of a project written from it. */
-const TEMPLATE_ONLY = [TEMPLATE_FILE, 'smoke.test.ts']
+const TEMPLATE_ONLY = [TEMPLATE_FILE, 'smoke.test.ts', 'smoke.test.mts', 'smoke.lock.json']
 const PLACEHOLDER = /\{\{([A-Za-z]+)\}\}/g
 
 export interface TemplatePrompt {
@@ -46,8 +46,8 @@ export interface TemplatePrompt {
   hint: string
 }
 
-/** What a template makes: a project whose manifest declares integrations, or a Web3site, whose does not. */
-export const TEMPLATE_KINDS = ['integration', 'site'] as const
+/** What a template makes: a project whose manifest declares integrations, a Web3site, whose does not, or a desktop app that needs its dependencies installed and a build before it packs. */
+export const TEMPLATE_KINDS = ['integration', 'site', 'desktop'] as const
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
 
 export interface Template {
@@ -209,7 +209,7 @@ export function countFiles (root: string): number {
   return found.filter((path) => !words.INIT_FOLDER_KEEPS.includes(path.split('/')[0] as string)).length
 }
 
-/** The file name a site template vendors its runtime under, so `writeProject` copies `@orivon/site` there, a file of its `gate/` folder to `orivon-gate/<name>`, and the integration runtime to every other vendor path. */
+/** The file name a site template vendors its runtime under, so `writeProject` copies `orivon-site` there, a file of its `gate/` folder to `orivon-gate/<name>`, and the integration runtime to every other vendor path. */
 export const SITE_RUNTIME_FILE = 'orivon-site.js'
 
 /** Writes the project into `target`. Throws when a file cannot be written or the template is at fault. */

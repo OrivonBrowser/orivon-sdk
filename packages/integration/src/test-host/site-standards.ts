@@ -1,8 +1,8 @@
 // The standards a site defines in its own manifest, read as the browser reads them when it installs the site: a `standard` entry's module
 // is a valid module of the code the entry declares. The same reading serves the host a test builds and the command line's `check`.
-import type { Integration } from '@orivon/contracts'
-import { createOfficialRegistry, validateModule } from '@orivon/standards'
-import type { StandardModule } from '@orivon/standards'
+import type { Integration } from 'orivon-contracts'
+import { createOfficialRegistry, validateModule } from 'orivon-standards'
+import type { StandardModule } from 'orivon-standards'
 
 export type StandardRead = { readonly module: StandardModule } | { readonly refusal: string }
 

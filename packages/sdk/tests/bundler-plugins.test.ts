@@ -32,7 +32,7 @@ const CJS_DEP = {
 }
 /** A sentence of the `events` module the shim carries: once in a bundle that holds one copy of it. */
 const EVENTS_MARK = 'Possible EventEmitter memory leak'
-const SHIM_NOTICE = '@orivon/shim, MIT License.'
+const SHIM_NOTICE = 'orivon-shim, MIT License.'
 const STAND_INS = [/\(ignored\)/, /__vite-browser-external/, /\brequire\(["'](?:node:)?(?:http|events)["']\)/, /\bfrom\s*["'](?:node:)?(?:http|events)["']/]
 
 /** A project of `files` with `bundler` installed in it. */

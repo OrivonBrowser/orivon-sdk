@@ -17,12 +17,13 @@ import { MAX_DISK_FILES } from '../packages/sdk/src/dev/proxy-store.ts'
 import { GRACE_MS } from '../packages/sdk/src/dev/server-process.ts'
 import { NOTICE_MS } from '../packages/sdk/src/dev/wait.ts'
 import { PLACEHOLDER_DOMAINS, PLACEHOLDER_REPOSITORY, PLACEHOLDER_TOP_LEVEL } from '../packages/sdk/src/git-address.ts'
+import { CACHE_NAME, CHECK_INTERVAL_MS, GLOBAL_UPDATE, LOOKUP_TIMEOUT_MS, OPT_OUT, PROJECT_UPDATE, REGISTRY } from '../packages/sdk/src/update-check.ts'
 import * as words from '../packages/sdk/src/words.ts'
 import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'site-init', 'site-start', 'visitor-page-promise']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'visitor-page-site', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'pear-desktop', 'site-init', 'site-start', 'visitor-page-promise', 'plugins']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -245,25 +246,23 @@ describe('the pages that name what the repository holds', () => {
     expect(await read('README.md')).toContain(`the ${numberWord(PAGES.length)} developer pages`)
   })
 
-  it('are each linked from the table of pages in the README of the repository, so a reader finds every page', async () => {
-    const readme = await read('README.md')
-    for (const name of PAGES) expect(readme, name).toContain(`(docs/${name}.md)`)
+  it('are each linked from a table of pages in the README or in INTEGRATIONS.md, so that none is counted and left out', async () => {
+    const rows = (await Promise.all(['README.md', 'INTEGRATIONS.md'].map(read))).join('\n').split('\n').filter((line) => line.startsWith('|')).join('\n')
+    for (const name of PAGES) expect(rows, name).toContain(`](docs/${name}.md)`)
   })
 
-  it('link every page of docs/ from the table of the README of the repository, so that none is counted and left out', async () => {
-    const readme = await read('README.md')
-    for (const name of PAGES) expect(readme, name).toContain(`](docs/${name}.md)`)
-  })
-
-  it('count the templates as templates.md and the README of the repository do, and list each of them in the table of both', async () => {
+  it('count the templates as templates.md, the README and INTEGRATIONS.md do, and list each in templates.md and in the table of the page for its kind', async () => {
     const { readdir } = await import('node:fs/promises')
     const names = (await readdir(join(REPO_ROOT, 'templates'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-    const count = numberWord(names.length)
-    expect(await page('templates')).toContain(`\n## The ${count} templates\n`)
-    expect(await read('README.md')).toContain(`### \u{1F4E6} ${count.charAt(0).toUpperCase()}${count.slice(1)} templates\n`)
+    const kinds = await Promise.all(names.map(async (name) => (JSON.parse(await read(`templates/${name}/template.json`)) as { kind?: unknown }).kind))
+    const integrations = names.filter((_name, index) => kinds[index] === 'integration')
+    const card = (count: number): string => `### \u{1F4E6} ${numberWord(count).charAt(0).toUpperCase()}${numberWord(count).slice(1)} templates\n`
+    expect(await page('templates')).toContain(`\n## The ${numberWord(names.length)} templates\n`)
+    expect(await read('README.md')).toContain(card(names.length))
+    expect(await read('INTEGRATIONS.md')).toContain(card(integrations.length))
     for (const name of names) {
       expect(await page('templates'), name).toContain(`| \`${name}\` |`)
-      expect(await read('README.md'), name).toContain(`| \`${name}\` |`)
+      expect(await read(integrations.includes(name) ? 'INTEGRATIONS.md' : 'README.md'), name).toContain(`| \`${name}\` |`)
     }
   })
 
@@ -275,7 +274,7 @@ describe('the pages that name what the repository holds', () => {
 
   it.each(['packages/sdk/README.md', 'packages/standards/README.md'])('open %s with one sentence that says who it is for', async (file) => {
     const [title, blank, sentence, next] = (await read(file)).split('\n')
-    expect(title).toMatch(/^# @orivon\//)
+    expect(title).toMatch(/^# orivon-/)
     expect(blank).toBe('')
     expect(sentence).toMatch(/^For (?:(?!\. ).)+\.$/)
     expect(next).toBe('')
@@ -285,7 +284,7 @@ describe('the pages that name what the repository holds', () => {
     const text = (await read('packages/standards/README.md')).replace(/\s+/g, ' ')
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true).length
     expect(text).toContain('`reservedTwoLetterLabels` (the two-letter labels ISO 3166-1 holds, read from Orivon\'s `src/protocols/iso-3166-codes.ts`)')
-    expect(text).toContain(`The ${['nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight'][recorded - 9] ?? String(recorded)} Orivon sources`)
+    expect(text).toContain(`The ${numberWord(recorded)} Orivon sources`)
   })
 
 })
@@ -412,7 +411,7 @@ describe('versioning.md, how the sync works', () => {
 
   it('names, for each package the sync copies into, an entry of the sync manifest that lands there, and the check that fails on a hand edit', async () => {
     const text = await page('versioning')
-    for (const [row, folder] of [['`@orivon/contracts`', 'contracts'], ['`@orivon/standards`', 'standards'], ['`@orivon/sdk`', 'sdk']] as const) {
+    for (const [row, folder] of [['`orivon-contracts`', 'contracts'], ['`orivon-standards`', 'standards'], ['`orivon-cli`', 'sdk']] as const) {
       expect(text, row).toContain(`| ${row} |`)
       expect(MANIFEST.some((entry) => entry.to.startsWith(`packages/${folder}/`)), folder).toBe(true)
     }
@@ -433,16 +432,16 @@ describe('templates.md, the flag of each question', () => {
       const questions = (JSON.parse(await read(`templates/${name}/template.json`)) as { prompts?: Array<{ key: string }> }).prompts ?? []
       for (const { key } of questions) asked.set(key, [...(asked.get(key) ?? []), name])
     }
-    expect(asked.get('name')).toHaveLength(9)
-    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site'))
-    expect(asked.get('id')).toEqual(['site'])
+    expect(asked.get('name')).toHaveLength(10)
+    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site' && name !== 'pear-desktop'))
+    expect(asked.get('id')).toEqual(['pear-desktop', 'site'])
     expect(asked.get('namespace')).toEqual(['component-rust', 'name-resolution'])
     expect(asked.get('codes')).toEqual(['name-resolution'])
     expect(asked.get('scheme')).toEqual(['protocol'])
     expect(asked.get('url')).toEqual(['search'])
     expect(asked.get('suggest')).toEqual(['search'])
     expect(asked.get('address')).toEqual(['web3-score'])
-    expect(text).toContain('`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`).')
+    expect(text).toContain('`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`pear-desktop` and `site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`).')
     expect(text).toContain("The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).")
     expect(await page('cli')).toContain('(templates.md#what-init-writes)')
   })
@@ -503,5 +502,42 @@ describe('listing.git and the recipe of dev', () => {
   it('has getting-started.md say where the site is copied to, and that it is a copy', async () => {
     const text = (await page('getting-started')).replace(/\s+/g, ' ')
     expect(text).toContain(`copy your site folder to \`apps/<id>/${RECIPE_SITE}/\` (a copy, never a link: the ports tool writes into that folder)`)
+  })
+})
+
+describe('versioning.md, updating the SDK', () => {
+  const section = async (): Promise<string> => {
+    const text = await page('versioning')
+    const start = text.indexOf('\n## Updating the SDK\n')
+    expect(start).toBeGreaterThan(-1)
+    return text.slice(start, text.indexOf('\n## ', start + 1)).replace(/\s+/g, ' ')
+  }
+
+  it('says how often it asks, how long a command waits, where the answer is kept and what is sent, as update-check.ts does', async () => {
+    const text = await section()
+    expect(CHECK_INTERVAL_MS).toBe(24 * 60 * 60 * 1000)
+    expect(text).toContain('At most once a day.')
+    expect(text).toContain(`waits for npm for ${String(LOOKUP_TIMEOUT_MS / 1000)} seconds at most`)
+    expect(text).toContain(`\`${CACHE_NAME.replaceAll('\\', '/')}\``)
+    expect(text).toContain(`\`GET ${REGISTRY}/-/package/orivon-sdk/dist-tags\``)
+    for (const name of OPT_OUT) expect(text, name).toContain(`\`${name}\``)
+  })
+
+  it('shows the line a command opens with, and every command it says to run', async () => {
+    const text = await section()
+    expect(text).toContain(`\`\`\` ${words.updateAvailable('0.2.0', '0.1.0', words.updateByRunning(`${PROJECT_UPDATE.npm[0]} orivon-sdk@latest`))} \`\`\``)
+    for (const [add, dev] of Object.values(PROJECT_UPDATE)) {
+      expect(text, add).toContain(`\`${add}\``)
+      expect(text, dev).toContain(`\`${dev}\``)
+    }
+    expect(Object.entries(PROJECT_UPDATE).filter(([, [, dev]]) => dev === '--dev').map(([manager]) => manager)).toEqual(['yarn', 'bun'])
+    expect(Object.keys(GLOBAL_UPDATE)).toEqual(['npm', 'pnpm', 'yarn', 'bun'])
+    expect(text).toContain('The global install of npm, or of pnpm, Bun or Yarn when their global folder holds it')
+    expect(text).toContain('`npx orivon-sdk@latest`')
+  })
+
+  it('is the heading the pages that point at it name', async () => {
+    expect(await read('SECURITY.md')).toContain('docs/versioning.md#updating-the-sdk')
+    expect(await page('versioning')).toContain('[Updating the SDK](#updating-the-sdk)')
   })
 })

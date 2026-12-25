@@ -1,4 +1,4 @@
-# @orivon/site
+# orivon-site
 
 What a Web3site's page imports to work with `window.orivon`, whatever it is built with. MIT-licensed, taken into a developer's own project:
 
@@ -8,11 +8,11 @@ What a Web3site's page imports to work with `window.orivon`, whatever it is buil
 - **`src/testing/`**: a fake `window.orivon` for unit tests, in the state a test picks.
 - **`gate/`**: the files a built Web3site carries so that a visitor outside Orivon sees a page that says what the site needs, in place of one that cannot run. See below.
 
-The package is on npm: `npm install @orivon/site`. Its only dependencies are `@orivon/contracts` (the types), and, for `@orivon/site/testing`,
-`@orivon/integration` and `@orivon/standards`. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
+The package is on npm: `npm install orivon-site`. Its only dependencies are `orivon-contracts` (the types), and, for `orivon-site/testing`,
+`orivon-integration` and `orivon-standards`. Licence: [MIT](../../LICENSE-MIT). Its [`NOTICE`](NOTICE) says which files of the MIT packages are copied from Orivon.
 
 ```js
-import { siteState, grants, onOpenUrl, explain } from '@orivon/site'
+import { siteState, grants, onOpenUrl, explain } from 'orivon-site'
 
 const state = await siteState() // 'absent' | 'unregistered' | 'registered' | 'refused'
 onOpenUrl((url) => openLink(url)) // each link the person sends to this site, once
@@ -38,7 +38,7 @@ Examples, not shipped code: the package has no adapter and imports no framework.
 ```js
 // React
 import { useSyncExternalStore } from 'react'
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export const useGrants = () => useSyncExternalStore(grants.subscribe, grants.get, grants.get)
 ```
@@ -46,7 +46,7 @@ export const useGrants = () => useSyncExternalStore(grants.subscribe, grants.get
 ```js
 // Vue
 import { onUnmounted, shallowRef } from 'vue'
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export function useGrants () {
   const snapshot = shallowRef(grants.get())
@@ -57,7 +57,7 @@ export function useGrants () {
 
 ```js
 // Svelte: the store contract calls the callback at once, then on each change
-import { grants } from '@orivon/site'
+import { grants } from 'orivon-site'
 
 export const grantsStore = {
   subscribe: (run) => { run(grants.get()); return grants.subscribe(() => run(grants.get())) }
@@ -80,7 +80,7 @@ returns the function that puts back what was there. `state` is one of the four a
 `fake.setGrants(...)` changes the grants as Settings would, `fake.open(url)` sends a link, and `fake.appCalls` lists the `app.*` calls the page made.
 
 ```js
-import { createFakeOrivon } from '@orivon/site/testing'
+import { createFakeOrivon } from 'orivon-site/testing'
 
 const fake = createFakeOrivon({ state: 'unregistered' })
 const restore = fake.install()

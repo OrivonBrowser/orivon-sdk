@@ -14,7 +14,7 @@ import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
 import { ownBundler } from './own-bundler.ts'
-import type { OwnBundler } from './own-bundler.ts'
+import type { BundleExtras, OwnBundler } from './own-bundler.ts'
 import { canonicalOf } from './walk.ts'
 import type { BundleFile } from './walk.ts'
 
@@ -93,12 +93,12 @@ export interface ForkedBuild {
  * The files of an output with the scripts of `forks` bundled into them. Each bundle is written in `scratch`, which is made here,
  * and its file is the one the returned list names, so the caller removes `scratch` once it has copied the files.
  */
-export async function bundleForked (input: { project: Project, forks: readonly ForkedScript[], files: readonly BundleFile[], shim: string, scratch: string }): Promise<ForkedBuild> {
+export async function bundleForked (input: { project: Project, forks: readonly ForkedScript[], files: readonly BundleFile[], shim: string, scratch: string, extras?: BundleExtras }): Promise<ForkedBuild> {
   const { project, forks, files, scratch } = input
   if (forks.length === 0) return { files: [...files], placed: [], findings: [] }
   let bundler: OwnBundler
   try {
-    bundler = await ownBundler(project, input.shim)
+    bundler = await ownBundler(project, input.shim, input.extras)
   } catch (error) {
     return { files: [...files], placed: [], findings: [problem((forks[0] as ForkedScript).file, (error as Error).message)] }
   }

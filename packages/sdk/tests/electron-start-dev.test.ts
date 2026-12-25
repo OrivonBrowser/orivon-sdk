@@ -120,7 +120,7 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
   it('says what is wrong when the main process cannot be bundled after an edit, and holds the pages behind the boot before it', async () => {
     const { run, dir, port } = await startDevToy()
     const before = bootOf((await page(port, '/')).text())
-    writeFileSync(join(dir, 'main.js'), "require('node:cluster').fork()\n")
+    writeFileSync(join(dir, 'main.js'), "require('node:quic').listen()\n")
     await until('the problem is said', () => run.out.some((line) => line.startsWith('problem main.js:1:')))
     expect(bootOf((await page(port, '/')).text())).toBe(before)
     expect((await ask(port, `/${before}`)).status).toBe(200)

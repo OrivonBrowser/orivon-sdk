@@ -33,7 +33,7 @@ describe('index.js and index.d.ts', () => {
   it('open with a header that names the version of the package', async () => {
     const [first] = (await readFile(join(SRC, 'index.js'), 'utf8')).split('\n')
     const { version } = JSON.parse(await readFile(join(SRC, '..', 'package.json'), 'utf8')) as { version: string }
-    expect(first).toMatch(new RegExp(`^// @orivon/site ${version.replaceAll('.', '\\.')} `))
+    expect(first).toMatch(new RegExp(`^// orivon-site ${version.replaceAll('.', '\\.')} `))
   })
 
   it('has no import and no export from another file, because a site may copy it', async () => {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createTestHost, loadEntry, runCodeVectors } from '@orivon/integration/test-host'
+import { createTestHost, loadEntry, runCodeVectors } from 'orivon-integration/test-host'
 
 const SITE = fileURLToPath(new URL('../site/', import.meta.url))
 const manifest = JSON.parse(readFileSync(join(SITE, '.well-known', 'orivon.json'), 'utf8'))

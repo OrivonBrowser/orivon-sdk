@@ -2,7 +2,7 @@
 // in. Every string, byte string and array carries a maximum, so a module can
 // never describe a value the broker would have to accept without a size.
 
-import { USE_LIMITS } from '@orivon/contracts'
+import { USE_LIMITS } from 'orivon-contracts'
 
 /** The forms a string may be held to besides its length. */
 export const STRING_FORMATS = ['quantity'] as const

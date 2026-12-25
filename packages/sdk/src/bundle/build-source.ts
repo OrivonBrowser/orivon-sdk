@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 import type { Detection } from '../detect/types.ts'
 import type { Finding } from '../findings.ts'
 import { NO_DETECTION, composeManifest, manifestText } from '../manifest/compose.ts'
+import type { PluginManifest } from '../manifest/compose.ts'
+import { pluginsDigestText } from '../plugins/find.ts'
 import type { Project } from '../project.ts'
 import { waitsForGrant } from './visitor.ts'
 
@@ -17,16 +19,17 @@ export interface Source {
 }
 
 /** The manifest of `project`, or the problems that stop it; warnings come with it. */
-export function sourceOf (project: Project, detected: Detection): { source?: Source, findings: Finding[] } {
-  const { manifest, problems } = composeManifest(project, detected)
+export function sourceOf (project: Project, detected: Detection, plugins: readonly PluginManifest[] = []): { source?: Source, findings: Finding[] } {
+  const { manifest, problems } = composeManifest(project, detected, plugins)
   if (problems.some((found) => found.level === 'problem')) return { findings: problems }
   return { source: { bytes: Buffer.from(manifestText(manifest), 'utf8'), entry: manifest.entry, waits: waitsForGrant(manifest.capabilities, detected) }, findings: problems }
 }
 
 /**
- * The digest of the manifest `orivon.json` and `package.json` give, before detection adds to it: what the record holds, so a site
- * built from files that have changed since is told apart. Detection reads the source, whose changes the output's digest shows.
+ * The digest of the manifest `orivon.json` and `package.json` give, before detection adds to it, and of the project's plugins:
+ * what the record holds, so a site built from files or a plugin that have changed since is told apart. Detection reads the
+ * source, whose changes the output's digest shows.
  */
 export function sourceDigest (project: Project): string {
-  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).digest('hex')}`
+  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).update(pluginsDigestText(project)).digest('hex')}`
 }

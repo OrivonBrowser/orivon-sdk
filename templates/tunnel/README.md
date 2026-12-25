@@ -151,7 +151,7 @@ npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's ow
 `test/relay.test.ts` runs with vitest and the SDK's test host, which hands the page a `net` you script. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. `npm install --save-dev @orivon/integration`.
+2. `npm install --save-dev orivon-integration`.
 3. `npx vitest run`.
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.

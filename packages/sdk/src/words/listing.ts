@@ -47,7 +47,7 @@ const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/
 const shellWord = (text: string): string => (SHELL_SAFE.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`)
 /** The line that rebuilds the bundle: the tag cloned into a folder named for the package, then `hash` and `pack` inside it. */
 export const listingReproduce = (git: string, version: string, folder: string, sdk: string, cid: string, bundleHash: string): string =>
-  `git clone --branch ${shellWord(`v${version}`)} ${shellWord(git)} ${shellWord(folder)} && cd ${shellWord(folder)} && npx @orivon/sdk@${sdk} hash && npx @orivon/sdk@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
+  `git clone --branch ${shellWord(`v${version}`)} ${shellWord(git)} ${shellWord(folder)} && cd ${shellWord(folder)} && npx orivon-cli@${sdk} hash && npx orivon-cli@${sdk} pack  # CID ${cid}, pkg-hash ${bundleHash}`
 export const gitPlaceholder = (git: string): string => `listing.git is ${shown(git)}, an address that is a placeholder: set it to the repository that holds the source, which a provider reads and the reproduce line clones`
 export const gitSsh = (git: string): string => `listing.git is ${shown(git)}, an ssh address that only someone the host knows can clone: write the https:// address of the repository, which a provider reads and the reproduce line clones with no account`
 export const listingWrote = (path: string, bytes: number, max: number): string => `wrote ${path} · ${bytesText(bytes)} of ${bytesText(max)} bytes`

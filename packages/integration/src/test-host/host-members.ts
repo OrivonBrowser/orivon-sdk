@@ -2,8 +2,8 @@
 // (`condition`), the errors a function ends with (`refusal`, `limit`, `unavailable`, `unsent`), the retired spaces it is told of
 // (`onForget`) and `secrets`, each held to the rules the contracts state for every browser.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { LIMITS } from '@orivon/contracts'
-import type { Integration, OrivonIntegrationHost, OrivonSecrets } from '@orivon/contracts'
+import { LIMITS } from 'orivon-contracts'
+import type { Integration, OrivonIntegrationHost, OrivonSecrets } from 'orivon-contracts'
 
 /** The name of a matter an integration reports on. */
 const CONDITION_ID = /^[a-z][a-z0-9-]{0,31}$/

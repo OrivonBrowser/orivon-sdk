@@ -8,6 +8,7 @@ import { main } from '../src/main.ts'
 import type { Io } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { writeFolder } from './docs-pages-support.ts'
+import { withoutInvite } from './init-invite-support.ts'
 
 const pkg = (fields: Record<string, unknown>): string => `${JSON.stringify({ name: 'one', version: '1.0.0', ...fields }, null, 2)}\n`
 const ELECTRON = { electron: '43.4.0' }
@@ -59,7 +60,7 @@ describe('init in a package of a workspace', () => {
     const root = writeFolder({ 'package.json': pkg({ private: true, packageManager: 'yarn@4.17.1', workspaces: ['packages/*'] }), 'yarn.lock': '', ...under('packages/desktop', DESKTOP) })
     const ran = await init(join(root, 'packages/desktop'))
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(JSON.parse(readFileSync(join(root, 'packages/desktop/orivon.json'), 'utf8'))).toEqual({ electron: { main: 'index.ts', page: 'static/index.html', build: 'yarn run build:dist' } })
+    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'packages/desktop/orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ electron: { main: 'index.ts', page: 'static/index.html', build: 'yarn run build:dist' } })
   })
 
   it('runs the one whose lock file is at the root, and its own where it names one', async () => {

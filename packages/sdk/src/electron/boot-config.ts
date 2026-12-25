@@ -18,9 +18,13 @@ export interface BootConfig {
   preload: BundleRef | null
   /** The first is the tab. `require`: the page's scripts call `require`, so the boot installs `window.require`. */
   pages: { path: string, hidden: boolean, require: boolean }[]
+  /** Whether the first window's pages run in frames of the tab. No build writes it: left out, the boot decides. */
+  pageFrames?: boolean
   /** Source path as `orivon.json` lists it, to its bundle. */
   processes: Record<string, BundleRef>
-  /** The script the Worker of every process starts from, `@orivon/shim/electron/utility-process`. A build that lists no process leaves it out. */
+  /** Each script the app registers with `session.registerPreloadScript`, to its bundle. No build writes it: the boot refuses a path not listed. */
+  preloads?: Record<string, BundleRef> | undefined
+  /** The script the Worker of every process starts from, `orivon-shim/electron/utility-process`. A build that lists no process leaves it out. */
   processRuntime?: string
   /** `true` while `start` serves the page: a main that opens no window is then shown in the page. */
   dev: boolean
@@ -29,6 +33,26 @@ export interface BootConfig {
   /** `/orivon/app/.orivon/install/app`. */
   appPath: string
   mainDirname: string
+  /** Files of the app's source tree, from `appPath`, that `require.resolve` answers though the page's files hold none of them. */
+  sources?: string[]
+  /** The program the app starts first, started while the page loads. */
+  early?: {
+    /** `orivon-electron/program-kernel.<hash>.js`: the script its Worker starts from, `orivon-shim/electron/program-kernel`. */
+    kernel: string
+    /** The program, from the site's root. */
+    command: string
+    argv0: string
+    /** The arguments known before the app asks: the first is the file the program is to run. */
+    args: string[]
+    env: Record<string, string>
+    cwd: string
+    /** The descriptors past stderr that are pipes. */
+    pipes: number[]
+    /** The SHA-256 of the program's bytes, in hex. */
+    sha256: string
+    /** Files the program sees among the app's: `path` absolute, below `/orivon/app`; `url` from the site's root. */
+    files: { path: string, url: string, sha256: string }[]
+  }
 }
 
 /** One packed file of `electron.files`. */

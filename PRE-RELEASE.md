@@ -8,7 +8,7 @@ says how to work in that period. It is deleted at the release: `npm run check:pu
 
 | What | Where | Why |
 |---|---|---|
-| This SDK | npm, as `@orivon/sdk` | The `orivon-sdk` command line, the templates and the docs |
+| This SDK | npm, as `orivon-cli` | The `orivon-sdk` command line, the templates and the docs |
 | The pre-release Orivon | the private Orivon repository you were invited to | The only Orivon that runs integrations and loads a folder |
 | Node 22.18 or newer, and git | your computer | The command line runs on Node, and Orivon runs from source |
 

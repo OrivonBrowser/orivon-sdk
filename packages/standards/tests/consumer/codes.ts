@@ -1,4 +1,4 @@
-import type { Codes } from '@orivon/standards/codes'
+import type { Codes } from 'orivon-standards/codes'
 
 type Resolve = Codes['NAMES_0_3']['resolve']
 

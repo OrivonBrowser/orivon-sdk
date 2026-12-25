@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import ts from 'typescript'
 import { afterAll } from 'vitest'
 import type { AdapterContext } from '../src/adapters/types.ts'
 import type { OwnBundleInput } from '../src/bundle/own-bundler.ts'
@@ -44,6 +45,21 @@ export const pageInput = (entries: Record<string, string>, outDir: string, forma
   ({ entries, outDir, role: 'page', format, shimModules: 'bundled', define: {}, alias: {}, dirname: null })
 
 export const read = (dir: string, file: string | undefined): string => readFileSync(join(dir, file ?? 'no such file'), 'utf8')
+
+/**
+ * How many lines of code `script` has: its lines, less the ones a template literal holds. A minifier keeps those, since they are
+ * the text of a string (the shim writes warnings and reports with them), so they say nothing of whether a script is minified.
+ */
+export function linesOfCode (script: string): number {
+  const source = ts.createSourceFile('built.js', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  let held = 0
+  const visit = (node: ts.Node): void => {
+    if (ts.isTemplateLiteralToken(node)) held += node.getText(source).split('\n').length - 1
+    node.getChildren(source).forEach(visit)
+  }
+  visit(source)
+  return script.trimEnd().split('\n').length - held
+}
 
 /** A module the test runner loads as Node does, rewriting nothing in it: its `import()` is Node's own. */
 const NODE_IMPORT = 'data:text/javascript,export default (url) => import(url)'
@@ -111,7 +127,7 @@ export function orivonShimPlugin () {
 /** A folder that holds a package named as the shim is, whose main export is `plugin`. */
 export function shimFolder (plugin: string): string {
   return writeFiles(folder(), {
-    'package.json': JSON.stringify({ name: '@orivon/shim', version: '0.0.0', type: 'module', exports: { '.': './plugin.js' }, peerDependencies: { esbuild: '>=0.25.0' } }),
+    'package.json': JSON.stringify({ name: 'orivon-shim', version: '0.0.0', type: 'module', exports: { '.': './plugin.js' }, peerDependencies: { esbuild: '>=0.25.0' } }),
     'plugin.js': plugin,
     'path.cjs': 'module.exports = { join: (...parts) => parts.join("/") }\n'
   })

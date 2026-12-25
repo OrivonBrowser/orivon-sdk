@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { LIMITS } from '@orivon/contracts'
+import { LIMITS } from 'orivon-contracts'
 import { createTestHost } from '../src/test-host/index.ts'
 import type { TestHost, TestHostOptions } from '../src/test-host/index.ts'
 

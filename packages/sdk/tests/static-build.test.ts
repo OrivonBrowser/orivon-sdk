@@ -38,7 +38,7 @@ describe('the static adapter builds', () => {
     expect(read(rawDir, 'about/index.html')).toBe(PAGES['about/index.html'].replace('../js/mod.mjs?v=2', `../${named('js/mod.<hash>.js')}?v=2`))
 
     const module = read(rawDir, named('index.script1.<hash>.js'))
-    expect(module, 'minified, and the shim\'s notice kept').toContain('@orivon/shim, MIT License')
+    expect(module, 'minified, and the shim\'s notice kept').toContain('orivon-shim, MIT License')
     expect(module).not.toContain('// lib/label.js')
     expect(module).toContain('/notes.txt')
     expect(module).toContain('Notes: ')
@@ -70,13 +70,13 @@ describe('the static adapter builds', () => {
 
   // A link to a file takes an administrator or Developer Mode on Windows.
   it.skipIf(process.platform === 'win32')('refuses a page whose script loads a Node module the shim has none for, by the page and the line, and one that links elsewhere', async () => {
-    const project = projectOf({ 'orivon.json': '{ "name": "Notes" }\n', 'index.html': '<!doctype html>\n<title>Notes</title>\n<script>\n  require(\'node:cluster\').fork()\n</script>\n' })
+    const project = projectOf({ 'orivon.json': '{ "name": "Notes" }\n', 'index.html': '<!doctype html>\n<title>Notes</title>\n<script>\n  require(\'node:quic\').listen()\n</script>\n' })
     symlinkSync(join(project.dir, 'index.html'), join(project.dir, 'home.html'))
     const lines: string[] = []
     await expect(staticAdapter.build(contextOf(project, 'build', lines))).rejects.toThrow(words.staticNotBuilt(2))
     expect(lines).toEqual([
       `problem home.html: ${words.walkSymlink}`,
-      'problem index.html:4: \'node:cluster\' is a Node builtin the Orivon shim has no module for'
+      'problem index.html:4: \'node:quic\' is a Node builtin the Orivon shim has no module for'
     ])
   })
 

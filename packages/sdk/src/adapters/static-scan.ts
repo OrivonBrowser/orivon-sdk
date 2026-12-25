@@ -3,9 +3,10 @@
 // `orivon`) needs none of that, and is left as it is. A module script is followed through the files of the site it imports
 // by a relative path, as a browser follows them. A script that asks first whether `require`, `module`, `exports` or `define` is
 // there (the pattern of a file written to run with or without a module system) is left as it is: in a page it takes the branch
-// that needs none.
+// that needs none. One that loads a package a plugin replaces, itself or through those files, is bundled too.
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { loadsIn } from '../detect/loads.ts'
 import { PAGE_MODULES, scanSource } from '../detect/scan.ts'
 
 /** No file loads a module without one of these words (an `export` may name the file it passes on), so a file without them is not parsed. */
@@ -21,11 +22,12 @@ const MOST_FILES = 4096
 
 interface Loads {
   needs: boolean
-  /** The relative paths the file imports. */
+  /** The relative paths the file imports, and the names of the others. */
   relative: string[]
+  bare: string[]
 }
 
-const NOTHING: Loads = { needs: false, relative: [] }
+const NOTHING: Loads = { needs: false, relative: [], bare: [] }
 
 /** `size:time` of the file at `path`, undefined when it is no file: what tells a file that changed from one that did not. */
 export function stampOf (path: string): string | undefined {
@@ -59,18 +61,21 @@ export function importedFiles (file: string): string[] {
 
 export interface ScriptScan {
   /** Whether the script `text`, written in `file` (its own file, or the page that holds it), is one the SDK bundles. */
-  needs (text: string, file: string, kind: 'classic' | 'module'): boolean
+  needs (text: string, file: string, kind: 'classic' | 'module', replaced?: ReadonlySet<string>): boolean
 }
 
 /** A scan that remembers what each file loads for as long as the file stays as it is. `packages` are the packages the project depends on: a bare `buffer` among them is that package. */
 export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
   const known = new Map<string, { stamp: string, loads: Loads }>()
   const loadsOf = (text: string, file: string): Loads => {
-    if (!LOADS.test(text) || ASKS_FIRST.test(text)) return NOTHING
+    if (!LOADS.test(text)) return NOTHING
+    // A file that asks first loads nothing a page lacks, but a plugin's replacement holds in it too.
+    if (ASKS_FIRST.test(text)) return { ...NOTHING, bare: loadsIn(text).map((one) => one.specifier).filter((name) => !isRelative(name)) }
     const scan = scanSource(text, file, { packages })
     return {
       needs: scan.uses.some((use) => !PAGE_MODULES.has(use.module)) || (REQUIRES.test(text) && scan.imports.length > 0),
-      relative: scan.imports.map((one) => one.specifier).filter(isRelative)
+      relative: scan.imports.map((one) => one.specifier).filter(isRelative),
+      bare: scan.imports.map((one) => one.specifier).filter((name) => !isRelative(name))
     }
   }
   const ofFile = (file: string, stamp: string): Loads => {
@@ -81,9 +86,10 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
     return loads
   }
   return {
-    needs (text, file, kind) {
+    needs (text, file, kind, replaced = new Set()) {
+      const wants = (loads: Loads): boolean => loads.needs || loads.bare.some((name) => replaced.has(name))
       const first = loadsOf(text, file)
-      if (first.needs || kind === 'classic') return first.needs
+      if (wants(first) || kind === 'classic') return wants(first)
       const seen = new Set([file])
       const queue = first.relative.map((specifier) => ({ specifier, from: file }))
       for (let next = queue.shift(); next !== undefined && seen.size < MOST_FILES; next = queue.shift()) {
@@ -92,7 +98,7 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
         if (found === undefined || stamp === undefined) continue
         seen.add(found)
         const loads = ofFile(found, stamp)
-        if (loads.needs) return true
+        if (wants(loads)) return true
         for (const specifier of loads.relative) queue.push({ specifier, from: found })
       }
       return false

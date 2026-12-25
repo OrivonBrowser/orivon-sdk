@@ -270,15 +270,15 @@ export function selfInPolicy (source: string, element: PageElement): PolicyEdit 
   return { kind: 'patch', at: end, text: value[1] === "'" ? ' &#39;self&#39;' : " 'self'" }
 }
 
-/** What the visitor page shows without its stylesheet, and without its mark. */
+/** What the visitor page shows without its stylesheet, and without its pictures: the mark, the site's icon and the picture behind the page. */
 const WITHOUT_SHEET = 'unstyled'
-const WITHOUT_MARK = 'without its mark'
+const WITHOUT_MARK = 'without its pictures'
 /** The directives that govern a linked style sheet and an image, the first one a policy holds deciding, as the policy's own fallback does. */
 const SHEET_DIRECTIVES = ['style-src-elem', 'style-src', 'default-src']
 const MARK_DIRECTIVES = ['img-src', 'default-src']
 
 /**
- * The directives of a `<meta>` policy that would refuse the visitor page's stylesheet or its mark, being files of the site: those
+ * The directives of a `<meta>` policy that would refuse the visitor page's stylesheet or its pictures, being files of the site: those
  * the policy holds (a directive's first mention counts, as in the browser) with neither `'self'` nor `*`, and what the page then shows.
  * Empty when the policy lets both in, or says nothing of them.
  */

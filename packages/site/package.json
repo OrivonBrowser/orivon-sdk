@@ -1,6 +1,6 @@
 {
-  "name": "@orivon/site",
-  "version": "0.1.0",
+  "name": "orivon-site",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "What a Web3site's page imports to find window.orivon, follow its permissions, hear the links sent to it and word errors",
@@ -19,7 +19,9 @@
     "./gate/gate.js": "./gate/gate.js",
     "./gate/gate.css": "./gate/gate.css",
     "./gate/orivon-mark.png": "./gate/orivon-mark.png",
-    "./gate/noscript.html": "./gate/noscript.html"
+    "./gate/noscript.html": "./gate/noscript.html",
+    "./gate/default-icon.svg": "./gate/default-icon.svg",
+    "./gate/default-background.svg": "./gate/default-background.svg"
   },
   "files": [
     "src",
@@ -29,8 +31,8 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@orivon/contracts": "0.1.0",
-    "@orivon/integration": "0.1.0",
-    "@orivon/standards": "0.1.0"
+    "orivon-contracts": "0.2.0",
+    "orivon-integration": "0.2.0",
+    "orivon-standards": "0.2.0"
   }
 }

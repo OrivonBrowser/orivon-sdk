@@ -10,9 +10,10 @@ import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
-import { AdapterFailure } from './failure.ts'
+import { AdapterFailure, failureFindings } from './failure.ts'
 import { exportTarget } from './package-exports.ts'
 import { rawDirOf } from './raw.ts'
+import { handOver } from './replaced.ts'
 import type { Adapter, AdapterContext } from './types.ts'
 import { fewFiles } from './vite-output.ts'
 import { pluginFor } from './vite-plugin.ts'
@@ -130,32 +131,66 @@ export const viteAdapter: Adapter = {
   async start (ctx) {
     const vite = await viteOf(ctx.project)
     const reported: Finding[] = []
-    let server: ViteServer | undefined
-    try {
-      server = await vite.createServer({ ...settingsOf(ctx, reported), server: { host: LOOPBACK, open: false } })
-      await server.listen()
-    } catch (error) {
-      await server?.close().catch(() => undefined)
-      throw failureOf(ctx.project, error, reported)
+    const { live } = ctx
+    /** A server over the plugins as they are now, on `port` where one is asked. */
+    const serve = async (port?: number): Promise<{ server: ViteServer, port: number, asks: string | undefined }> => {
+      const answer = live?.held()
+      const loaded = answer?.loaded ?? ctx.plugins
+      // The configuration is read as the server is made: the plugin in it takes what the command already found of the project's plugins.
+      const release = loaded === undefined ? undefined : handOver(ctx.project.dir, loaded)
+      let server: ViteServer | undefined
+      try {
+        server = await vite.createServer({ ...settingsOf(ctx, reported), server: { host: LOOPBACK, open: false, ...(port === undefined ? {} : { port, strictPort: true }) } })
+        await server.listen()
+      } catch (error) {
+        await server?.close().catch(() => undefined)
+        throw failureOf(ctx.project, error, reported)
+      } finally {
+        release?.()
+      }
+      const address = server.httpServer?.address()
+      const at = isFields(address) && typeof address['port'] === 'number' ? address['port'] : undefined
+      if (at === undefined) {
+        await server.close()
+        throw new AdapterFailure([problem(words.PROJECT_FILE, words.adaptersNoAddress(TOOL))])
+      }
+      return { server, port: at, asks: answer?.asks }
     }
-    const address = server.httpServer?.address()
-    const port = isFields(address) && typeof address['port'] === 'number' ? address['port'] : undefined
-    const running = server
-    if (port === undefined) {
-      await running.close()
-      throw new AdapterFailure([problem(words.PROJECT_FILE, words.adaptersNoAddress(TOOL))])
+    let running: Awaited<ReturnType<typeof serve>> | undefined = await serve()
+    const { port } = running
+    let closed = false
+    let restarting: Promise<void> = Promise.resolve()
+    // Vite reads what an import leads to once: a plugin that changes it has the server made again, on the same port.
+    const unheard = live?.onChange(() => {
+      restarting = restarting.then(async () => {
+        if (closed || live.held()?.asks === running?.asks) return
+        await running?.server.close()
+        running = undefined
+        running = await serve(port)
+      }).catch((error: unknown) => { for (const finding of failureFindings(error)) ctx.log(words.findingLine(finding)) })
+    })
+    return {
+      upstream: `http://${LOOPBACK}:${String(port)}`,
+      async close () {
+        closed = true
+        unheard?.()
+        await restarting
+        await running?.server.close()
+      }
     }
-    return { upstream: `http://${LOOPBACK}:${String(port)}`, close: () => running.close() }
   },
   async build (ctx) {
     const vite = await viteOf(ctx.project)
     const rawDir = rawDirOf(ctx.project)
     const reported: Finding[] = []
     ctx.log(words.adaptersBuilding(TOOL, vite.version))
+    const release = ctx.plugins === undefined ? undefined : handOver(ctx.project.dir, ctx.plugins)
     try {
       await inProduction(() => vite.build({ ...settingsOf(ctx, reported, [fewFiles({ shim: ctx.shim, vite: vite.version, log: ctx.log })]), build: { outDir: rawDir, emptyOutDir: true } }))
     } catch (error) {
       throw failureOf(ctx.project, error, reported)
+    } finally {
+      release?.()
     }
     return { rawDir }
   }

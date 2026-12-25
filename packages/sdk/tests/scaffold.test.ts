@@ -37,7 +37,7 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       expect('template' in read, name).toBe(true)
       if ('template' in read) expect(templateProblems(join(TEMPLATES_ROOT, name), read.template), name).toEqual([])
-      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : 'integration')
+      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : name === 'pear-desktop' ? 'desktop' : 'integration')
     }
   })
 
@@ -56,6 +56,8 @@ describe('the templates of this repository', () => {
       const dir = join(TEMPLATES_ROOT, name)
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
+      // A desktop app has no `test/`, and its main process is CommonJS, as Electron apps are.
+      if (read.template.kind === 'desktop') continue
       expect(existsSync(join(dir, 'test')), name).toBe(true)
       expect(projectFiles(dir), name).toContain('package.json')
       expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')), name).toMatchObject({ private: true, type: 'module' })
@@ -220,7 +222,7 @@ describe('isEmptyFolder', () => {
 })
 
 describe('writeProject', () => {
-  it('copies the runtime of @orivon/site to the vendor path that carries its name, and the page runtime of an integration to any other', () => {
+  it('copies the runtime of orivon-site to the vendor path that carries its name, and the page runtime of an integration to any other', () => {
     const { dir, template } = sampleTemplate()
     const target = join(temporary(), 'out')
     const runtime = join(temporary(), 'runtime.js')

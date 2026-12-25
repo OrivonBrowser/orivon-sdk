@@ -64,7 +64,7 @@ describe('the Permissions block', () => {
       'Permissions',
       '  net.tcp.connect irc.libera.chat:6667   connect to this server                                  main.js:5',
       '  net.tcp.listen.local 8080              accept connections on this device                       main.js:6',
-      '  net.tcp.connect *:6697                 connect to this server                                  orivon.json:4',
+      '  net.tcp.connect *:6697                 connect to any public address                           orivon.json:4',
       '  fs.quotaBytes 1073741824               keep files in a private folder, up to this many bytes   orivon.json:6'
     ])
     expect(composeManifest(project, detected).manifest.capabilities).toEqual({ net: { tcp: { connect: ['*:6697', 'irc.libera.chat:6667'], listen: { local: ['8080'] } } }, fs: { quotaBytes: 1073741824 } })
@@ -80,7 +80,7 @@ describe('the Permissions block', () => {
     expect(siteReport(project, detected).slice(0, 4)).toEqual([
       'Permissions',
       '  net.tcp.listen.local 8080   accept connections on this device                       main.js:6',
-      '  net.tcp.connect *:6667      connect to this server                                  orivon.json:4',
+      '  net.tcp.connect *:6667      connect to any public address                           orivon.json:4',
       '  fs.quotaBytes 1073741824    keep files in a private folder, up to this many bytes   orivon.json:6'
     ])
     const same = projectOf({ ...SITE, 'orivon.json': ADDED.replace('"*:6697"', '"irc.libera.chat:6667"') })
@@ -94,7 +94,7 @@ describe('the Permissions block', () => {
       'Permissions',
       '  net.tcp.connect irc.libera.chat:6667   connect to this server                                  main.js:5',
       '  net.tcp.listen.local 8080              accept connections on this device                       main.js:6',
-      '  net.tcp.connect *:*                    connect to this server                                  orivon.json:4',
+      '  net.tcp.connect *:*                    connect to any public address                           orivon.json:4',
       '  fs.quotaBytes 1073741824               keep files in a private folder, up to this many bytes   orivon.json:6'
     ])
     expect(composeManifest(wide, detected).manifest.capabilities).toMatchObject({ net: { tcp: { connect: ['*:*', 'irc.libera.chat:6667'] } } })

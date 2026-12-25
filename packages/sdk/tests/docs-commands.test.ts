@@ -115,14 +115,14 @@ describe('packages/sdk/commands.md', () => {
     const row = page.split('\n').find((line) => line.startsWith('| Visitor page |')) as string
     expect(row, 'the row').toBeDefined()
     expect(words.doctorVisitor).toBe('Visitor page')
-    for (const part of ['`orivon-gate/`', 'five files', '(warn:', '`build` again for a built folder', 'copy the five again from `@orivon/site`', 'no row']) expect(row, part).toContain(part)
+    for (const part of ['`orivon-gate/`', 'seven files', '(warn:', '`build` again for a built folder', 'copy the seven again from `orivon-site`', 'no row']) expect(row, part).toContain(part)
     expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], true)).toContain('run orivon-sdk build again')
-    expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false)).toContain('copy the five files again from the gate/ folder of @orivon/site')
+    expect(words.doctorVisitorDiffers('site/orivon-gate', ['gate.js'], [], false)).toContain('copy the seven files again from the gate/ folder of orivon-site')
     expect(page.indexOf(row)).toBeGreaterThan(page.indexOf('| Vendored runtime |'))
     expect(page.indexOf(row)).toBeLessThan(page.indexOf('| `out folder` |'))
   })
 
-  it('holds the row to what doctor does: ok for the five files as the package has them, a warning for a file that differs, no row without the folder', () => {
+  it('holds the row to what doctor does: ok for the seven files as the package has them, a warning for a file that differs, no row without the folder', () => {
     const root = project({ 'index.html': 'x' })
     const folder = join(root, 'site', VISITOR_FOLDER)
     const levels = (): string[] => doctorChecks({ cwd: root, env: { PATH: '' }, entries: TABLE }).filter((check) => check.what === words.doctorVisitor).map((check) => check.level)

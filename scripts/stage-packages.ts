@@ -1,7 +1,7 @@
 // `npm run stage:packages`: the six packages laid out as a release publishes them, in `out/release/<name>/`. From source
 // each package's `exports` name `.ts` files and the package is `private`; the folder staged here has `dist/` (from
 // `npm run build:packages`), the files a package ships, a `package.json` whose `exports` and `bin` name `dist/`, and for
-// `@orivon/sdk` a copy of `templates/` and of the Claude Code skill in `skills/`. `orivon-sdk` is plain JavaScript and declaration
+// `orivon-cli` a copy of `templates/` and of the Claude Code skill in `skills/`. `orivon-sdk` is plain JavaScript and declaration
 // files that name no `.ts`, so it has no `dist/` and is staged as it is written. The source `package.json` files are never
 // changed: this is what a release does to them.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,9 +13,10 @@ import { BUILD_OUT } from './build-packages.ts'
 export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk', 'orivon-sdk'] as const
 export type PackageName = typeof PACKAGES[number]
 
-/** The name npm knows the package by: `@orivon/<name>`, and `orivon-sdk` for the one that is named as the command. */
+/** The name npm knows the package by: `orivon-<name>`, but `orivon-cli` for the command's own code in `packages/sdk`, since `orivon-sdk` is the package people install. */
 export function npmName (name: PackageName): string {
-  return name === 'orivon-sdk' ? name : `@orivon/${name}`
+  if (name === 'orivon-sdk') return name
+  return name === 'sdk' ? 'orivon-cli' : `orivon-${name}`
 }
 
 /** The packages with nothing to compile, which a release publishes as they are written: no `dist/`, no `exports` moved. */
@@ -28,11 +29,11 @@ export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
   site: ['src/index.js', 'src/index.d.ts', 'gate', 'README.md', 'LICENSE', 'NOTICE'],
   sdk: ['bin', 'README.md', 'commands.md', 'LICENSE'],
-  'orivon-sdk': ['bin', 'index.js', 'index.d.ts', 'globals.d.ts', 'vite.js', 'vite.d.ts', 'next.js', 'next.d.ts', 'webpack.js', 'webpack.d.ts', 'esbuild.js', 'esbuild.d.ts', 'electron.js', 'electron.cjs', 'node', 'types', 'README.md', 'LICENSE', 'NOTICE']
+  'orivon-sdk': ['bin', 'index.js', 'index.d.ts', 'globals.d.ts', 'vite.js', 'vite.d.ts', 'next.js', 'next.d.ts', 'webpack.js', 'webpack.d.ts', 'esbuild.js', 'esbuild.d.ts', 'plugin.js', 'plugin.d.ts', 'electron.js', 'electron.cjs', 'node', 'types', 'README.md', 'LICENSE', 'NOTICE']
 }
 
 /** Names inside a template folder that a project written from it never holds. */
-const NOT_SHIPPED = new Set(['node_modules', 'out', 'smoke.test.ts', 'smoke.lock.json'])
+const NOT_SHIPPED = new Set(['node_modules', 'out', 'smoke.test.ts', 'smoke.test.mts', 'smoke.lock.json'])
 
 /** What `.npmignore` says in a staged folder: nothing, so that npm does not fall back to the repository's `.gitignore`. */
 const NPMIGNORE = '# the files list of package.json decides what is published\n'
@@ -136,7 +137,7 @@ export function stagePackages (root: string = REPO_ROOT, out: string = join(root
       cpSync(join(root, 'templates'), join(folder, 'templates'), { recursive: true, filter: (path) => !NOT_SHIPPED.has(basename(path)) })
       storeGitignores(join(folder, 'templates'))
       if (existsSync(join(root, 'skills'))) cpSync(join(root, 'skills'), join(folder, 'skills'), { recursive: true })
-      else problems.push('sdk: skills/ does not exist at the root, and @orivon/sdk ships it')
+      else problems.push('sdk: skills/ does not exist at the root, and orivon-cli ships it')
     }
     writeFileSync(join(folder, '.npmignore'), NPMIGNORE)
     const staged = stagedManifest(name, JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as Json)

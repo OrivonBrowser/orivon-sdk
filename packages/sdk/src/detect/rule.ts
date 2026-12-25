@@ -1,7 +1,7 @@
 // The shape of a permission rule, and the pieces most rules are made of. A rule reads the uses of a project and answers the
 // permissions they ask for, each with the use that asks first, and a warning for each use whose value the code does not
 // write; it also says how the values it found are declared in the manifest.
-import type { Capabilities } from '@orivon/contracts'
+import type { Capabilities } from 'orivon-contracts'
 import type { UseNotes } from './args.ts'
 import type { DetectionWarning, Literal, Use } from './types.ts'
 

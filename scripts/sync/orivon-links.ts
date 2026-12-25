@@ -7,7 +7,7 @@ import { REPOSITORY } from './source-file.ts'
 export const SDK_REPOSITORY = 'https://github.com/Sp3rick/orivon-sdk'
 
 /** The pages a developer or an agent is sent to: the ones whose links the guard reads and the sync rewrites. */
-export const LINK_PAGES = /^(?:README\.md|PRE-RELEASE\.md|docs\/.+\.md|skills\/.+\.md|\.claude\/skills\/.+\.md|packages\/[^/]+\/[^/]+\.md|templates\/[^/]+\/[^/]+\.md)$/
+export const LINK_PAGES = /^(?:README\.md|INTEGRATIONS\.md|PRE-RELEASE\.md|docs\/.+\.md|skills\/.+\.md|\.claude\/skills\/.+\.md|packages\/[^/]+\/[^/]+\.md|templates\/[^/]+\/[^/]+\.md)$/
 
 const ADDRESS_END = '[^\\s)>"\'`\\]]'
 

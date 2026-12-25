@@ -4,7 +4,7 @@ For a developer choosing a starting point: what each template of this SDK versio
 
 `orivon-sdk init <folder> --template <name>` writes one of the first nine, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([site-init.md](site-init.md#init-in-a-new-folder)).
 
-## The seventeen templates
+## The eighteen templates
 
 | Template | What you get | Hosting |
 |---|---|---|
@@ -17,6 +17,7 @@ For a developer choosing a starting point: what each template of this SDK versio
 | `search` | A search engine for the address bar as data: an address with `%s`, and an optional suggest address | data |
 | `component-rust` | A `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step | component |
 | `site` | A Web3site with no build: one page, one stylesheet and one script that save a note in the site's private storage | no integration |
+| `pear-desktop` | A Pear desktop app: an Electron main, a page and a Bare worker on Hyperswarm, built with the worker as WebAssembly (provisional) | no integration |
 | `web3site-react` | A Web3site in React and TypeScript on Vite, with the hash router | no integration |
 | `web3site-react-js` | The same in JavaScript, made from `web3site-react` by `npm run generate:templates` | no integration |
 | `web3site-vue` | A Web3site in Vue and TypeScript on Vite, with the hash history | no integration |
@@ -30,10 +31,11 @@ What the hostings mean: [hosting.md](hosting.md). The integration types, templat
 
 ## What each one needs
 
-- **Every template but `component-rust` and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
+- **Every template but `component-rust`, `pear-desktop` and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
+- **`pear-desktop`** is plain JavaScript, built by `orivon-sdk build` into a site that holds its Bare worker as WebAssembly, by the plugin `orivon-bare-wasm` ([pear-desktop.md](pear-desktop.md)), after `npm install --ignore-scripts` of its dependencies, each pinned to one version for the reason its README gives.
 - **The `web3site-` templates** are built by Vite (the two Next ones by Next.js) and need the dependencies `init` installs, each pinned to one version for the reason its README gives. `npm run check:templates` holds each JavaScript one to the generator's output.
 - **`component-rust`** needs a Rust toolchain and jco, at the versions its README names.
-- **`site`** declares no integration, so `test` and `listing` have nothing to do and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest. Its page carries the visitor page, the five files in `site/orivon-gate/`, which `doctor` holds to the package's own.
+- **`site`** declares no integration, so `test` and `listing` have nothing to do and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest. Its page carries the visitor page, the seven files in `site/orivon-gate/`, which `doctor` holds to the package's own, with the two pictures `init` copies beside them.
 - **`npm run smoke`** writes each `web3site-` template with `init` in a folder that holds only `orivon-sdk`, installs and builds it, packs it to its frozen CID, and builds it again with the Web3sites page's first example in its component. It does not build `component-rust`: `check` reports only the module the build would write, and `pack` and `listing` refuse until it is built.
 
 ## After `init`
@@ -63,7 +65,7 @@ or file, in the terminal's order, and an empty line, the end of the input and `-
 written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
 namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
 
-`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
+`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`pear-desktop` and `site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
 
 ### Piped answers
 
@@ -78,7 +80,7 @@ When standard input is a pipe or a file, each question no flag answers takes the
 | [`init` in a folder](site-init.md) | You add Orivon to a project, or start a Web3site where there is none |
 | [The command line](cli.md) | You want every flag and exit code |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integrations.md), what each integration type is and supplies.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), what each integration type is and supplies.
 
 ---
 

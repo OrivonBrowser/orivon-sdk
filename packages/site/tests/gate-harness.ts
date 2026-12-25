@@ -11,15 +11,17 @@ export const TAKE_EVENT = 'orivon-gate:core'
 
 export type Mode = 'page' | 'card' | 'off'
 export type Remembered = 'continue' | 'closed'
-export type State = 'idle' | 'opening' | 'opened' | 'not-installed' | 'unsure'
+export type State = 'idle' | 'opening' | 'opened' | 'not-installed' | 'unsure' | 'downloading'
 export type Effect = 'open' | 'download' | 'continue'
 
 export interface Where { protocol?: string, hostname: string, pathname: string, search: string, hash: string }
-export interface Config { mode: Mode, address: string, mount: string, wait?: true }
+/** `title`, `description`, `icon` and `background` are there only when the tag gives them, the two pictures as file names beside the script. */
+export interface Config { mode: Mode, address: string, mount: string, wait?: true, title?: string, description?: string, icon?: string, background?: string }
 /** `wait`: the tag says the site waits for its permissions in Orivon; `node`: the page has Node's `process`. */
 export interface Facts { framed: boolean, inOrivon: boolean, mode: string, state: string | undefined, wait?: boolean, node?: boolean }
 export interface Action { id: 'open' | 'again' | 'download' | 'copy' | 'continue', label: string, disabled: boolean }
-export interface View { heading: string, line: string, hint: string, actions: Action[] }
+/** `note` is what goes under the controls: said only while Continue in this browser is offered. */
+export interface View { heading: string, line: string, hint: string, actions: Action[], note: string }
 export interface ViewFacts { link: string | undefined, name: string, phone?: boolean, copied?: boolean, wait?: boolean, local?: boolean }
 export interface Event { type: string, focused?: boolean, row?: string }
 export interface Env {
@@ -40,6 +42,7 @@ export interface Core {
   WAIT_MS: number
   LINK: string
   DOWNLOAD: string
+  INSTALLERS: string
   WORDS: Record<string, string | ((name: string) => string)>
   inOrivon: (win: unknown) => boolean
   isFramed: (win: unknown) => boolean
@@ -51,6 +54,8 @@ export interface Core {
   nameOf: (target: string) => string
   linkFor: (target: string) => string | undefined
   downloadFor: (link: string | undefined) => string
+  systemOf: (device: { mobile?: boolean, agent?: string, platform?: string, touch?: number }) => 'phone' | 'windows' | 'mac' | 'linux' | 'unknown'
+  installerFor: (system: string, arch?: string) => string | undefined
   reduce: (state: string, event: Event) => { state: State, effect?: Effect }
   createMachine: (env: Env) => { send: (type: string) => void, readonly state: State }
   viewOf: (state: string, facts: ViewFacts) => View

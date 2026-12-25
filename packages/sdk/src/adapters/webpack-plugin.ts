@@ -2,13 +2,16 @@
 // Node built-in and `electron` the page or a package imports to the shim's compiled file, the CommonJS twin for a `require()` so a
 // package gets the module object Node would give it, and the same file wherever it is asked from, so the bundle holds one copy. It
 // stops on a built-in the shim has no module for, by name, in the file that imports it, and puts the shim's notices back into a
-// file a minifier took them from. In a build for Node it sends only `electron`, to the shim's stand-in. It is written against the
+// file a minifier took them from. An import a plugin of the SDK replaces leads to the plugin's module (`replaced.ts`), in a
+// page's code and in that of packages. In a build for Node it sends only `electron`, to the shim's stand-in. It is written against the
 // shape of webpack's hooks, with no import of webpack: the project's own webpack calls it.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isFields } from '../findings.ts'
 import * as words from '../words.ts'
 import { exportTarget } from './package-exports.ts'
+import { hasPlugins, refuseShimNames, replacedFor } from './replaced.ts'
+import type { Replaced } from './replaced.ts'
 import { shimModules } from './shim-modules.ts'
 import type { ShimModules, Side } from './shim-modules.ts'
 
@@ -52,12 +55,18 @@ interface Compilation {
 }
 
 interface ModuleFactory {
-  hooks: { beforeResolve: { tap (name: string, run: (data: ResolveData) => undefined): void } }
+  hooks: {
+    beforeResolve: {
+      tap (name: string, run: (data: ResolveData) => undefined): void
+      tapPromise (name: string, run: (data: ResolveData) => Promise<undefined>): void
+    }
+  }
 }
 
 /** A webpack compiler, as far as the plugin reads it. */
 interface WebpackCompiler {
-  options: { resolve?: { alias?: unknown, fallback?: unknown }, externalsPresets?: { node?: boolean | undefined } }
+  context?: string
+  options: { mode?: string, resolve?: { alias?: unknown, fallback?: unknown }, externalsPresets?: { node?: boolean | undefined } }
   platform?: { node?: boolean | null | undefined }
   hooks: {
     normalModuleFactory: { tap (name: string, run: (factory: ModuleFactory) => void): void }
@@ -114,7 +123,7 @@ function jsonOf (file: string): unknown {
   }
 }
 
-/** The CommonJS twin of a page file of the shim (`fs` gives `dist/cjs/fs.cjs`): the `require` target of the path whose `import` target that file is, `@orivon/shim/node/<name>` for each Node built-in. */
+/** The CommonJS twin of a page file of the shim (`fs` gives `dist/cjs/fs.cjs`): the `require` target of the path whose `import` target that file is, `orivon-shim/node/<name>` for each Node built-in. */
 export type Twins = (specifier: string, page: string) => string | undefined
 
 /** The twins of the shim's files, read from its `exports` once. */
@@ -191,11 +200,26 @@ export function pluginFor (settings: PluginSettings): OrivonWebpackPlugin {
       compiler.hooks.normalModuleFactory.tap(NAME, (factory) => {
         const side = sideOf(compiler)
         const own = { alias: aliasedNames(compiler.options.resolve?.alias), fallback: aliasedNames(compiler.options.resolve?.fallback) }
-        factory.hooks.beforeResolve.tap(NAME, (data) => {
+        const answered = (data: ResolveData): undefined => {
           const kind: Kind = data.dependencyType === 'commonjs' ? 'require' : 'import'
           const answer = requestFor(modules, twins, { request: data.request, issuer: data.contextInfo.issuer, kind, side }, own)
           if (answer instanceof Error) throw answer
           if (answer !== undefined) data.request = answer
+          return undefined
+        }
+        const from = compiler.context ?? process.cwd()
+        // A project with no plugin keeps the hook that answers at once.
+        if (side === 'server' || !hasPlugins(from)) {
+          factory.hooks.beforeResolve.tap(NAME, answered)
+          return
+        }
+        let replaced: Promise<Replaced> | undefined
+        factory.hooks.beforeResolve.tapPromise(NAME, async (data) => {
+          if (own.alias.has(data.request)) return undefined
+          replaced ??= replacedFor(from, compiler.options.mode === 'development' ? 'start' : 'build').then((found) => refuseShimNames(found, (name) => modules.fileOf(name, 'page') !== undefined))
+          const file = (await replaced).fileOf(data.request, data.contextInfo.issuer === '' ? undefined : data.contextInfo.issuer)
+          if (file === undefined) return answered(data)
+          data.request = file
           return undefined
         })
       })

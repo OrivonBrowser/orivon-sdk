@@ -53,6 +53,7 @@ export async function run (parsed: Parsed, io: Io, options: PreviewOptions = {})
   const wanted = options.port ?? flag ?? PREVIEW_PORT
   const listened = await listen({
     held: holdSite(prepared.declaration.files, prepared.manifest['entry']),
+    manifest: prepared.manifest,
     root: prepared.siteDir,
     port: wanted,
     built: prepared.site.maker !== undefined,

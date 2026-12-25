@@ -4,35 +4,39 @@
 // holds the permission its start waits for: one that leaves it out is a problem, not a manifest to write.
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { Manifest } from '@orivon/contracts'
+import type { Manifest } from 'orivon-contracts'
 import { findTarget, loadCompat, reservedPortsOf } from '../compat.ts'
 import { BOOT_PERMISSION, startsBehindFiles } from '../detect/boot-needs.ts'
 import { detect } from '../detect/index.ts'
+import { READS } from '../detect/permissions.ts'
 import { FREE_PORTS } from '../detect/rules-net.ts'
 import type { Detection, PermissionRow } from '../detect/types.ts'
+import type { LoadedPlugins } from '../plugins/find.ts'
 import { entryOf } from '../electron/app.ts'
-import { isFields, problem, warning } from '../findings.ts'
+import { hint, isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { rootShapeRule } from '../integration-shape.ts'
 import { placeOf } from '../json-position.ts'
 import type { Project } from '../project.ts'
-import { capabilitiesRule } from '../rules/capabilities.ts'
+import { capabilitiesRule, capabilityValuesRule } from '../rules/capabilities.ts'
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
 import * as words from '../words.ts'
+import { permissionOf, writtenRows } from './written.ts'
+import type { Written } from './written.ts'
 
 /** What detection says of a project whose source is not read: no use, no row, no capability. */
 export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, warnings: [] }
 
 /** What the source of `project` needs, as `start` and `build` compose the manifest from it: the one place their detection comes from. */
-export const detectionOf = (project: Project): Promise<Detection> => detect(project)
+export const detectionOf = (project: Project, plugins?: LoadedPlugins): Promise<Detection> => detect(project, plugins)
 
 const DEFAULT_ENTRY = 'index.html'
 
 /** The rules of the manifest's root that read no file of the site: the members the browser's reader holds to a shape. */
-const RULES = [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, capabilitiesRule, supportRule, declarationCountsRule] as const
+const RULES = [rootShapeRule, apiVersionRule, idRule, nameRule, versionRule, capabilitiesRule, capabilityValuesRule, supportRule, declarationCountsRule] as const
 
 /** The text of the file at `path`, undefined where it cannot be read. */
 export function textOfFile (path: string): string | undefined {
@@ -92,9 +96,60 @@ function merged (detected: unknown, written: unknown, reserved: readonly number[
 /** The ports a pattern of `project` reaches only by writing the port as one number: the list of the Orivon its `orivon` setting targets (the newest by default), none where that Orivon recorded none. */
 export const reservedPortsOfProject = (project: Project): readonly number[] => reservedPortsOf(findTarget(loadCompat(), project.settings.orivon))
 
-/** The capabilities of the manifest of `project`: what detection found merged with what the file writes, or with `detectPermissions` off the file's alone. */
-export const capabilitiesOf = (project: Project, detected: Detection): unknown =>
-  project.settings.detectPermissions ? merged(detected.capabilities, project.manifestSource.capabilities, reservedPortsOfProject(project)) : project.manifestSource.capabilities ?? {}
+/** One value a plugin adds to the manifest, as a line says it. */
+interface Said { plugin: string, permission: string, value: string | null }
+
+/**
+ * The capabilities of the manifest of `project`: what detection found (none with `detectPermissions` off), then what each plugin
+ * adds, then what the file writes, which wins. `said` is each value of a plugin that the manifest holds, once, whether or not
+ * detection found it too.
+ */
+function composedCapabilities (project: Project, detected: Detection, plugins: readonly PluginManifest[]): { capabilities: unknown, said: Said[] } {
+  const reserved = reservedPortsOfProject(project)
+  const written = project.manifestSource.capabilities
+  const base: unknown = project.settings.detectPermissions ? detected.capabilities : {}
+  const added = plugins.reduce((held, { manifest }) => merged(held, manifest.capabilities, reserved), base)
+  const capabilities = merged(added, written, reserved) ?? {}
+  const said = new Map<string, Said>()
+  for (const { plugin, manifest } of plugins) {
+    for (const row of writtenRows(manifest.capabilities)) {
+      const key = JSON.stringify([row.path, row.raw])
+      if (!said.has(key) && holds(added, row) && !writtenOver(written, row, reserved)) said.set(key, { plugin, permission: permissionOf(row), value: row.value })
+    }
+  }
+  return { capabilities, said: [...said.values()] }
+}
+
+export const capabilitiesOf = (project: Project, detected: Detection, plugins: readonly PluginManifest[] = []): unknown => composedCapabilities(project, detected, plugins).capabilities
+
+/** What one plugin adds to the manifest. */
+export interface PluginManifest {
+  /** The plugin's package name. */
+  plugin: string
+  manifest: { readonly crossOriginIsolated?: true, readonly capabilities?: Readonly<Record<string, unknown>> }
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** Whether `capabilities` holds the value of `row`: a later plugin may have put another in its place. */
+function holds (capabilities: unknown, row: Written): boolean {
+  const node = at(capabilities, row.path.join('.'))
+  if (row.list) return Array.isArray(node) && node.some((entry) => same(entry, row.raw))
+  return isFields(row.raw) ? node !== undefined : same(node, row.raw)
+}
+
+/** Whether the file's own capabilities replace or already name the value of `row`. */
+function writtenOver (written: unknown, row: Written, reserved: readonly number[]): boolean {
+  let node = written
+  for (const key of row.path) {
+    if (node === undefined) return false
+    if (!isFields(node)) return true
+    node = node[key]
+  }
+  if (node === undefined) return false
+  if (!Array.isArray(node)) return true
+  return typeof row.raw === 'string' ? names(node, row.raw, reserved) : node.some((entry) => same(entry, row.raw))
+}
 
 /** Whether the capabilities the manifest holds cover what one row of detection found. */
 function covers (capabilities: unknown, row: PermissionRow, reserved: readonly number[]): boolean {
@@ -118,11 +173,12 @@ function leftOut (project: Project, row: PermissionRow): Finding {
  * lists files starts behind: with detection on, that is only a use under a key where the file writes a value that is no object (`"net": { "tcp": [] }`),
  * which replaces what is below it. The result is held to the rules of the manifest's root.
  */
-export function composeManifest (project: Project, detected: Detection): { manifest: Manifest, problems: Finding[] } {
+export function composeManifest (project: Project, detected: Detection, plugins: readonly PluginManifest[] = []): { manifest: Manifest, problems: Finding[] } {
   const { manifestSource: source, settings } = project
   const fromPackage = packageFields(project.packageJson ?? {}, basename(project.dir))
   const entry = source.entry ?? (settings.electron === undefined ? undefined : entryOf(settings.electron)) ?? DEFAULT_ENTRY
-  const capabilities = capabilitiesOf(project, detected)
+  const { capabilities, said } = composedCapabilities(project, detected, plugins)
+  const isolating = source.crossOriginIsolated === undefined ? plugins.find((one) => one.manifest.crossOriginIsolated === true) : undefined
   const manifest = {
     orivonApiVersion: 0,
     id: source.id ?? fromPackage.id,
@@ -130,6 +186,7 @@ export function composeManifest (project: Project, detected: Detection): { manif
     version: source.version ?? fromPackage.version,
     entry,
     ...source,
+    ...(isolating === undefined ? {} : { crossOriginIsolated: true }),
     capabilities
   } as Manifest
   const target = findTarget(loadCompat(), settings.orivon)
@@ -138,6 +195,8 @@ export function composeManifest (project: Project, detected: Detection): { manif
   const fileOf = (found: Finding): string => (found.file === MANIFEST_PATH ? words.PROJECT_FILE : found.file)
   const reserved = reservedPortsOf(target)
   const problems = [
+    ...(isolating === undefined ? [] : [hint(words.PROJECT_FILE, words.pluginAdds(isolating.plugin, 'crossOriginIsolated'))]),
+    ...said.map((one) => hint(words.PROJECT_FILE, words.pluginAdds(one.plugin, one.permission, one.value, words.readsOfHosts(READS[one.permission] ?? '', one.value ?? '')))),
     ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(fileOf(found), found.what) : warning(fileOf(found), found.what))),
     ...detected.rows.filter((row) => !covers(capabilities, row, reserved)).map((row) => leftOut(project, row))
   ]

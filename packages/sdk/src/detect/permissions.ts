@@ -3,7 +3,7 @@
 // it (the project's own before a package's), and the capabilities that declare the values; a use whose value the code does
 // not write is a warning with its line, once for each package where a package builds the address, unless orivon.json
 // already declares that capability, which is then the developer's own answer.
-import type { Capabilities } from '@orivon/contracts'
+import type { Capabilities } from 'orivon-contracts'
 import * as words from '../words.ts'
 import type { UseNotes } from './args.ts'
 import { isUnwritten, merged } from './rule.ts'
@@ -27,6 +27,11 @@ export const READS: Readonly<Record<string, string>> = {
   'net.udp.bind.local': words.READS_UDP_BIND_LOCAL,
   'net.udp.bind.network': words.READS_UDP_BIND_NETWORK,
   'net.udp.send': words.READS_UDP_SEND,
+  'net.udp.discovery': words.READS_UDP_DISCOVERY,
+  'resources.openFiles': words.READS_OPEN_FILES,
+  'resources.programs': words.READS_PROGRAMS,
+  'resources.threads': words.READS_THREADS,
+  'resources.sharedMemoryBytes': words.READS_SHARED_MEMORY,
   fs: words.READS_FS,
   'fs.quotaBytes': words.READS_FS_QUOTA,
   secrets: words.READS_SECRETS,

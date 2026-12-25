@@ -1,6 +1,6 @@
 # The gate's scripts and their tests
 
-What stands behind the five files of [`gate/`](../gate/README.md): why there are two scripts, what `core.js` holds, how the files are tested and the tests
+What stands behind the seven files of [`gate/`](../gate/README.md): why there are two scripts, what `core.js` holds, how the files are tested and the tests
 run, and what no test measures yet. The contract for whoever places the files is `gate/README.md`; what a test holds is in the test.
 
 ## Why two scripts
@@ -15,7 +15,8 @@ decisions as functions with no DOM and `gate.js` the page; the event that joins 
 | `decide(facts)` | Nothing, the page or the card, from: inside Orivon or not, framed or not, the mode and what the tab remembers; inside Orivon, `wait` (the page that waits for the grant) where the tag carries `data-wait="grant"` and the page has no Node `process` |
 | `targetOf(place, config)` | The address to hand Orivon: the address the visitor is on when it maps (`<name>.eth.limo`, `.eth.link`, a subdomain or path IPFS or IPNS gateway, an IPNS name that is a `.eth` name as that name, a `.eth` host), else `data-address`, with the path, query and fragment, and without the mount |
 | `linkFor(target)`, `downloadFor(link)` | The link, degrading as the contract says, and the download address (its name and path) |
-| `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed` and `unsure`, and the reducer joined to a timer. `not-installed`, where the download starts by itself, needs a measured row; none is measured yet, so every page asks instead |
+| `systemOf(device)`, `installerFor(system, arch)` | The system the browser says it is (a phone, Windows, a Mac, Linux, or none it knows) and its newest installer |
+| `reduce`, `createMachine` | The states `idle`, `opening`, `opened`, `not-installed`, `unsure` and `downloading`, and the reducer joined to a timer. `not-installed`, where the download starts by itself, needs a measured row; none is measured yet, so every page asks instead |
 | `isLocal(place)` | Whether the page is served from this computer (a loopback host, or a `.eth` name over plain http), where Orivon asks again at the next load of a site the person declined; the page that waits says to reload there, and elsewhere where Orivon's settings ask again |
 | `WORDS`, `viewOf` | The words, one table, English only, and what each state shows, for a phone, for no link and for the page that waits |
 | `createMemory` | What a tab remembers, under a key that holds the mount, with the history marker |
@@ -24,6 +25,7 @@ decisions as functions with no DOM and `gate.js` the page; the event that joins 
 
 `packages/site/tests/gate-*.test.ts` run the served files as they are. core.js runs in a realm that holds a fake document; gate.js runs in a fake page
 (`gate-dom.ts`: a document, a window and shadow roots with just what the script touches). `gate-served.test.ts` holds what each served file may not contain.
+`gate-invite.test.ts` holds the markup a look is written against, class by class, and what the tag's title, description and pictures put in it.
 `gate-parity.test.ts` imports the browser's own link parser from an Orivon checkout (`ORIVON_MVP_ROOT`, else `~/git/orivon-mvp`) and checks every link the gate
 emits against it; without a checkout it is skipped and says so. `gate-choice.test.ts` follows a tab over loads of one site (`Tab`: what its storage and its
 history entry keep from one load to the next, and whether the last load asked for a reload) for every place a choice can go and for each way a browser can say how a load came (its navigation entry, the older `performance.navigation`, neither), and counts
@@ -32,7 +34,7 @@ not, and `process` or not, and holds that the page that waits releases nothing a
 app's boot, which makes `document.readyState` its own) runs.
 
 `packages/site/tests/browser/` runs the served files in real Chromium, Firefox and WebKit. Each test serves a small site from a loopback port (`site.ts`:
-`index.html` with the two tags, the five files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
+`index.html` with the two tags, the seven files unchanged, a script that sets a marker) and drives it with Playwright. The repository does not carry the
 driver: `ORIVON_GATE_DRIVER` names the folder of a `playwright-core` package (its own `PLAYWRIGHT_BROWSERS_PATH` holds the engines), and without it every
 browser test is skipped with a line saying so.
 `browser/choice.test.ts` puts the same failures into the engine's own storage, history and navigation entry by a script that runs ahead of the page, and sets the user agent and touch points of a tablet and of computers.
@@ -97,6 +99,7 @@ The page stands in the middle of the window, a little above its middle; where th
 *Provisional*, each with what would settle it:
 
 - **Which browsers tell a page that nothing took the `orivon:` link, on which systems.** `MEASURED` in `core.js` is empty, so no page starts the download by itself (the state "Orivon is not installed. Starting the download..." is never reached), and every page asks "Did Orivon open?" after 2.5 seconds, a wait that is a guess. A run in real browsers on Windows and macOS with Orivon installed and not would settle both.
-- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's. A hiding that `checkVisibility` does not report (a clip, a scale of zero, an element on top) is not detected and no test hides the host that way. A real tablet is not run: its tests set the user agent and the touch points a tablet reports, and an Android browser that asks for the desktop site reports a Linux computer, which the gate takes it for. A browser with no navigation entry is modelled by the fake page only: no engine of the driver lacks it.
-- **The download page.** That `https://latest.orivonstack.com/` reads `#open=` is not held by a test of this repository.
+- **Engines.** Chromium, Firefox and WebKit as Linux builds (Playwright's WebKit, not Safari), in a headless driver. Full Chromium holds a tab behind its own prompt after an `orivon:` link, so the press of Open is not run in it. Safari, Windows and macOS engines and a real phone are not run. A visitor's own style sheet that hides the visitor page is not run: the tests use the site's. A hiding that `checkVisibility` does not report (a clip, a scale of zero, an element on top) is not detected and no test hides the host that way. A real tablet is not run: its tests set the user agent and the touch points a tablet reports, and an Android browser that asks for the desktop site reports a Linux computer, which the gate takes it for, and offers the Debian package. A browser with no navigation entry is modelled by the fake page only: no engine of the driver lacks it.
+- **The download page and the installers.** That `https://latest.orivonstack.com/` reads `#open=`, and that `https://latest.orivonstack.eth.limo/` serves each
+  installer as a download, are not held by a test of this repository: the browser tests answer both addresses themselves.
 - **Whether Orivon reads the link to the manifest while the page waits for the grant.** `build` writes the link ahead of the tags, since a held page reads nothing after them; that Orivon's watcher finds it there, that the grant reloads the tab and that the tab then has `process` take a run in Orivon. Whether a reload after a refusal asks again is Orivon's.

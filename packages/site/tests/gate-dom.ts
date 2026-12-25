@@ -100,6 +100,8 @@ export class FakeElement extends Target {
   shadow: FakeShadow | null = null
   dataset: Record<string, string> = {}
   src = ''
+  /** The CSSOM of the element's own style: a property set through it is no attribute, which a page's policy could refuse. */
+  readonly style = { values: new Map<string, string>(), setProperty (name: string, value: string): void { this.values.set(name, value) } }
   constructor (tag: string, world: World) {
     super(world)
     this.tag = tag
@@ -117,7 +119,7 @@ export class FakeElement extends Target {
   append (...nodes: FakeElement[]): void {
     if (this.tag === 'html' || this.tag === 'head') this.world.log.push(`insert:${nodes.map((node) => node.tag).join(',')}`)
     if (this.world.options.appendThrows === true && this.tag === 'html') throw new Error('HierarchyRequestError')
-    if (this.world.options.showThrows === true && this instanceof FakeShadow && nodes.some((node) => node.tag === 'main' || node.tag === 'aside')) throw new Error('QuotaExceededError')
+    if (this.world.options.showThrows === true && this instanceof FakeShadow && nodes.some((node) => node.tag === 'aside' || node.getAttribute('class') === 'page')) throw new Error('QuotaExceededError')
     for (const node of nodes) {
       node.remove()
       node.parent = this
@@ -234,7 +236,7 @@ export class FakeDocument extends Target {
     this.changed(this)
   }
   set title (_value: string) { this.world.log.push('title') }
-  get title (): string { return '' }
+  get title (): string { return this.world.options.title ?? '' }
   createElement (tag: string): FakeElement { return new FakeElement(tag.toLowerCase(), this.world) }
   hasFocus (): boolean { return this.world.hasFocus }
   write (input: string | { trusted: string }): void {
@@ -258,6 +260,8 @@ export interface PageOptions {
   address?: string
   /** The data attributes of the gate's script tag. */
   data?: Record<string, string>
+  /** What the document's `<title>` says. */
+  title?: string
   inOrivon?: boolean
   /** The page has Node's `process`, as an Orivon tab has once the person granted the site its permissions. */
   process?: boolean
@@ -270,6 +274,9 @@ export interface PageOptions {
   historyRefuses?: boolean
   userAgent?: string
   mobile?: boolean
+  /** What `userAgentData` says of the system and, asked through `getHighEntropyValues`, of the processor (`x86`, `arm`, or a refusal). */
+  platform?: string
+  architecture?: string
   /** `navigator.maxTouchPoints`: 0 unless given. */
   touchPoints?: number
   /** How this load came: it is a reload, as one the page asked for is (`true`), came by Back or Forward (`back`), or is a first visit. */
@@ -298,7 +305,8 @@ export interface PageOptions {
   showThrows?: boolean
   readyState?: string
   hasFocus?: boolean
-  viewport?: boolean
+  /** The names of the `<meta>` tags the site's own head has (`viewport`, `darkreader-lock`), each with no content. */
+  metas?: string[]
   coreSource?: string
   gateSource?: string
   /** Leave out the first script, as a page that lost it. */
@@ -346,9 +354,9 @@ export function loadPage (options: PageOptions = {}): Page {
   const document = new FakeDocument(world)
   world.document = document
   document.readyState = options.readyState ?? 'loading'
-  if (options.viewport === true) {
+  for (const name of options.metas ?? []) {
     const meta = document.createElement('meta')
-    meta.setAttribute('name', 'viewport')
+    meta.setAttribute('name', name)
     document.head.children.push(meta)
     meta.parent = document.head
   }
@@ -369,7 +377,7 @@ export function loadPage (options: PageOptions = {}): Page {
         if (options.navigatorThrows === true) throw new Error('navigator is gone')
         return options.userAgent ?? 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/150.0'
       },
-      userAgentData: options.mobile === undefined ? undefined : { mobile: options.mobile },
+      userAgentData: [options.mobile, options.platform, options.architecture].every((one) => one === undefined) ? undefined : { mobile: options.mobile ?? false, platform: options.platform ?? '', getHighEntropyValues: async () => (options.architecture === 'refused' ? Promise.reject(new Error('NotAllowedError')) : { architecture: options.architecture ?? '' }) },
       maxTouchPoints: options.touchPoints ?? 0,
       clipboard: options.clipboard === 'absent' ? undefined : {
         writeText: (text: string) => {

@@ -1,6 +1,6 @@
 // How the browser knows a page is served from a folder loaded for testing, and why it matters to a page: the log of the calls of such an
 // integration carries the words its functions gave, and the log of any other integration never does (`isLoadedForTesting`, which asks
-// `isUnpackedHost` of the host the page is served at). The page runtime of @orivon/integration keeps the same line for what it writes
+// `isUnpackedHost` of the host the page is served at). The page runtime of orivon-integration keeps the same line for what it writes
 // to the console, which the browser relays to the report.
 // Both rules are read from the syntax tree of the sources the sync recorded, as compat-manifest-rules.ts reads its three: the statements are
 // compared with the ones the SDK reproduces, the values the browser keeps in them (the protocol, the name every folder lies under, the

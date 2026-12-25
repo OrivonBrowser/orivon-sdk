@@ -18,7 +18,7 @@ import { appBundler } from './part-bundler.ts'
 
 const HASH_LENGTH = 8
 /** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash; and the index and the parts of the packed files. */
-export const BUILT_FILE = /^(?:(?:boot|runtime|main|preload|process-\d+|process-runtime)\.[0-9a-f]{8}\.js|files\.[0-9a-f]{8}\.json|files-\d+\.[0-9a-f]{8}\.bin)$/
+export const BUILT_FILE = /^(?:(?:boot|runtime|main|preload|process-\d+|process-runtime|program-kernel)\.[0-9a-f]{8}\.js|files\.[0-9a-f]{8}\.json|files-\d+\.[0-9a-f]{8}\.bin)$/
 
 export const hashed = (name: string, bytes: string | Buffer): string => `${ELECTRON_FOLDER}/${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH)}.js`
 
@@ -33,6 +33,8 @@ export interface AppParts {
   processes: Record<string, BundleRef>
   /** The script a process starts from; left out for an app that lists no process, and where the shim has none. */
   processRuntime?: string
+  /** The script the program a plugin starts early runs from; left out where no plugin starts one, and where the shim has none. */
+  programKernel?: string
 }
 
 export interface PartsResult {
@@ -62,22 +64,25 @@ function real (path: string): string {
 
 /**
  * The scripts of the shim at `shim` that a build places, as the shim's package exports them: the boot and the runtime, and the
- * one a process starts from where the shim has it. Undefined when it has no boot.
+ * ones a process and a program started early run from where the shim has them. Undefined when it has no boot.
  */
-function shimScripts (shim: string): { boot: string, runtime: string, process: string | undefined } | undefined {
+function shimScripts (shim: string): { boot: string, runtime: string, process: string | undefined, programKernel: string | undefined } | undefined {
   let from: NodeJS.Require
   let scripts: { boot: string, runtime: string }
   try {
     from = createRequire(join(shim, 'package.json'))
-    scripts = { boot: from.resolve('@orivon/shim/electron/boot'), runtime: from.resolve('@orivon/shim/electron/runtime') }
+    scripts = { boot: from.resolve('orivon-shim/electron/boot'), runtime: from.resolve('orivon-shim/electron/runtime') }
   } catch {
     return undefined
   }
-  try {
-    return { ...scripts, process: from.resolve('@orivon/shim/electron/utility-process') }
-  } catch {
-    return { ...scripts, process: undefined }
+  const optional = (name: string): string | undefined => {
+    try {
+      return from.resolve(`orivon-shim/electron/${name}`)
+    } catch {
+      return undefined
+    }
   }
+  return { ...scripts, process: optional('utility-process'), programKernel: optional('program-kernel') }
 }
 
 /** What `orivon.json` names as source and the project does not hold, and a shim that has no boot: what is known before anything is bundled. */
@@ -93,7 +98,7 @@ export function partsRefused (project: Project, electron: ElectronSettings, shim
  * beside a module only. A stand-in the bundler made for a module no bundle can hold is a warning of the file and the line that
  * load it. With a `release`, each part is written as `build` writes it. Nothing of a page is read or written here.
  */
-export async function bundleParts (input: { project: Project, electron: ElectronSettings, outDir: string, bundle: OwnBundler, shim: string, release?: Release }): Promise<PartsResult> {
+export async function bundleParts (input: { project: Project, electron: ElectronSettings, outDir: string, bundle: OwnBundler, shim: string, release?: Release, early?: boolean }): Promise<PartsResult> {
   const { project, electron, outDir } = input
   const scripts = shimScripts(input.shim)
   if (scripts === undefined) return { findings: [problem(words.PROJECT_FILE, words.electronShimNoBoot(input.shim))], inputs: [] }
@@ -174,7 +179,10 @@ export async function bundleParts (input: { project: Project, electron: Electron
     const lists = Object.keys(processes).length > 0
     if (lists && scripts.process === undefined) findings.push(warning(words.PROJECT_FILE, words.electronShimNoProcessRuntime(input.shim)))
     const processRuntime = lists && scripts.process !== undefined ? { processRuntime: copied('process-runtime', scripts.process) } : {}
-    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes, ...processRuntime }, findings, inputs: [...inputs].sort() }
+    if (input.early === true && scripts.programKernel === undefined) findings.push(warning(words.PROJECT_FILE, words.electronShimNoProgramKernel(input.shim)))
+    // Without it the program starts when the app asks.
+    const programKernel = input.early === true && scripts.programKernel !== undefined ? { programKernel: copied('program-kernel', scripts.programKernel) } : {}
+    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes, ...processRuntime, ...programKernel }, findings, inputs: [...inputs].sort() }
   } catch (error) {
     return { findings: [...findings, problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))], inputs: [...inputs].sort() }
   }

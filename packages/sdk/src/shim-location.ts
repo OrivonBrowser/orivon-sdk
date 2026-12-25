@@ -9,7 +9,7 @@ import * as words from './words.ts'
 /** The variable that names a folder of the shim package to use in place of the installed one. */
 export const SHIM_ROOT_VARIABLE = 'ORIVON_SHIM_ROOT'
 
-const SHIM_PACKAGE = '@orivon/shim'
+const SHIM_PACKAGE = 'orivon-shim'
 
 /** Whether `folder` holds a `package.json` that names the shim. */
 function isShimFolder (folder: string): boolean {
@@ -21,7 +21,7 @@ function isShimFolder (folder: string): boolean {
   }
 }
 
-/** The shim's folder: `ORIVON_SHIM_ROOT` made absolute when it is set and not empty, else the installed `@orivon/shim`. Throws when neither is a shim. */
+/** The shim's folder: `ORIVON_SHIM_ROOT` made absolute when it is set and not empty, else the installed `orivon-shim`. Throws when neither is a shim. */
 export function shimRoot (env: NodeJS.ProcessEnv = process.env): string {
   const named = env[SHIM_ROOT_VARIABLE]
   if (named !== undefined && named !== '') {

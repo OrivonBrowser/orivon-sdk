@@ -20,7 +20,7 @@ const FILES = {
   'lib/label.js': 'export const label = (text) => `Notes: ${text}`\n',
   'js/app.js': 'const path = require(\'node:path\')\nglobalThis.joined = path.join(\'a\', \'b\')\n',
   'js/cluster.mjs': 'import { helper } from \'./helper.mjs\'\nhelper()\n',
-  'js/helper.mjs': '// Starts the workers.\nimport cluster from \'node:cluster\'\nexport const helper = () => cluster.isPrimary\n',
+  'js/helper.mjs': '// Starts the workers.\nimport quic from \'node:quic\'\nexport const helper = () => quic.isPrimary\n',
   'js/awaits.js': 'const fs = require(\'fs\')\nconst text = await fs.promises.readFile(\'/x\', \'utf8\')\nconsole.log(text)\n',
   'js/styled.mjs': 'import \'./look.css\'\nimport \'node:path\'\n',
   'js/look.css': 'body { margin: 0 }\n'
@@ -49,8 +49,8 @@ describe('the SDK\'s own bundler, with the shim\'s modules in the bundle', () =>
     expect(built.problems).toEqual([])
     expect(built.files['index.script1']).toMatch(/^index\.script1\.[0-9a-f]{8}\.js$/)
     const text = read(out, built.files['index.script1'])
-    expect(text).toContain('// node_modules/@orivon/shim/src/shim/fs/promises.ts')
-    expect(text).toContain('@orivon/shim, MIT License')
+    expect(text).toContain('// node_modules/orivon-shim/src/shim/fs/promises.ts')
+    expect(text).toContain('orivon-shim, MIT License')
     expect(text).toContain('// lib/label.js')
     expect(text, 'an ES module, with the page\'s await where it was').toMatch(/^document\.title = label\(await readFile\("\/notes\.txt", "utf8"\)\);$/m)
     expect(text.startsWith('(() => {')).toBe(false)
@@ -68,14 +68,15 @@ describe('the SDK\'s own bundler, with the shim\'s modules in the bundle', () =>
     const text = read(out, built.files['js/app'])
     expect(text.startsWith('"use strict";\n(() => {') || text.startsWith('(() => {')).toBe(true)
     expect(text.trimEnd().endsWith('})();') || text.includes('})();\n/*!')).toBe(true)
-    const page: { joined?: string } = {}
-    vm.runInNewContext(text, { globalThis: page, process, console })
+    // A page has a `window`: the shim gives a realm with neither that nor a `process` a Worker's globals.
+    const page: { joined?: string, window: object } = { window: {} }
+    vm.runInNewContext(text, { globalThis: page, process, console, TextEncoder, TextDecoder })
     expect(page.joined).toBe('a/b')
   })
 
-  it('says node:cluster by name, with the file and the line that imports it, and writes nothing', async () => {
+  it('says node:quic by name, with the file and the line that imports it, and writes nothing', async () => {
     const built = await bundler.bundle(pageInput({ 'js/cluster': join(project.dir, 'js/cluster.mjs') }, out, 'esm'))
-    expect(built.problems).toEqual([{ level: 'problem', file: 'js/helper.mjs:2', what: '\'node:cluster\' is a Node builtin the Orivon shim has no module for' }])
+    expect(built.problems).toEqual([{ level: 'problem', file: 'js/helper.mjs:2', what: '\'node:quic\' is a Node builtin the Orivon shim has no module for' }])
     expect(built.files).toEqual({})
     expect(built.notes).toEqual([])
     expect(built.inputs).toEqual([join(project.dir, 'js/cluster.mjs'), join(project.dir, 'js/helper.mjs')])
@@ -119,9 +120,9 @@ describe('the SDK\'s own bundler, with the shim\'s modules in the bundle', () =>
   })
 
   it('shows a problem in a script written in a page by the page and its line', async () => {
-    const page = '<!doctype html>\n<script>\n  const os = require(\'node:os\')\n  const cluster = require(\'node:cluster\')\n</script>\n'
+    const page = '<!doctype html>\n<script>\n  const os = require(\'node:os\')\n  const quic = require(\'node:quic\')\n</script>\n'
     const built = await bundler.bundle(pageInput({ 'about.script1': join(project.dir, 'about.html') }, out, 'iife'), { 'about.script1': scriptOf(page) })
-    expect(built.problems).toEqual([{ level: 'problem', file: 'about.html:4', what: '\'node:cluster\' is a Node builtin the Orivon shim has no module for' }])
+    expect(built.problems).toEqual([{ level: 'problem', file: 'about.html:4', what: '\'node:quic\' is a Node builtin the Orivon shim has no module for' }])
   })
 
   it('refuses an entry that would write a style sheet beside its script', async () => {

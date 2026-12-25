@@ -1,2 +1,2 @@
 // The types of esbuild.js.
-export * from '@orivon/sdk/esbuild'
+export * from 'orivon-cli/esbuild'

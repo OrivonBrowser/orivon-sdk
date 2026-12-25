@@ -84,7 +84,7 @@ describe('listing', () => {
     const root = await packed()
     await run(root, NO_ENV, 'listing')
     const pack = JSON.parse(readFileSync(join(root, '.orivon', 'pack.json'), 'utf8')) as { cid: string, bundleHash: string }
-    expect(draftOf(root)['reproduce']).toBe(`git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx @orivon/sdk@${SDK_VERSION} hash && npx @orivon/sdk@${SDK_VERSION} pack  # CID ${pack.cid}, pkg-hash ${pack.bundleHash}`)
+    expect(draftOf(root)['reproduce']).toBe(`git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx orivon-cli@${SDK_VERSION} hash && npx orivon-cli@${SDK_VERSION} pack  # CID ${pack.cid}, pkg-hash ${pack.bundleHash}`)
   })
 
   it('takes the id the contract gave with --interactions-id, and then does not warn', async () => {

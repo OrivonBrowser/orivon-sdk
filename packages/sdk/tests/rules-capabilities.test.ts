@@ -35,6 +35,10 @@ describe('capabilitiesRule, against an Orivon that records the keys', () => {
     })).toEqual([])
   })
 
+  it('accepts the ports a site asks for on the devices in the person\'s home', () => {
+    expect(findings({ net: { udp: { bind: { network: ['49152-65535'] }, send: ['*:*'], sendLan: ['*'] } } })).toEqual([])
+  })
+
   it('refuses an unknown key at the top of capabilities, naming the keys the Orivon reads', () => {
     expect(findings({ printing: {} })).toEqual([unknown('capabilities.printing', SHAPE.keys)])
     expect(findings({ printing: {} })[0]?.what).toContain(SHAPE.keys.map((key) => JSON.stringify(key)).join(', ').replace(/, ("protocols")$/, ' or $1'))

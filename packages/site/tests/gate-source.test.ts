@@ -24,19 +24,19 @@ describe('the served file', () => {
     }
   })
 
-  it('reads nothing about the browser or the system, which the addresses it holds do not depend on', () => {
-    for (const forbidden of [/navigator/, /userAgent/, /platform/i, /\blocalStorage\b/, /\bcookie\b/, /\.href\b/, /\blocation\./]) {
+  it('reads nothing about the browser or the system itself: what the browser says of its system is handed to `systemOf`', () => {
+    for (const forbidden of [/navigator/, /\blocalStorage\b/, /\bcookie\b/, /\.href\b/, /\blocation\./]) {
       expect(CORE_SOURCE, String(forbidden)).not.toMatch(forbidden)
     }
   })
 
-  it('holds two fixed forms and no other address: the link and the download', () => {
+  it('holds fixed forms and no other address: the link, the download address and the newest installers by names that hold no version', () => {
     // Comments may speak of the forms; the code holds each once.
     const code = CORE_SOURCE.split('\n').filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line)).join('\n')
-    expect(code.match(/https?:\/\/[^\s'"`)]*/g)).toEqual(['https://latest.orivonstack.com/'])
+    expect(code.match(/https?:\/\/[^\s'"`)]*/g)).toEqual(['https://latest.orivonstack.com/', 'https://latest.orivonstack.eth.limo/'])
     expect(code.match(/orivon:[a-z]+\?[a-z]+=/g)).toEqual(['orivon:open?u='])
     expect(code.match(/#open=/g)).toHaveLength(1)
-    expect(CORE_SOURCE).not.toMatch(/\.(?:exe|msi|dmg|pkg|deb|rpm|AppImage|zip)\b/)
+    expect(code.match(/[\w.-]+\.(?:exe|msi|dmg|pkg|deb|rpm|AppImage|zip)\b/g)).toEqual(['Orivon-Setup-latest-x64.exe', 'Orivon-latest-arm64.dmg', 'Orivon-latest-x64.dmg', 'orivon_latest_amd64.deb'])
   })
 })
 
@@ -85,7 +85,7 @@ describe('the hand-off to the second script', () => {
     expect(Object.isFrozen(core.WORDS)).toBe(true)
     expect(() => { (core as unknown as Record<string, unknown>).decide = () => 'none' }).toThrow()
     expect(Object.keys(core).sort()).toEqual([
-      'DOWNLOAD', 'LINK', 'WAIT_MS', 'WORDS', 'configOf', 'createMachine', 'createMemory', 'decide', 'downloadFor', 'inOrivon', 'isFramed', 'isLocal', 'linkFor', 'mountOf', 'nameOf', 'reduce', 'targetOf', 'viewOf'
+      'DOWNLOAD', 'INSTALLERS', 'LINK', 'WAIT_MS', 'WORDS', 'configOf', 'createMachine', 'createMemory', 'decide', 'downloadFor', 'inOrivon', 'installerFor', 'isFramed', 'isLocal', 'linkFor', 'mountOf', 'nameOf', 'reduce', 'systemOf', 'targetOf', 'viewOf'
     ])
   })
 

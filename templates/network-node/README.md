@@ -72,7 +72,7 @@ npx orivon-sdk listing    # .orivon/listing.draft.json, judged by the Store's ow
 `test/node.test.ts` runs with vitest and the SDK's test host. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. `npm install --save-dev @orivon/integration @orivon/standards`.
+2. `npm install --save-dev orivon-integration orivon-standards`.
 3. `npx vitest run`. The standard marks the vectors that need a live chain `live`, and both skip them.
 
 `orivon-sdk test --live` runs those live vectors, a contract `call` among them, which the fixed table answers `unavailable`: `--live` fails on

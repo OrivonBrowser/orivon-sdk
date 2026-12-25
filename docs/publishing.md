@@ -78,7 +78,7 @@ What `pack` and `listing` check: [`packages/sdk/commands.md`](../packages/sdk/co
 `reproduce` is filled in as:
 
 ```
-git clone --branch v<version> <git> <package> && cd <package> && npx @orivon/sdk@<sdk> hash && npx @orivon/sdk@<sdk> pack  # CID <cid>, pkg-hash <hash>
+git clone --branch v<version> <git> <package> && cd <package> && npx orivon-cli@<sdk> hash && npx orivon-cli@<sdk> pack  # CID <cid>, pkg-hash <hash>
 ```
 
 Anyone can rebuild the CID from your source with it. It works once that SDK version is on npm, and the tag must be pushed.
@@ -123,8 +123,8 @@ What the typed address says when it is refused ([debugging.md](debugging.md#add-
 
 A page calling an install itself (`orivon.integrations.install`) is not in that Orivon's capability API. `packages/contracts/surface.txt` lists the surface, and this page documents only what it lists.
 
-In Orivon's docs: [Bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/bundle-hash.md), how the bundle hash is made; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integrations.md), the rules for types, entries and grants.
+In Orivon's docs: [Bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md), how the bundle hash is made; [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), the rules for types, entries and grants.
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Debugging](debugging.md) · Next: [Getting judged ->](getting-judged.md)
+[All docs](../INTEGRATIONS.md#documentation) · Previous: [<- Debugging](debugging.md) · Next: [Getting judged ->](getting-judged.md)

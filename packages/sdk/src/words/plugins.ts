@@ -1,5 +1,7 @@
-// What `build` says of a page script a project's own command wrote with a Node built-in still in it: the config of the bundler that
+// What the SDK says of the plugins of a project, and what `build` says of a page script a project's own command wrote with a Node built-in still in it: the config of the bundler that
 // wrote it lacks the SDK's plugin, so each sentence ends with the line that adds it.
+
+import { shown } from './shared.ts'
 
 /** A bundler whose config takes the SDK's plugin. */
 export type PageBundler = 'vite' | 'webpack' | 'esbuild' | 'next'
@@ -38,3 +40,34 @@ const LINE_OF_FRAMEWORK: Readonly<Record<PluginFramework, string>> = {
 /** Code at `place` imports the Node module `name`, in a project that runs its framework's own commands whose config lacks the plugin: nothing was run. */
 export const buildPluginLineMissing = (framework: PluginFramework, name: string, place: string): string =>
   `${place} imports '${name}', a Node module no page has, and this config does not use the plugin that gives the page the shim's module in its place, so the built page would hold an empty stand-in and fail where the import is used; nothing was run: ${LINE_OF_FRAMEWORK[framework]}`
+
+// The plugins of a project.
+export const pluginsFound = (names: readonly string[]): string => `plugins: ${names.join(', ')}`
+export const PLUGIN_NO_SETUP = 'is a plugin whose module has no default export with a setup function'
+export const pluginApi = (got: unknown, has: number): string => `needs plugin api ${String(got)}, this orivon-sdk has ${String(has)}`
+export const pluginNoModule = (written: unknown): string => `names ${shown(written)} as orivon.plugin in its package.json, which is no file below the package`
+export const pluginThrew = (reason: string): string => `failed as a plugin: ${reason}`
+export const pluginShape = (what: string, got: unknown, wanted: string): string => `answered a value of the wrong shape at ${what}: ${shown(got)}; wanted ${wanted}`
+export const pluginUnknown = (member: string, of: 'setup' | 'build'): string => `${of} answered ${shown(member)}, which this orivon-sdk does not know and leaves unused`
+export const pluginReplaces = (name: string, why: string): string => `answered imports.${name}: ${why}`
+export const pluginNoPackageName = (name: string): string => `replaces the import ${shown(name)}, which is not the name of an npm package`
+export const pluginNoSource = (path: string): string => `names ${shown(path)} in sources, and the project has no such file`
+export const pluginPathBackslash = (path: string): string => `gives the file ${shown(path)}: write its path with "/", never a backslash`
+export const pluginPathUnheld = (path: string): string => `gives the file ${shown(path)}, a name Windows cannot hold (no : * ? " < > |, no dot or space at the end, no device name such as CON)`
+export const pluginWaited = (name: string): string => `still waiting for the plugin ${name}`
+export const pluginOwnFolder = (folder: string): string => `the folder ${folder}/ is where the plugins' files go, so a site cannot hold files of its own there: move them to another folder`
+export const pluginEarlyNoElectron = 'gives a program to start early, which only an Electron app has: it is left unused'
+export const pluginPathLeaves = (path: string): string => `gives the file ${shown(path)}, which leaves its own folder`
+export const pluginImportTwice = (name: string, other: string): string => `replaces the import ${shown(name)}, which ${other} replaces too: leave one of them out with "plugins" in orivon.json`
+export const pluginNotInstalled = (name: string): string => `plugins names ${shown(name)}, which is no installed plugin of the packages package.json lists`
+export const pluginNoFile = (name: string, file: string): string => `replaces the import ${shown(name)} with ${file}, and there is no such file after its build`
+export const pluginNoFileToCopy = (path: string, reason: string): string => `gives the file ${shown(path)}, which cannot be read: ${reason}`
+export const pluginEarlyUnused = (name: string): string => `gives a program to start early, and ${name} already does: this one starts when the app asks`
+/** What a plugin adds to the manifest: the permission as the Permissions block names it, its value, and what it lets the site do. */
+export const pluginAdds = (name: string, permission: string, value: string | null = null, reads = ''): string =>
+  `${name} adds ${permission}${value === null ? '' : ` ${value}`}${reads === '' ? '' : ` (${reads})`}`
+export const projectPlugin = (name: string, got: unknown): string => `plugins[${shown(name)}] must be an object of options or false, got ${shown(got)}`
+
+/** Said of a page whose own policy was widened for a plugin's WebAssembly program, by the page's path. */
+export const programPagePolicy = (line: number, added: readonly string[]): string =>
+  `line ${String(line)}: the policy of this meta element binds the main process and the programs it starts too, which are the page in Orivon, so the built page's allows ${added.map((one) => `"${one}"`).join(' and ')} as well`

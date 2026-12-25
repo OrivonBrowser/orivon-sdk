@@ -59,7 +59,7 @@ describe('runSync', () => {
     expect(await readFile(join(root, 'packages/contracts/src/index.ts'), 'utf8')).toBe("export type { A } from './a.ts'\nexport { INTEGRATION_TYPES } from './integrations.ts'\n")
     expect((await walk(join(root, 'packages/contracts/src'))).sort()).toEqual(['a.ts', 'capability-api.ts', 'devices.ts', 'embed.ts', 'index.ts', 'integration-host.ts', 'integration-protocols.ts', 'integration-search.ts', 'integrations.ts', 'manifest.ts', 'standards.ts'])
     expect(await readFile(join(root, 'packages/standards/src/registry.ts'), 'utf8')).toBe(
-      "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from '@orivon/contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
+      "import { satisfiesCode } from './standard-code.ts'\nimport { USE_LIMITS } from 'orivon-contracts'\nimport { type_spec } from './type-spec.ts'\nexport const registry = [satisfiesCode, USE_LIMITS, type_spec]\n"
     )
     expect(await readFile(join(root, 'packages/standards/src/official/index.ts'), 'utf8')).toContain("import names from './names-0-1.json' with { type: 'json' }")
     expect(await readFile(join(root, `scripts/sync/compat-inputs/${short}/install-plan.ts`), 'utf8')).toBe(ORIVON['src/main/integrations/install-plan.ts'])
@@ -173,11 +173,13 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-names.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved-ports.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/resources.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider-client.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/score-provider.ts`,
       `scripts/sync/compat-inputs/${first.slice(0, 9)}/support.ts`,
-      `scripts/sync/compat-inputs/${first.slice(0, 9)}/unpacked-origin.ts`
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/unpacked-origin.ts`,
+      `scripts/sync/compat-inputs/${first.slice(0, 9)}/web.ts`
     ])
     expect((await walk(join(root, 'scripts/sync/compat-inputs'))).sort()).toEqual([
       `${next.slice(0, 9)}/browser-reads.ts`,
@@ -203,18 +205,20 @@ describe('runSync', () => {
       `${next.slice(0, 9)}/reserved-names.ts`,
       `${next.slice(0, 9)}/reserved-ports.ts`,
       `${next.slice(0, 9)}/reserved.ts`,
+      `${next.slice(0, 9)}/resources.ts`,
       `${next.slice(0, 9)}/run-refusals.ts`,
       `${next.slice(0, 9)}/score-provider-client.ts`,
       `${next.slice(0, 9)}/score-provider.ts`,
       `${next.slice(0, 9)}/support.ts`,
-      `${next.slice(0, 9)}/unpacked-origin.ts`
+      `${next.slice(0, 9)}/unpacked-origin.ts`,
+      `${next.slice(0, 9)}/web.ts`
     ])
     expect(await sourceOf(root)).toMatchObject({ commit: next, orivonVersion: '0.5.0', syncedAt: '2026-09-09T09:09:09.000Z' })
     const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
     expect(changelog).toMatch(/- Synced from Orivon \w{9} \(0\.4\.0\)\n- Synced from Orivon \w{9} \(0\.5\.0\)\n/)
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8')).map((entry) => [entry.commit, entry.orivonVersion])).toEqual([[first, '0.4.0'], [next, '0.5.0']])
     expect(parseCompat(await readFile(join(root, COMPAT_FILE), 'utf8'))[0]).toEqual(entryBefore)
-    expect(summarize(result)).toMatch(/29 new, 1 changed, \d+ unchanged, 29 removed; 1 of 3 generated files rewritten/)
+    expect(summarize(result)).toMatch(/31 new, 1 changed, \d+ unchanged, 31 removed; 1 of 3 generated files rewritten/)
   })
 
   it('records a new commit with the copies unchanged: only the recorded sources and the generated files move', async () => {
@@ -249,11 +253,13 @@ describe('runSync', () => {
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-names.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved-ports.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/reserved.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/resources.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/run-refusals.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider-client.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/score-provider.ts`,
       `scripts/sync/compat-inputs/${next.slice(0, 9)}/support.ts`,
-      `scripts/sync/compat-inputs/${next.slice(0, 9)}/unpacked-origin.ts`
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/unpacked-origin.ts`,
+      `scripts/sync/compat-inputs/${next.slice(0, 9)}/web.ts`
     ])
     expect(result.generated.map((entry) => entry.status)).toEqual(['same', 'changed', 'same'])
   })
@@ -582,7 +588,7 @@ describe('runSync: the Store site', () => {
 describe('runSync: the documentation', () => {
   const DOCS_COPIES = [
     ...['first-app', 'node-modules', 'electron-modules'].map((name) => `docs/build/_examples/${name}.mdx`),
-    ...['frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'web3sites'].map((name) => `docs/build/${name}.mdx`),
+    ...['frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions', 'web3sites'].map((name) => `docs/build/${name}.mdx`),
     'src/components/NodeSupport/data.js'
   ].map((path) => `packages/sdk/tests/synced-docs/${path}`).sort()
 
@@ -602,7 +608,7 @@ describe('runSync: the documentation', () => {
     expect(await readFile(join(root, 'SOURCE.json'), 'utf8')).toContain('"note": "The documentation has no public repository named here yet')
     expect(await readFile(join(root, 'CHANGELOG.md'), 'utf8')).toContain(`- Synced the documentation pages the conformance tests read from the docs checkout at ${commit.slice(0, 9)}\n`)
     expect(await walk(join(root, 'packages/sdk/tests/synced-docs/docs'))).not.toContain('intro.mdx')
-    expect(summarize(result)).toContain(`; 9 files from the docs checkout ${commit.slice(0, 9)} (published), 9 of them written`)
+    expect(summarize(result)).toContain(`; 10 files from the docs checkout ${commit.slice(0, 9)} (published), 10 of them written`)
   })
 
   it('leaves every byte alone when synced again, and keeps the record when asked for no docs checkout', async () => {
@@ -655,7 +661,7 @@ describe('runSync: the documentation', () => {
     await expect(runSync({ checkout, root, docs: bare })).rejects.toThrow("pathspec 'docs/build/frameworks.mdx' did not match")
     const { root: docs } = await makeCheckout(docsTree())
     const result = await runSync({ checkout, root, docs, dryRun: true })
-    expect(result.docsFiles.map((entry) => entry.status)).toEqual(Array(9).fill('new'))
+    expect(result.docsFiles.map((entry) => entry.status)).toEqual(Array(10).fill('new'))
     expect((await walk(root)).sort()).toEqual(PAGES)
   })
 

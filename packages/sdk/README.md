@@ -1,4 +1,4 @@
-# @orivon/sdk
+# orivon-cli
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
@@ -12,7 +12,7 @@ node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
 node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
-Every other command runs the same way. `npm link --workspace @orivon/sdk` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
+Every other command runs the same way. `npm link --workspace orivon-cli` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
 are, stripping their types: every file the command line loads is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
 way of running the command goes through, says so in one line and exits 1 on an older Node.
 
@@ -60,15 +60,16 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry ([versioning.md](../../docs/versioning.md#the-compatibility-table)). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
-| `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Read and checked (`src/project-settings.ts`). |
+| `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Checked in `src/project-settings.ts`. |
+| `plugins` | By package name: a plugin's options, or `false` ([plugins](../../docs/plugins.md)). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
 Any other key is a problem that names the key it resembles.
 
 ## Dependencies
 
-Besides the four workspace packages (`@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, whose test host
-`test` runs, and `@orivon/site`, whose file `init` copies into a site), the command line has ten dependencies, five for `pack`, one for `check` and `init`, one for fitting pages, one that reads a project's source, one that bundles it and one that is the Node and Electron modules a site imports. Each is pure JavaScript (WebAssembly counts) under a
+Besides the four workspace packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, whose test host
+`test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has ten dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
@@ -83,7 +84,7 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it, and refuses a host pattern such as `*.co.uk` that no site owns. Pinned to the version the synced Orivon pins. | MIT |
 | `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments, and the inline scripts of a page, to tell which may share a file. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
 | `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
-| `@orivon/shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
+| `orivon-shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
 
 ## Layout
 
@@ -92,15 +93,17 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it, which refuses an older Node as the top of this page says and loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
 | `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
+| `src/update-check.ts` | the line a command opens with when npm holds a newer `orivon-sdk`, and the command it names |
 | `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
 | `src/project.ts`, `src/project-settings.ts`, `src/manifest/compose.ts`, `src/manifest-read.ts`, `src/json-position.ts` | `orivon.json`, the manifest it composes, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |
 | `src/rules/` | each rule its own small function, grouped as root, capabilities, entry, types, codes, compat, score hints and pages |
-| `src/commands/` | `init.ts`, `init-site.ts`, `init-scaffold.ts`, `build.ts`, `check.ts`, `doctor.ts`, `hash.ts`, `pack.ts`, `listing.ts`, `test.ts` and `dev.ts` |
+| `src/commands/` | one file per command, with `init-site.ts` and `init-scaffold.ts` beside `init.ts` |
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/adapters/`, `src/electron/` | what makes a site: Vite, Next.js (`withOrivon`), a folder of pages, a command, a bundler plugin; and an Electron app as a site |
+| `src/plugins/` | finding a project's plugins, what they build, and placing it ([plugins](../../docs/plugins.md)) |
 | `src/detect/`, `src/report/` | what a project's source asks of Orivon, and the support report `start` and `build` print of it |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts` for a request's body, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the scripts a page forks, answered bundled (`forked.ts`, sent by `proxy-forked.ts`), the dev server as a process (`server-process.ts`, with `tree-end.ts` to end what it started on Windows, and `framework-env.ts` for what its framework is told in its environment) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |

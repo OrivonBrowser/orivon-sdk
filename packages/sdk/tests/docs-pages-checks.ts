@@ -14,6 +14,7 @@ import { schemaProblems } from '../../../scripts/sync/schema-validate.ts'
 import type { Schema } from '../../../scripts/sync/ts-schema.ts'
 import { shimRoot } from '../src/shim-location.ts'
 import type { SupportLevel, SupportTable } from '../src/report/support-table.ts'
+import ts from 'typescript'
 import { expect } from 'vitest'
 import { FIXTURE_MODULES_VARIABLE } from './adapter-support.ts'
 import { ROUTER_STAND_INS, TEMPLATE_PACKAGES } from './docs-pages-fixtures.ts'
@@ -56,7 +57,7 @@ export const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0
 
 /** The links of a page that name a heading nowhere in the section: `target` is `#id` of the page itself or `./page#id`. */
 export async function brokenLinks (page: Page): Promise<string[]> {
-  const anchors = await anchorsOfPages(['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions'])
+  const anchors = await anchorsOfPages(['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions'])
   return page.links.filter(({ target }) => !anchors.has(target.startsWith('#') ? `${page.name}${target}` : target.replace(/^\.\//, ''))).map(({ target, file, line }) => `${file}:${String(line)} ${target}`)
 }
 
@@ -154,11 +155,23 @@ export async function supportData (): Promise<{ node: string, electron: string, 
   return { node: data['NODE_VERSION'] as string, electron: data['ELECTRON_VERSION'] as string, nodeModules: modules('MODULES'), electronModules: modules('ELECTRON_MODULES'), statuses: data['STATUSES'] as { key: string, label: string, means: string }[] }
 }
 
-const BUILT_IN = [...builtinModules.flatMap((name) => (name.startsWith('node:') ? [name] : [name, `node:${name}`])), 'electron'].map((name) => name.replace(/[/]/g, '\\/')).join('|')
-const LOADS = new RegExp(`\\bfrom\\s*["'](${BUILT_IN})["']|(?<![.\\w$])require\\(\\s*["'\`](${BUILT_IN})["'\`]\\s*\\)`, 'g')
+const BUILT_IN = new Set([...builtinModules.flatMap((name) => (name.startsWith('node:') ? [name] : [name, `node:${name}`])), 'electron'])
 
-/** The Node built-ins and `electron` a script still loads itself, by a static import or a `require` of its own: what a page has none of. */
-export const builtInsLoaded = (script: string): string[] => [...script.matchAll(LOADS)].map((found) => found[1] ?? found[2] ?? '')
+/**
+ * The Node built-ins and `electron` a script still loads itself, by a static import or a `require` of its own: what a page has
+ * none of. Read from the script's syntax: the shim's own tables and notes write such a call inside a string.
+ */
+export function builtInsLoaded (script: string): string[] {
+  const loaded: string[] = []
+  const take = (node: ts.Node | undefined): void => { if (node !== undefined && ts.isStringLiteralLike(node) && BUILT_IN.has(node.text)) loaded.push(node.text) }
+  const walk = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) take(node.moduleSpecifier)
+    else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require') take(node.arguments[0])
+    ts.forEachChild(node, walk)
+  }
+  walk(ts.createSourceFile('built.js', script, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS))
+  return loaded
+}
 
 /** The `ts`, `tsx` and `js` blocks of `page` that hold code. */
 export const codeBlocks = (page: Page): Fence[] => page.fences.filter((fence) => ['ts', 'tsx', 'js', 'jsx'].includes(fence.lang))
@@ -178,7 +191,7 @@ export type ShimFile = 'support.json' | 'aliases' | 'electron/boot'
 /** Whether the shim the SDK builds against, at `shimRoot()`, has `file`: the published 0.1.4 has none of the three. */
 export function shimHas (file: ShimFile): boolean {
   try {
-    createRequire(join(shimRoot(), 'package.json')).resolve(`@orivon/shim/${file}`)
+    createRequire(join(shimRoot(), 'package.json')).resolve(`orivon-shim/${file}`)
     return true
   } catch (error) {
     const code = (error as { code?: string }).code
@@ -195,16 +208,16 @@ export function withShim (file: ShimFile, body: Body): Body {
   }
 }
 
-/** The support table of the shim the SDK builds against, `@orivon/shim/support.json`; it throws while the shim has none. */
+/** The support table of the shim the SDK builds against, `orivon-shim/support.json`; it throws while the shim has none. */
 export function shimSupport (): SupportTable {
   const from = createRequire(join(shimRoot(), 'package.json'))
-  return JSON.parse(readFileSync(from.resolve('@orivon/shim/support.json'), 'utf8')) as SupportTable
+  return JSON.parse(readFileSync(from.resolve('orivon-shim/support.json'), 'utf8')) as SupportTable
 }
 
-/** The aliases of the shim the SDK builds against, `@orivon/shim/aliases`; it throws while the shim has none. */
+/** The aliases of the shim the SDK builds against, `orivon-shim/aliases`; it throws while the shim has none. */
 export function shimAliases (): { modules: Record<string, string>, unmapped: string[] } {
   const from = createRequire(join(shimRoot(), 'package.json'))
-  return JSON.parse(readFileSync(from.resolve('@orivon/shim/aliases'), 'utf8')) as { modules: Record<string, string>, unmapped: string[] }
+  return JSON.parse(readFileSync(from.resolve('orivon-shim/aliases'), 'utf8')) as { modules: Record<string, string>, unmapped: string[] }
 }
 
 const LEVELS: Readonly<Record<string, string>> = { '✕': 'unsupported', '◐': 'partial', '≠': 'different', '!': 'security' }

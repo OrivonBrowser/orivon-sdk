@@ -1,5 +1,5 @@
 // What a copied file imports must stand inside its package: a sibling .ts or
-// .json, or @orivon/contracts. The sync refuses such a file before writing it;
+// .json, or orivon-contracts. The sync refuses such a file before writing it;
 // this reads what is on disk, so a hand edit that adds an import fails too.
 import { join } from 'node:path'
 import { isInvokedDirectly, readText, report, rootFromArgv, walkTree } from './lib.ts'

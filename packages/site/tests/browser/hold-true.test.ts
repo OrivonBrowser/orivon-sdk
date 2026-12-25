@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { driver, fact, family, inBrowsers } from './driver.ts'
 import type { Page, Visit } from './driver.ts'
 import { serveSite } from './site.ts'
-import { drawn, pause, press, ran, snapshot, spread } from './view.ts'
+import { AN_INSTALLER, INSTALLERS, drawn, pause, press, ran, snapshot, spread } from './view.ts'
 import type { Snapshot } from './view.ts'
 
 // The gate never claims a hold it does not have and never leaves a blank page: a tag the parser did not write holds nothing, a page the
@@ -334,19 +334,20 @@ inBrowsers('a hold told true', (run, engine) => {
   })
 
   it('opens its links where it is, whatever <base target> the site has', async () => {
-    await run({ site: { attributes: ADDRESS, before: '<base target="_blank">' }, fulfil: { [DOWNLOAD]: { body: '<!doctype html><title>Download</title>' } } }, async (visit) => {
+    await run({ site: { attributes: ADDRESS, before: '<base target="_blank">' }, fulfil: { [INSTALLERS]: AN_INSTALLER } }, async (visit) => {
       await visit.open()
       await drawn(visit.page)
       await press(visit.page, 'open')
       await visit.page.locator('orivon-gate main[data-state="unsure"]').waitFor({ timeout: 20000 })
       fact(engine, 'pages after Open in Orivon with a base target of _blank', visit.context.pages().length)
       expect(visit.context.pages()).toHaveLength(1)
+      // A download this tab starts is this page's: one a new tab started would be that tab's.
+      const started = visit.page.waitForEvent('download', { timeout: 20000 }).then(() => true, () => false)
       await press(visit.page, 'download')
-      // The press no longer waits for the navigation it starts, so this wait covers it: it waits for something that will happen.
-      const left = await visit.page.waitForURL(DOWNLOAD, { timeout: 20000 }).then(() => true, () => false)
-      fact(engine, 'Download Orivon with a base target of _blank: left the page, tabs', [left, visit.context.pages().length])
-      expect(left).toBe(true)
+      fact(engine, 'Download Orivon with a base target of _blank: started in this tab, tabs', [await started, visit.context.pages().length])
+      expect(await started).toBe(true)
       expect(visit.context.pages()).toHaveLength(1)
+      expect(visit.page.url()).toBe(visit.site.url)
     })
   })
 
@@ -386,7 +387,7 @@ inBrowsers('a hold told true', (run, engine) => {
       await visit.page.waitForLoadState('load')
       const read = await visit.page.evaluate(() => ({ body: document.body.textContent ?? '', gate: document.querySelector('orivon-gate')?.shadowRoot?.textContent ?? '' }))
       expect(read.body).not.toContain('Real content')
-      expect(read.gate).toContain('You are accessing a Web3site')
+      expect(read.gate).toContain("You've been invited to open")
     })
     await run({ site: { attributes: CARD } }, async (visit) => {
       await visit.open()

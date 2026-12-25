@@ -28,7 +28,7 @@ describe('rewriteSpecifiers', () => {
 
   it('leaves a bare specifier, a .js specifier, a .d.ts specifier and a string that is not an import as it is', () => {
     const text = [
-      "import type { A } from '@orivon/contracts';",
+      "import type { A } from 'orivon-contracts';",
       "import { b } from './b.js';",
       "export * from './globals.d.ts';",
       "export declare const note = 'see ./readme.ts for more';"

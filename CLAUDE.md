@@ -56,7 +56,7 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
    dependencies only (`typescript`, `vitest` and `@types/node`); `packages/sdk` has ten runtime
    dependencies from outside this repository, five for `pack`, `tldts` for `check`'s namespace warning and its refusal of a `*.` host over a public suffix, `parse5` for fitting
-   pages, `typescript` for reading a project's source, `esbuild-wasm` for the SDK's own bundler and `@orivon/shim` for the
+   pages, `typescript` for reading a project's source, `esbuild-wasm` for the SDK's own bundler and `orivon-shim` for the
    Node and Electron modules a site imports, each pure JavaScript (WebAssembly counts) with its reason in `packages/sdk/README.md`.
 8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
@@ -87,11 +87,11 @@ Node 22.18 or newer runs the TypeScript directly by stripping its types. Two con
 - **One JavaScript file**: `packages/integration/src/index.js` is plain JavaScript with no imports, because a developer
   copies it into their site. Its types are `index.d.ts` beside it, written by hand, and `tests/exports.test.ts` keeps
   the two lists of exports equal. `packages/integration` has its own `tsconfig.json` (`checkJs` on) and is left out of
-  the root one, because its test host imports `@orivon/standards`.
+  the root one, because its test host imports `orivon-standards`.
 
 The packages are emitted to plain JavaScript only when a release is cut, never in a normal change: `npm run build:packages`
 writes `dist/` (the compiler leaves `.ts` specifiers in declaration files, so the build rewrites them), `npm run stage:packages`
-lays each package out in `out/release/` with a `package.json` that names `dist/` and `templates/` copied into `@orivon/sdk`,
+lays each package out in `out/release/` with a `package.json` that names `dist/` and `templates/` copied into `orivon-cli`,
 and `npm run verify:packed` uses the tarballs alone. The `package.json` files in `packages/` are never switched to `dist/`,
 and `bin/orivon-sdk.js` loads `dist/` when it is there and `src/cli.ts` from a clone.
 
@@ -113,3 +113,14 @@ CID, and the page's first example is type-checked, built and detected; after a v
 **A gate that has never failed is not a gate.** When you add a guard, write its test with a
 fixture that passes and one that fails, and watch it fail before you commit it. Never change a
 guard, a limit or a fixture to make a change pass: fix the change.
+
+## When the work is done
+
+**Merge it into `main` yourself, without waiting to be asked.** Work is not done while it sits on a branch or in a
+worktree outside `main`. Once the four commands above pass on your branch, merge it into `main` (a fast-forward when it
+can be one), run them again on `main`, and fix there whatever fails. Merge only your own work: changes another agent has
+not committed stay as they are in its checkout.
+
+**`main` is never pushed to the `public` remote.** The public repository's history is a rewrite of this one that leaves
+out the first commit's `scripts/private-words.json`. `main` holds both histories, so a push there would publish what the
+rewrite removed.

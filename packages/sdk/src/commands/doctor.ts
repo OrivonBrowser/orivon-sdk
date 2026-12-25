@@ -198,7 +198,7 @@ function runtimeChecks (siteDir: string, siteName: string, runtimes: readonly Ve
   })
 }
 
-/** The row for the site folder's `orivon-gate/`, when it has one: ok when its five files are the package's own, else the files that differ or are missing and how to make them right. */
+/** The row for the site folder's `orivon-gate/`, when it has one: ok when its seven files are the package's own, else the files that differ or are missing and how to make them right. */
 function visitorChecks (siteDir: string, siteName: string, built: boolean): Check[] {
   const folder = join(siteDir, VISITOR_FOLDER)
   if (!existsSync(folder)) return []

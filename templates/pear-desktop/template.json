@@ -1,0 +1,16 @@
+{
+  "name": "pear-desktop",
+  "kind": "desktop",
+  "description": "A Pear desktop app: an Electron main that starts a Bare worker on Hyperswarm and a page that sends a message to every peer, built by orivon-sdk build with the worker as WebAssembly.",
+  "prompts": [
+    { "key": "id", "label": "App id", "default": "my-pear-app", "pattern": "^[A-Za-z0-9._+-]{1,255}$", "hint": "1 to 255 letters, digits, dots, hyphens, plus signs or underscores, since the packed file is named after it" },
+    { "key": "name", "label": "Display name", "default": "My Pear app", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" }
+  ],
+  "placeholders": [
+    "README.md",
+    "orivon.json",
+    "renderer/index.html"
+  ],
+  "vendor": [],
+  "smoke": { "workerSha256": "b0a8248067a0e4e9e51bdefbb0eb6e29ee200667578f3c9189a022a9804a7b5a", "linked": ["bare-inspect@3.1.11", "bare-type@1.6.0", "sodium-native@5.2.2", "udx-native@1.22.3"] }
+}

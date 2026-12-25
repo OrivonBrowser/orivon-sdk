@@ -1,4 +1,4 @@
-// `orivon-sdk build` places the visitor page on every page of the site: its five files, the two tags ahead of the code and the text for a visitor with
+// `orivon-sdk build` places the visitor page on every page of the site: its seven files, the two tags ahead of the code and the text for a visitor with
 // no JavaScript first in <body>, and nothing else of a page changes. The committed project has a page at the root, one in a folder two deep and one
 // under <base href="/">.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -14,8 +14,8 @@ import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snaps
 
 vi.setConfig({ testTimeout: 60_000 })
 
-/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `@orivon/site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
-const PAGES_BUNDLE_LINE = 'Bundle sha256:56fbdb33d4926da04db86cef4370bd2e2480f4fedcc3fbe4825ab31bcd9a812a · 15 files · 73047 bytes'
+/** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `orivon-site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
+const PAGES_BUNDLE_LINE = 'Bundle sha256:6b58d9feaa77f487c08519edacbd4a0bd521bf66501eae1eafc61babad930d0a · 17 files · 102844 bytes'
 /** The committed project with one page, with the gate off, as it was before the visitor page: its hash must not move. */
 const BEFORE_LINE = 'Bundle sha256:98d1f84d877d214c1cc83edbf93045a0f128023b4ea2b18136e7e7e82a96711a · 5 files · 649 bytes'
 const VISITOR_LINE = 'Visitor page on 3 pages (mode page): a browser that is not Orivon is told what this site needs'
@@ -32,7 +32,7 @@ async function withoutGate (): Promise<string> {
 }
 
 describe('build, with the visitor page on every page', () => {
-  it('copies the five files of the package into orivon-gate/ of the site folder, byte for byte', async () => {
+  it('copies the seven files of the package into orivon-gate/ of the site folder, byte for byte', async () => {
     const { root, code } = await pagesBuilt()
     expect(code).toBe(0)
     for (const name of VISITOR_FILES) expect(readFileSync(join(root, 'dist/orivon-gate', name)).equals(visitorBytes(name)), name).toBe(true)
@@ -110,7 +110,7 @@ describe('build, with the visitor page on every page', () => {
     expect(snapshotOf(join(root, 'dist'))).toEqual(first)
   })
 
-  it('declares the five files in the manifest of the site, as it does every file of it', async () => {
+  it('declares the seven files in the manifest of the site, as it does every file of it', async () => {
     const { root } = await pagesBuilt()
     const manifest = JSON.parse(readFileSync(join(root, 'dist/.well-known/orivon.json'), 'utf8')) as { assets: string[] }
     for (const name of VISITOR_FILES) expect(manifest.assets).toContain(`orivon-gate/${name}`)

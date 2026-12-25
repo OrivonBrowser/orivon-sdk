@@ -1,6 +1,6 @@
 # Checking a site
 
-For a developer about to open a Web3site in Orivon: what `orivon-sdk check` says about it, what causes each line, and the one thing to do about it.
+For a developer about to open a Web3site in Orivon: what `orivon-sdk check` says about it, what causes each line, and what to do about it.
 
 | Section | Read it when `check` says |
 |---|---|
@@ -29,10 +29,10 @@ Why it matters: Orivon serves a registered site's pages under a policy whose scr
 ## A capability key Orivon does not read
 
 ```
-problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 9c7675f1f (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices" or "protocols"): it refuses the whole manifest
+problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 0788d9210 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices", "resources" or "protocols"): it refuses the whole manifest
 ```
 
-A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. `clipboard` is a key the contracts declare and the browser refuses ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as the line lists it, or remove it. `check` reads keys, a `*` in a listen or a bind, and a `*` in a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `@orivon/contracts` checks keys and types.
+A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. The browser refuses `clipboard`, which the contracts declare, ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as listed, or remove it. `check` reads keys, the shape of each value, and a `*` in a listen, a bind or a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `orivon-contracts` checks keys and types.
 
 ## A script that will not run
 
@@ -66,7 +66,7 @@ A script or a style sheet whose address leads to a file the folder does not hold
 ## A page with no visitor page
 
 ```
-hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the five files of the gate/ folder of @orivon/site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none
+hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the seven files of the gate/ folder of orivon-site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none
 ```
 
 Only for a project with no `build` and no integration, since `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor, and the `gate` key, are in [the visitor page](visitor-page.md).
@@ -99,7 +99,7 @@ What it leaves as written, and what `check` makes of each, is in [what Orivon ru
 | An entry page of a project with a `build` that loads no script or style sheet of its own through a tag or an `@import`, so what `build` wrote into it is relative | hint |
 | A page in a folder, such as `about/index.html` | warning |
 | A file of the folder that `assets` does not list: run `orivon-sdk hash` | warning |
-| A page that loads the visitor page while a file of its five is not in the folder: copy it again from `@orivon/site` | warning |
+| A page that loads the visitor page while a file of its seven is not in the folder: copy it again from `orivon-site` | warning |
 | A project with a `build` whose `gate` names no `address`, so a visitor on an ordinary domain is never offered "Open in Orivon" | hint |
 | A file written for another host (`netlify.toml`, `CNAME`), a `.gz` or `.br` copy beside its file, source maps over a quarter of the bundle | hint |
 | `_redirects`, which Orivon does not read | hint |

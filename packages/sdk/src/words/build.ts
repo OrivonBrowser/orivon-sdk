@@ -169,5 +169,9 @@ export const buildOutputFolder = (name: string): string => `build output ${name}
 export const buildGateMode = 'gate mode in orivon.json'
 export const buildGateAddress = 'gate address in orivon.json'
 export const buildGateMount = 'gate mount in orivon.json'
-export const buildGateFiles = 'visitor page files of @orivon/site'
+export const buildGateFiles = 'visitor page files of orivon-site'
+export const buildGateText = 'gate title or description in orivon.json'
+export const buildGatePictures = 'gate icon or background picture'
+export const visitorPictureLarge = (key: string, bytes: number): string =>
+  `${key} is ${(bytes / 1024 / 1024).toFixed(1)} MiB, more than 1 MiB: every visitor whose browser is not Orivon downloads it before the visitor page is whole, so a smaller picture shows sooner`
 export const buildChanged = (what: readonly string[]): string => `the ${what.join(' and the ')} changed since orivon-sdk build made the out folder: run orivon-sdk build again`

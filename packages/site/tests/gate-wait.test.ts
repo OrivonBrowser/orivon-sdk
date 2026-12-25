@@ -84,9 +84,9 @@ describe('what the page that waits says', () => {
   it('is the waiting line as its heading, the sentence that says the site needs them and how to be asked again where it is served, and nothing to press, in any state', () => {
     for (const state of ['idle', 'opening', 'opened', 'unsure', 'x']) {
       for (const facts of [{ link: 'orivon:open?u=site.eth', name: 'site.eth' }, { link: undefined, name: '', phone: true, copied: true }]) {
-        expect(core.viewOf(state, { ...facts, wait: true }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [] })
-        expect(core.viewOf(state, { ...facts, wait: true, local: false }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [] })
-        expect(core.viewOf(state, { ...facts, wait: true, local: true }), state).toEqual({ heading: words.waiting, line: words.needsLocal, hint: '', actions: [] })
+        expect(core.viewOf(state, { ...facts, wait: true }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [], note: '' })
+        expect(core.viewOf(state, { ...facts, wait: true, local: false }), state).toEqual({ heading: words.waiting, line: words.needs, hint: '', actions: [], note: '' })
+        expect(core.viewOf(state, { ...facts, wait: true, local: true }), state).toEqual({ heading: words.waiting, line: words.needsLocal, hint: '', actions: [], note: '' })
       }
     }
     expect(core.viewOf('idle', { link: undefined, name: '', wait: false }).heading).toBe(words.title)
@@ -197,6 +197,11 @@ describe('holding the site until the grant', () => {
       expect(page.world.reloads).toBe(0)
       expect(page.world.stored.size).toBe(0)
     }
+  })
+
+  it('adds a viewport and the lock that asks dark-mode extensions to leave it as drawn, as the page for a visitor does', () => {
+    const page = loadPage({ address: NAMED, inOrivon: true, data: WAIT })
+    expect(page.document.head.children.map((node) => node.getAttribute('name'))).toEqual(['viewport', 'darkreader-lock'])
   })
 
   it('leaves nothing on the window', () => {

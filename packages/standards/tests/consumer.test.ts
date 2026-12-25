@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   createOfficialRegistry, OFFICIAL_MODULE_SHA256, OFFICIAL_MODULES, parseStandardCode, satisfiesCode
-} from '@orivon/standards'
-import { CODE_META } from '@orivon/standards/codes'
-import compat from '@orivon/standards/compat' with { type: 'json' }
+} from 'orivon-standards'
+import { CODE_META } from 'orivon-standards/codes'
+import compat from 'orivon-standards/compat' with { type: 'json' }
 import { hostingsOf } from './consumer/compat.ts'
 import { runVectors } from './consumer/conformance.ts'
 import { resolve } from './consumer/codes.ts'

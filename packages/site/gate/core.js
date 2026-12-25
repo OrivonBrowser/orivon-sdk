@@ -4,8 +4,9 @@
 // tab remembers. The second script builds the page from these.
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code, nothing left on the
-// window, no request to any host. It holds two fixed forms and nothing that moves with a release: the link
-// `orivon:open?u=<target>` and the address `https://latest.orivonstack.com/#open=<the name and the path of that target>`.
+// window, no request to any host. It holds fixed forms only, none of which moves with a release: the link `orivon:open?u=<target>`, the
+// address `https://latest.orivonstack.com/#open=<the name and the path of that target>`, and the names of the newest installers that
+// hold no version, under `https://latest.orivonstack.eth.limo/`.
 // Which names a link may carry is the browser's own parser (orivon-link.ts in the Orivon repository). `canonical` restates its
 // rules, and tests/gate-parity.test.ts runs that parser over everything this file emits.
 //
@@ -16,13 +17,17 @@
 
   const LINK = 'orivon:open?u='
   const DOWNLOAD = 'https://latest.orivonstack.com/'
+  /** The folder that keeps the newest release's installers a second time, under names that hold `latest` in place of the version. */
+  const INSTALLERS = 'https://latest.orivonstack.eth.limo/'
+  /** The installer of each system, and a Mac's for an Intel processor second: a Mac is Apple silicon unless its browser says `x86`. */
+  const INSTALLER = Object.freeze([['windows', 'Orivon-Setup-latest-x64.exe'], ['mac', 'Orivon-latest-arm64.dmg', 'Orivon-latest-x64.dmg'], ['linux', 'orivon_latest_amd64.deb']])
   /** The longest link the browser reads. */
   const MAX_LINK = 2048
   /** How long Orivon has to show a sign of opening (the page losing the focus) before the page asks. Provisional: measurements per browser settle it. */
   const WAIT_MS = 2500
   /** The rows, a browser and a system as the page names them, where no sign of opening was measured to mean Orivon is not installed. None is measured yet, so no page starts a download by itself. */
   const MEASURED = Object.freeze([])
-  const STATES = ['idle', 'opening', 'opened', 'not-installed', 'unsure']
+  const STATES = ['idle', 'opening', 'opened', 'not-installed', 'unsure', 'downloading']
   const TAKE = 'orivon-gate:core'
   const MEMORY = 'orivon-gate:state:'
   const REMEMBERED = ['continue', 'closed']
@@ -101,6 +106,34 @@
     try { parts = SPLIT.exec(decodeURIComponent(value)) } catch (error) { return DOWNLOAD }
     const kept = parts === null ? undefined : linkOf(parts[1] + parts[2])
     return kept === undefined ? DOWNLOAD : `${DOWNLOAD}#open=${kept.slice(LINK.length)}`
+  }
+
+  /**
+   * The system the browser says it runs on, which picks what Download Orivon gets: `phone` (a phone or a tablet, which cannot run Orivon),
+   * `windows`, `mac`, `linux`, or `unknown`. `device` is what the browser says: `mobile` (`userAgentData.mobile`), `agent`, `platform` and
+   * `touch` (`maxTouchPoints`). An Android browser says `Android` whatever its form, and an iPad of this system names itself a Mac, which has
+   * no touch points. A computer with a touch screen stays a computer, and an Android browser that asks for the desktop site, which says
+   * Android only in its platform, is a system the gate cannot tell: it has no installer.
+   */
+  function systemOf (device) {
+    const agent = text(device?.agent)
+    const both = `${text(device?.platform)} ${agent}`
+    if (device?.mobile === true || /Mobi|Android|iPad/.test(agent) || (/Macintosh/.test(agent) && Number(device?.touch) > 1)) return 'phone'
+    if (/Android/.test(both)) return 'unknown'
+    if (/Win/.test(both)) return 'windows'
+    if (/Mac/.test(both)) return 'mac'
+    return /Linux|X11|CrOS/.test(both) ? 'linux' : 'unknown'
+  }
+
+  /**
+   * The newest installer of `system`, which the browser downloads while the page stays where it is: Windows x64, a Mac's own (`arch` is
+   * what the browser says of its processor, `x86` for Intel) and the Debian package for Linux. Undefined for a phone or a system the
+   * gate cannot tell, which go to the download address instead.
+   */
+  function installerFor (system, arch) {
+    const found = INSTALLER.find(([name]) => name === system)
+    if (found === undefined) return undefined
+    return INSTALLERS + (arch === 'x86' && found.length > 2 ? found[2] : found[1])
   }
 
   /** The name a person is told Orivon opens: the target up to its path, as the address bar spells it. */
@@ -231,11 +264,24 @@
     try { return win.top !== win.self } catch (error) { return true }
   }
 
-  /** What a script tag's data attributes say: the mode (`page`, `card` or `off`), the declared address and the mount, and `wait` where the site waits for its permissions in Orivon (`data-wait="grant"`). */
+  /** A picture the tag names: a file beside the script, by its name alone, so that the page asks no other folder and no other host for it. */
+  const PICTURE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.(?:png|jpe?g|webp|avif|gif|svg)$/i
+
+  /**
+   * What a script tag's data attributes say: the mode (`page`, `card` or `off`), the declared address and the mount, `wait` where the site
+   * waits for its permissions in Orivon (`data-wait="grant"`), and what the page shows of the site: its `title` and `description`, each as
+   * one line, and the file names of its `icon` and `background`. Each of the last four is there only when the tag gives one the page takes.
+   */
   function configOf (data) {
     const found = typeof data === 'object' && data !== null ? data : {}
     const config = { mode: found.mode === 'card' || found.mode === 'off' ? found.mode : 'page', address: text(found.address), mount: text(found.mount) }
-    return found.wait === 'grant' ? { ...config, wait: true } : config
+    if (found.wait === 'grant') config.wait = true
+    for (const key of ['title', 'description']) {
+      const line = text(found[key]).replace(/\s+/g, ' ').trim()
+      if (line !== '') config[key] = line
+    }
+    for (const key of ['icon', 'background']) if (PICTURE.test(text(found[key]))) config[key] = found[key]
+    return config
   }
 
   /**
@@ -254,17 +300,18 @@
   // ---- The states ----
 
   /**
-   * The next state and what to do about it: `open` (hand the link to the browser), `download` (go to the download address) or
-   * `continue` (remember and go on to the site). The events are `pressed` (Open in Orivon), `blurred` and `hidden` (a sign that
-   * Orivon took over), `elapsed` (the wait ended; with `focused` and the page's `row`), `again` and `continue`.
-   * Every state can continue, and every state but a press in progress can open again.
+   * The next state and what to do about it: `open` (hand the link to the browser), `download` (start the download) or `continue`
+   * (remember and go on to the site). The events are `pressed` (Open in Orivon), `blurred` and `hidden` (a sign that Orivon took over),
+   * `elapsed` (the wait ended; with `focused` and the page's `row`), `again`, `download` (Download Orivon pressed where it starts an
+   * installer, so the page stays) and `continue`. Every state can continue, and every state but a press in progress can open again.
    */
   function reduce (state, event) {
     const type = typeof event === 'object' && event !== null ? event.type : undefined
     const here = STATES.includes(state) ? state : 'idle'
     if (type === 'continue') return { state: here, effect: 'continue' }
     if (here !== state) return { state: here }
-    if (here === 'idle') return type === 'pressed' ? { state: 'opening', effect: 'open' } : { state: here }
+    if (type === 'download') return here === 'opening' ? { state: here } : { state: 'downloading' }
+    if (here === 'idle' || here === 'downloading') return type === 'pressed' ? { state: 'opening', effect: 'open' } : { state: here }
     if (here !== 'opening') return type === 'again' ? { state: 'opening', effect: 'open' } : { state: here }
     if (type === 'blurred' || type === 'hidden') return { state: 'opened' }
     if (type !== 'elapsed') return { state: here }
@@ -308,7 +355,10 @@
     title: 'You are accessing a Web3site',
     line: 'To open it you need a browser that supports its advanced capabilities.',
     open: 'Open in Orivon',
-    continue: 'Continue in this browser. It may not work here.',
+    continue: 'Continue in this browser',
+    note: 'It may not work here.',
+    invited: "You've been invited to open",
+    kind: 'Web3site',
     continueShort: 'Continue',
     again: 'Try again',
     download: 'Download Orivon',
@@ -318,6 +368,7 @@
     address: 'The address of this page',
     stuck: 'This browser will not remember the choice, so the site cannot start here.',
     card: 'This Web3site works best in Orivon.',
+    worksBest: (title) => `${title} works best in Orivon.`,
     hide: 'Hide this message',
     show: 'Show the Orivon message',
     close: 'Close',
@@ -327,6 +378,8 @@
     opened: (name) => `Orivon is opening ${name === '' ? 'this Web3site' : name}. You can close this tab.`,
     notInstalled: 'Orivon is not installed. Starting the download\u2026',
     unsure: 'Did Orivon open?',
+    downloading: 'Your download has started. Once Orivon is installed, press Open in Orivon.',
+    downloadingAddress: "Your download has started. Once Orivon is installed, open this page's address in it.",
     waiting: 'This Web3site is waiting for its permissions',
     // Settings, Site settings, Web3sites you refused and Ask again are the browser's own words for the place and its button.
     needs: "It needs them to run. If you declined them, open Site settings in Orivon's Settings, press Ask again beside this site under Web3sites you refused, then reload this page.",
@@ -334,27 +387,32 @@
   })
 
   /**
-   * What the page shows in `state`: a heading, a line, a hint that goes before the download and the actions, each `open`, `again`,
-   * `download`, `copy` or `continue` with its label and whether it is held down. `facts` is the `link` (undefined where there is
-   * none), the `name` of what is opening, `phone` (true on a phone or a tablet, which offers the download in place of Open in Orivon),
-   * `copied` (true once the address was copied, where there is no link), `wait` (true for the page that waits for the grant in Orivon,
-   * which says so in any state and offers nothing to press) and `local` (true where that page is served from this computer, `isLocal`).
+   * What the page shows in `state`: a heading, a line, a hint that goes before the download, the actions, each `open`, `again`,
+   * `download`, `copy` or `continue` with its label and whether it is held down, and the note under them, which is said while Continue in
+   * this browser is offered. `facts` is the `link` (undefined where there is none), the `name` of what is opening, `phone` (true on a phone
+   * or a tablet, which offers the download in place of Open in Orivon), `copied` (true once the address was copied, where there is no link),
+   * `wait` (true for the page that waits for the grant in Orivon, which says so in any state and offers nothing to press) and `local` (true
+   * where that page is served from this computer, `isLocal`).
    */
   function viewOf (state, facts) {
     const link = facts?.link
     const act = (id, label, disabled) => ({ id, label, disabled: disabled === true })
-    const view = (hint, line, actions) => ({ heading: WORDS.title, line, hint, actions })
+    const view = (hint, line, actions, note = '') => ({ heading: WORDS.title, line, hint, actions, note })
     const way = [act('download', WORDS.download), ...(link === undefined ? [] : [act('again', WORDS.again)]), act('continue', WORDS.continueShort)]
-    if (facts?.wait === true) return { heading: WORDS.waiting, line: facts.local === true ? WORDS.needsLocal : WORDS.needs, hint: '', actions: [] }
+    if (facts?.wait === true) return { heading: WORDS.waiting, line: facts.local === true ? WORDS.needsLocal : WORDS.needs, hint: '', actions: [], note: '' }
     switch (state) {
       case 'opening': return view('', WORDS.opening, [...(link === undefined ? [] : [act('open', WORDS.open, true)]), act('continue', WORDS.continueShort)])
       case 'opened': return view(WORDS.nothing, WORDS.opened(text(facts?.name)), way)
       case 'not-installed': return view('', WORDS.notInstalled, way)
       case 'unsure': return view('', WORDS.unsure, way)
+      case 'downloading': {
+        if (link !== undefined) return view('', WORDS.downloading, [act('open', WORDS.open), act('continue', WORDS.continueShort)])
+        return view(facts?.copied === true ? WORDS.copied : '', WORDS.downloadingAddress, [act('copy', WORDS.copy), act('continue', WORDS.continueShort)])
+      }
       default: {
         const first = link === undefined || facts?.phone === true ? act('download', WORDS.download) : act('open', WORDS.open)
         const copy = link === undefined ? [act('copy', WORDS.copy)] : []
-        return view(link === undefined && facts?.copied === true ? WORDS.copied : '', WORDS.line, [first, ...copy, act('continue', WORDS.continue)])
+        return view(link === undefined && facts?.copied === true ? WORDS.copied : '', WORDS.line, [first, ...copy, act('continue', WORDS.continue)], WORDS.note)
       }
     }
   }
@@ -409,7 +467,7 @@
   }
 
   const core = Object.freeze({
-    LINK, DOWNLOAD, WAIT_MS, WORDS, inOrivon, isFramed, configOf, decide, targetOf, mountOf, isLocal, nameOf, linkFor, downloadFor, reduce, createMachine, viewOf, createMemory
+    LINK, DOWNLOAD, INSTALLERS, WAIT_MS, WORDS, inOrivon, isFramed, configOf, decide, targetOf, mountOf, isLocal, nameOf, linkFor, downloadFor, systemOf, installerFor, reduce, createMachine, viewOf, createMemory
   })
 
   // ---- Hand-off ----

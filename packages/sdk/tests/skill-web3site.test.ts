@@ -17,6 +17,7 @@ import * as words from '../src/words.ts'
 import { NOT_IN_ORIVON } from '../src/words/shared.ts'
 import { finish, held, morph, say, started } from './page-early-support.ts'
 import { written } from './page-stand-page.ts'
+import { INVITE_LINE, withoutInvite } from './init-invite-support.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8')
@@ -113,9 +114,10 @@ describe('first-run.md, what each command prints', () => {
     expect(quoted).toEqual([
       words.initDetected(vite.name, words.initByDependency('vite')),
       words.initWroteSite(['orivon.json']),
+      INVITE_LINE,
       words.initAddressesLine(words.ADDRESSES_FROM_ROOT),
       words.initRoutingLine(vite.routing),
-      words.initIgnored(['dist', '.orivon'])
+      words.initIgnored(['dist/', '.orivon/*', '!.orivon/visitor-page/'])
     ])
     expect(initFramework.code).toBe(0)
     expect(initFramework.out.slice(0, quoted.length)).toEqual(quoted)
@@ -124,7 +126,7 @@ describe('first-run.md, what each command prints', () => {
   })
 
   it('says init writes the framework alone for a framework the SDK builds itself, and the build and start of a framework built by its commands, which it writes when asked for them by a flag', () => {
-    expect(JSON.parse(readFileSync(join(framework, 'orivon.json'), 'utf8'))).toEqual({ framework: 'vite' })
+    expect(withoutInvite(JSON.parse(readFileSync(join(framework, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ framework: 'vite' })
     expect([projectFile().build.command, projectFile().start.command]).toEqual(['npm run build', 'npm run dev'])
     expect(init.out).toContain(words.initBuildLine('npm run build', 'dist'))
     expect(page).toContain('For a project whose `orivon.json` holds `framework` alone, it starts the project\'s own Vite or Next.js and prints what `docs/site-start.md` shows')
@@ -137,8 +139,8 @@ describe('first-run.md, what each command prints', () => {
   it('says init writes orivon.json, whose manifest takes its id, name and version from package.json, adds .orivon/ to the .gitignore it finds, and stops with exit 1 when orivon.json is there', () => {
     const manifest = JSON.parse(readFileSync(join(project, 'dist/.well-known/orivon.json'), 'utf8')) as Record<string, unknown>
     expect([manifest['id'], manifest['name'], manifest['version']]).toEqual(['my-shop', 'my-shop', '1.2.3'])
-    expect(readFileSync(join(project, '.gitignore'), 'utf8')).toContain('.orivon/')
-    expect(Object.keys(projectFile())).toEqual(['framework', 'build', 'start'])
+    expect(readFileSync(join(project, '.gitignore'), 'utf8')).toContain('.orivon/*\n!.orivon/visitor-page/\n')
+    expect(Object.keys(projectFile())).toEqual(['framework', 'build', 'start', 'gate'])
     expect(again.code).toBe(1)
     expect([...again.out, ...again.err].join('\n')).toContain(words.initFileExists)
   })

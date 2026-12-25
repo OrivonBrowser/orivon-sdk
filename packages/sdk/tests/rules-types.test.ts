@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OFFICIAL_MODULES } from '@orivon/standards'
+import { OFFICIAL_MODULES } from 'orivon-standards'
 import { problem, warning } from '../src/findings.ts'
 import { nameOf } from '../src/compat.ts'
 import { entryShapeRule, typeOf } from '../src/integration-shape.ts'

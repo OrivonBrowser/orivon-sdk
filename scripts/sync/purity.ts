@@ -1,6 +1,6 @@
 // What a copied file may import. The package a file lands in has to stand on
 // its own, so every module it names must be a `.ts` or `.json` inside that
-// package, or `@orivon/contracts` for any package but contracts itself.
+// package, or `orivon-contracts` for any package but contracts itself.
 import { dirname, posix } from 'node:path'
 import { moduleReferences } from './module-references.ts'
 
@@ -34,7 +34,7 @@ const PLAIN_JAVASCRIPT = /\.(?:js|mjs|cjs)$/
 /**
  * Why `specifier` is not allowed in `file` of workspace `pkg`, or undefined when it is. A plain JavaScript file (the Store
  * site's listing reader) may import only a `.js` file beside it; a TypeScript file a `.ts` or `.json` file of its package, or
- * `@orivon/contracts`.
+ * `orivon-contracts`.
  */
 export function whyNotAllowed (file: string, specifier: string, pkg: string): string | undefined {
   const plain = PLAIN_JAVASCRIPT.test(file)
@@ -45,12 +45,12 @@ export function whyNotAllowed (file: string, specifier: string, pkg: string): st
     if (!target.endsWith('.ts') && !target.endsWith('.json')) return 'is not a .ts or .json file'
     return undefined
   }
-  if (specifier === '@orivon/contracts' && !plain) {
+  if (specifier === 'orivon-contracts' && !plain) {
     return pkg === 'contracts' ? 'is the package itself: contracts names only its own siblings' : undefined
   }
   return specifier === '<computed>'
     ? 'is a computed module name'
-    : 'is a module outside the package (a node: module, a third-party package or another @orivon package)'
+    : 'is a module outside the package (a node: module, a third-party package or another package of the SDK)'
 }
 
 /** Every import or export of `text`, the content of `file` (a repository path), that its package may not have. */

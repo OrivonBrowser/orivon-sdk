@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { fact, family, inBrowsers, phone, shot } from './driver.ts'
 import type { Page } from './driver.ts'
-import { boxes, contrast, drawn, pause, placed, press, snapshot, spread, styleOf } from './view.ts'
+import { INSTALLER, boxes, contrast, drawn, pause, placed, press, snapshot, spread, styleOf } from './view.ts'
 
 // The page and the card in each engine: focus, the live region, Tab, Escape, width, colours, motion, direction, a hostile host, a phone,
 // no address to hand over, and the card's size. The shots folder gets one PNG per state, named for engine, state, width and scheme.
@@ -25,6 +25,9 @@ const HOSTILE = [
 ].join('\n')
 
 /** The three heights of attention: a page, a card, and the same at a phone's width, in both colour schemes. */
+/** The names of the viewport and Dark Reader lock tags in the document's head, in their order. */
+const asked = (page: Page): Promise<string[]> => page.evaluate(() => [...document.head.querySelectorAll('meta[name="viewport"], meta[name="darkreader-lock"]')].map((node) => node.getAttribute('name') ?? ''))
+
 async function inBothSchemes (page: Page, body: (scheme: 'light' | 'dark') => Promise<void>): Promise<void> {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
@@ -65,8 +68,9 @@ inBrowsers('the page and the card', (run, engine) => {
         expect(place.scroll.host, 'the page scrolls sideways').toBeLessThanOrEqual(place.scroll.hostClient)
         expect(place.scroll.document).toBeLessThanOrEqual(place.scroll.documentClient)
         const ground = await styleOf(visit.page, 'main', ['background-color', 'color'])
-        expect(ground['background-color']).toBe(scheme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(12, 12, 14)')
-        for (const [selector, label] of [['h1', 'heading'], ['.line', 'line'], ['.primary', 'Open'], ['.text', 'Continue']] as const) {
+        // One dark scheme, whatever the visitor's.
+        expect(ground['background-color'], scheme).toBe('rgb(43, 45, 49)')
+        for (const [selector, label] of [['h1', 'heading'], ['.line', 'line'], ['.primary', 'Open'], ['.secondary', 'Continue']] as const) {
           const colours = await styleOf(visit.page, selector, ['color', 'background-color'])
           const behind = colours['background-color'] === 'rgba(0, 0, 0, 0)' ? ground['background-color'] as string : colours['background-color'] as string
           expect(contrast(colours['color'] as string, behind), `${label} in ${scheme}`).toBeGreaterThanOrEqual(4.5)
@@ -90,6 +94,7 @@ inBrowsers('the page and the card', (run, engine) => {
         await visit.open()
         const card = await drawn(visit.page, 'card')
         expect(card).toMatchObject({ mode: 'card', fold: 'open', focus: null })
+        expect(await asked(visit.page), 'the site runs under the card: no lock, which would hold for all of it').toEqual(['viewport'])
         await inBothSchemes(visit.page, async (scheme) => {
           const place = await boxes(visit.page)
           expect(place.host.right).toBeCloseTo(place.viewport.width - (place.viewport.width <= 420 ? 12 : 16), 0)
@@ -166,7 +171,7 @@ inBrowsers('the page and the card', (run, engine) => {
         await drawn(visit.page)
         await shot(visit, site.htmlAttributes === undefined ? 'page-ltr' : 'page-rtl')
         heading.push(await visit.page.locator('orivon-gate h1').boundingBox())
-        expect(await visit.page.locator('orivon-gate .text').evaluate((node: Element) => getComputedStyle(node).textAlign)).toBe('left')
+        expect(await visit.page.locator('orivon-gate main').evaluate((node: Element) => getComputedStyle(node).direction)).toBe('ltr')
       })
     }
     expect(heading[1]).toEqual(heading[0])
@@ -210,6 +215,7 @@ inBrowsers('the page and the card', (run, engine) => {
       expect(await visit.page.locator('orivon-gate a[href^="orivon:"]').count()).toBe(0)
       const place = await boxes(visit.page)
       expect(place.viewport.width, 'the layout width of a page that has no viewport tag').toBe((device['viewport'] as { width: number }).width)
+      expect(await asked(visit.page), 'the viewport and the lock that asks dark-mode extensions to leave the page as drawn, in the head').toEqual(['viewport', 'darkreader-lock'])
       expect(place.scroll.host).toBeLessThanOrEqual(place.scroll.hostClient)
       const at = await placed(visit.page)
       expect(at.middle, 'the middle of the page on a phone').toBeLessThanOrEqual(at.window.height / 2 + 1)
@@ -224,7 +230,8 @@ inBrowsers('the page and the card', (run, engine) => {
       await visit.open()
       const first = await drawn(visit.page)
       expect(first.controls.map((control) => control.id)).toEqual(['download', 'copy', 'continue'])
-      expect(first.controls[0]).toMatchObject({ tag: 'a', href: 'https://latest.orivonstack.com/', rel: 'noreferrer', referrerpolicy: 'no-referrer' })
+      expect(first.controls[0]).toMatchObject({ tag: 'a', rel: 'noreferrer', referrerpolicy: 'no-referrer' })
+      expect(first.controls[0]?.href, 'the newest installer of this computer').toMatch(INSTALLER)
       expect(await visit.page.locator('orivon-gate a[href^="orivon:"]').count()).toBe(0)
       await shot(visit, 'page-no-address')
       await press(visit.page, 'copy')
@@ -254,8 +261,8 @@ inBrowsers('the page and the card', (run, engine) => {
         fact(engine, `page place ${String(width)}x${String(height)}`, { top: at.top, middle: at.middle, bottom: at.bottom, left: at.left, right: at.right })
         expect(at.middle, `the middle of the content in a window ${String(height)} px high`).toBeLessThanOrEqual(height / 2 + 1)
         expect(at.middle, `the middle of the content in a window ${String(height)} px high`).toBeGreaterThanOrEqual(height * (0.5 - LIFT))
-        // The column is 520 px wide, or the window less 16 px each side: in the middle from left to right, it starts here.
-        expect(at.left, 'the column stands in the middle from left to right').toBeCloseTo(Math.max(16, (width - 520) / 2), 0)
+        // The card is 480 px wide, or the window less 16 px each side: in the middle from left to right, it starts here.
+        expect(at.left, 'the card stands in the middle from left to right').toBeCloseTo(Math.max(16, (width - 480) / 2), 0)
         expect(at.scroll.sideways).toBe(false)
       })
     }
@@ -291,7 +298,7 @@ inBrowsers('the page and the card', (run, engine) => {
         fact(engine, `page short ${String(width)}x${String(height)}`, { top: at.top, bottom: at.bottom, padding: at.padding, scrollHeight: at.scroll.height })
         expect(at.scroll.height, 'the page holds more than the window shows').toBeGreaterThan(height)
         expect(at.scroll.sideways, 'the page scrolls sideways').toBe(false)
-        expect(at.top, 'the content starts at its padding').toBeCloseTo(at.padding, 0)
+        expect(at.start, 'the content starts at its padding').toBeCloseTo(at.padding, 0)
         expect(at.top, 'the top of the content is on the screen').toBeGreaterThanOrEqual(0)
         await shot(visit, 'page-short')
         const last = visit.page.locator('orivon-gate .actions > *').last()

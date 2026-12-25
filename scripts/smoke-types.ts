@@ -2,9 +2,9 @@
 // `orivon` as the Orivon functions page imports it. The page says to import `orivon` from orivon-sdk, which brings its types: its
 // first example goes into the page's component as a reader pastes it, import included, and the type check the project runs must
 // pass. The project's `orivon-sdk` is the smoke's local stand-in, so before the check the stand-in is given the types of the
-// published package: its entry (`index.d.ts` of `packages/orivon-sdk`, with `@orivon/site`'s types beside it), `orivon-sdk/globals`,
+// published package: its entry (`index.d.ts` of `packages/orivon-sdk`, with `orivon-site`'s types beside it), `orivon-sdk/globals`,
 // which is `globals.d.ts` of the same folder, and `orivon-sdk/types/electron`, with beside them the declarations of
-// `@orivon/contracts` as a release compiles them (`build-packages.ts`). The sources of `@orivon/contracts` name their own files by
+// `orivon-contracts` as a release compiles them (`build-packages.ts`). The sources of `orivon-contracts` name their own files by
 // `.ts`, which a project whose compiler does not allow it (Next.js) refuses (TS5097).
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -38,11 +38,11 @@ export function typeCheck (project: string, framework: string, env: NodeJS.Proce
 
 /**
  * The types a project imports or names in the stand-in package at `standIn`: the package's own `index.d.ts`, `globals.d.ts` and
- * `types/electron.d.ts`, `@orivon/site`'s types, which the entry re-exports, and `@orivon/contracts`, in the stand-in's `node_modules`,
+ * `types/electron.d.ts`, `orivon-site`'s types, which the entry re-exports, and `orivon-contracts`, in the stand-in's `node_modules`,
  * emitted as the release emits it. Written once the project is installed, so no install reads it.
  */
 export async function standInTypes (standIn: string): Promise<string | undefined> {
-  const into = join(standIn, 'node_modules', '@orivon', 'contracts')
+  const into = join(standIn, 'node_modules', 'orivon-contracts')
   const program = ts.createProgram([join(CONTRACTS, 'index.ts')], {
     declaration: true,
     emitDeclarationOnly: true,
@@ -59,16 +59,16 @@ export async function standInTypes (standIn: string): Promise<string | undefined
   })
   const emitted = program.emit()
   const said = ts.getPreEmitDiagnostics(program).concat(emitted.diagnostics).map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '))
-  if (emitted.emitSkipped || said.length > 0) return `the declarations of @orivon/contracts for the stand-in of orivon-sdk were not emitted: ${said.slice(0, 4).join(' | ')}`
+  if (emitted.emitSkipped || said.length > 0) return `the declarations of orivon-contracts for the stand-in of orivon-sdk were not emitted: ${said.slice(0, 4).join(' | ')}`
   for (const file of (await walk(into)).filter((name) => name.endsWith('.d.ts'))) {
     const path = join(into, file)
     writeFileSync(path, rewriteSpecifiers(relocateReferences(path, readFileSync(path, 'utf8'))))
   }
-  writeFileSync(join(into, 'package.json'), `${JSON.stringify({ name: '@orivon/contracts', private: true, type: 'module', exports: { '.': { types: './index.d.ts' } } }, null, 2)}\n`)
-  const site = join(standIn, 'node_modules', '@orivon', 'site')
+  writeFileSync(join(into, 'package.json'), `${JSON.stringify({ name: 'orivon-contracts', private: true, type: 'module', exports: { '.': { types: './index.d.ts' } } }, null, 2)}\n`)
+  const site = join(standIn, 'node_modules', 'orivon-site')
   mkdirSync(site, { recursive: true })
   copyFileSync(SITE_TYPES, join(site, 'index.d.ts'))
-  writeFileSync(join(site, 'package.json'), `${JSON.stringify({ name: '@orivon/site', private: true, type: 'module', exports: { '.': { types: './index.d.ts' } } }, null, 2)}\n`)
+  writeFileSync(join(site, 'package.json'), `${JSON.stringify({ name: 'orivon-site', private: true, type: 'module', exports: { '.': { types: './index.d.ts' } } }, null, 2)}\n`)
   for (const file of TYPE_FILES) {
     mkdirSync(dirname(join(standIn, file)), { recursive: true })
     copyFileSync(join(REPO_ROOT, 'packages', 'orivon-sdk', file), join(standIn, file))

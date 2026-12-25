@@ -136,7 +136,7 @@ describe('the pages of a folder given the identity script', () => {
 /** Whether the shim the specs build with exports the identity script. */
 function shimIdentifies (): boolean {
   try {
-    createRequire(join(SHIM, 'package.json')).resolve('@orivon/shim/electron/identity')
+    createRequire(join(SHIM, 'package.json')).resolve('orivon-shim/electron/identity')
     return true
   } catch {
     return false

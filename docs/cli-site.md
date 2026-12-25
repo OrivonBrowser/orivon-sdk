@@ -51,7 +51,7 @@ orivon-sdk preview [--port <n>] [--quiet] [--config <path>]
 Serves the folder you will publish (`<out>` for a project with a `build`, else `site`) on this computer alone, so that you can type its address into Orivon, which asks once, and see how a path is answered there before you publish. A stale build is refused before a port is opened, as `check` refuses it, and so is a folder `hash` cannot declare. What it prints:
 
 ```
-Serving dist at http://127.0.0.1:4781 the way Orivon at 9c7675f1f (no release) answers an installed site
+Serving dist at http://127.0.0.1:4781 the way Orivon at 0788d9210 (no release) answers an installed site
 Open that address in Orivon. Ctrl+C stops it.
 It answers paths and nothing more: it does not pin a copy of the site, run an update, or send the policy header that Orivon adds itself to a loopback address that holds a grant.
 GET /  200  index.html (the entry)
@@ -92,17 +92,13 @@ GET /missing.js  404
 - `build.command` is the command that makes your site, as you run it in the project's folder.
 - `build.output` is the folder it writes, inside the project. It may be `out` itself, but must not lie inside `out` or hold it, nor lie inside `node_modules`.
 - The manifest keys beside it (`name` here, `capabilities` and the rest) are the site's manifest. With `build`, `site` is not set: the site folder is `<out>`.
-- `gate` is what a visitor whose browser is not Orivon is shown: [the visitor page](visitor-page.md).
+- `gate` is what a visitor whose browser is not Orivon is shown, and what it names the site by: [the visitor page](visitor-page.md).
 - `start` and `port` are for `orivon-sdk start`: [Your dev server](site-dev.md).
-- [`init`](site-frameworks.md) writes them for a framework built by its commands (not Vite or Next.js), with your `package.json` script run by your package manager where one runs it, and adds `.orivon/` to the `.gitignore` it finds.
+- [`init`](site-frameworks.md) writes them for a framework built by its commands (not Vite or Next.js), with your `package.json` script run by your package manager where one runs it, writes `gate` ([what init writes](visitor-page-site.md#what-init-writes)), and adds `.orivon/*` and `!.orivon/visitor-page/` to the `.gitignore` it finds.
 
 ## Your dev server
 
 `orivon-sdk dev` in a project with a `build` and a `start` section runs your own dev server behind a proxy: [Your dev server](site-dev.md).
-
-## The visitor page
-
-[The visitor page](visitor-page.md) is what a visitor whose browser is not Orivon is shown, and how `gate` sets it.
 
 ## A site that was not built from this project
 
@@ -120,9 +116,9 @@ GET /missing.js  404
 }
 ```
 
-`out` is the folder it wrote. `manifest` is the digest of the manifest `orivon.json` and `package.json` give. `output` is the digest of the output folder, and `written` of the out folder as `build` left it: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `gate` is what the visitor page was placed from: the mode, the address and the mount where the project names them, and the digest of the five files of the package (left out when the mode is `off`). `site` is the bundle hash. There is no time and no machine path in it, so the same output of your build command gives the same `build.json`. Two builds of one source give the same output only when the framework's own build does: Vite, Angular, Astro and a project with no framework were seen to; SvelteKit, Next.js and Nuxt were not ([site-repeatable-builds.md](site-repeatable-builds.md)).
+`out` is the folder it wrote. `manifest` is the digest of the manifest `orivon.json` and `package.json` give. `output` is the digest of the output folder, and `written` of the out folder as `build` left it: for each file the bundle holds, in the order of their paths, the path and the hash of its content. `gate` is what the visitor page was placed from: the keys of `gate` the project writes, and the digests of the package's seven files and of the two pictures (left out when the mode is `off`). `site` is the bundle hash. There is no time and no machine path in it, so the same output of your build command gives the same `build.json`. Two builds of one source give the same output only when the framework's own build does: Vite, Angular, Astro and a project with no framework were seen to; SvelteKit, Next.js and Nuxt were not ([site-repeatable-builds.md](site-repeatable-builds.md)).
 
-`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When that manifest or a file of the output (of the out folder, for an output that is `out`) is not what the record says, or the gate mode, address or mount, or the package's files, are not what the visitor page was placed from, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `dist/` and `.orivon/`) is not stale, and a project with no `build` is not asked.
+`check`, `hash`, `hash --check` and `pack` read it first. With no `build.json` they say to run `orivon-sdk build` first. When that manifest or a file of the output (of the out folder, for an output that is `out`) is not what the record says, or a key of `gate`, a picture or the package's files are not what the visitor page was placed from, they name which changed and say to run `orivon-sdk build` again. An output folder that is gone (a CI job that kept only `dist/` and `.orivon/`) is not stale, and a project with no `build` is not asked.
 
 ---
 

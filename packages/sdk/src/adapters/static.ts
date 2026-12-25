@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { countOf, isFields } from '../findings.ts'
+import { NO_PLUGINS, bundleExtras } from '../plugins/find.ts'
 import type { Project } from '../project.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { watchTree } from '../watch-tree.ts'
@@ -23,7 +24,9 @@ const SETTLE_MS = 60
 function pagesFor (ctx: AdapterContext, folder: string): Pages {
   const found = pagesFolder(ctx.project)
   if ('tried' in found) throw new Error(words.staticNoPages(found.tried))
-  return pagesOf(ctx, found.dir, join(ctx.project.stateDir, folder))
+  const { live } = ctx
+  const bundles = live === undefined ? {} : { extras: () => bundleExtras(ctx.project, live.held()?.loaded ?? NO_PLUGINS) }
+  return pagesOf(ctx, found.dir, join(ctx.project.stateDir, folder), bundles)
 }
 
 /** The entry the pages are served with: the one `orivon.json` writes, else the one of the manifest the folder holds, else `index.html`. */
@@ -45,6 +48,8 @@ export const staticAdapter: Adapter = {
     /** The findings of the last pass, as lines: one that is still there after an edit is not said again. */
     let last = new Set<string>()
     const pass = async (): Promise<number> => {
+      // No page is made before the plugins' builds have ended, and a plugin that fails leaves the pages as they were.
+      if (ctx.live !== undefined && (await ctx.live.answer()).failed) return 0
       const { findings, changed } = await pages.pass()
       const lines = findings.map((finding) => words.findingLine(finding))
       for (const line of new Set(lines)) if (!last.has(line)) ctx.log(line)
@@ -52,7 +57,7 @@ export const staticAdapter: Adapter = {
       return changed.length
     }
     await pass()
-    const served = await servePages({ root: pages.out, entry: entryOf(ctx.project, pages.dir), log: (line) => { ctx.log(line) } }).catch(async (error: unknown) => {
+    const served = await servePages({ root: pages.out, entry: entryOf(ctx.project, pages.dir), manifest: ctx.manifest, log: (line) => { ctx.log(line) } }).catch(async (error: unknown) => {
       await pages.close()
       throw error
     })
@@ -77,10 +82,12 @@ export const staticAdapter: Adapter = {
     } catch (error) {
       ctx.log(words.staticWatchFailed(pages.dir, (error as Error).message))
     }
+    const unheard = ctx.live?.onChange(again)
     return {
       upstream: served.upstream,
       async close () {
         closed = true
+        unheard?.()
         clearTimeout(timer)
         watcher?.close()
         await running

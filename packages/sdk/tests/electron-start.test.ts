@@ -79,7 +79,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts, with a shim that has 
 
   it('says what is wrong when the main process cannot be bundled after an edit, and serves the pages as they were', async () => {
     const before = bootOf(await text('/'))
-    writeFileSync(join(project.dir, 'main.js'), "require('node:cluster').fork()\n")
+    writeFileSync(join(project.dir, 'main.js'), "require('node:quic').listen()\n")
     await until('the problem is said', () => lines.some((line) => line.startsWith('problem main.js:1:')))
     expect(bootOf(await text('/'))).toBe(before)
     expect((await fetch(`${upstream}/${before}`)).status).toBe(200)

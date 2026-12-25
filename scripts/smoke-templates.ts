@@ -8,6 +8,7 @@
 // `test` ends with exit 0 for a project that declares no integration, so an integration template must also show at least one tested.
 // A site template (a Web3site, no integration) goes through init, check, test, hash and pack: the Store lists integrations, so there is no
 // listing to draft, and its own test file is the only test it has, so that must have run at least one case.
+// A desktop template (kind `desktop`) goes through `smoke-desktop.ts`: its dependencies are installed from a frozen lock and `build` makes the worker.
 // A framework template (kind `web3site`) goes through the first section of the Web3sites page instead (`smoke-web3site.ts`), and
 // one that holds a desktop shell then through `init --desktop`, which has a row of its own.
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
@@ -17,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
+import { smokeDesktop } from './smoke-desktop.ts'
 import { shellRow, smokeWeb3site } from './smoke-web3site.ts'
 import { checkFirst } from '../packages/sdk/src/words.ts'
 
@@ -36,6 +38,10 @@ export interface SmokeResult {
   kept?: string
   /** Whether a framework template's project then took its desktop shell and passed with it. */
   desktop?: true
+  /** What a desktop template said and did not fail on. */
+  notes?: string[]
+  /** The sha256 of a desktop template's worker bundle. */
+  workerSha256?: string
 }
 
 interface Reader {
@@ -153,6 +159,7 @@ function ownTests (name: string, project: string): string | undefined {
 /** One template through the path, in a folder of its own that goes away when everything passed. */
 export async function smokeTemplate (name: string): Promise<SmokeResult> {
   if (kindOf(name) === 'web3site') return { template: name, ...await smokeWeb3site(name) }
+  if (kindOf(name) === 'desktop') return { template: name, ...smokeDesktop(name) }
   const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
   const folder = folderOf(name)
   const project = join(parent, folder)
@@ -205,7 +212,7 @@ export async function smokeTemplate (name: string): Promise<SmokeResult> {
 if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
   // `--lock <name>`: the framework template `name` installed with no lock, and the lock that install wrote kept as the template's.
   const name = process.argv[3] ?? ''
-  const result = kindOf(name) === 'web3site' ? await smokeWeb3site(name, true) : { problems: [`${name} is no framework template, which alone has a lock`] }
+  const result = kindOf(name) === 'web3site' ? await smokeWeb3site(name, true) : kindOf(name) === 'desktop' ? smokeDesktop(name, true) : { problems: [`${name} is no framework or desktop template, which alone has a lock`] }
   process.stdout.write(`smoke ${name}: wrote templates/${name}/smoke.lock.json${result.problems.length === 0 ? '' : `; then ${result.problems.join('; ')}`}\n`)
 } else if (isInvokedDirectly(import.meta.url)) {
   const names = templateNames()
@@ -214,7 +221,8 @@ if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
   for (const name of names) {
     const result = await smokeTemplate(name)
     if (result.problems.length === 0) {
-      process.stdout.write(result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
+      process.stdout.write(result.workerSha256 !== undefined ? `smoke ${name}: ok · worker ${result.workerSha256}\n` : kindOf(name) === 'desktop' ? `smoke ${name}: ok · no worker made\n` : result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
+      for (const note of result.notes ?? []) process.stdout.write(`smoke ${name}: note · ${note}\n`)
       process.stdout.write(shellRow(name, result) ?? '')
       continue
     }

@@ -35,15 +35,15 @@ export const doctorRuntime = 'Vendored runtime'
 export const doctorRuntimeSame = (file: string): string => `${file} is the SDK's own copy`
 export const doctorRuntimeDiffers = (file: string): string => `${file} differs from the SDK's own copy: copy it again`
 export const doctorVisitor = 'Visitor page'
-export const doctorVisitorSame = (folder: string): string => `${folder}/ holds the SDK's own copy of its five files`
+export const doctorVisitorSame = (folder: string): string => `${folder}/ holds the SDK's own copy of its seven files`
 const andList = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`)
-/** `differ` and `missing` are files of the five; a built folder is made again by `build`, any other copied again from the package. */
+/** `differ` and `missing` are files of the seven; a built folder is made again by `build`, any other copied again from the package. */
 export const doctorVisitorDiffers = (folder: string, differ: readonly string[], missing: readonly string[], built: boolean): string => {
   const said = [
     ...(differ.length === 0 ? [] : [`${andList(differ)} ${differ.length === 1 ? 'differs' : 'differ'} from the SDK's own copy`]),
     ...(missing.length === 0 ? [] : [`${andList(missing)} ${missing.length === 1 ? 'is' : 'are'} missing`])
   ]
-  return `${folder}/: ${said.join(' and ')}: ${built ? 'run orivon-sdk build again' : 'copy the five files again from the gate/ folder of @orivon/site'}`
+  return `${folder}/: ${said.join(' and ')}: ${built ? 'run orivon-sdk build again' : 'copy the seven files again from the gate/ folder of orivon-site'}`
 }
 export const doctorOut = 'working folder'
 export const doctorOutOk = (path: string): string => `${path} can be written`

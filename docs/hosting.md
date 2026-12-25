@@ -8,7 +8,7 @@ For a developer deciding how an integration runs: the three hostings (page, comp
 | [Component](#component) | A WebAssembly component in a Worker | Orivon only |
 | [Data](#data) | Nothing: the browser reads the entry | `orivon-sdk check` |
 
-Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integration-hosting.md) is the normative description. The types are the `Integration` interfaces of `@orivon/contracts`. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md). Everything here holds for the Orivon this SDK version is synced to.
+Orivon's [integration hosting page](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integration-hosting.md) is the normative description. The types are the `Integration` interfaces of `orivon-contracts`. Which hostings a type has, and which the browser runs, are in [types-and-codes.md](types-and-codes.md). Everything here holds for the Orivon this SDK version is synced to.
 
 ## What every hosting shares
 
@@ -29,7 +29,7 @@ import { defineIntegration, refuse, log, progress } from './vendor/orivon-integr
 defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }, { id: 'names' })
 ```
 
-`@orivon/integration` is optional sugar. `window.orivonIntegration.provide(code, implementation)` works bare ([the package page](../packages/integration/README.md) lists every export).
+`orivon-integration` is optional sugar. `window.orivonIntegration.provide(code, implementation)` works bare ([the package page](../packages/integration/README.md) lists every export).
 
 - **One object per code, one function per function of the code.** `provide` takes a code once. It takes only a code the entry declares (its `codes`, or the code its type answers). It takes exactly the functions the Standard defines for the groups the page answers. A second call, an undeclared code and a function the Standard does not define throw `invalid`. A call before `provide` ran is answered `unavailable`.
 - **Arguments and results.** `context` comes first, then the arguments, already checked against the Standard. The browser checks the result against the Standard before the asker sees it, and a wrong shape ends the call `invalid`. A function that throws is answered `unavailable`, so the browser walks to the next provider. `refuse(code, message)` throws one of `invalid`, `unavailable`, `limit`, `denied` or `timeout`.
@@ -43,7 +43,7 @@ defineIntegration({ NAMES_0_3: { async resolve (context, name) { /* ... */ } } }
 
 ## Component
 
-A component is a WebAssembly component built against the world `orivon:integration@0.1.0`, which `@orivon/contracts` carries as `wit/orivon-integration.wit`.
+A component is a WebAssembly component built against the world `orivon:integration@0.1.0`, which `orivon-contracts` carries as `wit/orivon-integration.wit`.
 
 | Direction | Name | What it is |
 |---|---|---|
@@ -68,7 +68,7 @@ The output folder sits beside the module (`logic/calc.wasm` and `logic/calc.p2/`
 
 ### The JSPI lists
 
-The browser answers some imports and exports with a promise, and jco must be told which. Every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/src/shim/wasi-p2/jco-output.ts) is asynchronous. A function with no result stays synchronous.
+The browser answers some imports and exports with a promise, and jco must be told which. Every one named in `ASYNC_IMPORTS` and `ASYNC_EXPORTS` of Orivon's [`jco-output.ts`](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/shim/wasi-p2/jco-output.ts) is asynchronous. A function with no result stays synchronous.
 
 | For | Asynchronous |
 |---|---|
@@ -97,7 +97,7 @@ A data integration has no running code. The browser reads what the entry names. 
 | `search` | `url`, `suggest` | The engine's address, with `%s` once for the query |
 | `standard` | `code`, `module`, `hash` | The definition of one code, as a file of the bundle |
 
-A `data-gathering` entry is not data in this Orivon: it needs `records` and runs as a page, and `check` refuses an entry with an `endpoint` and no `entry` ([types-and-codes.md](types-and-codes.md)). `check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. A search `url` carries `%s` exactly once, and the `endpoint` of an entry whose `records` include `ipfs` or `bzz` is a server alone, `https://host` with no path and no port (a server on this computer may name one). A catalogue's `feed` is `ipfs://` and a CID, since the install reads a feed by content address alone; a score provider's `address` is an `ipfs://` address, an ENS name or an https address, and a verdict filed in another bucket than its `id` hashes to is a problem naming the file it belongs in. A `feed` that is the CID of none of the site's feed files, and an address on `example.com`, `example.net` or `example.org`, are warnings. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/catalogue-feed.md).
+A `data-gathering` entry is not data in this Orivon: it needs `records` and runs as a page, and `check` refuses an entry with an `endpoint` and no `entry` ([types-and-codes.md](types-and-codes.md)). `check` reads the entry's members. A `url`, `suggest` or `endpoint` must be an `https://` address of at most 2048 characters, with no white space, user name or password, as the browser holds it. A search `url` carries `%s` exactly once, and the `endpoint` of an entry whose `records` include `ipfs` or `bzz` is a server alone, `https://host` with no path and no port (a server on this computer may name one). A catalogue's `feed` is `ipfs://` and a CID, since the install reads a feed by content address alone; a score provider's `address` is an `ipfs://` address, an ENS name or an https address, and a verdict filed in another bucket than its `id` hashes to is a problem naming the file it belongs in. A `feed` that is the CID of none of the site's feed files, and an address on `example.com`, `example.net` or `example.org`, are warnings. The content behind an address is the browser's to check. The format of each is in Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md) and, for the feed, its [catalogue feed page](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/catalogue-feed.md).
 
 ## Next
 
@@ -107,8 +107,8 @@ A `data-gathering` entry is not data in this Orivon: it needs `records` and runs
 | [Debugging](debugging.md) | A host goes Failing |
 | [Templates](templates.md) | You start from `component-rust` or another template |
 
-In Orivon's docs: [integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/9c7675f1f0e8126abd4fde424cef61a7d135d4a9/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed.
+In Orivon's docs: [integration hosting](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integration-hosting.md), how a page, a component and data are hosted and sealed.
 
 ---
 
-[All docs](../README.md#documentation) · Previous: [<- Own codes](own-codes.md) · Next: [Testing ->](testing.md)
+[All docs](../INTEGRATIONS.md#documentation) · Previous: [<- Own codes](own-codes.md) · Next: [Testing ->](testing.md)

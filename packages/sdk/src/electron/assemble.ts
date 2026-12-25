@@ -11,6 +11,8 @@ import { baseFolder, folderOf } from '../bundle/page-head.ts'
 import { readPage } from '../bundle/page-read.ts'
 import { scriptKind } from '../bundle/page-script.ts'
 import type { OwnBundler } from '../bundle/own-bundler.ts'
+import { NOTHING_BUILT } from '../plugins/build.ts'
+import type { BuiltPlugins } from '../plugins/build.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
@@ -25,6 +27,7 @@ import { packFiles } from './files-pack.ts'
 import { identityOf } from './identity.ts'
 import { inflatePages } from './inflate.ts'
 import { fetchLinksFor, holdPage, siteFile } from './page-hold.ts'
+import { letWorkerStart } from './worker-policy.ts'
 
 export interface AssembleInput {
   project: Project
@@ -35,6 +38,8 @@ export interface AssembleInput {
   dev?: boolean
   /** The shim's folder; `shimRoot()` when left out. */
   shim?: string
+  /** What the plugins of the project built; nothing when left out. */
+  plugins?: BuiltPlugins
 }
 
 export interface Assembled {
@@ -95,7 +100,7 @@ export function pageCallsRequire (dir: string, path: string): boolean {
 }
 
 /** The config the boot is called with, its keys in the order the contract declares them, so the same app gives the same bytes. */
-function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: boolean, shim: string, files: BootConfig['files']): BootConfig {
+function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: boolean, shim: string, files: BootConfig['files'], plugins: BuiltPlugins): BootConfig {
   const electron = project.settings.electron
   const pagesDir = join(project.dir, layout.folder)
   return {
@@ -106,12 +111,19 @@ function configOf (project: Project, layout: AppLayout, parts: AppParts, dev: bo
     pages: layout.pages.map((page, index) => ({ path: page.path, hidden: index > 0, require: pageCallsRequire(pagesDir, page.path) })),
     processes: parts.processes,
     ...(parts.processRuntime === undefined ? {} : { processRuntime: parts.processRuntime }),
+    ...(plugins.sources.length === 0 ? {} : { sources: plugins.sources }),
+    ...(plugins.early === undefined || parts.programKernel === undefined ? {} : { early: earlyOf(parts.programKernel, plugins.early) }),
     dev,
     files,
     identity: identityOf(project, shim),
     appPath: APP_PATH,
     mainDirname: electron === undefined ? APP_PATH : mainPlaceOf(project, electron).mainDirname
   }
+}
+
+/** The program started early as the config holds it, its members in the order the contract declares them. */
+function earlyOf (kernel: string, { command, argv0, args, env, cwd, pipes, sha256, files }: NonNullable<BuiltPlugins['early']>): NonNullable<BootConfig['early']> {
+  return { kernel, command, argv0, args: [...args], env: { ...env }, cwd, pipes: [...pipes], sha256, files: files.map(({ path, url, sha256: hash }) => ({ path, url, sha256: hash })) }
 }
 
 /** Whether the file at `path` is free, holds `text` already, or holds anything else. */
@@ -136,7 +148,7 @@ export async function assemblePort (input: AssembleInput): Promise<Assembled> {
   const shim = input.shim ?? shimRoot()
   const before = refused(project, layoutOf(electron), rawDir, shim)
   if (before.length > 0) return { problems: before, inputs: [] }
-  return placeParts(input, await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim }))
+  return placeParts(input, await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim, early: input.plugins?.early !== undefined }))
 }
 
 /**
@@ -170,8 +182,9 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       continue
     }
     const text = bytes.toString('utf8')
-    const held = holdPage(text, page.path, boot, fetchLinksFor(parts.bootText))
-    findings.push(...held.findings)
+    const open = input.plugins?.wasm === true ? letWorkerStart(text, page.path) : { text, findings: [] }
+    const held = holdPage(open.text, page.path, boot, fetchLinksFor(parts.bootText))
+    findings.push(...open.findings, ...held.findings)
     for (const file of held.files) {
       const claimed = writes.has(file.path) ? 'same' : claim(join(rawDir, file.path), file.text)
       if (claimed === 'free') writes.set(file.path, file.text)
@@ -188,7 +201,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       mkdirSync(dirname(join(rawDir, path)), { recursive: true })
       writeFileSync(join(rawDir, path), text)
     }
-    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, ...Object.values(parts.processes).map((process) => process.url), ...packed.written])
+    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, parts.programKernel, ...Object.values(parts.processes).map((process) => process.url), ...packed.written])
     for (const name of readdirSync(join(rawDir, ELECTRON_FOLDER))) {
       const script = name.replace(/\.map$/, '')
       if (BUILT_FILE.test(script) && !kept.has(`${ELECTRON_FOLDER}/${script}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })
@@ -206,7 +219,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
  * the app's own dev server); left out, each page is read where the app's own build writes it.
  */
 export function bootScript (input: Omit<AssembleInput, 'bundle'>, layout: AppLayout, parts: AppParts, files: BootConfig['files'], requires?: readonly boolean[]): { path: string, text: string } {
-  const config = configOf(input.project, layout, parts, input.dev === true, input.shim ?? shimRoot(), files)
+  const config = configOf(input.project, layout, parts, input.dev === true, input.shim ?? shimRoot(), files, input.plugins ?? NOTHING_BUILT)
   const read = requires === undefined ? config : { ...config, pages: config.pages.map((page, index) => ({ ...page, require: requires[index] ?? page.require })) }
   const text = `${parts.bootText}${parts.bootText.endsWith('\n') ? '' : '\n'}__orivonElectronBoot(${JSON.stringify(read)})\n`
   return { path: hashed('boot', text), text }

@@ -7,9 +7,11 @@ import vm from 'node:vm'
 
 const GATE = join(import.meta.dirname, '..', 'gate')
 const DOWNLOAD = 'https://latest.orivonstack.com/'
+const INSTALLERS = 'https://latest.orivonstack.eth.limo/'
 const read = (name: string): string => readFileSync(join(GATE, name), 'utf8')
 const SCRIPTS = ['core.js', 'gate.js']
-const SERVED = ['core.js', 'gate.js', 'gate.css', 'noscript.html', 'orivon-mark.png']
+const PICTURES = ['default-icon.svg', 'default-background.svg']
+const SERVED = ['core.js', 'gate.js', 'gate.css', 'noscript.html', 'orivon-mark.png', ...PICTURES]
 
 /** The code of a script: its comment lines left out, since comments may speak of what the code must never do. */
 const code = (name: string): string => read(name).split('\n').filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line)).join('\n')
@@ -38,6 +40,17 @@ describe('the files the gate is made of', () => {
 
   it.each(['core.js', 'gate.js', 'gate.css', 'noscript.html'])('%s is under 500 lines', (name) => {
     expect(read(name).split('\n').length).toBeLessThanOrEqual(500)
+  })
+
+  it.each(PICTURES)('%s is an SVG picture in ASCII that runs nothing and loads nothing, and is small', (name) => {
+    const text = read(name)
+    expect(text).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>[^]*<\/svg>\n?$/)
+    expect([...text].filter((char) => char.charCodeAt(0) > 127)).toEqual([])
+    expect(text).not.toMatch(/<script|<foreignObject|<style|<image|<use|\son[a-z]+=|javascript:|@import|xlink:href|\shref=/i)
+    // The one address an SVG holds is the name of its own language; every url() names a part of the same file.
+    expect(text.match(/https?:\/\/[^\s"']*/g)).toEqual(['http://www.w3.org/2000/svg'])
+    for (const reference of text.match(/url\([^)]*\)/g) ?? []) expect(reference).toMatch(/^url\(#[A-Za-z][\w-]*\)$/)
+    expect(statSync(join(GATE, name)).size).toBeLessThan(64 * 1024)
   })
 
   it('has a mark that is a PNG', () => {
@@ -76,10 +89,12 @@ describe.each(SCRIPTS)('%s, a script a page loads before the site\'s own', (name
     expect(code(name)).not.toMatch(/[(,]\s*(?:escape|unescape)\s*[,)=]/)
   })
 
-  it('holds no address but the two fixed forms', () => {
-    expect((code(name).match(/https?:\/\/[^\s'"`)]*/g) ?? []).filter((one) => one !== DOWNLOAD)).toEqual([])
+  it('holds no address but the fixed forms: the link, the download address and the newest installers, in core.js alone', () => {
+    expect((code(name).match(/https?:\/\/[^\s'"`)]*/g) ?? []).filter((one) => one !== DOWNLOAD && one !== INSTALLERS)).toEqual([])
     expect(code(name).match(/orivon:[a-z]+\?[a-z]+=/g) ?? []).toEqual(name === 'core.js' ? ['orivon:open?u='] : [])
-    expect(read(name)).not.toMatch(/\.(?:exe|msi|dmg|pkg|deb|rpm|AppImage|zip)\b/)
+    // The installers' names hold `latest` where a release's hold its version, and the release hosting keeps them: none moves with a release.
+    const installers = code(name).match(/[\w.-]+\.(?:exe|msi|dmg|pkg|deb|rpm|AppImage|zip)\b/g) ?? []
+    expect(installers).toEqual(name === 'core.js' ? ['Orivon-Setup-latest-x64.exe', 'Orivon-latest-arm64.dmg', 'Orivon-latest-x64.dmg', 'orivon_latest_amd64.deb'] : [])
   })
 })
 
@@ -103,7 +118,18 @@ describe('gate.js', () => {
   it('counts a hold only where the write made its element, and hides that element with an attribute, with no style a policy could refuse', () => {
     expect(gate()).toContain("document.querySelector('plaintext')")
     expect(gate()).toContain("setAttribute('hidden', '')")
-    expect(gate()).not.toMatch(/\.style\b|cssText|setAttribute\(\s*'style'|createElement\(\s*'style'/)
+    // The one property it sets, the background picture, goes through the style object, which a policy does not refuse as it can a style attribute.
+    expect(gate().match(/\.style\b/g)).toHaveLength(1)
+    expect(gate()).toContain("box.style.setProperty('--background', ")
+    expect(gate()).not.toMatch(/cssText|setAttribute\(\s*'style'|createElement\(\s*'style'/)
+  })
+
+  it('adds to the document\'s head, only for a held page, a viewport and the lock that asks dark-mode extensions to leave it as drawn, and nothing else', () => {
+    expect(gate().match(/el\('meta'\)|createElement\(\s*'meta'/g)).toHaveLength(1)
+    expect(gate()).toContain("[['viewport', 'width=device-width, initial-scale=1'], ['darkreader-lock', '']]")
+    expect(gate().match(/fitScreen\b/g)).toHaveLength(2)
+    expect(gate()).toContain('if (held) quiet(fitScreen)()')
+    expect(gate().match(/document\.head\b/g), 'the head is reached in that one place').toHaveLength(1)
   })
 
   it('makes each link of its own open where it is, whatever `<base target>` the site has', () => {
@@ -134,7 +160,7 @@ describe('gate.js', () => {
 
   it('names only files that are served beside it', () => {
     const named = [...gate().matchAll(/'([A-Za-z0-9._-]+\.(?:png|css|js|html|svg|json))'/g)].map((match) => match[1] as string)
-    expect(named.sort()).toEqual(['gate.css', 'orivon-mark.png'])
+    expect(named.sort()).toEqual(['default-background.svg', 'default-icon.svg', 'gate.css', 'orivon-mark.png'])
     for (const file of named) expect(readdirSync(GATE)).toContain(file)
   })
 
@@ -151,8 +177,9 @@ describe('gate.css', () => {
     expect(css()).not.toMatch(/url\(|@import|@font-face|expression\(|javascript:/i)
   })
 
-  it('starts from nothing, follows the visitor\'s colours, contrast and motion, and holds the card to a third of a short screen', () => {
-    for (const needed of ['all: initial', '(prefers-color-scheme: dark)', '(forced-colors: active)', '(prefers-reduced-motion: reduce)', 'max-height: 33vh', '(max-width: 420px)', 'z-index: 2147483647']) expect(css()).toContain(needed)
+  it('starts from nothing, draws one dark scheme, follows the visitor\'s contrast and motion, and holds the card to a third of a short screen', () => {
+    for (const needed of ['all: initial', 'color-scheme: dark !important', '(forced-colors: active)', '(prefers-reduced-motion: reduce)', 'max-height: 33vh', '(max-width: 420px)', 'z-index: 2147483647']) expect(css()).toContain(needed)
+    expect(css()).not.toContain('prefers-color-scheme')
   })
 
   it('keeps the card physically at the bottom right, whatever the direction of the page', () => {

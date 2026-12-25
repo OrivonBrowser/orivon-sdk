@@ -12,7 +12,7 @@
 // A project changes the pages it fits in one place, the page hook (`PageHook`): a fitted page goes out as the hook gives it back, and the files
 // the hook names are kept as the fitted page's are, for whoever asked, under the same bound; a file the hook leaves on disk is kept by name and
 // streamed from there (proxy-store.ts). A page of a site that waits for its permissions (`wait`, read at every page) is then made to wait as `build`
-// makes it (`waitingPage`, proxy-fit.ts), behind the hook's own tags: from the first such page on, the proxy answers the visitor page's five files, and
+// makes it (`waitingPage`, proxy-fit.ts), behind the hook's own tags: from the first such page on, the proxy answers the visitor page's seven files, and
 // it answers the stream that tells a waiting page to load again once what the site asks for changed (`reread`).
 import { STATUS_CODES, createServer, request } from 'node:http'
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http'
@@ -36,7 +36,7 @@ import { sendBody } from './proxy-body.ts'
 import { sendForked } from './proxy-forked.ts'
 import type { ForkedAnswer } from './proxy-forked.ts'
 import { MOST_UNREACHED, boundedLines, fileNamesShown, pageFindings, reachLines } from './proxy-log.ts'
-import { fittedHeaders, isPageRequest, passedHeaders, requestHeaders } from './proxy-headers.ts'
+import { fittedHeaders, isPageRequest, isolate, passedHeaders, requestHeaders } from './proxy-headers.ts'
 import { RELOAD_EVENTS, WAIT_EVENTS, reloadStreams } from './proxy-reload.ts'
 import { createDiskStores, createStores, sendDiskFile } from './proxy-store.ts'
 import type { DiskFile } from './proxy-store.ts'
@@ -414,7 +414,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
 
   const server = createServer((req, res) => {
     const pathname = pathnameOf(req.url)
-    res.on('error', () => undefined)
+    isolate(res.on('error', () => undefined), options.manifest)
     try {
       const refusal = requestRefusal(req.rawHeaders)
       if (refusal !== undefined) {

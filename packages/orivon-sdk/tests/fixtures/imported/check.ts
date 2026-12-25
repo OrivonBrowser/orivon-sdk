@@ -1,5 +1,5 @@
 // A Web3site that imports `orivon` as the Orivon functions page writes it: it is the contracts' `Orivon`, so a call needs no check first.
-import type { Orivon } from '@orivon/contracts'
+import type { Orivon } from 'orivon-contracts'
 import { orivon } from 'orivon-sdk'
 
 export const page = (): Promise<Response> => orivon.fetch('docs.orivonstack.eth')

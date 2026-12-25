@@ -1,0 +1,117 @@
+# Plugins of the SDK
+
+For a developer who installs a package that adds to what `orivon-sdk` builds, or writes one.
+
+## Using one
+
+```bash
+npm install orivon-sdk
+npm install orivon-bare-wasm
+```
+
+That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `dependencies`, `devDependencies` and `optionalDependencies`, and finds those that say they are a plugin. It prints one line that names them, `plugins: orivon-bare-wasm 0.1.0`, and `build`, `check` and `start` print each value a plugin adds to your manifest, as the permission it is: `orivon-bare-wasm adds fs (keep files in a private folder)`. With no plugin nothing is printed, written or changed.
+
+`plugins` in `orivon.json` gives one its options, or leaves it out; a name that is no installed plugin is a warning:
+
+```json
+{ "plugins": { "orivon-greeting": { "greeting": "good day" }, "another-plugin": false } }
+```
+
+**A plugin is code your build runs**, with your rights, as any dependency of the build is. Read what you install.
+
+## What a plugin can do
+
+- Put a module of its own in place of an npm package's import, in the code of your pages and of the packages they load, and in an Electron app's main process, preload and processes. Never for code that runs on a server, and never where the import is written in the plugin's own package or in a file of its `scratch` folder, so its module can wrap the package it stands for.
+- Add files to your site, under `orivon-plugins/<package>/`. Where one is a WebAssembly program, the `<meta>` policy of each page of your own that has one is widened by what lets the page start it.
+- Add `crossOriginIsolated` and capabilities to the manifest. A list, such as `net.tcp.connect`, holds the entries `orivon.json` writes and the ones a plugin adds together; any other value you write in `orivon.json` wins. The commands print what each plugin adds; to keep a list to your own entries, leave the plugin out with `false`.
+
+## Writing one
+
+A package is a plugin when its `package.json` names a module below it, whose default export is the plugin. This one is the whole of an example that a test of the SDK builds.
+
+`package.json`:
+
+```json
+{ "name": "orivon-greeting", "version": "1.0.0", "type": "module", "orivon": { "plugin": "./plugin/index.js" } }
+```
+
+`plugin/index.js`:
+
+```js
+import { fileURLToPath } from 'node:url'
+
+const file = (name) => fileURLToPath(new URL(name, import.meta.url))
+
+/** @type {import('orivon-sdk/plugin').Plugin} */
+export default {
+  api: 1,
+  setup (app) {
+    const greeting = app.options.greeting ?? 'hello'
+    return {
+      imports: { greeting: file('greeting.js') },
+      manifest: { capabilities: { net: { concurrentSockets: 128 } } },
+      build: async () => ({ files: { 'words.txt': Buffer.from(String(greeting)) } })
+    }
+  }
+}
+```
+
+`plugin/greeting.js`, what `import greet from 'greeting'` now loads:
+
+```js
+export default async function greet () {
+  const answer = await fetch('/orivon-plugins/orivon-greeting/words.txt')
+  return answer.text()
+}
+```
+
+The types are `orivon-sdk/plugin`: `Plugin`, `PluginApp`, `PluginSetup`, `PluginBuild`, and `PLUGIN_API`, the number of the interface (now 1). A plugin for another number is refused by name.
+
+### `setup(app)`
+
+Runs for every installed plugin when a command starts, again at each edit under `start`, and once more in a bundler of your own project that runs apart from the command. It may answer a promise. It is quick: what is slow goes in `build`. `check` runs it only for a site that `build` makes. The options and values handed to it are its own copies.
+
+| `app` | What it holds |
+|---|---|
+| `dir`, `mode` | The folder of `orivon.json`; `start`, `build` or `check` |
+| `options`, `env` | Your options in `orivon.json`, `{}` when none; the environment |
+| `address`, `appPath` | Where the site serves your files (`/orivon-plugins/<package>/`); where the app's source tree is while it runs |
+| `electron` | The parts an Electron app's `orivon.json` names; left out for any other site |
+| `scratch` | A folder of your own, `.orivon/plugins/<package>/`, kept between runs (`check` removes it again where it stayed empty). A module of `imports` may be one that `build` writes there |
+| `limits` | The largest values a manifest may hold |
+| `sources()` | The project's own JavaScript and TypeScript with what each file loads by a written name; read once, only if asked |
+
+It answers any of:
+
+| Key | What it says |
+|---|---|
+| `imports` | By the name code imports, the absolute file of the module that takes its place. `{ file, since }` holds only where the package installed for the importing file has that major version or later |
+| `deferAddons` | Native add-on packages whose binding throws when it is called, not when it is required |
+| `manifest` | `{ crossOriginIsolated: true, capabilities: {...} }` |
+| `sources` | Files of the project an Electron app may name with `require.resolve` though the site does not hold them, written with `/` |
+| `findings` | `{ level: 'problem' \| 'warning' \| 'hint', file, what }`; a problem stops the command |
+| `build` | A function, run by `start` and `build` and never by `check` |
+
+`build()` answers `files` (by path below your folder: bytes, or the absolute path of a file to copy), `findings`, and, for an Electron app, `early`: a program the page starts while it loads ([the type](../packages/sdk/src/plugins/types.ts)). Nothing of the site is written unless every plugin's build succeeds.
+
+### What the SDK checks
+
+Each of these is a problem that names your package: the module does not load, has no `setup` or has another `api`; `setup` or `build` throws, throws later or leaves a promise rejected; two plugins replace one import; an answer has the wrong shape (the line says what was wanted); a replaced name is one the shim answers itself (a Node built-in, `electron`, `better-sqlite3`) or is no package name; a file's path leaves your folder, holds a backslash, or names a file Windows cannot hold (`: * ? " < > |`, a trailing dot or space, a device name); a file of `sources` or a replaced import's module is not there after `build`. A member of an answer that the SDK does not know is a warning. A `setup` or `build` that has not answered after a minute is named, and still waited for. When two plugins give `early`, the first (in the order of your `package.json`, sorted by name within a list) has it, and a hint names the other.
+
+A site that holds an `orivon-plugins/` folder of its own, with a plugin installed, is refused: the folder is the plugins'.
+
+## Where an import is replaced
+
+`build` and `start` do it for plain pages and Electron apps; `check` replaces nothing. A project that builds with its own bundler gets the replaced imports from the line it already has ([`orivon()` or `withOrivon`](site-frameworks.md)), in `orivon-sdk` and by itself. The plugins' `build` does not run there, so their files come with `orivon-sdk build` and `start`.
+
+| Bundler | Replaced import | `deferAddons` |
+|---|---|---|
+| The SDK's own, and `orivon-sdk/esbuild` | yes, with a shim whose plugin takes it; a `require()` gets the module's default export | yes |
+| Vite, webpack, Next.js with webpack | yes; a `require()` gets what the bundler makes of the module | no |
+| Next.js with Turbopack | by name for the whole app: `since` is read for the project's own copy, and a module that loads the package it stands for, or lies outside the project, is left out and said | no |
+
+With a shim that takes no replaced imports, a bundle of the SDK's own stops and names the shim.
+
+## What detection reads
+
+The permissions and the functions that `build` and `start` report come from your source and the packages it loads. An import a plugin replaces is not followed, in the pages, the main process, the preload or a process, by the same rule as above (`since`, the plugin's own package, the exact name): the package is not in the site, and what the plugin's module needs is what its `manifest` says. So a plugin names every capability its module uses, the ones of a package its module still loads among them. Each value of a plugin's `manifest` that the site's manifest holds is printed once, also where detection found the same value.

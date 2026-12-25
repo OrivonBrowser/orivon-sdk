@@ -30,7 +30,7 @@ describe('tsSpecifiers', () => {
   })
 
   it('rewrites a parent-relative specifier and leaves a package, a node: module and a .json alone', () => {
-    const same = "import { x } from '@orivon/contracts'\nimport fs from 'node:fs'\nimport data from './d.json'\nimport z from './z.mjs'\n"
+    const same = "import { x } from 'orivon-contracts'\nimport fs from 'node:fs'\nimport data from './d.json'\nimport z from './z.mjs'\n"
     expect(tsSpecifiers(same)).toBe(same)
     expect(tsSpecifiers("import { y } from '../y.js'\n")).toBe("import { y } from '../y.ts'\n")
   })
@@ -140,19 +140,19 @@ describe('contractsPackage', () => {
       "type Z = import('../contracts/index.js').Z",
       ''
     ].join('\n'), STANDARDS)).toBe([
-      "import { USE_LIMITS } from '@orivon/contracts'",
-      "export type { X } from '@orivon/contracts'",
-      'import type { Y } from "@orivon/contracts"',
-      "type Z = import('@orivon/contracts').Z",
+      "import { USE_LIMITS } from 'orivon-contracts'",
+      "export type { X } from 'orivon-contracts'",
+      'import type { Y } from "orivon-contracts"',
+      "type Z = import('orivon-contracts').Z",
       ''
     ].join('\n'))
-    expect(contractsPackage("import type { Section } from '../../contracts/index.js'\n", POLICY)).toBe("import type { Section } from '@orivon/contracts'\n")
-    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", { from: 'src/standards/deep/x.ts', to: 'packages/standards/src/deep/x.ts' })).toBe("import { a } from '@orivon/contracts'\n")
+    expect(contractsPackage("import type { Section } from '../../contracts/index.js'\n", POLICY)).toBe("import type { Section } from 'orivon-contracts'\n")
+    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", { from: 'src/standards/deep/x.ts', to: 'packages/standards/src/deep/x.ts' })).toBe("import { a } from 'orivon-contracts'\n")
   })
 
   it('maps the same file to the same package from two depths, and leaves a specifier that resolves anywhere else for the gate', () => {
-    expect(contractsPackage("import { a } from '../contracts/index.js'\n", STANDARDS)).toBe("import { a } from '@orivon/contracts'\n")
-    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", POLICY)).toBe("import { a } from '@orivon/contracts'\n")
+    expect(contractsPackage("import { a } from '../contracts/index.js'\n", STANDARDS)).toBe("import { a } from 'orivon-contracts'\n")
+    expect(contractsPackage("import { a } from '../../contracts/index.js'\n", POLICY)).toBe("import { a } from 'orivon-contracts'\n")
     const elsewhere = [
       "import { a } from '../../contracts/index.js'",
       "import { b } from '../contracts/index.js'"
@@ -163,7 +163,7 @@ describe('contractsPackage', () => {
   })
 
   it('reaches the closing line of a multi-line list', () => {
-    expect(contractsPackage("import type {\n  A,\n  B\n} from '../contracts/index.js'\n", STANDARDS)).toBe("import type {\n  A,\n  B\n} from '@orivon/contracts'\n")
+    expect(contractsPackage("import type {\n  A,\n  B\n} from '../contracts/index.js'\n", STANDARDS)).toBe("import type {\n  A,\n  B\n} from 'orivon-contracts'\n")
   })
 
   it('leaves another contracts file, a sibling, a comment, a template and a string alone', () => {
@@ -264,7 +264,7 @@ describe('applyTransforms', () => {
     ].join('\n')
     expect(applyTransforms(before, entry.transforms, { from: entry.from, to: 'packages/standards/src/registry.ts' })).toBe([
       "import { satisfiesCode } from './standard-code.ts'",
-      "import { USE_LIMITS } from '@orivon/contracts'",
+      "import { USE_LIMITS } from 'orivon-contracts'",
       "import { a } from './floors.ts'",
       "import module from './official/x.json' with { type: 'json' }",
       ''

@@ -10,13 +10,16 @@
 // as if the gate were absent.
 //
 // A site that carries the gate is never rebuilt, so this is a classic script: no import, no inline code or style, no markup written
-// as text, nothing left on the window, no request to any host. The two addresses it can reach are core.js's.
+// as text, nothing left on the window, no request to any host. The addresses it can reach are core.js's.
 (function () {
   'use strict'
 
   const TAKE = 'orivon-gate:core'
   const MARK = 'orivon-mark.png'
   const SHEET = 'gate.css'
+  /** The pictures the page shows where the tag names none of the site's own. */
+  const ICON = 'default-icon.svg'
+  const BACKGROUND = 'default-background.svg'
   const PLAINTEXT = '<plaintext>'
   /** The name of the Trusted Types policy that hands the parser that one constant. */
   const POLICY = 'orivon-gate'
@@ -37,16 +40,10 @@
     return node
   }
 
-  /**
-   * The one thing the gate asks the browser about itself: whether it is a phone or a tablet, which cannot run Orivon, so it is sent to the
-   * download page. An Android browser says `Android` whatever its form; an iPad of this system names itself a Mac, and a Mac has no touch
-   * points. A computer with a touch screen stays a computer, and so does an Android browser that asks for the desktop site.
-   */
-  function isPhone () {
-    const data = navigator.userAgentData
-    const agent = String(navigator.userAgent)
-    if ((typeof data === 'object' && data !== null && data.mobile === true) || /Mobi|Android|iPad/.test(agent)) return true
-    return /Macintosh/.test(agent) && Number(navigator.maxTouchPoints) > 1
+  /** What the browser says of its system, which core.js reads as a phone, a computer it has an installer for, or neither. */
+  function device () {
+    const data = typeof navigator.userAgentData === 'object' && navigator.userAgentData !== null ? navigator.userAgentData : {}
+    return { mobile: data.mobile === true, platform: String(data.platform ?? navigator.platform ?? ''), agent: String(navigator.userAgent), touch: Number(navigator.maxTouchPoints) }
   }
 
   /**
@@ -83,9 +80,7 @@
   function markup () {
     try {
       return window.trustedTypes.createPolicy(POLICY, { createHTML: () => PLAINTEXT }).createHTML('')
-    } catch (error) {
-      return PLAINTEXT
-    }
+    } catch (error) { return PLAINTEXT }
   }
 
   /** Runs `fn` once the document has been read: at once where it has been, else when the parser reaches its end. */
@@ -118,9 +113,7 @@
     if (document.readyState !== 'loading') return 'free'
     try {
       document.write(markup())
-    } catch (error) {
-      return 'refused'
-    }
+    } catch (error) { return 'refused' }
     const text = quiet(() => document.querySelector('plaintext'))()
     if (text === null || text === undefined) return 'free'
     quiet(() => { text.setAttribute('hidden', '') })()
@@ -128,13 +121,15 @@
     return 'held'
   }
 
-  /** A held page needs a viewport to be laid out at the width of the screen; a site that has one keeps it. */
+  /** A held page asks to be laid out at the width of the screen and, by Dark Reader's lock, to be left as drawn; a site's own tag of either is kept. */
   function fitScreen () {
-    if (document.querySelector('meta[name="viewport"]') !== null) return
-    const meta = el('meta')
-    meta.setAttribute('name', 'viewport')
-    meta.setAttribute('content', 'width=device-width, initial-scale=1')
-    ;(document.head ?? document.documentElement).append(meta)
+    for (const [name, content] of [['viewport', 'width=device-width, initial-scale=1'], ['darkreader-lock', '']]) {
+      if (document.querySelector(`meta[name="${name}"]`) !== null) continue
+      const meta = el('meta')
+      meta.setAttribute('name', name)
+      meta.setAttribute('content', content)
+      ;(document.head ?? document.documentElement).append(meta)
+    }
   }
 
   function start (tag) {
@@ -152,8 +147,16 @@
 
     const target = core.targetOf(window.location, config)
     const link = target === undefined ? undefined : core.linkFor(target)
-    const facts = { link, name: core.nameOf(target), phone: isPhone(), copied: false, wait: waits, local: waits && core.isLocal(window.location) }
+    const system = core.systemOf(device())
+    const facts = { link, name: core.nameOf(target), phone: system === 'phone', arch: '', copied: false, wait: waits, local: waits && core.isLocal(window.location) }
+    // Chromium tells a Mac's processor only when asked; an Intel Mac then gets its own installer, and any other Mac the Apple silicon one.
+    if (system === 'mac') quiet(() => navigator.userAgentData.getHighEntropyValues(['architecture']).then(quiet((values) => { facts.arch = String(values.architecture) }), () => {}))()
+    /** Download Orivon: the newest installer, which downloads while the page stays; for a phone or a system it cannot tell, the download address. */
+    const installer = () => core.installerFor(system, facts.arch)
+    const downloadOf = () => installer() ?? core.downloadFor(facts.link)
     const asset = (file) => new URL(file, String(tag.src)).href
+    /** The site's title: the tag's, else the document's own, as one line; empty where there is neither. */
+    const title = config.title ?? quiet(() => String(document.title).replace(/\s+/g, ' ').trim())() ?? ''
     /** Whether the page is what shows: a page that cannot be held shows the card. */
     let isPage = mode === 'page' || waits
     /** Whether the card can be closed for the tab's session; a card after Continue stays. */
@@ -181,10 +184,13 @@
     status.append(line, hint)
     const list = el('div', 'actions')
     const slot = el('div', 'slot')
+    /** The note under the controls, and the name Orivon would open: the page's, which `render` keeps to the view. */
+    const under = el('p', 'note')
+    const named = el('span', 'name')
 
     // ---- What the visitor does ----
 
-    /** Leaves for the download address through a link the gate makes, which a navigation of its own could not do without a referrer. */
+    /** Follows the download through a link the gate makes, which a navigation of its own could not do without a referrer. */
     function leave (href) {
       const node = anchorTo(href, true)
       root.append(node)
@@ -246,7 +252,7 @@
       changed: () => { later() },
       // Open and Try again are links: the click is the navigation, so there is nothing left to do for it here.
       perform: (effect) => {
-        if (effect === 'download') { now(); leave(core.downloadFor(facts.link)) }
+        if (effect === 'download') { now(); leave(downloadOf()) }
         else if (effect === 'continue') goOn()
       }
     })
@@ -255,10 +261,11 @@
       if (node.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return }
       if (id === 'open' || id === 'again' || id === 'download') {
         now()
-        node.setAttribute('href', id === 'download' ? core.downloadFor(facts.link) : facts.link)
+        node.setAttribute('href', id === 'download' ? downloadOf() : facts.link)
       }
       if (id === 'open') machine.send('pressed')
       else if (id === 'again') machine.send('again')
+      else if (id === 'download' && installer() !== undefined) machine.send('download')
       else if (id === 'continue') machine.send('continue')
       else if (id === 'copy') copy()
     }
@@ -269,13 +276,13 @@
     function control (action, index) {
       const { id } = action
       let node
-      if (id === 'download') node = anchorTo(core.downloadFor(facts.link), true)
+      if (id === 'download') node = anchorTo(downloadOf(), true)
       else if (id === 'open' || id === 'again') node = anchorTo(facts.link, false)
       else {
         node = el('button')
         node.setAttribute('type', 'button')
       }
-      node.setAttribute('class', index === 0 ? 'primary' : id === 'continue' ? 'text' : 'secondary')
+      node.setAttribute('class', index === 0 ? 'primary' : 'secondary')
       node.setAttribute('data-id', id)
       node.textContent = action.label
       if (action.disabled) node.setAttribute('aria-disabled', 'true')
@@ -285,9 +292,11 @@
 
     function render () {
       const view = core.viewOf(machine.state, facts)
-      ui.box.setAttribute('data-state', waits ? 'wait' : machine.state)
-      line.textContent = !isPage && machine.state === 'idle' ? WORDS.card : view.line
+      ui.state.setAttribute('data-state', waits ? 'wait' : machine.state)
+      line.textContent = !isPage && machine.state === 'idle' ? (title === '' ? WORDS.card : WORDS.worksBest(title)) : view.line
       hint.textContent = note !== '' ? note : view.hint
+      under.textContent = view.note
+      named.textContent = facts.name
       const at = root.activeElement
       const had = at !== null && at !== undefined && list.contains(at) ? at.getAttribute('data-id') : undefined
       const controls = view.actions.filter((action) => isPage || action.id !== 'continue').map(control)
@@ -312,21 +321,45 @@
       return image
     }
 
-    function buildPage () {
-      const box = el('main', 'page')
-      box.setAttribute('aria-labelledby', 'title')
-      const brand = el('div', 'brand')
-      brand.append(mark(36), el('span', 'word', 'Orivon'))
-      const heading = el('h1', 'title', waits ? WORDS.waiting : WORDS.title)
-      heading.setAttribute('id', 'title')
-      heading.setAttribute('tabindex', '-1')
-      const stack = el('div', 'stack')
-      stack.append(brand, heading, status, list, slot)
-      box.append(stack)
-      return { box, focus: heading }
+    /** The site's icon, from beside this script as the mark is: one that does not load is hidden, and the page goes on without it. */
+    function icon () {
+      const image = el('img', 'icon')
+      image.setAttribute('alt', '')
+      for (const size of ['width', 'height']) image.setAttribute(size, '96')
+      image.addEventListener('error', quiet(() => { image.setAttribute('hidden', '') }), { once: true })
+      image.setAttribute('src', asset(config.icon ?? ICON))
+      return image
     }
 
-    /** The card: a line, the controls, a fold to a round chip that never goes away, and a close only where the site asked for one. */
+    /**
+     * The page: the site's background picture behind a card that names the site, by the markup a look's stylesheet is written against. The
+     * picture is a property of the style object, which a page's policy does not refuse as it can a style attribute. A description that is the
+     * line of the status is left to the status; the page that waits names the site above its own heading and offers nothing.
+     */
+    function buildPage () {
+      const box = el('div', 'page')
+      box.style.setProperty('--background', `url("${asset(config.background ?? BACKGROUND)}")`)
+      const backdrop = el('div', 'backdrop')
+      backdrop.setAttribute('aria-hidden', 'true')
+      const brand = el('header', 'brand')
+      brand.append(mark(32), el('span', 'word', 'Orivon'))
+      const card = el('main', 'card')
+      card.setAttribute('aria-labelledby', 'title')
+      const banner = el('div', 'banner')
+      banner.setAttribute('aria-hidden', 'true')
+      const heading = el('h1', 'title', waits ? WORDS.waiting : title === '' ? WORDS.title : title)
+      heading.setAttribute('id', 'title')
+      heading.setAttribute('tabindex', '-1')
+      const about = el('p', 'description', waits || config.description === WORDS.line ? '' : config.description ?? '')
+      const meta = el('p', 'meta')
+      meta.append(named, el('span', 'kind', WORDS.kind))
+      for (const node of waits ? [about, meta] : []) node.setAttribute('hidden', '')
+      card.append(banner, icon(), el('p', 'eyebrow', waits ? title : title === '' ? '' : WORDS.invited), heading, about, meta, status, list, under, slot)
+      box.append(backdrop, brand, card)
+      return { box, state: card, focus: heading }
+    }
+
+    /** The card: the site's icon beside a line, the controls, a fold to a round chip that never goes away, and a close only where the site asked for one. */
     function buildCard () {
       const box = el('aside', 'card')
       box.setAttribute('aria-label', 'Orivon')
@@ -359,13 +392,15 @@
       if (closable) tools.append(tool('close', WORDS.close, () => { memory.write('closed'); closed = true; host.remove() }))
       const top = el('div', 'top')
       top.append(mark(28), el('span', 'word', 'Orivon'), tools)
-      panel.append(top, status, list, slot)
+      const lead = el('div', 'lead')
+      lead.append(icon(), status)
+      panel.append(top, lead, list, slot)
       chip.setAttribute('hidden', '')
       fold.setAttribute('aria-expanded', 'true')
       chip.setAttribute('aria-expanded', 'true')
       box.setAttribute('data-fold', 'open')
       box.append(chip, panel)
-      return { box, focus: undefined }
+      return { box, state: box, focus: undefined }
     }
 
     let ui = isPage ? buildPage() : buildCard()
@@ -431,6 +466,7 @@
     }
 
     try {
+      // Only a held page asks: the card stands over the running site, and a lock there would turn the visitor's dark mode off for all of it.
       if (held) quiet(fitScreen)()
       let placed = false
       let waiting
@@ -440,7 +476,7 @@
         clearTimeout(waiting)
         try {
           root.append(ui.box)
-          if (ui.focus !== undefined) ui.focus.focus()
+          if (ui.focus !== undefined) ui.focus.focus({ preventScroll: true })
           if (held) watchPage()
         } catch (error) { release() }
       })

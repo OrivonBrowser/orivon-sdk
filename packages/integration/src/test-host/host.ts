@@ -3,10 +3,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { format } from 'node:util'
-import type { CallRow, Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from '@orivon/contracts'
-import { createOfficialRegistry, parseStandardCode } from '@orivon/standards'
-import type { StandardModule } from '@orivon/standards'
-import compatTable from '@orivon/standards/compat' with { type: 'json' }
+import type { CallRow, Integration, IntegrationCallContext, IntegrationImplementation, OrivonAgentHost, OrivonIntegrationHost, TunnelOpener } from 'orivon-contracts'
+import { createOfficialRegistry, parseStandardCode } from 'orivon-standards'
+import type { StandardModule } from 'orivon-standards'
+import compatTable from 'orivon-standards/compat' with { type: 'json' }
 import { createFakeUse } from './fake-use.ts'
 import { ownMembers } from './host-members.ts'
 import type { Condition } from './host-members.ts'

@@ -11,8 +11,8 @@ private storage. Its id is `{{id}}`. Plain JavaScript, small enough to read in f
 | `site/app.js` | what the page does: what it is to Orivon, the permissions it holds, and the one button that asks for private storage and saves the note in it |
 | `site/style.css` | the look of the page |
 | `site/.well-known/orivon.json` | the manifest: `id`, `name`, `version`, `entry`, and `capabilities`, which holds `fs` only, since that is all the button asks for |
-| `site/vendor/orivon-site.js` | the runtime of `@orivon/site`, copied in by `init` and never edited; `orivon-sdk doctor` says when it differs from the SDK's own |
-| `site/orivon-gate/` | the visitor page of `@orivon/site`, five files copied in by `init` and never edited; `orivon-sdk doctor` says when one differs from the SDK's own |
+| `site/vendor/orivon-site.js` | the runtime of `orivon-site`, copied in by `init` and never edited; `orivon-sdk doctor` says when it differs from the SDK's own |
+| `site/orivon-gate/` | the visitor page of `orivon-site`, seven files copied in by `init` and never edited; `orivon-sdk doctor` says when one differs from the SDK's own; beside them `site-icon.svg` and `site-background.svg`, copies of the pictures `gate` in `orivon.json` names, which the tag in `index.html` names too |
 | `test/app.test.js` | the test of `app.js` against a fake `window.orivon` |
 | `orivon.json` | the project file: where the site is (`site`) |
 
@@ -25,7 +25,7 @@ A site Orivon has registered is served under a policy that runs no inline script
 
 ## What a visitor without Orivon sees
 
-`site/index.html` starts with the visitor page: two script tags, the second carrying its settings (mode `page`, and no address yet), and a `<noscript>` text, which tell a visitor in another browser what this site needs. Add `data-address="yourname.eth"` to the second tag, a `.eth` name, `ipfs://<name>` or `ipns://<name>` that Orivon opens the site at; `data-mode="card"` lets the site run with a card in a corner, and `data-mode="off"` shows nothing.
+`site/index.html` starts with the visitor page: two script tags, the second carrying its settings (mode `page`, and no address yet), and a `<noscript>` text, which tell a visitor in another browser what this site needs. The second tag also names the site: its title, description, icon and background picture (`data-title`, `data-description`, `data-icon`, `data-background`), the values `gate` in `orivon.json` holds, the pictures copied from `.orivon/visitor-page/` into `site/orivon-gate/`. A site with no build step takes a change of them in both places, and `orivon-sdk check` hints at a tag that lacks one. Add `data-address="yourname.eth"` to the second tag, a `.eth` name, `ipfs://<name>` or `ipns://<name>` that Orivon opens the site at; `data-mode="card"` lets the site run with a card in a corner, and `data-mode="off"` shows nothing.
 A page you add takes the same two tags, with `../` before `orivon-gate` for each folder it stands in. To drop the visitor page, remove the tags, the text and `site/orivon-gate/`, and put `"gate": "off"` in `orivon.json`, or `orivon-sdk check` hints at every page.
 
 ## Open it in Orivon from this computer
@@ -75,10 +75,10 @@ npx orivon-sdk pack       # .orivon/{{id}}-<version>.car, the CID and the packag
 integrations, so `orivon-sdk listing` has nothing to draft for a site: a Web3site is published as the folder `pack` writes, at the
 `ipfs://` address of the CID it prints, and keeping that address served is your own job.
 
-`test/app.test.js` runs with vitest and the fake `window.orivon` of `@orivon/site/testing`. Set it up in this order:
+`test/app.test.js` runs with vitest and the fake `window.orivon` of `orivon-site/testing`. Set it up in this order:
 
 1. `npm install --save-dev vitest`.
-2. `npm install --save-dev @orivon/site`.
+2. `npm install --save-dev orivon-site`.
 3. `npx vitest run`.
 
 The project's `package.json` holds `"type": "module"`: keep it, or Node warns on every script of `site/`.

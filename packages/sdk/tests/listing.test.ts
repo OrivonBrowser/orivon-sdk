@@ -30,6 +30,17 @@ describe('grantsOf', () => {
     expect(grantsOf({ capabilities: { net: { tcp: { router: [] } } } })).toEqual([])
   })
 
+  it('names the devices in the person\'s home apart from the internet', () => {
+    expect(grantsOf({ capabilities: { net: { udp: { send: ['*:*'], sendLan: ['*'] } } } })).toEqual(['udp.send', 'udp.send.lan'])
+  })
+
+  it('names finding devices on the local network, and resources only above what a site uses without asking', () => {
+    expect(grantsOf({ capabilities: { net: { udp: { discovery: true } } } })).toEqual(['udp.discovery'])
+    expect(grantsOf({ capabilities: { resources: { openFiles: 100_001 } } })).toEqual(['resources'])
+    expect(grantsOf({ capabilities: { resources: { openFiles: 100_000, threads: 512 } } })).toEqual([])
+    expect(grantsOf({ capabilities: { resources: {} } })).toEqual([])
+  })
+
   it('adds the standards the manifest lists after the kinds, once each, and ignores what is not text', () => {
     expect(grantsOf({ capabilities: { id: {} }, standards: ['ETH_NET_0_1_READONLY', 7, 'ETH_NET_0_1_READONLY', 'TRADE_0_1@bisq.eth'] })).toEqual(['id', 'ETH_NET_0_1_READONLY', 'TRADE_0_1@bisq.eth'])
   })
@@ -81,7 +92,7 @@ describe('buildListingDraft', () => {
   })
 
   it('writes the reproduce line from the repository, the version, this tool and what pack printed, unless the project says its own', () => {
-    const line = `git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx @orivon/sdk@1.2.3 hash && npx @orivon/sdk@1.2.3 pack  # CID ${CID}, pkg-hash ${HASH}`
+    const line = `git clone --branch v1.0.0 ${LISTING.git} com.example.acme-names && cd com.example.acme-names && npx orivon-cli@1.2.3 hash && npx orivon-cli@1.2.3 pack  # CID ${CID}, pkg-hash ${HASH}`
     expect(buildListingDraft(input())['reproduce']).toBe(line)
     expect(words.listingReproduce(LISTING.git, '1.0.0', 'com.example.acme-names', '1.2.3', CID, HASH)).toBe(line)
     expect(buildListingDraft(input({ listing: { ...LISTING, reproduce: 'make it' } }))['reproduce']).toBe('make it')
@@ -91,7 +102,7 @@ describe('buildListingDraft', () => {
   it('runs: the tag is cloned into a folder named for the package, and hash and pack run inside that folder', () => {
     const line = words.listingReproduce(LISTING.git, '1.0.0', 'com.acme.names', '1.2.3', CID, HASH)
     const steps = line.split('  #')[0]?.split(' && ') ?? []
-    expect(steps).toEqual([`git clone --branch v1.0.0 ${LISTING.git} com.acme.names`, 'cd com.acme.names', 'npx @orivon/sdk@1.2.3 hash', 'npx @orivon/sdk@1.2.3 pack'])
+    expect(steps).toEqual([`git clone --branch v1.0.0 ${LISTING.git} com.acme.names`, 'cd com.acme.names', 'npx orivon-cli@1.2.3 hash', 'npx orivon-cli@1.2.3 pack'])
     expect(line).not.toContain('git checkout')
   })
 

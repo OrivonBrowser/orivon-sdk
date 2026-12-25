@@ -1,2 +1,2 @@
 // The types of vite.js.
-export * from '@orivon/sdk/vite'
+export * from 'orivon-cli/vite'

@@ -1,6 +1,6 @@
 // What detection reads from a project's source and what it concludes: each use of a module, the permission rows and
 // warnings printed from them, and the capabilities they imply.
-import type { Capabilities } from '@orivon/contracts'
+import type { Capabilities } from 'orivon-contracts'
 
 /** A value folded from source: an argument written out as a literal. */
 export type Literal = string | number | boolean | null | Literal[] | { [key: string]: Literal }

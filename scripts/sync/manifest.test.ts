@@ -50,7 +50,7 @@ describe('MANIFEST', () => {
   it('takes the five pages of the build section, the three example files they import and the support table, unchanged, from the docs checkout, under the paths they have there', () => {
     const docs = entriesOf(MANIFEST, 'docs')
     expect(docs.map((entry) => [entry.from, entry.to])).toEqual([
-      ...['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions'].map((name) => [`docs/build/${name}.mdx`, `${DOCS_DIR}docs/build/`]),
+      ...['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions'].map((name) => [`docs/build/${name}.mdx`, `${DOCS_DIR}docs/build/`]),
       ...['first-app', 'node-modules', 'electron-modules'].map((name) => [`docs/build/_examples/${name}.mdx`, `${DOCS_DIR}docs/build/_examples/`]),
       ['src/components/NodeSupport/data.js', `${DOCS_DIR}src/components/NodeSupport/`]
     ])
@@ -60,7 +60,7 @@ describe('MANIFEST', () => {
     expect(manifestYields(`${DOCS_DIR}src/components/NodeSupport/data.js`)).toBe(true)
   })
 
-  it('records the twenty-eight sources the compatibility table is read from, per commit, outside any package', () => {
+  it('records the thirty sources the compatibility table is read from, per commit, outside any package', () => {
     const recorded = MANIFEST.filter((entry) => entry.recordedInput === true)
     expect(recorded.map((entry) => [entry.from, entry.to])).toEqual([
       ['src/main/integrations/install-plan.ts', COMPAT_INPUTS_DIR],
@@ -72,6 +72,8 @@ describe('MANIFEST', () => {
       ['src/loader/manifest/media.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/devices.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/embed.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/web.ts', COMPAT_INPUTS_DIR],
+      ['src/loader/manifest/resources.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/presence-capabilities.ts', COMPAT_INPUTS_DIR],
       ['src/loader/manifest/browser-reads.ts', COMPAT_INPUTS_DIR],
       ['src/main/integrations/reach-tables.ts', COMPAT_INPUTS_DIR],

@@ -1,6 +1,7 @@
 // The Store listing of a packed bundle: what the publisher writes comes from the project file, what the bundle says about
 // itself from its manifest and from `out/pack.json`, as the Store's own publish page assembles it. The Store's reader, synced
 // beside this file, is the only judge of the result.
+import { LIMITS } from 'orivon-contracts'
 import { isFields, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import type { ProjectSettings } from './project.ts'
@@ -37,7 +38,7 @@ export function gitFindings (config: ProjectSettings): Finding[] {
 /** Each capability kind a listing names, with the place in the manifest's `capabilities` that asks for it. */
 const KIND_PATHS: readonly (readonly [string, string])[] = [
   ['tcp.connect', 'net.tcp.connect'], ['tcp.listen.local', 'net.tcp.listen.local'], ['tcp.listen.network', 'net.tcp.listen.network'], ['tcp.router', 'net.tcp.router'],
-  ['udp.bind.local', 'net.udp.bind.local'], ['udp.bind.network', 'net.udp.bind.network'], ['udp.send', 'net.udp.send'],
+  ['udp.bind.local', 'net.udp.bind.local'], ['udp.bind.network', 'net.udp.bind.network'], ['udp.send', 'net.udp.send'], ['udp.send.lan', 'net.udp.sendLan'], ['udp.discovery', 'net.udp.discovery'],
   ['https.connect', 'net.https.connect'], ['fs', 'fs'], ['id', 'id'], ['web.context', 'web.contexts'], ['web.embed', 'web.embed'],
   ['media.camera', 'media.camera'], ['media.microphone', 'media.microphone'], ['media.screen', 'media.screen'], ['clipboard.read', 'clipboard.read'],
   ['secrets', 'secrets'], ['trust.score', 'trust.score'], ['devices.hid', 'devices.hid'], ['integrations.list', 'integrations.list'], ['install.id', 'install.id']
@@ -50,11 +51,17 @@ function at (root: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((found, key) => (isFields(found) ? found[key] : undefined), root)
 }
 
+/** Whether `capabilities.resources` asks for anything: Orivon grants it only for a number above what a site uses without asking. */
+function asksResources (manifest: Fields): boolean {
+  const declared = at(manifest['capabilities'], 'resources')
+  return isFields(declared) && Object.entries(LIMITS.undeclaredResources).some(([member, safe]) => typeof declared[member] === 'number' && declared[member] > safe)
+}
+
 /** What a manifest asks the person to allow, as a listing names it: the capability kinds it holds, then the standards it lists. */
 export function grantsOf (manifest: Fields): string[] {
   const kinds = KIND_PATHS.filter(([, path]) => asked(at(manifest['capabilities'], path))).map(([kind]) => kind)
   const standards = Array.isArray(manifest['standards']) ? manifest['standards'].filter((code): code is string => typeof code === 'string') : []
-  return [...new Set([...kinds, ...standards])]
+  return [...new Set([...kinds, ...(asksResources(manifest) ? ['resources'] : []), ...standards])]
 }
 
 interface Held {

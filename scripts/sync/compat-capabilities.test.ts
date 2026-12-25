@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CAPABILITY_SOURCES, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE, readCapabilitiesShape } from './compat-capabilities.ts'
+import { BROWSER_READS_SOURCE, CAPABILITIES_SOURCE, CAPABILITY_SOURCES, DEVICES_SOURCE, EMBED_SOURCE, MEDIA_SOURCE, PRESENCE_SOURCE, WEB_SOURCE, readCapabilitiesShape } from './compat-capabilities.ts'
 import type { CapabilitySources } from './compat-capabilities.ts'
 import type { SourceText } from './compat-contracts.ts'
 import { FIXTURE_CAPABILITIES_SHAPE, orivonTree } from './orivon-fixture.ts'
@@ -105,7 +105,7 @@ describe('what stops the sync', () => {
   })
 
   it('stops when a level is no longer reached by the list above it', () => {
-    expect(failureOf(() => readCapabilitiesShape(changed(CAPABILITIES_SOURCE, "['contexts', 'embed']", "['contexts']"), CONTRACTS))).toContain(`${EMBED_SOURCE}: EMBED_CAPABILITY_KEYS is the keys of capabilities.web.embed, which the list one level up no longer reaches`)
+    expect(failureOf(() => readCapabilitiesShape(changed(WEB_SOURCE, "['contexts', 'embed']", "['contexts']"), CONTRACTS))).toContain(`${EMBED_SOURCE}: EMBED_CAPABILITY_KEYS is the keys of capabilities.web.embed, which the list one level up no longer reaches`)
   })
 
   it('stops when a member the browser accepts is an object the generator has no list for, or an inline one', () => {

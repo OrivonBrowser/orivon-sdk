@@ -2,11 +2,12 @@
 // when the project keeps them. What `start` asks for is the plain bundle, which `own-bundler.test.ts` holds.
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { transform } from 'esbuild-wasm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ownBundler } from '../src/bundle/own-bundler.ts'
 import type { WritingBundler } from '../src/bundle/own-bundler.ts'
 import type { Project } from '../src/project.ts'
-import { SHIM, SHIM_REAL, folder, importBuilt, pageInput, projectOf, read } from './own-bundler-support.ts'
+import { SHIM, SHIM_REAL, folder, importBuilt, linesOfCode, pageInput, projectOf, read } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -48,11 +49,15 @@ describe('the SDK\'s own bundler, asked as build asks it', () => {
     expect(minified.problems).toEqual([])
     const text = read(minOut, minified.files['js/app'])
     const readable = read(plainOut, plain.files['js/app'])
-    expect(text.length).toBeLessThan(readable.length / 2)
+    // The shim's tables are text no minifier shortens, so a share of the plain size measures them and not the minifying. The plain
+    // bundle, minified whole with the same options, is what this one may not be larger than, but for the comments that go to its end.
+    const whole = await transform(readable, { minify: true, keepNames: true, legalComments: 'eof', format: 'esm' })
+    expect(text.length, 'as small as the plain bundle minified').toBeLessThan(whole.code.length * 1.02)
+    expect(text.length, 'and smaller than the plain one').toBeLessThan(readable.length)
     expect(readable, 'the plain bundle names its modules').toContain('// js/lib/describe.js')
     expect(text, 'the minified one does not').not.toContain('// js/lib/describe.js')
     expect(text).not.toContain('A comment of the project')
-    expect(text.trimEnd().split('\n').length, 'a minified script is a few long lines').toBeLessThan(20)
+    expect(linesOfCode(text.replace(/\/\*! Bundled license information:[\s\S]*\*\/\s*$/, '')), 'a minified script is a few long lines').toBeLessThan(20)
   })
 
   it('keeps the names of functions, so a stack trace of the minified script names them as the plain one does', async () => {
@@ -104,7 +109,7 @@ describe('the SDK\'s own bundler, asked as build asks it', () => {
     expect(map.mappings.length).toBeGreaterThan(0)
     expect(map.sources).toContain('js/app.js')
     expect(map.sources).toContain('js/lib/describe.js')
-    expect(map.sources.some((source) => source.startsWith('node_modules/@orivon/shim/')), 'a file of the shim is named as the shim\'s package').toBe(true)
+    expect(map.sources.some((source) => source.startsWith('node_modules/orivon-shim/')), 'a file of the shim is named as the shim\'s package').toBe(true)
     for (const source of map.sources) {
       expect(source.startsWith('/') || source.startsWith('../'), `${source} is named by the way out of the project`).toBe(false)
       for (const place of [project.dir, SHIM_REAL, SHIM]) expect(source.includes(place), `${source} names ${place}`).toBe(false)

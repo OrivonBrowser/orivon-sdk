@@ -12,6 +12,11 @@ A contribution to this repository is one of four things:
 `npm run smoke` takes every template through the path a developer takes: `init` with the default answers, then `check`,
 `test`, `hash --check`, `pack` and `listing`, then the project's own test. It compares the packed CID with `smoke.cid` in the
 template's `template.json`; a template that changes on purpose changes its CID, and you freeze the new one there. A
+desktop template (`kind` `desktop`) installs from its `smoke.lock.json`, then `build` and `check`, and compares the
+sha256 of the worker's bundle with `smoke.workerSha256`. The lock is written without the plugin `orivon-bare-wasm`:
+`ORIVON_BARE_WASM` names its folder, and without it the run ends after the install; `ORIVON_SHIM_ROOT` can name an
+orivon-shim to build with. After a dependency changes, write the lock again with
+`node scripts/smoke-templates.ts --lock <name>`. A
 template that holds a desktop shell is then built again after `init --desktop`, with a row of its own. No Electron is
 started for it, and no CID is frozen: that site holds the shim's runtime, which changes with the shim.
 
@@ -49,8 +54,8 @@ failing.
 | `check:version` | A package's version differs from the root's, or a page's `Synced from Orivon` line differs from `SOURCE.json` |
 | `check:licence-files` | A package would publish without the `LICENSE` its `license` field names, or an MIT one without its `NOTICE` |
 | `check:synced` | A copied file differs from `SOURCE.json`, a copy has no record, or the generated files differ from what the copies yield |
-| `check:pure` | A copied file imports anything but a sibling in its package or `@orivon/contracts` |
-| `check:ambient` | The globals of `@orivon/contracts` disagree with what the contracts say |
+| `check:pure` | A copied file imports anything but a sibling in its package or `orivon-contracts` |
+| `check:ambient` | The globals of `orivon-contracts` disagree with what the contracts say |
 | `check:docs-links` | A link of a page names no file, or a link into Orivon's repository names another commit or a path not synced or allowlisted |
 | `check:lock` | An entry of `package-lock.json` lists a dependency, optional dependency or peer that no entry holds, so `npm ci` would refuse the lock; it reads the lock's own entries, not `package.json` or the versions in range, so a pass is not `npm ci` taking the lock |
 
@@ -122,9 +127,9 @@ default. In order, it:
 - TypeScript, run directly by Node 22.18 or newer: relative imports carry the `.ts` extension, and nothing that needs code
   generation (`enum`, `namespace`, parameter properties, decorators) is allowed.
 - Comments say why, never what.
-- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has ten runtime
+- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has thirteen runtime
   dependencies (five for `pack`, `tldts` for `check`, `parse5` for fitting pages, `typescript` for reading source, `esbuild-wasm`
-  for bundling and `@orivon/shim` for the Node and Electron modules a site imports), each with its reason in its README. No native modules.
+  for bundling and `orivon-shim` for the Node and Electron modules a site imports), each with its reason in its README. No native modules.
 
 ## Docs, templates and skills
 
@@ -134,7 +139,7 @@ never who decided it, and each sentence says which scope it bounds.
 ## Licence of your contribution
 
 This repository is under the [Business Source License 1.1](LICENSE), and each version becomes AGPL-3.0-only a year after its
-release. The packages `@orivon/contracts`, `@orivon/standards`, `@orivon/integration`, `@orivon/site` and `orivon-sdk` and the templates are under the
+release. The packages `orivon-contracts`, `orivon-standards`, `orivon-integration`, `orivon-site` and `orivon-sdk` and the templates are under the
 [MIT licence](LICENSE-MIT). The licence also lets the Licensor offer other terms. For all of that to stay possible, opening a
 pull request means that you confirm you wrote the contribution, or otherwise have the right to submit it, and that you
 license it as follows:

@@ -37,4 +37,5 @@ Run them in the project's folder, in this order: `orivon-sdk init` once; `dev` w
 | The refusals and the silent mistakes met so far | [traps.md](traps.md) |
 | A blank page, a file or a route not found, a link that opens the wrong page | [traps-addresses.md](traps-addresses.md) |
 | An address another person can open | [publishing.md](publishing.md) |
+| A package that adds to the build (a plugin runs as code of the build, like any dependency) | `docs/plugins.md` of your clone of the SDK |
 | The long form | The `docs/` folder of your clone of the SDK: `docs/site-getting-started.md`, `docs/site-frameworks.md`, `docs/site-repeatable-builds.md`, `docs/site-folder-pages.md`, `docs/site-manifest.md`, `docs/site-routing.md`, `docs/site-checking.md`, `docs/site-policy.md`, `docs/site-publishing.md`, `docs/visitor-page.md`, `docs/cli-site.md` |

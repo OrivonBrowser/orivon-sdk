@@ -1,10 +1,11 @@
 // A fake `window.orivon` for a site's unit tests: the object the browser gives a page, in the state the test picks, with
 // grants it can change, links it can send, and `use` answered by the integration package's fake.
-import type { CapabilityKind, CapabilityRequest, Grant, Manifest, Orivon, OrivonApp, OrivonErrorCode } from '@orivon/contracts'
-import { createFakeUse } from '@orivon/integration/test-host'
-import type { FakeUseOptions, HandleCall, Registry, UseRequest } from '@orivon/integration/test-host'
-import { createOfficialRegistry } from '@orivon/standards'
-import type { SiteState } from '@orivon/site'
+import type { CapabilityKind, CapabilityRequest, Grant, Manifest, Orivon, OrivonApp, OrivonErrorCode } from 'orivon-contracts'
+import { LIMITS } from 'orivon-contracts'
+import { createFakeUse } from 'orivon-integration/test-host'
+import type { FakeUseOptions, HandleCall, Registry, UseRequest } from 'orivon-integration/test-host'
+import { createOfficialRegistry } from 'orivon-standards'
+import type { SiteState } from 'orivon-site'
 
 /** A grant the test wants held: only the capability is needed, the rest is filled in. */
 export type GrantSeed = Partial<Omit<Grant, 'capability'>> & { readonly capability: CapabilityKind }
@@ -105,6 +106,7 @@ export function createFakeOrivon (options: FakeOrivonOptions = {}): FakeOrivon {
   }
 
   const app = Object.freeze({
+    undeclaredResources: LIMITS.undeclaredResources,
     manifest: async (): Promise<Manifest> => {
       seen('app.manifest')
       if (refused) throw denial()
@@ -139,6 +141,14 @@ export function createFakeOrivon (options: FakeOrivonOptions = {}): FakeOrivon {
     },
     clientId: async (): Promise<string> => {
       throw behindGrant('install.id', 'app.clientId')
+    },
+    setProgress: async (value: number | 'busy' | null): Promise<void> => {
+      if (refused) throw denial()
+      if (value !== null && value !== 'busy' && !(typeof value === 'number' && value >= 0 && value <= 1)) throw refusal('invalid', 'setProgress takes a number from 0 to 1, "busy" or null')
+    },
+    openDevTools: async (): Promise<boolean> => {
+      if (refused) throw denial()
+      return false
     }
   } satisfies OrivonApp)
 

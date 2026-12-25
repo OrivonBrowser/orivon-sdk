@@ -159,43 +159,38 @@ describe('where a server listens', () => {
 })
 
 describe('a Node module that is missing whole', () => {
-  const imports = where(/can import a Node module directly: `fs`, `net`, `http`, `child_process`\. The few that/)
+  const imports = where(/can import a Node module directly: `fs`, `net`, `http`, `child_process`\. A module \[Supported functions\]/)
 
-  holds(`${imports} the Node modules Supported functions lists as missing whole fail the build where a component imports one, naming it: the sentence links that list, the list is the shim's own, and a page that imports every one of them stops build with exit 1`, withShim('support.json', async () => {
+  holds(`${imports} a Node module Supported functions has no row for fails the build where a component imports one, naming it: the sentence links the table, the list of modules missing whole is the shim's own, and a page that imports one stops build with exit 1`, withShim('support.json', async () => {
     expect(page.links.some((link) => link.target === './supported-functions' && link.line === Number(imports.split(':')[1])), 'the sentence links the list').toBe(true)
     const listed = (await import(pathToFileURL(join(SYNCED_DOCS, 'src/components/NodeSupport/data.js')).href) as { MISSING_MODULES: string[] }).MISSING_MODULES
-    expect(listed.length).toBeGreaterThan(0)
     expect(listed).toEqual(shimSupport().missing.node)
-    const built = await runCli(writeFolder(plainSite(listed.map((name) => `import ${JSON.stringify(name)}\n`).join(''))), ['build'])
+    const built = await runCli(writeFolder(plainSite('import "node:quic"\n')), ['build'])
     expect(built.code, built.text).toBe(1)
-    for (const name of listed) expect(built.text, name).toContain(words.adaptersUnmapped(name))
+    expect(built.text).toContain(words.adaptersUnmapped('node:quic'))
   }))
 })
 
 describe('a path the person picked', () => {
-  const picked = where(/^`showOpenDialog` opens Orivon's file picker\..*Most of the synchronous ones throw `ENOSYS`, and `existsSync` answers\./)
-  const PATHS = 'src/shim/fs/paths.ts'
+  const picked = where(/^`showOpenDialog` opens Orivon's file picker\..*`fs` reads and writes it like any other path, synchronously too\./)
+  const TARGET = 'src/shim/fs/sync-target.ts'
   const SYNC = 'src/shim/fs/core-sync.ts'
-  const NOTE = ['that the asynchronous `fs` calls read and write', 'The synchronous ones throw `ENOSYS`, apart from `existsSync`', '`readlinkSync` of the picked path']
+  const NOTE = ['that `fs` reads and writes, synchronously too', '`chmodSync`, `chownSync`, `linkSync` and `statfsSync` refuse the path', 'throws `EAGAIN`', '`ENOSYS` for a file or folder past those limits']
 
   // The shim's `fs` imports its own files by `.js` names, which Node cannot load from the TypeScript, so this row reads the files that decide: the shim's
-  // `src/shim/fs/tests/picked-support-note.test.ts` runs every synchronous call on a pick (each throws ENOSYS or names an `fs` member the shim lacks, but
-  // `existsSync` and `readlinkSync`, which answer).
-  holds(`${picked} the asynchronous fs calls read and write the stand-in path the picker answers, and most of the synchronous calls on it throw ENOSYS while existsSync answers: the shim's table and the table the page shows say so, every path-based synchronous call is refused before it reaches a wire, and existsSync and readlinkSync answer from the table of picks`, withShim('support.json', async (context) => {
+  // `src/shim/fs/tests/picked-support-note.test.ts` runs every synchronous call on a pick and holds the note to the answers.
+  holds(`${picked} fs reads and writes the stand-in path the picker answers, synchronously too, but for the calls the page names: the shim's table and the table the page shows say so, a synchronous call on a picked path is served from what the dialog holds, and existsSync and readlinkSync answer from the table of picks`, withShim('support.json', async (context) => {
     const [dialog] = shimRowsOf('electron.dialog', 'showOpenDialog')
-    expect(dialog?.level).toBe('partial')
+    expect(dialog?.level).toBe('different')
     const shown = (await supportData()).electronModules.find((module) => module.name === 'electron.dialog')?.rows.find((row) => row.names.includes('showOpenDialog'))
     for (const phrase of NOTE) {
       expect(dialog?.note, `the shim's note says ${phrase}`).toContain(phrase)
       expect(shown?.note, `the page's table says ${phrase}`).toContain(phrase)
     }
-    if (!existsSync(shimFile(PATHS)) || !existsSync(shimFile(SYNC))) context.skip(`the shim at ${shimFile('')} has no ${PATHS} or ${SYNC}: set ORIVON_SHIM_ROOT to a checkout of the shim that has them`)
-    const source = readFileSync(shimFile(PATHS), 'utf8')
-    expect(source).toMatch(/export function pickedSyncError[\s\S]*?fsError\('ENOSYS',[\s\S]*?served by the asynchronous fs calls only/)
-    expect(source).toMatch(/if \(resolvePickedPath\(text\) !== undefined\) throw pickedSyncError\(syscall, text\)/)
-    expect(source).toMatch(/export function confineSync[\s\S]*?const confined = toConfinedPath\(path, syscall\)/)
+    if (!existsSync(shimFile(TARGET)) || !existsSync(shimFile(SYNC))) context.skip(`the shim at ${shimFile('')} has no ${TARGET} or ${SYNC}: set ORIVON_SHIM_ROOT to a checkout of the shim that has them`)
+    expect(readFileSync(shimFile(TARGET), 'utf8')).toMatch(/export function syncTarget[\s\S]*?if \(resolvePickedPath\(text\) !== undefined\) \{\s+return \{[^}]*picked: true, fs: pickedFs\(syscall\) \}/)
     const sync = readFileSync(shimFile(SYNC), 'utf8')
-    expect(sync).toMatch(/export function existsSyncCore[\s\S]*?const pickedAnswer = pickedExistsSync\(path\)\s+if \(pickedAnswer !== undefined\) return pickedAnswer/)
+    expect(sync).toMatch(/export function existsSyncCore[\s\S]*?const presence = pickedPresenceSync\(path\)\s+if \(presence === 'present'\) return true/)
     expect(sync).toMatch(/export function doReadlinkSync[\s\S]*?const presence = pickedPresenceSync\(path\)\s+if \(presence === 'present'\) throw notALinkError\(text\)\s+if \(presence === 'absent'\) throw noSuchLinkError\(text\)/)
   }))
 })

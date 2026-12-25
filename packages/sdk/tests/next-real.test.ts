@@ -190,7 +190,7 @@ describe.skipIf(missing !== '')(`a Next.js project with the real shim (${missing
   const env = { PATH: dirname(process.execPath), ORIVON_SHIM_ROOT: shim as string }
   const own = (): string => {
     const folder = join(shim as string, 'dist/chunks')
-    const notices = shimModules(shim as string).noticesOf(readdirSync(folder).map((name) => join(folder, name))).filter((notice) => notice.includes('@orivon/shim'))
+    const notices = shimModules(shim as string).noticesOf(readdirSync(folder).map((name) => join(folder, name))).filter((notice) => notice.includes('orivon-shim'))
     expect(notices).toHaveLength(1)
     return notices[0] as string
   }

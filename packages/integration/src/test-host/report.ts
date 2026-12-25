@@ -1,6 +1,6 @@
 // Runs the official vectors of a code against what the page provided, the way the browser runs them when it installs the integration.
-import { runConformance } from '@orivon/standards'
-import type { ConformanceInvoke, ConformanceReport } from '@orivon/standards'
+import { runConformance } from 'orivon-standards'
+import type { ConformanceInvoke, ConformanceReport } from 'orivon-standards'
 import type { TestHost } from './host.ts'
 
 export interface VectorOptions {

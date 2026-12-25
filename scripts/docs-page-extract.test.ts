@@ -99,7 +99,7 @@ describe('the pages of the documentation, as synced', () => {
       const page = await readPageFrom(SYNCED, name)
       counts[name] = [page.fences.length, page.tables.length, page.headings.length]
     }
-    expect(counts).toEqual({ 'web3sites': [26, 5, 13], 'frameworks': [5, 5, 6], 'orivon-functions': [8, 3, 6], 'port-an-app': [10, 3, 11], 'supported-functions': [0, 0, 2] })
+    expect(counts).toEqual({ 'web3sites': [26, 5, 13], 'frameworks': [5, 5, 6], 'orivon-functions': [8, 3, 6], 'port-an-app': [12, 3, 12], 'supported-functions': [0, 0, 2] })
   })
 
   it('gives each example block its variant, and the first example\'s React block the file the page names', async () => {

@@ -11,10 +11,11 @@ import { composeManifest } from '../src/manifest/compose.ts'
 import { atPath, brokenLinks, builtInsLoaded, builtTemplate, checkedTemplate, compilerIssues, fits, lineOf, manifestKeys, reportMemberRows, schemaIssues, supportData, tableFromData, templateNeeds, withPackages, withShim } from './docs-pages-checks.ts'
 import { builtCopy, projectFile } from './build-support.ts'
 import { directivesOfReach, mediaLeftOut, problemsOfHosts } from './docs-pages-hosts.ts'
-import { importBuilt } from './own-bundler-support.ts'
+import { importBuilt, linesOfCode } from './own-bundler-support.ts'
 import { CANNOT_SEE, PERMISSIONS, reactProject, reportSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { NAVIGATION, answers, at, atPort, getAs, blockAfter, initIn, rowAt, commandTable, composed, detected, fails, holds, manifestOf, pageOf, plainSite, projectOf, runCli, servedAt, startOutput, templateDir, templateWith, treeOf, whilePreviewing, whileServing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
+import { withoutInvite } from './init-invite-support.ts'
 import { orivon } from '../src/adapters/vite-plugin.ts'
 import { loadProject, makingOf } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
@@ -221,7 +222,7 @@ describe('a network pattern', () => {
   })
 
   holds(`${where(/^- \*\*The port\*\* is one number/)} a listen or a bind takes a port or a range, never *: the contract of the manifest's BindScopes rejects "*" for net.tcp.listen and net.udp.bind, and the SDK refuses it as well: build and start stop with a problem that names orivon.json, the line and the ports to write instead (the manifest schema takes it)`, async () => {
-    const text = readFileSync(join(REPO_ROOT, 'packages/contracts/src/manifest-net.ts'), 'utf8').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
+    const text = ['manifest-net.ts', 'datagram.ts'].map((name) => readFileSync(join(REPO_ROOT, 'packages/contracts/src', name), 'utf8')).join('\n').replace(/^\s*(?:\/\*\*|\*\/|\*)\s?/gm, '').replace(/\s+/g, ' ')
     expect(text).toContain('Each list follows `TcpCapability.connect`\'s existing port rules: `"*"` is REJECTED, a declared range is required')
     expect(text).toMatch(/readonly listen\?: BindScopes/)
     expect(text).toMatch(/readonly bind\?: BindScopes/)
@@ -383,7 +384,7 @@ describe('what init, start and build do', () => {
 
   holds(`${at(heading('Your first Web3site'))} \`start\` already knows your framework from \`init\`: init writes it to orivon.json`, async () => {
     const dir = await initIn(['--yes'])
-    expect(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null')).toEqual({ framework: 'react' })
+    expect(withoutInvite(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ framework: 'react' })
     const loaded = loadProject(dir)
     expect(loaded.findings).toEqual([])
     expect(makingOf(loaded.project as Project)?.maker).toBe('vite')
@@ -439,11 +440,11 @@ describe('what init, start and build do', () => {
     expect(built, 'no comment names a module').not.toContain('// main.js')
     // The licence notices of what the bundle holds (the shim's MIT notice) close the file as one comment, as esbuild keeps them.
     const code = built.replace(/\/\*! Bundled license information:[\s\S]*\*\/\s*$/, '')
-    expect(code.trimEnd().split('\n').length, 'a few long lines').toBeLessThan(10)
+    expect(linesOfCode(code), 'a few long lines').toBeLessThan(10)
     const folder = writeFolder({ 'package.json': '{ "type": "module" }\n', [name ?? 'none']: built })
     const { failure } = await importBuilt(join(folder, name ?? 'none')) as { failure: () => string }
     expect(failure()).toMatch(/at parseRow [\s\S]*at readRecord /)
-    expect(failure()).toMatch(/main\.[0-9a-f]{8}\.js:1:\d+/)
+    expect(failure()).toMatch(/main\.[0-9a-f]{8}\.js:\d+:\d{3,}/)
     const served = await whileServing(files, async (port) => await (await fetch(`http://127.0.0.1:${String(port)}/${/src="\.?\/?(main\.[0-9a-f]{8}\.js)"/.exec(await (await fetch(`http://127.0.0.1:${String(port)}/`)).text())?.[1] ?? 'none'}`)).text())
     expect(served, 'start writes the bundle readable, a comment above each module that names its file').toContain('// main.js')
   })
@@ -549,7 +550,7 @@ describe('init --desktop', () => {
     expect(tree['main.cjs']).toMatch(/nodeIntegration: true,\n\s+contextIsolation: false/)
     expect(pkg.scripts['desktop']).toBe('electron .')
     expect(pkg.devDependencies['electron']).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(JSON.parse(tree['orivon.json'] ?? 'null')).toEqual({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build', start: 'npm run desktop:dev' } })
+    expect(withoutInvite(JSON.parse(tree['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ framework: 'react', electron: { main: 'main.cjs', page: 'dist/index.html', build: 'npm run desktop:build', start: 'npm run desktop:dev' } })
     // Still the Web3site the first section of the page wrote: its files are there, the two commands unchanged.
     expect(Object.keys(tree)).toEqual(expect.arrayContaining(['index.html', 'src/App.tsx', 'src/main.tsx', 'vite.config.ts']))
     expect(pkg.scripts).toMatchObject({ start: 'orivon-sdk start', build: 'orivon-sdk build' })
@@ -665,17 +666,17 @@ describe('what start and build tell you', () => {
     const [started, built] = await Promise.all([startOutput(files), runCli(writeFolder(files), ['build'])])
     expect(blockAfter(started.text, 'Node and Electron support'), 'start').toBe(block)
     expect(blockAfter(built.text, 'Node and Electron support'), 'build').toBe(block)
-  })
+  }, REPORT_ROW_MS)
 
   holds(`${at(table)} the packages you import are checked too: a call inside node_modules is named with the file and line of the package`, async () => {
     const files = {
       ...plainSite("import 'pkg'\n", 'src/main.ts'),
       'package.json': JSON.stringify({ name: 'acme-shop', version: '1.0.0', dependencies: { pkg: '1.0.0' } }),
       'node_modules/pkg/package.json': JSON.stringify({ name: 'pkg', version: '1.0.0', main: 'index.js' }),
-      'node_modules/pkg/index.js': "const { net } = require('electron')\nnet.request('https://example.com/items')\n"
+      'node_modules/pkg/index.js': "const { dialog } = require('electron')\ndialog.showOpenDialogSync({})\n"
     }
     const { text } = await startOutput(files)
-    expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.net\.request +node_modules\/pkg\/index\.js:2\b/)
+    expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.dialog\.showOpenDialogSync +node_modules\/pkg\/index\.js:2\b/)
   })
 
   holds(`${where(/^Your own code is listed in full/)} \`start\` and \`build\` print every line of your own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
@@ -685,7 +686,7 @@ describe('what start and build tell you', () => {
   }, REPORT_ROW_MS)
 
   holds(`${at(table)} the report never stops a build: build ends with exit 0 over code that calls an unsupported function, and prints the report`, async () => {
-    const dir = writeFolder(plainSite("import { net } from 'electron'\nnet.request('https://example.com/items')\n"))
+    const dir = writeFolder(plainSite("import { dialog } from 'electron'\ndialog.showOpenDialogSync({})\n"))
     const built = await runCli(dir, ['build'])
     expect(built.code).toBe(0)
     expect(built.text).toContain('Node and Electron support')
