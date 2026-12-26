@@ -5,6 +5,7 @@ import { ADAPTER_ROWS } from '../src/adapters/index.ts'
 import type { Adapter, AdapterContext } from '../src/adapters/types.ts'
 import { commandAdapter } from '../src/adapters/command.ts'
 import { nextAdapter } from '../src/adapters/next.ts'
+import { serverAdapter } from '../src/adapters/server.ts'
 import { staticAdapter } from '../src/adapters/static.ts'
 import { viteAdapter } from '../src/adapters/vite.ts'
 import { electronAdapter } from '../src/electron/adapter.ts'
@@ -61,7 +62,7 @@ const BOOT: BootConfig = {
 const CONTEXT: AdapterContext = { project: PROJECT, mode: 'start', shim: '/shim', log: () => undefined }
 
 describe('the adapters', () => {
-  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter, electronAdapter]
+  const adapters: readonly Adapter[] = [viteAdapter, nextAdapter, staticAdapter, commandAdapter, electronAdapter, serverAdapter]
 
   it('are one table with a row for each id, and a row loads its own adapter', async () => {
     expect(Object.keys(ADAPTER_ROWS).sort()).toEqual(adapters.map((adapter) => adapter.id).sort())
