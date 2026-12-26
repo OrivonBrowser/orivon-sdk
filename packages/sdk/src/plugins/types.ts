@@ -24,6 +24,8 @@ export interface PluginApp {
   readonly scratch: string
   /** The Electron parts orivon.json names, from `dir`; left out for a site that is no Electron app. */
   readonly electron?: { readonly main: string, readonly preload?: string, readonly processes: readonly string[] }
+  /** The server orivon.json names; left out for any other site. */
+  readonly server?: { readonly run: string, readonly with: string, readonly port: number, readonly args: readonly string[], readonly env: Readonly<Record<string, string>>, readonly files: readonly string[] }
   /** The largest values a manifest may hold, of the Orivon this SDK knows (LIMITS of the contracts). */
   readonly limits: Readonly<Record<string, number>>
   /** The project's own JavaScript and TypeScript: nothing of node_modules, the state folder, the output, or hidden folders. Read once, kept. */
@@ -45,6 +47,8 @@ export interface PluginSetup {
   readonly imports?: Readonly<Record<string, string | Replacement>>
   /** Native add-on packages whose binding throws when it is called and not when it is required. */
   readonly deferAddons?: readonly string[]
+  /** By the name `server.with` gives: the absolute file of a module whose default export starts the server in the page (`ServerStart`). Answered only where `app.server` is there. */
+  readonly servers?: Readonly<Record<string, string>>
   /** Added to the served manifest under what orivon.json writes, which wins. Every value added is printed. */
   readonly manifest?: { readonly crossOriginIsolated?: true, readonly capabilities?: Readonly<Record<string, unknown>> }
   /** Files of the project, from `dir`, that the running app may name with `require.resolve` though the site does not hold them. */
@@ -81,3 +85,19 @@ export interface EarlyProgram {
 
 /** `path`: absolute, as the app has it, below `/orivon/app`. `url`: from the site's root. `sha256`: hex, lower case. */
 export interface ProgramFile { readonly path: string, readonly url: string, readonly sha256: string }
+
+/** What the module of `servers` is handed. It is the default export: `(options: ServerStart) => RunningServer`. */
+export interface ServerStart {
+  readonly run: string
+  readonly args: readonly string[]
+  readonly env: Readonly<Record<string, string>>
+  /** `server.files`, each file by itself: `path` absolute as the server has it, `url` from the site's root, `sha256` hex. */
+  readonly files: readonly ProgramFile[]
+}
+
+export interface RunningServer {
+  onOutput (heard: (stream: 'stdout' | 'stderr', text: string) => void): void
+  /** Once. `reason`: why it could not start, in words, where it never ran. */
+  onExit (heard: (code: number | null, signal: string | null, reason?: string) => void): void
+  stop (): void
+}

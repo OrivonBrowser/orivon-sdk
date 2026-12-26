@@ -21,6 +21,7 @@ import type { Project } from '../project.ts'
 import { capabilitiesRule, capabilityValuesRule } from '../rules/capabilities.ts'
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
+import { serverManifest } from '../server/settings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
 import * as words from '../words.ts'
@@ -31,7 +32,9 @@ import type { Written } from './written.ts'
 export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, warnings: [] }
 
 /** What the source of `project` needs, as `start` and `build` compose the manifest from it: the one place their detection comes from. */
-export const detectionOf = (project: Project, plugins?: LoadedPlugins): Promise<Detection> => detect(project, plugins)
+export const detectionOf = (project: Project, plugins?: LoadedPlugins): Promise<Detection> =>
+  // A server's code runs apart from the page, which is the SDK's own: what it needs is said by orivon.json, the SDK and the plugin that runs it.
+  (project.settings.server === undefined ? detect(project, plugins) : Promise.resolve(NO_DETECTION))
 
 const DEFAULT_ENTRY = 'index.html'
 
@@ -104,7 +107,10 @@ interface Said { plugin: string, permission: string, value: string | null }
  * adds, then what the file writes, which wins. `said` is each value of a plugin that the manifest holds, once, whether or not
  * detection found it too.
  */
-function composedCapabilities (project: Project, detected: Detection, plugins: readonly PluginManifest[]): { capabilities: unknown, said: Said[] } {
+function composedCapabilities (project: Project, detected: Detection, asked: readonly PluginManifest[]): { capabilities: unknown, said: Said[] } {
+  const { server } = project.settings
+  // What the SDK itself asks for a server, said like a plugin's part.
+  const plugins = server === undefined ? asked : [{ plugin: 'orivon-sdk', manifest: serverManifest(server) }, ...asked]
   const reserved = reservedPortsOfProject(project)
   const written = project.manifestSource.capabilities
   const base: unknown = project.settings.detectPermissions ? detected.capabilities : {}

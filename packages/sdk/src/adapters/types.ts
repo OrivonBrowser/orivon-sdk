@@ -19,7 +19,7 @@ export interface AdapterContext {
 }
 
 export interface Adapter {
-  id: 'vite' | 'next' | 'static' | 'command' | 'electron'
+  id: 'vite' | 'next' | 'static' | 'command' | 'electron' | 'server'
   /** Starts the project's server; `upstream` is `http://127.0.0.1:<port>`; `pages`, the hook the proxy in front of it changes each page with, where the adapter has one. */
   start (ctx: AdapterContext): Promise<{ upstream: string, close (): Promise<void>, pages?: PageHook }>
   /** Builds the project; `rawDir` is under `project.stateDir`. */

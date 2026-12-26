@@ -31,5 +31,5 @@ export function sourceOf (project: Project, detected: Detection, plugins: readon
  * source, whose changes the output's digest shows.
  */
 export function sourceDigest (project: Project): string {
-  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).update(pluginsDigestText(project)).digest('hex')}`
+  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).update(pluginsDigestText(project)).update(project.settings.server === undefined ? '' : JSON.stringify(project.settings.server)).digest('hex')}`
 }

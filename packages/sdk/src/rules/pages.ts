@@ -19,6 +19,7 @@ import { declaredIntegrations } from '../manifest-read.ts'
 import type { Site } from '../site.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
+import { SERVER_FOLDER } from '../server/settings.ts'
 
 /** The most findings of one kind that one page shows; the rest are counted in one line. */
 export const MOST_OF_A_KIND = 3
@@ -69,7 +70,7 @@ export function refusesOtherHostScripts (target: CompatEntry): boolean {
 }
 
 /** The pages of the site folder: the HTML files the bundle holds, but the text of the visitor page, which is the SDK's and holds no script and no manifest link on purpose. */
-export const pagesOf = (site: Site): string[] => site.files().filter((path) => PAGE.test(path) && isBundled(path) && !isVisitorFile(path))
+export const pagesOf = (site: Site): string[] => site.files().filter((path) => PAGE.test(path) && isBundled(path) && !isVisitorFile(path) && !path.startsWith(`${SERVER_FOLDER}/`))
 
 /** The first `MOST_OF_A_KIND` of each kind, in the order found, then one line for the rest of each kind, at the level of its kind. */
 function limited (found: readonly Found[], path: string): Finding[] {

@@ -15,6 +15,7 @@ import { listProject } from './project-files.ts'
 import { DEFAULTS, GATES, MANIFEST_KEYS, SDK_KEYS, STATE_FOLDER, nearestOf, readSettings } from './project-settings.ts'
 import type { Gate } from './project-settings.ts'
 import { factsOf, fillRow } from './site-project.ts'
+import type { ServerSettings } from './server/settings.ts'
 import * as words from './words.ts'
 
 export type { Gate }
@@ -97,6 +98,8 @@ export interface ProjectSettings {
   keepSourceMaps: boolean
   /** Default: none. */
   electron?: ElectronSettings
+  /** A server of the project's own that serves its pages. Default: none. */
+  server?: ServerSettings
   /** Replaces the build command and output folder of the framework's row. Left out: the row's own. */
   build?: Build
   /** Replaces the command that serves the project and the address it answers at. Left out: the row's own. */
@@ -252,8 +255,8 @@ export function gateOf (settings: ProjectSettings): ResolvedGate {
   return { mode: mode ?? DEFAULTS.gate, ...given }
 }
 
-/** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app. */
-export type Maker = 'vite' | 'next' | 'static' | 'command' | 'electron'
+/** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app or around a server. */
+export type Maker = 'vite' | 'next' | 'static' | 'command' | 'electron' | 'server'
 
 /** How `build` and `start` make and serve a project's site. */
 export interface Making {
@@ -323,6 +326,7 @@ export function makingOf (project: Project): Making | undefined {
   if (settings.site !== undefined) return undefined
   const start = settings.start === undefined ? {} : { start: settings.start }
   if (settings.electron !== undefined) return { maker: 'electron', ...start }
+  if (settings.server !== undefined) return { maker: 'server' }
   if (settings.build !== undefined) return { maker: 'command', build: settings.build, ...start, output: settings.build.output }
   const framework = frameworkOf(project)
   if (framework === undefined) return undefined

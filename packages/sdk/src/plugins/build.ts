@@ -85,6 +85,7 @@ export async function buildPlugins (project: Project, loaded: LoadedPlugins): Pr
       if (!isFile(fileOf(row))) findings.push(problem(plugin.name, words.pluginNoFile(name, fileOf(row))))
     }
   }
+  if (loaded.server !== undefined && !isFile(loaded.server.module)) findings.push(problem(loaded.server.plugin, words.serverNoModule(loaded.server.module)))
   for (const plugin of loaded.plugins) {
     for (const path of plugin.setup.sources ?? []) if (!isFile(join(project.dir, path))) findings.push(problem(plugin.name, words.pluginNoSource(path)))
   }

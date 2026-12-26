@@ -54,6 +54,8 @@ export interface LoadedPlugins {
   kept: Record<string, string[]>
   /** The files the running app may name with `require.resolve`, from the project's folder. */
   sources: string[]
+  /** For a project with a `server`: the module that starts it, and the plugin that answered it. */
+  server?: { plugin: string, module: string }
   /** The files of the project a plugin read with `sources()`, from its folder: an edit of one may change an answer. */
   read (): string[]
   mode: PluginApp['mode']
@@ -157,7 +159,7 @@ async function loaded (project: Project, plugin: InstalledPlugin, app: App, env:
     if (made['api'] !== PLUGIN_API) return { why: words.pluginApi(made['api'], PLUGIN_API), unknown: [] }
     const scratch = ensureScratch(project, plugin.name)
     // Its own copies: what a plugin fills in of what it was handed is not the project's.
-    const given: PluginApp = { ...app, options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER}/${plugin.name}/`, scratch }
+    const given: PluginApp = { ...app, ...(app.server === undefined ? {} : { server: structuredClone(app.server) }), options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER}/${plugin.name}/`, scratch }
     const answer: unknown = await inPlugin(plugin.name, () => (made['setup'] as (app: PluginApp) => unknown).call(made, given))
     return setupOf(answer, isFields(answer) && answer['imports'] !== undefined ? shimNames(env) : [])
   } catch (error) {
@@ -189,7 +191,9 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     .filter((name) => !installed.some((plugin) => plugin.name === name))
     .map((name) => warning(words.PROJECT_FILE, words.pluginNotInstalled(name)))
   const wanted = installed.filter((plugin) => plugin.options !== false)
-  if (wanted.length === 0) return { ...NO_PLUGINS, findings, mode }
+  const { server } = project.settings
+  const noRunner = (): Finding[] => (server === undefined ? [] : [problem(words.PROJECT_FILE, words.serverNoRunner(server.with))])
+  if (wanted.length === 0) return { ...NO_PLUGINS, findings: [...findings, ...noRunner()], mode }
   let read: readonly PluginSource[] = []
   const reader = await import('./sources.ts')
   const sources = once(() => (read = reader.projectSources(project)))
@@ -201,12 +205,14 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     appPath: electron === undefined ? SITE_APP_PATH : APP_PATH,
     ...(electron === undefined ? {} : { electron: { main: electron.main, ...(electron.preload === undefined ? {} : { preload: electron.preload }), processes: electron.processes ?? [] } }),
     limits: limits(),
-    sources
+    sources,
+    ...(server === undefined ? {} : { server })
   }
   const plugins: LoadedPlugin[] = []
   const replace: Record<string, string | Replacement> = {}
   const kept: Record<string, string[]> = {}
   const replacedBy = new Map<string, string>()
+  let started: LoadedPlugins['server']
   for (const plugin of wanted) {
     // `check` writes nothing: the folder a plugin is handed is there for its `setup` and goes again if it stayed empty.
     const scratch = scratchOf(project, plugin.name)
@@ -223,11 +229,15 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
         replace[name] = row
         kept[name] = [realFolder(plugin.dir), realFolder(scratch)]
       }
+      const module = server === undefined || !Object.hasOwn(setup.servers ?? {}, server.with) ? undefined : setup.servers?.[server.with]
+      if (module !== undefined && started !== undefined) findings.push(problem(plugin.name, words.serverTwoRunners(server?.with ?? '', started.plugin)))
+      else if (module !== undefined) started = { plugin: plugin.name, module }
       findings.push(...(setup.findings ?? []) as Finding[])
       plugins.push({ ...plugin, setup })
     }
     if (made !== undefined) removeEmpty(scratch, made)
   }
+  if (server !== undefined && started === undefined) findings.push(...noRunner())
   markSaid(findings)
   return {
     plugins,
@@ -237,6 +247,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     deferAddons: [...new Set(plugins.flatMap((plugin) => plugin.setup.deferAddons ?? []))],
     sources: [...new Set(plugins.flatMap((plugin) => plugin.setup.sources ?? []))],
     read: () => read.map((source) => source.path),
+    ...(started === undefined ? {} : { server: started }),
     mode
   }
 }

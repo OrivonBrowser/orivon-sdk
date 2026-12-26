@@ -46,6 +46,8 @@ import { placeInSite } from '../plugins/site.ts'
 import type { LoadedPlugins } from '../plugins/find.ts'
 import { saidEnv } from '../plugins/said.ts'
 import { gateOf, makingOf, projectAt, siteOf } from '../project.ts'
+import { placeServerFiles } from '../server/files.ts'
+import { SERVER_FOLDER } from '../server/settings.ts'
 import type { Build, Project, ResolvedGate } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { shimRoot } from '../shim-location.ts'
@@ -135,7 +137,7 @@ function outNotBuilt (project: Project, own: string | undefined): Finding[] {
  * `identify` runs on the staged pages before they are fitted: what it places in a page is then a script of the page as the fitting
  * reads it, behind the visitor page. Findings when it cannot be made.
  */
-function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate, identify: (staging: string) => Finding[], plugins: BuiltPlugins): { fitted?: FittedTree, findings: Finding[] } {
+function install (project: Project, files: readonly BundleFile[], source: Source, gate: ResolvedGate, identify: (staging: string) => Finding[], plugins: BuiltPlugins): { fitted?: FittedTree, served?: number, findings: Finding[] } {
   const staging = join(project.stateDir, STAGING)
   try {
     mkdirSync(project.stateDir, { recursive: true })
@@ -149,11 +151,13 @@ function install (project: Project, files: readonly BundleFile[], source: Source
       ? placeInSite(staging, plugins, files.filter((file) => PAGE.test(file.relative)).map((file) => file.relative))
       : []
     if (placed.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings, ...placed] }
+    // After the pages are fitted: what a server reads is never rewritten.
+    const served = project.settings.server === undefined ? 0 : placeServerFiles(project, staging)
     writeFileSync(join(project.stateDir, RECORD_FILE), unfinishedRecord(project.settings.out))
     rmSync(project.outDir, { recursive: true, force: true })
     mkdirSync(dirname(project.outDir), { recursive: true })
     renameSync(staging, project.outDir)
-    return { fitted, findings: [...identified, ...fitted.findings, ...placed] }
+    return { fitted, served, findings: [...identified, ...fitted.findings, ...placed] }
   } catch (error) {
     return { findings: [problem(project.settings.out, words.cannotWrite(project.settings.out, (error as Error).message))] }
   } finally {
@@ -246,6 +250,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
   if (replaced) show(io, [hint(`${made.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
   if (forked.placed.length > 0) io.out(words.forkedBundled(forked.placed.length))
   io.out(pagesLine(files, installed.fitted))
+  if ((installed.served ?? 0) > 0) io.out(words.serverCopied(installed.served ?? 0, SERVER_FOLDER))
   for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
   const written = writeRecord(project, {

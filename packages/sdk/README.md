@@ -61,6 +61,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 | `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Checked in `src/project-settings.ts`. |
+| `server` | [A server with its own pages](../../docs/site-server.md). |
 | `plugins` | By package name: a plugin's options, or `false` ([plugins](../../docs/plugins.md)). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
@@ -69,7 +70,7 @@ Any other key is a problem that names the key it resembles.
 ## Dependencies
 
 Besides the four workspace packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, whose test host
-`test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has ten dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
+`test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has eleven dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
 permissive licence. Before a dependency is added here, it and everything it installs are
 checked by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
@@ -84,6 +85,7 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `tldts` | The public suffix list the browser asks which top-level domains the internet's DNS answers, so `check` warns of a namespace such as `.box` as the browser would treat it, and refuses a host pattern such as `*.co.uk` that no site owns. Pinned to the version the synced Orivon pins. | MIT |
 | `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments, and the inline scripts of a page, to tell which may share a file. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
 | `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
+| `orivon-buffer` | npm's `buffer`, for a project that puts another package under that name. | MIT |
 | `orivon-shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
 
 ## Layout
@@ -102,10 +104,10 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `src/commands/` | one file per command, with `init-site.ts` and `init-scaffold.ts` beside `init.ts` |
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
-| `src/adapters/`, `src/electron/` | what makes a site: Vite, Next.js (`withOrivon`), a folder of pages, a command, a bundler plugin; and an Electron app as a site |
+| `src/adapters/`, `src/electron/`, `src/server/` | what makes a site: Vite, Next.js, a folder of pages, a command, a plugin, a server; an Electron app |
 | `src/plugins/` | finding a project's plugins, what they build, and placing it ([plugins](../../docs/plugins.md)) |
 | `src/detect/`, `src/report/` | what a project's source asks of Orivon, and the support report `start` and `build` print of it |
-| `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts` for how it reaches the dev server, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts` for a request's body, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the scripts a page forks, answered bundled (`forked.ts`, sent by `proxy-forked.ts`), the dev server as a process (`server-process.ts`, with `tree-end.ts` to end what it started on Windows, and `framework-env.ts` for what its framework is told in its environment) and the wait for its address (`wait.ts`) |
+| `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts`, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts`, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the scripts a page forks, answered bundled (`forked.ts`, sent by `proxy-forked.ts`), the dev server as a process (`server-process.ts`, `tree-end.ts`, `framework-env.ts`) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), what `build` writes and reads back (`build-record.ts`, `build-source.ts`), the scripts a page forks, bundled (`forked.ts`), and the visitor page (`visitor.ts`) |
 | `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |

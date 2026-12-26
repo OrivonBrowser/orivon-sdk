@@ -9,13 +9,14 @@ import { FRAMEWORKS } from './frameworks.ts'
 import { parseGit } from './git-address.ts'
 import type { Build, ElectronSettings, GateSettings, Listing, ProjectSettings, Start } from './project.ts'
 import { pathProblem } from './site.ts'
+import { readServer } from './server/settings.ts'
 import * as words from './words.ts'
 
 export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -310,7 +311,9 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const identifyAsElectron = readBoolean(raw, 'identifyAsElectron', file, findings)
   const keepSourceMaps = readBoolean(raw, 'keepSourceMaps', file, findings, false)
   const electron = raw['electron'] === undefined ? undefined : readElectron(raw['electron'], file, findings)
-  const outRaw = raw['out'] !== undefined ? raw['out'] : raw['electron'] === undefined ? DEFAULTS.out : DEFAULTS.electronOut
+  const server = raw['server'] === undefined ? undefined : readServer(raw['server'], file, findings)
+  // A site that is made of parts, an app's or a server's, is written beside a `dist/` the project may have for itself.
+  const outRaw = raw['out'] !== undefined ? raw['out'] : raw['electron'] === undefined && raw['server'] === undefined ? DEFAULTS.out : DEFAULTS.electronOut
   const outWhy = insideProblem('out', outRaw)
   if (outWhy !== undefined) findings.push(problem(file, outWhy))
   const out = outWhy === undefined ? outRaw as string : undefined
@@ -321,6 +324,10 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const start = raw['start'] === undefined ? undefined : readStart(raw['start'], port, file, findings)
   // An app's page is served by the command of its own block, whose address start reads: a site's dev server would serve no app.
   if (raw['electron'] !== undefined && raw['start'] !== undefined) findings.push(problem(file, words.electronTopStart))
+  if (raw['server'] !== undefined) {
+    for (const key of ['electron', 'framework', 'site', 'build', 'start']) if (raw[key] !== undefined) findings.push(problem(file, words.serverWithOthers(key)))
+    if (server !== undefined && server.port === port) findings.push(problem(file, words.serverOwnPort(port)))
+  }
   const site = raw['site']
   if (site !== undefined) {
     const why = insideProblem('site', site)
@@ -339,6 +346,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     identifyAsElectron,
     keepSourceMaps,
     ...(electron === undefined ? {} : { electron }),
+    ...(server === undefined ? {} : { server }),
     ...(build === undefined ? {} : { build }),
     ...(start === undefined ? {} : { start }),
     port,
