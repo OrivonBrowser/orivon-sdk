@@ -6,6 +6,18 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- A project that is a server with its own web pages, one whose `start` runs a file with `bare`, opens in Orivon as a site: `init` writes the `server` block of
+  `orivon.json`, and `start`, `build` and `check` make a page that starts the server through a plugin and shows what it serves (`docs/site-server.md`).
+- For plugins: `app.server` and `servers` in the answer of `setup`, with the types `ServerStart` and `RunningServer`.
+
+### Fixed
+
+- The SDK's own bundler builds where a project has put another package under the name `buffer`.
+
 ## [0.2.1] - 2026-12-25
 
 The same command and libraries as 0.2.0, and the first version GitHub publishes: npm shows the commit and the workflow each package came from.

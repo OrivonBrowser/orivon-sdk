@@ -141,6 +141,7 @@ to keep it reachable, and what is *provisional*.
 |---|---|
 | Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
 | A folder of plain pages | `orivon-sdk init` in a project whose `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
+| A server run with Bare that serves its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
 | `site` | `orivon-sdk init my-site --template site`: a Web3site with no build, one page that saves a note in the site's private storage |
 | `pear-desktop` | A Pear desktop app (*provisional*): an Electron main, a page and a Bare worker on Hyperswarm, built with the worker as WebAssembly |
 
@@ -161,7 +162,7 @@ A plugin adds to what `build` makes. A Pear desktop app takes one
 
 ## Documentation
 
-Each of the thirty-four developer pages is true for the Orivon named at the top. Those for integrations are on
+Each of the thirty-five developer pages is true for the Orivon named at the top. Those for integrations are on
 [their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
@@ -172,6 +173,7 @@ Each of the thirty-four developer pages is true for the Orivon named at the top.
 | **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
 | | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron app in Orivon, one project in Orivon and in Electron, or a Pear desktop app with its Bare worker |
 | | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
+| | [A server with its own pages](docs/site-server.md) | Open a server that serves its web pages as a site |
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |

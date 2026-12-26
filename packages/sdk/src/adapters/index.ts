@@ -10,7 +10,8 @@ export const ADAPTER_ROWS: Readonly<Record<Adapter['id'], () => Promise<Adapter>
   next: async () => (await import('./next.ts')).nextAdapter,
   static: async () => (await import('./static.ts')).staticAdapter,
   command: async () => (await import('./command.ts')).commandAdapter,
-  electron: async () => (await import('../electron/adapter.ts')).electronAdapter
+  electron: async () => (await import('../electron/adapter.ts')).electronAdapter,
+  server: async () => (await import('./server.ts')).serverAdapter
 }
 
 /**

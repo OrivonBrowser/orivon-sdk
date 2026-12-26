@@ -126,6 +126,9 @@ function report (io: Io, findings: readonly Finding[], ending?: Ending): number 
 export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry[] = loadCompat()): Promise<number> {
   const loaded = projectAt(io.cwd, parsed.values['config'])
   const { project } = loaded
+  // A server project with no plugin that runs it cannot be built at all, which is said before the build that is missing.
+  const unrun = project?.settings.server === undefined ? [] : (await loadPlugins(project, { mode: 'check', env: io.env })).findings.filter((finding) => finding.level === 'problem')
+  if (unrun.length > 0) return report(io, unrun)
   if (refuseStale(io, parsed.values['config'])) return 1
   if (project === undefined) return report(io, loaded.findings)
   const located = siteOf(project, loaded.shown)

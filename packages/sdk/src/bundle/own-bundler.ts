@@ -18,6 +18,7 @@ import * as words from '../words.ts'
 import { keptImports } from './kept-imports.ts'
 import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
+import { realBuffer } from './real-buffer.ts'
 
 export interface OwnBundleInput {
   /** Output name without extension, to the absolute source file. */
@@ -355,7 +356,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       alias: input.alias,
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      plugins: [entryPlugin(texts, waiting), ...realBuffer(shimDir), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),

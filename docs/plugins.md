@@ -77,6 +77,7 @@ Runs for every installed plugin when a command starts, again at each edit under 
 | `options`, `env` | Your options in `orivon.json`, `{}` when none; the environment |
 | `address`, `appPath` | Where the site serves your files (`/orivon-plugins/<package>/`); where the app's source tree is while it runs |
 | `electron` | The parts an Electron app's `orivon.json` names; left out for any other site |
+| `server` | The `server` block of a project that is [a server with its own pages](site-server.md) (`run`, `with`, `port`, `args`, `env`, `files`); left out for any other site |
 | `scratch` | A folder of your own, `.orivon/plugins/<package>/`, kept between runs (`check` removes it again where it stayed empty). A module of `imports` may be one that `build` writes there |
 | `limits` | The largest values a manifest may hold |
 | `sources()` | The project's own JavaScript and TypeScript with what each file loads by a written name; read once, only if asked |
@@ -86,6 +87,7 @@ It answers any of:
 | Key | What it says |
 |---|---|
 | `imports` | By the name code imports, the absolute file of the module that takes its place. `{ file, since }` holds only where the package installed for the importing file has that major version or later |
+| `servers` | By the name `server.with` takes, the absolute file of the module that runs that server; answered only where `app.server` is there |
 | `deferAddons` | Native add-on packages whose binding throws when it is called, not when it is required |
 | `manifest` | `{ crossOriginIsolated: true, capabilities: {...} }` |
 | `sources` | Files of the project an Electron app may name with `require.resolve` though the site does not hold them, written with `/` |
@@ -93,6 +95,10 @@ It answers any of:
 | `build` | A function, run by `start` and `build` and never by `check` |
 
 `build()` answers `files` (by path below your folder: bytes, or the absolute path of a file to copy), `findings`, and, for an Electron app, `early`: a program the page starts while it loads ([the type](../packages/sdk/src/plugins/types.ts)). Nothing of the site is written unless every plugin's build succeeds.
+
+### A module that runs a server
+
+The module of `servers` is bundled into the site's page, like one of `imports`. Its default export is `start(options)`: `options` holds `run`, `args`, `env` and `files`, each file a `path` below `/orivon/app/`, a `url` from the site's root and its `sha256`. It answers `onOutput((stream, text) => ...)`, `onExit((code, signal, reason) => ...)`, called once, and `stop()`. The types are `ServerStart` and `RunningServer` of `orivon-sdk/plugin`. Two plugins that answer one name are a problem.
 
 ### What the SDK checks
 

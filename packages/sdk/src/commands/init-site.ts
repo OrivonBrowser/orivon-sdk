@@ -33,6 +33,7 @@ import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
+import { initServer } from './init-server.ts'
 import { inviteProject } from './init-visitor.ts'
 import { ignoreFolders } from './init-ignore.ts'
 import { CHOICE_FLAGS, scaffold } from './init-scaffold.ts'
@@ -40,7 +41,7 @@ import { electronPackagesOf, managerOf } from './init-workspace.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
-const IN_PLACE_FLAGS: readonly string[] = [...CHOICE_FLAGS, ...SITE_FLAGS]
+const IN_PLACE_FLAGS: readonly string[] = [...CHOICE_FLAGS, ...SITE_FLAGS, 'port']
 /** The library a Vite project is built around, by its dependency, which `orivon.json` names in the place of the Vite row. */
 const VITE_LIBRARIES = ['react', 'vue', 'svelte'] as const
 
@@ -220,6 +221,11 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   // A project that says how it builds is not plain HTML, whatever its folders hold.
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const builds = SITE_FLAGS.some((one) => parsed.values[one] !== undefined) || hasScript(pkg, 'build')
+  if (row === 'unknown' && !builds) {
+    const served = initServer(root, pkg, parsed, io, { answer: (name, label, fallback) => answer(name, label, fallback, true, parsed, io) })
+    if (served !== undefined) return served
+  }
+  if (parsed.values['port'] !== undefined) return usage(io, words.initPortNotHere)
   if (row === 'unknown' && !builds) return scaffold(parsed, io, own, files, templatesRoot)
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))

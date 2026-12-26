@@ -38,6 +38,7 @@ import { NO_PLUGINS, bundleExtras, pluginManifests } from '../plugins/find.ts'
 import { livePlugins } from '../plugins/live.ts'
 import type { Answer } from '../plugins/live.ts'
 import { servedPlugins } from '../plugins/site.ts'
+import { answerServerFile } from '../server/files.ts'
 import { gateOf, loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
@@ -288,7 +289,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     closing.push(() => forked.close())
     let proxy: DevProxy
     try {
-      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait, forked: (pathname) => served.answer(pathname) ?? forked.answer(pathname) })
+      proxy = await startDevProxy({ upstream: new URL(upstream), port: wanted, manifest: () => manifest, log: (line) => { io.out(line) }, pages, wait: () => wait, forked: (pathname) => served.answer(pathname) ?? answerServerFile(current.project, pathname) ?? forked.answer(pathname) })
     } catch (error) {
       const failed = error as NodeJS.ErrnoException
       io.out(words.findingLine(problem(file, failed.code === 'EADDRINUSE' ? words.devPortInUse(wanted) : words.devListenFailed(wanted, failed.message))))
