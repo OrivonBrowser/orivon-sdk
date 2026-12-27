@@ -6,6 +6,13 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- `orivon-sdk release ipns`: builds and packs a site, signs an IPNS record for it and writes one `.orivon-console.zip` to upload, in `orivon-release/`. The IPNS key is made
+  on the first run and kept in `~/.orivon/ipns`, outside the project (`ORIVON_KEYS_DIR` names another folder); `orivon.json` takes its name as `ipns`.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

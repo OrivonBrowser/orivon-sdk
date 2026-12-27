@@ -48,3 +48,4 @@ export const composeNotDeclared = (permission: string, value: string | null): st
   `uses ${permission}${value === null ? '' : ` ${value}`}, which the capabilities in orivon.json leave out, so the site is refused it: add it there`
 export const composeElectronNeedsFiles =
   'needs fs, which the capabilities in orivon.json leave out, and an Electron app that lists files writes them to a private folder before its main file runs, so this one would never start: add "fs": {} there'
+export const projectIpns = (value: unknown): string => `ipns must be an IPNS name, k51 and 59 more characters, as orivon-sdk release ipns writes it; got ${shown(value)}`

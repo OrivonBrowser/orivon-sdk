@@ -2,9 +2,9 @@
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
-The `orivon-sdk` command line: init, build, check, doctor, hash, pack, listing, test, start, dev and preview.
+The `orivon-sdk` command line: init, build, check, doctor, hash, pack, release, listing, test, start, dev and preview.
 
-**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `listing`, `test`, `start`, `dev` and `preview`.** The
+**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `release`, `listing`, `test`, `start`, `dev` and `preview`.** The
 package is on npm, and `npm install orivon-sdk` (which depends on it) lets `npx orivon-sdk <command>` run it. To run this repository's own copy, after `npm ci`:
 
 ```bash
@@ -12,8 +12,7 @@ node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
 node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
-Every other command runs the same way. `npm link --workspace orivon-cli` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. From source Node runs the files as they
-are, stripping their types: every file the command line loads is plain TypeScript. A release is built to JavaScript. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
+Every other command runs the same way. `npm link --workspace orivon-cli` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
 way of running the command goes through, says so in one line and exits 1 on an older Node.
 
 ## Commands
@@ -33,6 +32,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
 | `dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | The older name for `start`: the same command. |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
+| `release ipns [--config <path>]` | Writes the file to publish ([site-release.md](../../docs/site-release.md)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
 
 `orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
@@ -61,7 +61,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 | `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Checked in `src/project-settings.ts`. |
-| `server` | [A server with its own pages](../../docs/site-server.md). |
+| `server`, `ipns` | [Servers](../../docs/site-server.md); [`release`](../../docs/site-release.md). |
 | `plugins` | By package name: a plugin's options, or `false` ([plugins](../../docs/plugins.md)). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
@@ -71,7 +71,7 @@ Any other key is a problem that names the key it resembles.
 
 Besides the four workspace packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, whose test host
 `test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has eleven dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
-permissive licence. Before a dependency is added here, it and everything it installs are
+permissive licence. Before adding one, it and all it installs are
 checked by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
 | Dependency | Why | Licence |
@@ -97,6 +97,7 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
 | `src/update-check.ts` | the line a command opens with when npm holds a newer `orivon-sdk`, and the command it names |
 | `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
+| `src/release/` | `release` |
 | `src/project.ts`, `src/project-settings.ts`, `src/manifest/compose.ts`, `src/manifest-read.ts`, `src/json-position.ts` | `orivon.json`, the manifest it composes, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |
 | `src/check-gate.ts`, `src/engine-first.ts` | what `pack` and `listing` ask of `check`, and whether the browser installs a namespace's resolver below its engine row |

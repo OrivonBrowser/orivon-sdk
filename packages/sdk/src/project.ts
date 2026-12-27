@@ -118,6 +118,8 @@ export interface ProjectSettings {
   listing?: Listing
   /** The Orivon the project is checked against, as a release or a commit of the compatibility table. Default: the newest. */
   orivon?: string
+  /** The IPNS name `release ipns` publishes under, `k51...`. Its key is not in the project. */
+  ipns?: string
 }
 
 export interface Project {

@@ -34,11 +34,11 @@ function nameProblems (manifest: Fields): Finding[] {
   return found
 }
 
-/** What stops `pack` before it packs: a folder `hash` has not declared as it stands, an id and version that cannot name a file, or a problem `check` finds. */
-async function refusals (prepared: Prepared): Promise<Finding[]> {
+/** What stops `pack`, and `release`, before it packs: a folder `hash` has not declared as it stands, an id and version that cannot name a file, or a problem `check` finds. */
+export async function refusals (prepared: Prepared, command: string = 'orivon-sdk pack'): Promise<Finding[]> {
   if (prepared.stale.length > 0) return [...staleFindings(prepared), problem(MANIFEST_PATH, words.packNeedsHash)]
   const named = nameProblems(prepared.manifest)
-  return named.length > 0 ? named : checkGate(prepared, 'orivon-sdk pack')
+  return named.length > 0 ? named : checkGate(prepared, command)
 }
 
 /** Kubo's word on the CID: the line to print when it agrees, a warning when it is not there, the problem when it differs or fails. */

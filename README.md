@@ -112,7 +112,7 @@ npx orivon-sdk start             # your dev server behind a proxy: open the addr
 npx orivon-sdk build             # your build, its pages fitted, the visitor page placed, the bundle hashed
 npx orivon-sdk preview           # the built folder, answered as Orivon answers an installed site
 npx orivon-sdk check             # what Orivon would refuse or ignore in it
-npx orivon-sdk pack              # the folder as a CAR file, with its CID
+npx orivon-sdk release ipns      # publish: one file to upload, under your IPNS name
 ```
 
 [Getting started with a site](docs/site-getting-started.md) walks through each command and what it prints. No framework?
@@ -126,14 +126,13 @@ flowchart LR
     B --> C["build<br/>pages fitted, visitor page placed"]
     C --> D["preview · check<br/>as Orivon answers it"]
     D -->|edit| B
-    D --> E["pack<br/>CAR file and CID"]
-    E --> F["Pin it<br/>outside the SDK"]
-    F --> G["Name it<br/>ENS or IPNS"]
-    G --> H["People open it<br/>in Orivon"]
+    D --> E["release ipns<br/>one package, your IPNS name"]
+    E --> F["Upload it<br/>launch.orivon.eth.limo"]
+    F --> H["People open it<br/>in Orivon"]
 ```
 
-The SDK stops at `pack`: it sends the file nowhere and sets no name. [Publishing a site](docs/site-publishing.md) says how
-to keep it reachable, and what is *provisional*.
+Back up the key `release ipns` makes: only it can update the address. See [publishing with one command](docs/site-release.md), and
+[publishing a site](docs/site-publishing.md) for a node of your own.
 
 ## What you can start from
 
@@ -162,7 +161,7 @@ A plugin adds to what `build` makes. A Pear desktop app takes one
 
 ## Documentation
 
-Each of the thirty-five developer pages is true for the Orivon named at the top. Those for integrations are on
+Each of the thirty-seven developer pages is true for the Orivon named at the top. Those for integrations are on
 [their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
@@ -177,11 +176,11 @@ Each of the thirty-five developer pages is true for the Orivon named at the top.
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |
-| **Ship** | [Publishing a site](docs/site-publishing.md) | Go from a built folder to an address someone can open |
+| **Ship** | [Publishing](docs/site-release.md), [by hand](docs/site-publishing.md) | Go from a built folder to an address someone can open |
 | | [The visitor page](docs/visitor-page.md), [the site it names](docs/visitor-page-site.md), [what it promises](docs/visitor-page-promise.md) | Know what a visitor without Orivon sees, and set it |
 | | [Builds that repeat](docs/site-repeatable-builds.md) | Keep the `Bundle` line the same from build to build |
 | | [Versioning](docs/versioning.md) | Match an SDK version to an Orivon, and update the SDK |
-| **Look up** | [The command line](docs/cli.md) | Find every command, flag and exit code |
+| **Look up** | [The command line](docs/cli.md), [publishing](docs/cli-release.md) | Find every command, flag and exit code |
 | | [The commands of a site](docs/cli-site.md) | Build with your framework into the folder Orivon runs |
 
 ### In Orivon's own documentation

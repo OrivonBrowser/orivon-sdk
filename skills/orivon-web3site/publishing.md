@@ -6,6 +6,8 @@ This page holds for the Orivon this SDK version is synced to, and part of it is 
 
 ## What you do
 
+For a site the developer wants online, run `npx orivon-sdk release ipns`. It builds, checks and packs, signs an IPNS record and writes `orivon-release/<name>-<date>.orivon-console.zip`; the developer uploads that file at `https://launch.orivon.eth.limo`. Tell them to back up the key file in `~/.orivon/ipns` (whoever holds it can change the site, and without it the address can never be updated). Never copy that key into the project, a repository or a message. The rest of this section is for a node or a pinning service of their own.
+
 Run `orivon-sdk build` (a project with no build runs `orivon-sdk hash`), `orivon-sdk check` and `orivon-sdk pack`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in. It writes `.orivon/<id>-<version>.car` and `.orivon/pack.json`, and prints the `car` line, `CID <CID>` and `pkg-hash sha256:<64 hex>`. The same folder gives the same file and the same CID, and a changed byte gives another bundle hash and another CID. Read the CID from that output and copy it: never type one.
 
 The Store lists integrations, not sites, so `orivon-sdk listing` has nothing to draft for a site. A Web3site is published as the folder `pack` writes, at the `ipfs://` address of the CID it prints.

@@ -35,6 +35,7 @@ const COMMANDS: Readonly<Record<string, () => Promise<Command>>> = {
   listing: () => import('./commands/listing.ts'),
   pack: () => import('./commands/pack.ts'),
   preview: () => import('./commands/preview.ts'),
+  release: () => import('./commands/release.ts'),
   start: () => import('./commands/dev.ts'),
   test: () => import('./commands/test.ts')
 }

@@ -9,7 +9,8 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`check`](#check) | Read the manifest as the browser does | Nothing |
 | [`doctor`](#doctor) | See what your computer is missing | Nothing |
 | [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, each module's `hash`, the ddoc |
-| [`pack`](#pack) | Build the CAR file, its CID and package hash | `.orivon/<package>-<version>.car`, `.orivon/pack.json` |
+| [`pack`](cli-release.md#pack) | Build the CAR file, its CID and package hash | `.orivon/<package>-<version>.car`, `.orivon/pack.json` |
+| [`release`](cli-release.md#release) | Publish a site as one file to upload | `orivon-release/`, the IPNS key |
 | [`listing`](#listing) | Draft the Store listing | `.orivon/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`start`](#start) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
@@ -108,18 +109,6 @@ orivon-sdk hash [--check] [--config <path>]
 - **`--check`:** writes nothing, for CI, and names each member that is stale: `assets`, a `hash`, the ddoc.
 - **Exit 1:** a folder that cannot be hashed as a bundle, and with `--check` a stale file.
 - **An edit saved while it runs is kept:** `hash`, and `dev`, read the manifest again right before writing, and the folder again with your edit.
-
-## `pack`
-
-```
-orivon-sdk pack [--kubo] [--config <path>]
-```
-
-> write the site folder as a CAR file and print its CID and pkg-hash
-
-- **Writes:** `.orivon/<package>-<version>.car` and `.orivon/pack.json`. It prints the CID and the package hash.
-- **`--kubo`:** also asks Kubo for the CID.
-- **Exit 1:** `hash --check` would fail, `check` finds a problem in the project (the line says to run it), or Kubo computes another CID (nothing is written).
 
 ## `listing`
 

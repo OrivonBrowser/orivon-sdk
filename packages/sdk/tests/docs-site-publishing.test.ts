@@ -85,7 +85,7 @@ describe('site-publishing.md, what pack prints and writes', () => {
   it('names the flags Kubo is asked the CID with, which `pack --kubo` passes it', async () => {
     expect(await read('packages/sdk/src/kubo.ts')).toContain("run(['add', '--only-hash', '-r', '-H', '--cid-version=1', '-Q', folder])")
     expect(await page()).toContain('`ipfs add --only-hash -r -H --cid-version=1`')
-    expect(await read('docs/cli.md')).toContain('**`--kubo`:** also asks Kubo for the CID.')
+    expect(await read('docs/cli-release.md')).toContain('**`--kubo`:** also asks Kubo for the CID.')
   })
 
   it('says the Store lists integrations and a site is published as the folder pack writes, as `listing` says it', async () => {

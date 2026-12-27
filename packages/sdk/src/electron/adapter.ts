@@ -25,7 +25,7 @@ import type { ServerProcess } from '../dev/server-process.ts'
 import { countOf, hint, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ElectronSettings } from '../project.ts'
-import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
+import { DEFAULTS, RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
 import { watchTree } from '../watch-tree.ts'
 import type { TreeWatch } from '../watch-tree.ts'
 import * as words from '../words.ts'
@@ -50,7 +50,7 @@ const SETTLE_MS = 100
 /** How long after the app's own command ended a change of a file is still taken for the command's own: the notice of a write comes after the write. */
 const OWN_WRITES_MS = 250
 /** The folders of a project whose files are no source of the app. */
-const UNWATCHED = ['node_modules', '.git', STATE_FOLDER]
+const UNWATCHED = ['node_modules', '.git', STATE_FOLDER, RELEASE_FOLDER]
 
 interface Made {
   findings: Finding[]

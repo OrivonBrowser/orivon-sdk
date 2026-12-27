@@ -10,7 +10,7 @@ import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { loadProject } from '../project.ts'
 import type { Project } from '../project.ts'
-import { STATE_FOLDER } from '../project-settings.ts'
+import { RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
 import { PLUGINS_FOLDER } from '../site.ts'
 import { watchTree } from '../watch-tree.ts'
 import type { TreeWatch } from '../watch-tree.ts'
@@ -140,7 +140,7 @@ export function livePlugins (first: Project, { env = process.env, quietMs = QUIE
     return await running
   }
 
-  const unread = ['node_modules', '.git', STATE_FOLDER, ...outputsOf(first)]
+  const unread = ['node_modules', '.git', STATE_FOLDER, RELEASE_FOLDER, ...outputsOf(first)]
   try {
     watcher = watchTree(first.dir, (name) => {
       if (name !== null && unread.some((folder) => name === folder || name.startsWith(`${folder}/`))) return
