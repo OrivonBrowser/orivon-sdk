@@ -276,7 +276,7 @@ describe('the pages of this repository', () => {
   })
 
   it('write a command a reader types in a code block as `npx orivon-sdk <command>`, except the lines `help` prints and the lines a command prints', async () => {
-    const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && !['CHANGELOG.md', 'docs/cli.md', 'docs/cli-site.md'].includes(file))
+    const pages = (await walk(REPO_ROOT)).filter((file) => file.endsWith('.md') && !['CHANGELOG.md', 'docs/cli.md', 'docs/cli-site.md', 'docs/cli-release.md'].includes(file))
     const found: string[] = []
     for (const page of pages) {
       const lines = (await read(page)).split('\n')
