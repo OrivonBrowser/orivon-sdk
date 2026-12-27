@@ -9,7 +9,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 | 3 | `orivon-sdk build` | The site folder, made from your build |
 | 4 | `orivon-sdk preview` | That folder, answered as Orivon answers an installed site |
 | 5 | `orivon-sdk check` | What Orivon would refuse or ignore in it |
-| 6 | `orivon-sdk pack` | The folder as a CAR file, and its CID |
+| 6 | `orivon-sdk release ipns` | One file to upload, under an IPNS name that stays yours |
 
 ## Before you start
 
@@ -130,20 +130,21 @@ The browser's install plan runs more checks when the site is added in Orivon.
 
 A problem is exit 1. What each line means and what to do is in [site-checking.md](site-checking.md).
 
-## 6. pack
+## 6. release
 
 ```
-npx orivon-sdk pack
+npx orivon-sdk release ipns
 ```
 
 ```
-car out/com.acme.shop-1.2.0.car · 14 files · 17 blocks · 243113 bytes
-CID <CID>
-pkg-hash sha256:<64 hex>
-Keep this bundle pinned where it stays reachable: the Store hides a listing whose files it cannot fetch.
+IPNS Key created
+CID <CID> added to ipns://k51...
+Package path: /path/to/project/orivon-release/<name>-<date>.orivon-console.zip
+
+Open https://launch.orivon.eth.limo to host your package and domain for free!
 ```
 
-The address a visitor opens, and a name for it, are in [site-publishing.md](site-publishing.md).
+Back up the key file it made: it is the only thing that can update the address. The key and the file are in [site-release.md](site-release.md); `orivon-sdk pack`, for a node or a pinning service of your own, in [site-publishing.md](site-publishing.md).
 
 ## A site with no build step
 

@@ -34,7 +34,7 @@ interface Plan {
   projectText: string
 }
 
-const indentOf = (text: string): string => /^([ \t]+)"/m.exec(text)?.[1] ?? '  '
+export const indentOf = (text: string): string => /^([ \t]+)"/m.exec(text)?.[1] ?? '  '
 
 function readJson (path: string): unknown {
   try {

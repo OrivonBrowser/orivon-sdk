@@ -206,10 +206,10 @@ describe('site-getting-started.md, the lines of each command', () => {
     expect(await read('docs/cli-site.md')).toContain('so start it again after a build')
   })
 
-  it('shows what `check` and `pack` print, and a real run of both over a built project ends with those lines', async () => {
+  it('shows what `check` and `release` print, and a real run of `check` over a built project ends with those lines', async () => {
     const text = await read(PAGE)
     expect(blockWith(text, 'checked · 0 problems')).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
-    expect(blockWith(text, 'car out/')).toEqual([words.packCarLine('out/com.acme.shop-1.2.0.car', 14, 17, 243113), words.packCid('<CID>'), words.packPkgHash('sha256:<64 hex>'), words.KEEP_REMINDER])
+    expect(blockWith(text, 'IPNS Key')).toEqual([words.releaseKeyCreated, words.releaseAdded('<CID>', 'k51...'), words.releasePackage('/path/to/project/orivon-release/<name>-<date>.orivon-console.zip'), '', words.LAUNCH_LINE])
     const root = viteProject()
     await run(root, ENV, 'init', ...OWN_BUILD)
     mkdirSync(join(root, 'dist'))
@@ -218,10 +218,6 @@ describe('site-getting-started.md, the lines of each command', () => {
     const checked = await run(root, ENV, 'check')
     expect(checked.code).toBe(0)
     expect(checked.out.slice(-2)).toEqual([words.siteSummary([], 0, 0), words.SITE_CLOSING])
-    const packed = await run(root, ENV, 'pack')
-    expect(packed.code, packed.out.join('\n')).toBe(0)
-    expect(packed.out.map((line) => line.split(' ')[0])).toEqual(['car', 'CID', 'pkg-hash', 'Keep'])
-    expect(packed.out.at(-1)).toBe(words.KEEP_REMINDER)
     expect(text).toContain('A problem is exit 1.')
     expect(text).toContain('It prints a line for each `problem`, `warning` and `hint`, then:')
   })

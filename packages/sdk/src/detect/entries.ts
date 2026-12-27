@@ -9,6 +9,7 @@
 // each of its processes, each run as Node, and from the scripts of each page it lists, as the app's build has written them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { RELEASE_FOLDER } from '../project-settings.ts'
 import { readPage } from '../bundle/page-read.ts'
 import { layoutOf } from '../electron/app.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
@@ -68,7 +69,7 @@ export const ENTRY_RULES: Readonly<Record<string, EntryRule>> = {
   parcel: { from: 'parcel' }
 }
 
-const SKIPPED = new Set(['node_modules'])
+const SKIPPED = new Set(['node_modules', RELEASE_FOLDER])
 const SCRIPT_TYPE = /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)$/i
 const OTHER_HOST = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 

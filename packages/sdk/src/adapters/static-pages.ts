@@ -22,7 +22,7 @@ import type { Finding } from '../findings.ts'
 import { bundleExtras } from '../plugins/find.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
-import { DEFAULTS, STATE_FOLDER } from '../project-settings.ts'
+import { DEFAULTS, RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
 import * as words from '../words.ts'
 import { bundledSources, isBundledSource, unnamedFiles } from './static-few.ts'
 import { scriptScan, stampOf } from './static-scan.ts'
@@ -108,7 +108,7 @@ export type PageBundles = Partial<Pick<OwnBundleInput, 'shimModules' | 'dirname'
  */
 export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles: PageBundles = {}, desktop?: () => (file: string) => boolean): Pages {
   const { project } = ctx
-  const own = new Set(relative(project.dir, dir) === '' ? [...PROJECT_FILES, project.settings.out, DEFAULTS.electronOut, STATE_FOLDER] : [])
+  const own = new Set(relative(project.dir, dir) === '' ? [...PROJECT_FILES, project.settings.out, DEFAULTS.electronOut, STATE_FOLDER, RELEASE_FOLDER] : [])
   const scan = scriptScan(new Set(DEPENDENCY_LISTS.flatMap((name) => {
     const listed = project.packageJson?.[name]
     return isFields(listed) ? Object.keys(listed) : []

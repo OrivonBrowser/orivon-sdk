@@ -23,7 +23,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'visitor-page', 'visitor-page-site', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'pear-desktop', 'site-init', 'site-server', 'site-start', 'visitor-page-promise', 'plugins']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'cli-release', 'site-release', 'visitor-page', 'visitor-page-site', 'templates', 'site-manifest', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-desktop', 'pear-desktop', 'site-init', 'site-server', 'site-start', 'visitor-page-promise', 'plugins']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -57,7 +57,7 @@ describe('the pages of docs/', () => {
 })
 
 /** The pages that document the commands: a command has its section in one of them. */
-const COMMAND_PAGES = ['cli', 'cli-site']
+const COMMAND_PAGES = ['cli', 'cli-site', 'cli-release']
 
 /** The section of `text` that starts at `## \`name\``, up to the next `## `, or undefined when there is none. */
 function sectionOf (text: string, name: string): string | undefined {
@@ -81,8 +81,8 @@ describe('cli.md and cli-site.md', () => {
     for (const names of sections) expect(names).toEqual(order.filter((name) => names.includes(name)))
   })
 
-  it('has the table of cli.md name each command that cli.md or cli-site.md documents, once', async () => {
-    const rows = [...(await page('cli')).matchAll(/^\| \[`([a-z]+)`\]\((?:cli-site\.md)?#[a-z]+\) \|/gm)].map((match) => match[1])
+  it('has the table of cli.md name each command that cli.md or a page beside it documents, once', async () => {
+    const rows = [...(await page('cli')).matchAll(/^\| \[`([a-z]+)`\]\((?:cli-(?:site|release)\.md)?#[a-z]+\) \|/gm)].map((match) => match[1])
     expect([...rows].sort()).toEqual([...new Set(HELP_ROWS.map(([usage]) => usage.split(' ')[0]))].sort())
   })
 })

@@ -41,7 +41,7 @@ import { servedPlugins } from '../plugins/site.ts'
 import { answerServerFile } from '../server/files.ts'
 import { gateOf, loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
-import { STATE_FOLDER } from '../project-settings.ts'
+import { RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
 import { isReportRow } from '../report/support.ts'
 import { shimRoot } from '../shim-location.ts'
 import { watchTree } from '../watch-tree.ts'
@@ -56,7 +56,7 @@ const COMMAND_SWITCH = 'no-run'
 const QUIET_MS = 100
 const LOOPBACK = '127.0.0.1'
 /** The folders of a project an edit in which changes nothing `start` reads. */
-const UNREAD_FOLDERS = ['node_modules', '.git', STATE_FOLDER]
+const UNREAD_FOLDERS = ['node_modules', '.git', STATE_FOLDER, RELEASE_FOLDER]
 
 export interface DevSiteOptions {
   /** Ends the command: the watch of a folder, or the proxy and the dev server; by default Ctrl+C and a termination request do. */

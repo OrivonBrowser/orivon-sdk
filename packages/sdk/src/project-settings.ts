@@ -8,6 +8,7 @@ import type { Fields, Finding } from './findings.ts'
 import { FRAMEWORKS } from './frameworks.ts'
 import { parseGit } from './git-address.ts'
 import type { Build, ElectronSettings, GateSettings, Listing, ProjectSettings, Start } from './project.ts'
+import { publicKeyInName } from './release/ipns.ts'
 import { pathProblem } from './site.ts'
 import { readServer } from './server/settings.ts'
 import * as words from './words.ts'
@@ -16,7 +17,7 @@ export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server', 'ipns'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -26,6 +27,9 @@ export const DEFAULTS = { port: 4780, out: 'dist', electronOut: 'dist-orivon', g
 
 /** The folder at the project root where the SDK keeps its working files: the framework's raw output, the staging folder, the build record and what `pack` writes. */
 export const STATE_FOLDER = '.orivon'
+
+/** The folder at the project root where `release` writes the package a developer uploads: visible, so a file picker shows it, and never part of a site. */
+export const RELEASE_FOLDER = 'orivon-release'
 
 export const PORT_RANGE = { min: 1024, max: 65535 } as const
 
@@ -336,6 +340,8 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   }
   const orivon = raw['orivon']
   if (orivon !== undefined && (typeof orivon !== 'string' || orivon === '')) findings.push(problem(file, words.projectText('orivon', orivon)))
+  const ipns = raw['ipns']
+  if (ipns !== undefined && (typeof ipns !== 'string' || publicKeyInName(ipns) === undefined)) findings.push(problem(file, words.projectIpns(ipns)))
   const gate = raw['gate'] === undefined ? DEFAULTS.gate : readGate(raw['gate'], file, findings)
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
   const plugins = raw['plugins'] === undefined ? undefined : readPlugins(raw['plugins'], file, findings)
@@ -355,6 +361,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     ...(typeof site === 'string' ? { site } : {}),
     ...(listing === undefined ? {} : { listing }),
     ...(plugins === undefined ? {} : { plugins }),
-    ...(typeof orivon === 'string' ? { orivon } : {})
+    ...(typeof orivon === 'string' ? { orivon } : {}),
+    ...(typeof ipns === 'string' ? { ipns } : {})
   }
 }

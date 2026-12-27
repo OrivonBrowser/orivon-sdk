@@ -12,6 +12,7 @@ export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['doctor [--config <path>]', 'check this computer and this project folder'],
   ['hash [--check] [--config <path>]', 'write assets[], the hash of each module and the ddoc from the site folder; --check writes nothing and fails when any is stale'],
   ['pack [--kubo] [--config <path>]', 'write the site folder as a CAR file and print its CID and pkg-hash'],
+  ['release ipns [--config <path>]', 'build and pack the site, sign it under the project\'s IPNS name and write the one file to upload'],
   ['listing [--interactions-id <n>] [--config <path>]', 'write the Store listing draft for the packed bundle and say whether the Store\'s reader accepts it'],
   ['test [--live] [--code <CODE>] [--entry <id>] [--config <path>]', 'run the official vectors of each code a page integration declares, through the browser\'s own host and runner'],
   ['start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]', 'keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server'],

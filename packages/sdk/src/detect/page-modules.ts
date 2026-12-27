@@ -9,6 +9,7 @@
 // App: `src/index`, the one entry its webpack build has. React Router, Gatsby and Parcel have a file of their own for what they read.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { RELEASE_FOLDER } from '../project-settings.ts'
 import type { Project } from '../project.ts'
 import { configString } from './config-string.ts'
 
@@ -32,7 +33,7 @@ export function filesUnder (dir: string, skipped: ReadonlySet<string> = new Set(
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (!entry.isDirectory()) return entry.isFile() ? [path] : []
-    return entry.name.startsWith('.') || entry.name === 'node_modules' || skipped.has(resolve(path)) ? [] : filesUnder(path, skipped)
+    return entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === RELEASE_FOLDER || skipped.has(resolve(path)) ? [] : filesUnder(path, skipped)
   })
 }
 

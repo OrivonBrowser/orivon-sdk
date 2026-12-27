@@ -1,12 +1,22 @@
 # Publishing a site
 
-For a developer with a built site folder who wants an address another person can open: what `pack` writes, what you do with it outside the SDK, the address the visitor page hands to Orivon, what an update is, and what a service worker of the site does.
+For a developer with a site who wants an address another person can open: what `pack` writes, the address the visitor page hands to Orivon, what an update is, and what a service worker of the site does.
 
 This page is for a Web3site, a site that carries a manifest (`.well-known/orivon.json`) and that Orivon runs from its folder. The Store lists integrations, not sites: [publishing.md](publishing.md) is the page for listing one, and `orivon-sdk listing` has nothing to draft for a site. Everything here holds for the Orivon this SDK version is synced to ([versioning.md](versioning.md#the-orivon-it-is-synced-to)).
 
 **Provisional.** `pack` and the address of the visitor page are held by tests. A first visit by the address was made by hand at SDK commit bfd7dc9, no test of this repository holds it, and nothing runs it again when `pack` changes: the CAR file `pack` wrote was given to a test gateway on one computer, `ipfs://<CID>` was opened in a development build of Orivon (not the commit this SDK is synced to), the install question was answered, and each page was found, and so were the bundle hash `build` printed and the CID `pack` printed in what Orivon recorded. The rest of the way is not held: no test and no measurement has opened that file from a pinning service or a node of your own, or by a name, so those are described from what each part does. What would settle it: pin the file, open `ipfs://<CID>` in Orivon on another computer, then point a name at it and open the name.
 
-## Make the file
+## Publish with one command
+
+```
+npx orivon-sdk release ipns
+```
+
+One file to upload, under an IPNS name that stays yours: [site-release.md](site-release.md). The rest of this page is for a pinning service or a node of your own.
+
+## Make a CAR file instead
+
+For a pinning service or a node of your own:
 
 ```
 npx orivon-sdk build     # a project with a framework: your build, then the site folder
@@ -14,7 +24,7 @@ npx orivon-sdk check
 npx orivon-sdk pack
 ```
 
-A site with no build step runs `orivon-sdk hash` in place of `build`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in ([cli.md](cli.md#pack)). It writes `.orivon/<id>-<version>.car`, named from the manifest's `id` and `version`, and prints:
+A site with no build step runs `orivon-sdk hash` in place of `build`. `pack` refuses a folder `hash` has not declared as it stands, and a project `check` finds a problem in ([cli.md](cli-release.md#pack)). It writes `.orivon/<id>-<version>.car`, named from the manifest's `id` and `version`, and prints:
 
 ```
 car out/com.acme.shop-1.2.0.car · 14 files · 17 blocks · 243113 bytes
