@@ -51,7 +51,7 @@
     "orivon-buffer": "npm:buffer@6.0.3",
     "orivon-contracts": "0.4.0",
     "orivon-integration": "0.4.0",
-    "orivon-shim": "0.12.0",
+    "orivon-shim": "0.12.1",
     "orivon-site": "0.4.0",
     "orivon-standards": "0.4.0",
     "parse5": "8.1.1",
