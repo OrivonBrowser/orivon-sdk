@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { canonicalOf, isBundled, walkSite } from '../src/bundle/walk.ts'
-import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../src/synced/bundle-hash.ts'
+import { MAX_ASSET_BYTES } from '../src/synced/bundle-hash.ts'
 import { MAX_BUNDLE_ENTRIES } from '../src/synced/canonical-path.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
@@ -126,7 +126,7 @@ describe('the limits the browser holds a bundle to', () => {
     expect(walked(many).problems).toEqual([{ level: 'problem', file: '.well-known/orivon.json', what: words.limitEntries(MAX_BUNDLE_ENTRIES + 1, MAX_BUNDLE_ENTRIES) }])
   }, 60_000)
 
-  it('refuses a file over MAX_ASSET_BYTES and a bundle over MAX_BUNDLE_BYTES, by size, without reading a byte', () => {
+  it('refuses a file over MAX_ASSET_BYTES by its size, without reading a byte, and a bundle of any size', () => {
     const root = temporary()
     mkdirSync(join(root, 'sparse'))
     writeFileSync(join(root, 'big.bin'), '')
@@ -134,12 +134,14 @@ describe('the limits the browser holds a bundle to', () => {
     const refusal = walkSite(root).problems
     expect(refusal).toEqual([{ level: 'problem', file: 'big.bin', what: words.limitAsset('/big.bin', MAX_ASSET_BYTES + 1, MAX_ASSET_BYTES) }])
     expect(refusal[0]?.what).toBe('asset exceeds MAX_ASSET_BYTES (67108865 > 67108864 bytes, 64 MiB): "/big.bin"')
-    const parts = Math.ceil(MAX_BUNDLE_BYTES / MAX_ASSET_BYTES) + 1
+    const parts = 65
     const total = temporary()
     for (let at = 0; at < parts; at += 1) {
       writeFileSync(join(total, `part-${String(at)}.bin`), '')
       truncateSync(join(total, `part-${String(at)}.bin`), MAX_ASSET_BYTES)
     }
-    expect(walkSite(total).problems).toEqual([{ level: 'problem', file: '.well-known/orivon.json', what: words.limitBundle(parts * MAX_ASSET_BYTES, MAX_BUNDLE_BYTES) }])
+    const large = walkSite(total)
+    expect(large.problems).toEqual([])
+    expect(large.files.reduce((sum, file) => sum + file.size, 0)).toBeGreaterThan(4 * 1024 ** 3)
   })
 })

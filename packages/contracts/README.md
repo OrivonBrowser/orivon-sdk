@@ -5,7 +5,7 @@ that go with them, for the author of a site or an integration. Everything in `sr
 `wit/` is copied from Orivon's own sources by the sync tool and is never edited here; `index.ts` and
 `globals.d.ts` are written by hand. This page describes the package as this repository holds it, which is on npm: `npm install orivon-contracts`.
 
-Synced from Orivon at 0788d9210 (no release)
+Synced from Orivon at 565b3edd3 (no release)
 
 The commit, and a hash of every copied file as Orivon has it and as it is written here, are in
 [`SOURCE.json`](../../SOURCE.json) at the repository root. If a type is wrong, the fix belongs to

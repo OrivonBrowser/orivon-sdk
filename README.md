@@ -15,7 +15,7 @@ Orivon runs, tells a browser that is not Orivon what the site needs, and packs t
 
 **[Quick start](#quick-start)** · [Documentation](#documentation) · [Integrations](INTEGRATIONS.md) · [Before the release](PRE-RELEASE.md) · [Orivon](https://github.com/OrivonBrowser/orivon-mvp) · [Orivon docs](https://docs.orivonstack.com) · [Discord](https://discord.gg/DuRg87MvgD)
 
-Synced from Orivon at 0788d9210 (no release)
+Synced from Orivon at 565b3edd3 (no release)
 
 </div>
 
@@ -195,11 +195,11 @@ Each of the thirty-seven developer pages is true for the Orivon named at the top
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
 | [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon |
 
-[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/ARCHITECTURE.md
-[o-path]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/loader/serve/path.ts
-[o-csp]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/loader/serve/csp.ts
-[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md
-[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/contracts/capability-api.ts
+[o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/ARCHITECTURE.md
+[o-path]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/src/loader/serve/path.ts
+[o-csp]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/src/loader/serve/csp.ts
+[o-hash]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/bundle-hash.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-web3site/`](skills/orivon-web3site/README.md) takes a project built with a framework, or
 plain HTML, to Orivon as a Web3site: copy the folder into your project's `.claude/skills/`.

@@ -1,5 +1,5 @@
 // What a built site does in some places only, and that no error shows: addresses written from the root, an entry page whose own files are
-// relative, pages that stand in folders, files only another host reads, source maps that fill the bundle, and servers the site reaches that
+// relative, pages that stand in folders, files only another host reads, source maps that fill the bundle, a size an older Orivon refuses, and servers the site reaches that
 // its manifest does not declare. None of it is refused when the site is installed, so each is a warning or a hint, and "what `check`
 // refuses, the browser refuses" holds. The rules read the site folder, whatever the manifest declares, and are quiet on a folder that has none of it.
 import { beginsAtRoot } from '../bundle/page-head.ts'
@@ -10,7 +10,7 @@ import { hint, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ProjectSettings } from '../project.ts'
 import { DDOC_PATH, MANIFEST_PATH, fileName } from '../site.ts'
-import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
+import { MAX_ASSET_BYTES } from '../synced/bundle-hash.ts'
 import * as words from '../words.ts'
 import type { Context } from './context.ts'
 import { declaredServers, declares, declaresNet, scriptServers, serverOf } from './reach-net.ts'
@@ -21,6 +21,8 @@ import type { PageReading, Reference, Use } from './reach-refs.ts'
 import { missingFileFindings } from './reach-missing.ts'
 
 const ENTRY_PAGE = 'index.html'
+/** The most the files of a site held in an Orivon before 0.2.1. */
+const OLDER_SITE_BYTES = 512 * 1024 * 1024
 const PAGE = /\.html?$/i
 const STYLE_SHEET = /\.css$/i
 const SCRIPT = /\.(?:m?js|cjs)$/i
@@ -104,7 +106,7 @@ function serverFindings (servers: ReadonlyMap<string, ServerUse>, declared: read
   return found.length > MAX_SERVERS ? [...found.slice(0, MAX_SERVERS), warning(MANIFEST_PATH, words.reachMoreServers(found.length - MAX_SERVERS))] : found
 }
 
-/** The pages below the root (not the entry page, which Orivon answers at the root), the files another host reads, the compressed twins and the source maps: what the file names alone say. */
+/** The pages below the root (not the entry page, which Orivon answers at the root), the files another host reads, the compressed twins, the source maps and the size of it all: what the names and sizes of the files say. */
 function folderFindings (all: readonly string[], files: readonly string[], sizes: { total: number, maps: number }, entry: string): Finding[] {
   const found: Finding[] = []
   const pages = files.filter((file) => file.endsWith('/index.html') && file !== entry)
@@ -116,7 +118,8 @@ function folderFindings (all: readonly string[], files: readonly string[], sizes
   const present = new Set(files)
   const twins = files.filter((file) => /\.(?:gz|br)$/.test(file) && present.has(file.slice(0, -3)))
   if (twins[0] !== undefined) found.push(hint(twins[0], words.reachTwins(twins.length, twins[0])))
-  if (sizes.maps * 4 > sizes.total) found.push(hint(MANIFEST_PATH, words.reachSourceMaps(sizes.maps, sizes.total, MAX_ASSET_BYTES, MAX_BUNDLE_BYTES)))
+  if (sizes.maps * 4 > sizes.total) found.push(hint(MANIFEST_PATH, words.reachSourceMaps(sizes.maps, sizes.total, MAX_ASSET_BYTES)))
+  if (sizes.total > OLDER_SITE_BYTES) found.push(hint(MANIFEST_PATH, words.reachLargeSite(sizes.total, OLDER_SITE_BYTES)))
   return found
 }
 

@@ -80,7 +80,7 @@ When standard input is a pipe or a file, each question no flag answers takes the
 | [`init` in a folder](site-init.md) | You add Orivon to a project, or start a Web3site where there is none |
 | [The command line](cli.md) | You want every flag and exit code |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), what each integration type is and supplies.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integrations.md), what each integration type is and supplies.
 
 ---
 

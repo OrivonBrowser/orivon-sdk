@@ -29,7 +29,7 @@ Why it matters: Orivon serves a registered site's pages under a policy whose scr
 ## A capability key Orivon does not read
 
 ```
-problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 0788d9210 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices", "resources" or "protocols"): it refuses the whole manifest
+problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 565b3edd3 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices", "resources" or "protocols"): it refuses the whole manifest
 ```
 
 A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. The browser refuses `clipboard`, which the contracts declare, ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as listed, or remove it. `check` reads keys, the shape of each value, and a `*` in a listen, a bind or a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `orivon-contracts` checks keys and types.

@@ -11,7 +11,7 @@ import type { Finding } from '../src/findings.ts'
 import { MANIFEST_PATH, diskSite } from '../src/site.ts'
 import type { Site } from '../src/site.ts'
 import * as words from '../src/words.ts'
-import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../src/synced/bundle-hash.ts'
+import { MAX_ASSET_BYTES } from '../src/synced/bundle-hash.ts'
 import { BASE_MANIFEST } from './bundle-fixtures.ts'
 import { project, run, temporary } from './bundle-support.ts'
 import { CONFIG, FIXTURES, REAL, TABLE, memorySite } from './support.ts'
@@ -312,8 +312,8 @@ describe('compressed twins', () => {
 describe('source maps', () => {
   const bytes = (length: number): Buffer => Buffer.alloc(length, 97)
 
-  it('are a hint, with the bytes and the two caps the bundle has, when they are more than a quarter of it', () => {
-    expect(reach({ 'app.js': bytes(100), 'app.js.map': bytes(100) })).toEqual([hint(MANIFEST_PATH, words.reachSourceMaps(100, 200, MAX_ASSET_BYTES, MAX_BUNDLE_BYTES))])
+  it('are a hint, with the bytes and the most one file holds, when they are more than a quarter of it', () => {
+    expect(reach({ 'app.js': bytes(100), 'app.js.map': bytes(100) })).toEqual([hint(MANIFEST_PATH, words.reachSourceMaps(100, 200, MAX_ASSET_BYTES))])
   })
 
   it('are quiet at exactly a quarter, and below', () => {
@@ -323,11 +323,25 @@ describe('source maps', () => {
 
   it('count the maps of every folder, and leave out what the bundle leaves out', () => {
     const files = { 'a.js': bytes(10), 'x/b.css.map': bytes(5), 'y/c.js.map': bytes(5), '.hidden/big.bin': bytes(1000), '.well-known/orivon-ddoc.json': bytes(1000) }
-    expect(reach(files)).toEqual([hint(MANIFEST_PATH, words.reachSourceMaps(10, 20, MAX_ASSET_BYTES, MAX_BUNDLE_BYTES))])
+    expect(reach(files)).toEqual([hint(MANIFEST_PATH, words.reachSourceMaps(10, 20, MAX_ASSET_BYTES))])
   })
 
-  it('are worded with the caps in the units the bundle states them', () => {
-    expect(words.reachSourceMaps(100, 200, 64 * 1024 * 1024, 512 * 1024 * 1024)).toBe('source maps (.map files) are 100 of the 200 bytes of this bundle, more than a quarter, and count toward the caps on its size: 64 MiB for one file and 512 MiB for the bundle')
+  it('are worded with the most one file holds in the unit a person reads', () => {
+    expect(words.reachSourceMaps(100, 200, 64 * 1024 * 1024)).toBe('source maps (.map files) are 100 of the 200 bytes of this bundle, more than a quarter: every visitor who installs the site downloads them, and one file may hold 64 MiB at most')
+  })
+})
+
+describe('a large site', () => {
+  const part = Buffer.alloc(64 * 1024 * 1024)
+  const parts = (count: number): Record<string, Buffer> => Object.fromEntries(Array.from({ length: count }, (_, at) => [`part-${String(at)}.bin`, part]))
+
+  it('is a hint past the 512 MiB an Orivon before 0.2.1 holds, and quiet at exactly that', () => {
+    expect(reach(parts(8))).toEqual([])
+    expect(reach({ ...parts(8), 'one.bin': Buffer.alloc(1) })).toEqual([hint(MANIFEST_PATH, words.reachLargeSite(512 * 1024 * 1024 + 1, 512 * 1024 * 1024))])
+  })
+
+  it('is worded with its size in whole MiB and what each Orivon does with it', () => {
+    expect(words.reachLargeSite(512 * 1024 * 1024 + 1, 512 * 1024 * 1024)).toBe('this site holds 513 MiB: Orivon 0.2.1 and later install a site of any size the visitor\'s disk has room for, and an Orivon before 0.2.1 refuses one over 512 MiB')
   })
 })
 

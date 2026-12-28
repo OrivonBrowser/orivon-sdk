@@ -1,6 +1,6 @@
 // `orivon-sdk pack`: the site folder as the immutable IPFS address the Store lists and the browser installs from, a
 // CAR file and its CID, once `hash` has declared the folder. Both are written to `.orivon/`, beside the site, never in it.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CommandSpec, Parsed } from '../args.ts'
 import { refuseStale } from '../bundle/build-record.ts'
@@ -8,7 +8,7 @@ import { prepare, staleFindings } from '../bundle/prepare.ts'
 import type { Prepared } from '../bundle/prepare.ts'
 import { packFolder } from '../car.ts'
 import { checkGate } from '../check-gate.ts'
-import type { PackedFile } from '../car.ts'
+import type { Packed, PackedFile } from '../car.ts'
 import { problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { kuboCid } from '../kubo.ts'
@@ -50,6 +50,24 @@ function kuboFinding (files: readonly PackedFile[], env: NodeJS.ProcessEnv, ours
   return { line: words.kuboAgrees(kubo.cid) }
 }
 
+/** The CAR of `packed` at `path`, which is there only once it is whole. */
+async function writeCar (packed: Packed, path: string): Promise<{ blocks: number, bytes: number }> {
+  const unfinished = `${path}.part`
+  try {
+    const open = openSync(unfinished, 'w')
+    let written: { blocks: number, bytes: number }
+    try {
+      written = await packed.writeCar((part) => { writeFileSync(open, part) })
+    } finally {
+      closeSync(open)
+    }
+    renameSync(unfinished, path)
+    return written
+  } finally {
+    rmSync(unfinished, { force: true })
+  }
+}
+
 export async function run (parsed: Parsed, io: Io): Promise<number> {
   if (refuseStale(io, parsed.values['config'])) return 1
   const { findings, prepared } = await prepare(io.cwd, parsed.values['config'])
@@ -69,16 +87,17 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
   }
   const car = `${STATE_FOLDER}/${String(manifest['id'])}-${String(manifest['version'])}.car`
   const bytes = declaration.files.reduce((total, file) => total + file.size, 0)
+  let written: { blocks: number, bytes: number }
   try {
     mkdirSync(project.stateDir, { recursive: true })
-    writeFileSync(join(project.dir, car), packed.car)
+    written = await writeCar(packed, join(project.dir, car))
     const summary = { cid: packed.cid, car, bundleHash: declaration.bundleHash, files: declaration.files.length, bytes, sdk: SDK_VERSION }
     writeFileSync(join(project.stateDir, words.PACK_FILE), `${JSON.stringify(summary, null, 2)}\n`)
   } catch (error) {
     io.out(words.findingLine(problem(car, words.cannotWrite(car, (error as Error).message))))
     return 1
   }
-  io.out(words.packCarLine(car, declaration.files.length, packed.blocks, packed.car.length))
+  io.out(words.packCarLine(car, declaration.files.length, written.blocks, written.bytes))
   for (const line of lines) io.out(line)
   io.out(words.KEEP_REMINDER)
   return 0

@@ -124,7 +124,7 @@ From Orivon's release of integrations on, a release re-syncs from Orivon's publi
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#releasing) says how a release runs, and [how a change is made](../CONTRIBUTING.md#making-a-change).
 
-In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
+In Orivon's docs: [Integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integrations.md), the rules for types, entries and grants that the compatibility table records.
 
 ---
 

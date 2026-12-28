@@ -73,7 +73,7 @@ over every file of the site folder but the ddoc; `<bytes>` totals them.
   `a%20b.js`). A name that starts with a dot is left out, except `.well-known/` at the top. Problems: a
   symbolic link, a folder named `node_modules` or, at the top, `out`, a name the
   browser refuses on every platform (`:`, `|`, `\`, a trailing dot or space, a device name such as `CON.txt`, a case or
-  Unicode clash), more than `MAX_BUNDLE_ENTRIES`, `MAX_ASSET_BYTES` or `MAX_BUNDLE_BYTES`,
+  Unicode clash), more than `MAX_BUNDLE_ENTRIES` files, a file over `MAX_ASSET_BYTES`,
   and a manifest that, with `assets[]` written, is larger than `MAX_MANIFEST_BYTES`.
 - **`assets[]`** is every file but the manifest, the entry and the ddoc, as a canonical path without its `/`, in byte
   order, written into the manifest's text in the style it has, or right after `entry`. With nothing to list the member is

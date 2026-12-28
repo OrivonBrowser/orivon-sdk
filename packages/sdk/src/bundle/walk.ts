@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { DDOC_PATH, MANIFEST_PATH, PLUGINS_FOLDER } from '../site.ts'
-import { MAX_ASSET_BYTES, MAX_BUNDLE_BYTES } from '../synced/bundle-hash.ts'
+import { MAX_ASSET_BYTES } from '../synced/bundle-hash.ts'
 import { MAX_BUNDLE_ENTRIES, collisionKey, isValidCanonicalPath } from '../synced/canonical-path.ts'
 import * as words from '../words.ts'
 
@@ -91,18 +91,16 @@ function collect (root: string, parent: string, found: Found[], problems: Findin
   }
 }
 
-/** What the browser refuses before it hashes: too many leaves, one asset too large, or a bundle too large. */
+/** What the browser refuses before it hashes: too many leaves, or one asset too large. A bundle has no largest size. */
 function limitProblems (files: readonly BundleFile[]): Finding[] {
   const leaves = files.filter((file) => file.canonical !== DDOC_LEAF)
   const found: Finding[] = []
   if (leaves.length > MAX_BUNDLE_ENTRIES) found.push(problem(MANIFEST_PATH, words.limitEntries(leaves.length, MAX_BUNDLE_ENTRIES)))
   for (const file of leaves) if (file.size > MAX_ASSET_BYTES) found.push(problem(file.relative, words.limitAsset(file.canonical, file.size, MAX_ASSET_BYTES)))
-  const total = leaves.reduce((sum, file) => sum + file.size, 0)
-  if (total > MAX_BUNDLE_BYTES) found.push(problem(MANIFEST_PATH, words.limitBundle(total, MAX_BUNDLE_BYTES)))
   return found
 }
 
-/** The folder at `root`, held to what the browser accepts of a bundle: its names, their collisions and the three limits. */
+/** The folder at `root`, held to what the browser accepts of a bundle: its names, their collisions and the two limits. */
 export function walkSite (root: string): Walked {
   const found: Found[] = []
   const problems: Finding[] = []
