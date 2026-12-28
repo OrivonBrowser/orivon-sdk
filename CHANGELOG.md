@@ -36,13 +36,6 @@ All notable changes to this repository are recorded here. The format follows
 ### Synced from Orivon
 
 - Synced from Orivon at 565b3edd3 (no release)
-### Added
-
-- `orivon-jvm-wasm`, a plugin of its own, runs a Java program in a site. `init` offers it to a folder that holds a `.jar`, a
-  `pom.xml` or a Gradle build (`--plugin <spec>` takes it from elsewhere, `docs/site-init.md`).
-- The templates `java-console` and `java-server`.
-- For plugins: `wraps`, a module that stands in front of a Node module; `"orivon": { "pages" }`, the pages of a project that has
-  none; and `"orivon": { "init" }`, a plugin that starts a project (`docs/plugins.md`).
 
 ## [0.4.1] - 2026-12-28
 
