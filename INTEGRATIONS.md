@@ -164,12 +164,12 @@ of the developer pages are in [its list](README.md#documentation).
 | [Catalogue feed][o-feed] | The format of a feed of integrations to suggest |
 | [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
 
-[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md
-[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integration-hosting.md
-[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/standard-boundary-module.md
-[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/web3-score-provider.md
-[o-feed]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/catalogue-feed.md
-[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/src/contracts/capability-api.ts
+[o-int]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integrations.md
+[o-host]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integration-hosting.md
+[o-std]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/standard-boundary-module.md
+[o-score]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/web3-score-provider.md
+[o-feed]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/catalogue-feed.md
+[o-api]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/src/contracts/capability-api.ts
 
 For Claude Code, [`skills/orivon-integration/`](skills/orivon-integration/README.md) writes, tests and prepares an
 integration: copy the folder from this clone, or from `node_modules/orivon-cli/skills/`, into your project's

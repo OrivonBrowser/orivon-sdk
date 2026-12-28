@@ -11,7 +11,7 @@ For a developer editing `site/.well-known/orivon.json`: which fields of an integ
 | [Limits](#limits) | Stay under what the browser holds |
 | [The `package` block](#the-package-block) | Describe your package to a person |
 
-Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
+Orivon's [integrations page](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integrations.md) is the normative description. This page covers what an integration author needs of it, for the Orivon this SDK version is synced to. `orivon-sdk check` reads the manifest as the browser's loader does and says what it refuses.
 
 ## The file
 
@@ -101,9 +101,9 @@ As the browser holds them for the synced Orivon:
 | `assets` | 4,094 entries |
 | A bundle | 4,096 entries |
 | One file | 64 MiB |
-| All files | 512 MiB |
+| All files | No limit of their own: what the disk has room for |
 
-The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it.
+The rules of the hash, and the names a bundle may not hold, are in Orivon's [bundle hash page](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/bundle-hash.md). `hash` reports each as the browser words it. An Orivon before 0.2.1 refuses a bundle whose files are over 512 MiB together, and `check` says so of one that large.
 
 ## The `package` block
 
@@ -129,7 +129,7 @@ The origin that offers a manifest is one package, and its `id` is the package's 
 | [Hosting](hosting.md) | You choose between a page, a component and data |
 | [Testing](testing.md) | You run the vectors of your codes |
 
-In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/0788d9210d3597cd7c00f4e3287f87054e37bc8d/docs/architecture/bundle-hash.md), how a folder is hashed.
+In Orivon's docs: [integrations](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/integrations.md), the entries and grants; [bundle hash](https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/docs/architecture/bundle-hash.md), how a folder is hashed.
 
 ---
 

@@ -94,9 +94,10 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   const { declaration, project, manifest } = prepared
-  const packed = await packFolder(declaration.files)
   const bytes = declaration.files.reduce((total, file) => total + file.size, 0)
-  if (packed.car.length >= MOST_BYTES) {
+  const packed = await packFolder(declaration.files)
+  const parts: Uint8Array[] = []
+  if (bytes >= MOST_BYTES || (await packed.writeCar((part) => { parts.push(part) })).bytes >= MOST_BYTES) {
     io.out(words.findingLine(problem(MANIFEST_PATH, words.releaseTooLarge('1 GiB'))))
     return 1
   }
@@ -114,7 +115,7 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     // The sequence is kept before the package exists: a number skipped costs nothing, a number signed twice does.
     writeLastRecord(folder, held.name, { sequence, cid: packed.cid, validUntil })
     mkdirSync(out, { recursive: true })
-    writeFileSync(path, packageOf({ siteName, cid: packed.cid, car: packed.car, bytes, name: held.name, sequence, validUntil, record, sdkVersion: SDK_VERSION, now }))
+    writeFileSync(path, packageOf({ siteName, cid: packed.cid, car: Buffer.concat(parts), bytes, name: held.name, sequence, validUntil, record, sdkVersion: SDK_VERSION, now }))
   } catch (error) {
     io.out(words.findingLine(problem(path, words.cannotWrite(path, (error as Error).message))))
     return 1

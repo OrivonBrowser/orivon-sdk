@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path'
 import { CarReader } from '@ipld/car'
 import { describe, expect, it, vi } from 'vitest'
+import { packFolder } from '../src/car.ts'
 import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { BASE_MANIFEST, MANIFEST, nestedFiles } from './bundle-fixtures.ts'
@@ -93,6 +94,41 @@ describe('pack and the CIDs Kubo computes', () => {
     }
     expect(blocks).toBe(15)
     expect(await reader.has((await reader.getRoots())[0] as never)).toBe(true)
+  })
+})
+
+describe('packFolder', () => {
+  const CHUNK = 262_144
+
+  it('writes a chunk that stands in two files once, a file of whole chunks and an empty file, each block hashing to its CID', async () => {
+    const dir = temporary()
+    const twice = Buffer.concat([Buffer.alloc(CHUNK, 1), Buffer.alloc(CHUNK, 2)])
+    const files = { 'a.bin': twice, 'b.bin': Buffer.concat([twice, Buffer.from('end')]), 'empty.txt': Buffer.alloc(0) }
+    for (const [name, bytes] of Object.entries(files)) writeFileSync(join(dir, name), bytes)
+    const parts: Uint8Array[] = []
+    const made = await packFolder(Object.keys(files).map((relative) => ({ relative, absolute: join(dir, relative) })))
+    const written = await made.writeCar((part) => { parts.push(part) })
+    const car = Buffer.concat(parts)
+    expect(written.bytes).toBe(car.length)
+    const reader = await CarReader.fromBytes(car)
+    const keys: string[] = []
+    for await (const block of reader.blocks()) {
+      expect(Buffer.from(block.cid.multihash.digest).toString('hex')).toBe(createHash('sha256').update(block.bytes).digest('hex'))
+      keys.push(block.cid.toString())
+    }
+    // The CID is Kubo 0.43.1's own, by the command above. The folder, the two files' nodes, the two chunks they share, the end of the second and the empty file.
+    expect(keys.length).toBe(7)
+    expect(new Set(keys).size).toBe(7)
+    expect(written.blocks).toBe(7)
+    expect(made.cid).toBe('bafybeifs2csiqtn5fvodsjgu2eprtglwxwppnfow3ksw27dkvftarcmnca')
+  })
+
+  it('stops, naming the file, when one changes between the tree and the CAR', async () => {
+    const dir = temporary()
+    writeFileSync(join(dir, 'a.txt'), 'first')
+    const made = await packFolder([{ relative: 'a.txt', absolute: join(dir, 'a.txt') }])
+    writeFileSync(join(dir, 'a.txt'), 'other')
+    await expect(made.writeCar(() => {})).rejects.toThrow(words.packChanged('a.txt'))
   })
 })
 

@@ -28,7 +28,6 @@ export const walkCollision = (other: string, own: string): string => {
 export const limitEntries = (count: number, max: number): string => `bundle exceeds MAX_BUNDLE_ENTRIES (${String(count)} > ${String(max)})`
 const mebibytes = (bytes: number): string => `${String(bytes / 1024 / 1024)} MiB`
 export const limitAsset = (path: string, bytes: number, max: number): string => `asset exceeds MAX_ASSET_BYTES (${String(bytes)} > ${String(max)} bytes, ${mebibytes(max)}): ${shown(path)}`
-export const limitBundle = (bytes: number, max: number): string => `bundle exceeds MAX_BUNDLE_BYTES (${String(bytes)} > ${String(max)} bytes, ${mebibytes(max)})`
 export const manifestTooBig = (bytes: number, max: number): string => `manifest exceeds ${String(max)} bytes: it is ${String(bytes)} with the assets[] orivon-sdk hash writes, and the browser refuses a larger one`
 export const packNeedsHash = 'pack packs what hash declared and the site folder differs from it: run orivon-sdk hash first'
 /** The line `pack` and `listing` print when `check` finds problems in the project, before they write anything. */
@@ -36,6 +35,7 @@ export const checkFirst = (count: number, command: string): string =>
   `orivon-sdk check finds ${counted(count, 'problem')} in this project, which the browser refuses: run orivon-sdk check and fix ${count === 1 ? 'it' : 'them'}, then run ${command} again`
 export const packName = (id: string, version: string): string => `id ${shown(id)} and version ${shown(version)} name the CAR file: use letters, digits and . _ + - only`
 export const packCarLine = (path: string, files: number, blocks: number, bytes: number): string => `car ${path} · ${counted(files, 'file')} · ${counted(blocks, 'block')} · ${counted(bytes, 'byte')}`
+export const packChanged = (path: string): string => `${path} changed while it was packed: run the command again`
 export const packCid = (cid: string): string => `CID ${cid}`
 export const packPkgHash = (bundleHash: string): string => `pkg-hash ${bundleHash}`
 export const cannotWrite = (path: string, reason: string): string => `cannot write ${path}: ${reason}`

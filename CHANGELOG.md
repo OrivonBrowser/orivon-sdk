@@ -6,6 +6,18 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-28
+
+### Changed
+
+- A site may be of any size, as Orivon 0.2.1 has it: `build`, `hash`, `check` and `pack` no longer refuse one over 512 MiB. `check` says of one that large that an Orivon before 0.2.1
+  refuses it. One file still holds 64 MiB at most and a site 4,096 files; a package of `release ipns` holds 1 GiB.
+- `hash` and `pack` read a site a file at a time, so they no longer need several times its size in memory.
+
+### Synced from Orivon
+
+- Synced from Orivon at 565b3edd3 (no release)
+
 ## [0.4.1] - 2026-12-28
 
 ### Changed

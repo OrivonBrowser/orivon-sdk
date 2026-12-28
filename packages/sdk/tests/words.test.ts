@@ -57,9 +57,8 @@ describe('what the command line calls loading a folder', () => {
 })
 
 describe('the words of a size refusal and of a name clash', () => {
-  it('names the size and the limit of an asset and of a bundle, in bytes and in MiB', () => {
+  it('names the size and the limit of an asset, in bytes and in MiB', () => {
     expect(words.limitAsset('/big.bin', 68157440, 67108864)).toBe('asset exceeds MAX_ASSET_BYTES (68157440 > 67108864 bytes, 64 MiB): "/big.bin"')
-    expect(words.limitBundle(600 * 1024 * 1024, 512 * 1024 * 1024)).toBe('bundle exceeds MAX_BUNDLE_BYTES (629145600 > 536870912 bytes, 512 MiB)')
   })
 
   it('writes each character that is not plain ASCII as its code point, and leaves the plain text as it is', () => {

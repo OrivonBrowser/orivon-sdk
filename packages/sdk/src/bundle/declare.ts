@@ -1,6 +1,7 @@
 // What a site folder declares about itself: the manifest's `assets` list and the `hash` of each integration's module, and
 // `.well-known/orivon-ddoc.json`, the bundle hash and every leaf it was built from. All are written from one walk of one folder,
 // with the browser's own hash.
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isFields, problem } from '../findings.ts'
@@ -8,7 +9,8 @@ import type { Fields, Finding } from '../findings.ts'
 import { hashedFileKey, moduleHash } from '../module-hash.ts'
 import { pathFindings } from '../rules/paths.ts'
 import { DDOC_PATH, MANIFEST_PATH, diskSite, fileName } from '../site.ts'
-import { bundleTree } from '../synced/bundle-hash.ts'
+import { bundleTreeFromLeaves, leafPrefix } from '../synced/bundle-hash.ts'
+import type { BundleTree, LeafEntry } from '../synced/bundle-hash.ts'
 import { MANIFEST_PATH as MANIFEST_LEAF } from '../synced/canonical-path.ts'
 import * as words from '../words.ts'
 import { withAssets } from './assets-text.ts'
@@ -86,6 +88,11 @@ function wantedHashes (root: string, manifest: Fields): Wanted[] {
   })
 }
 
+/** One file as a leaf of the bundle. The caller reads a file at a time, so a site larger than the memory is hashed too. */
+function leafOf (path: string, content: Buffer): LeafEntry {
+  return { path, byteLength: content.length, leaf: `sha256:${createHash('sha256').update(leafPrefix(path, content.length)).update(content).digest('hex')}` }
+}
+
 function differs (path: string, wanted: Buffer): boolean {
   try {
     return !readFileSync(path).equals(wanted)
@@ -108,15 +115,13 @@ export async function declareSite (root: string, manifest: Fields, bytes: Buffer
   const wanted = wantedHashes(root, manifest)
   const hashed = withModuleHashes(listedText, wanted)
   const manifestBytes = Buffer.from(`${withBom ? BOM : ''}${hashed.text}`, 'utf8')
-  let tree: Awaited<ReturnType<typeof bundleTree>>
+  let tree: BundleTree
   let leafBytes = 0
   try {
-    const leaves = walked.files.filter((file) => file.canonical !== DDOC_LEAF).map((file) => ({
-      path: file.canonical,
-      content: file.canonical === MANIFEST_LEAF ? manifestBytes : readFileSync(file.absolute)
-    }))
-    leafBytes = leaves.reduce((sum, leaf) => sum + leaf.content.length, 0)
-    tree = await bundleTree(leaves)
+    const leaves = walked.files.filter((file) => file.canonical !== DDOC_LEAF)
+      .map((file) => leafOf(file.canonical, file.canonical === MANIFEST_LEAF ? manifestBytes : readFileSync(file.absolute)))
+    leafBytes = leaves.reduce((sum, leaf) => sum + leaf.byteLength, 0)
+    tree = await bundleTreeFromLeaves(leaves)
   } catch (error) {
     return { findings: [problem(MANIFEST_PATH, words.bundleRefused((error as Error).message))], stale: [] }
   }

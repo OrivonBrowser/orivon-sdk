@@ -1,5 +1,5 @@
 // `check`: what on a built site works in some places only, said once and plainly: addresses written from the root, an entry page whose
-// own files are relative, pages in folders, files only another host reads, source maps, servers the manifest does not declare, and a
+// own files are relative, pages in folders, files only another host reads, source maps, the size of a large site, servers the manifest does not declare, and a
 // page that loads a file the site folder does not hold.
 import { MULTI_PAGE } from './init.ts'
 import { atLine, counted, shown } from './shared.ts'
@@ -43,8 +43,10 @@ export const reachOtherHost = (names: readonly string[]): string =>
 export const reachRedirects = '_redirects is not read by Orivon, which answers an address with no file by itself; the specification of the file says a gateway that serves the site at a subdomain or a name reads it and one that serves it under a path does not, so a rule there, such as /* /index.html 200, decides what a visitor in another browser gets for an address with no file (section Deep links in another browser of docs/site-publishing.md of the SDK)'
 export const reachTwins = (count: number, first: string): string =>
   `${count === 1 ? '1 file is' : `${String(count)} files are`} a .gz or .br copy of a file beside ${these(count)} (the first, ${first}): nothing serves ${these(count)}, and ${count === 1 ? 'it counts' : 'they count'} toward the bundle's size`
-export const reachSourceMaps = (mapBytes: number, totalBytes: number, maxAsset: number, maxBundle: number): string =>
-  `source maps (.map files) are ${String(mapBytes)} of the ${counted(totalBytes, 'byte')} of this bundle, more than a quarter, and count toward the caps on its size: ${mebibytes(maxAsset)} for one file and ${mebibytes(maxBundle)} for the bundle`
+export const reachSourceMaps = (mapBytes: number, totalBytes: number, maxAsset: number): string =>
+  `source maps (.map files) are ${String(mapBytes)} of the ${counted(totalBytes, 'byte')} of this bundle, more than a quarter: every visitor who installs the site downloads them, and one file may hold ${mebibytes(maxAsset)} at most`
+export const reachLargeSite = (totalBytes: number, older: number): string =>
+  `this site holds ${mebibytes(Math.ceil(totalBytes / 1024 / 1024) * 1024 * 1024)}: Orivon 0.2.1 and later install a site of any size the visitor's disk has room for, and an Orivon before 0.2.1 refuses one over ${mebibytes(older)}`
 
 /** The three things Orivon serves from the site's own files only, whatever the manifest declares. */
 export type OwnFilesUse = 'script' | 'style sheet' | 'frame'
