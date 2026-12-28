@@ -156,10 +156,27 @@ function ownTests (name: string, project: string): string | undefined {
   return `the project's own tests (vitest run) ended with ${ran.status === null ? 'no exit code' : `exit ${String(ran.status)}`}: ${text.split('\n').slice(-12).join(' | ')}`
 }
 
+/** A plugin's template: the plugin is a package of another repository, so what runs here is `init` alone, and that it filled every placeholder. */
+function smokePlugin (name: string): SmokeResult {
+  const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
+  const folder = folderOf(name)
+  const { status, text } = run(parent, ['init', folder, '--template', name])
+  const result: SmokeResult = { template: name, problems: [], notes: ['its plugin is not in this repository: the site is built and tested where the plugin is'] }
+  if (status !== 0) result.problems.push(ended(['init', folder, '--template', name], status, text))
+  else for (const file of ['package.json', 'README.md', 'src/Main.java', 'build-jar.mjs']) {
+    if (!existsSync(join(parent, folder, file))) result.problems.push(`init wrote no ${file}`)
+    else if (/\{\{[A-Za-z]+\}\}/.test(readFileSync(join(parent, folder, file), 'utf8'))) result.problems.push(`${file} holds a placeholder no prompt answered`)
+  }
+  if (result.problems.length === 0) rmSync(parent, { recursive: true, force: true })
+  else result.kept = parent
+  return result
+}
+
 /** One template through the path, in a folder of its own that goes away when everything passed. */
 export async function smokeTemplate (name: string): Promise<SmokeResult> {
   if (kindOf(name) === 'web3site') return { template: name, ...await smokeWeb3site(name) }
   if (kindOf(name) === 'desktop') return { template: name, ...smokeDesktop(name) }
+  if (kindOf(name) === 'plugin') return smokePlugin(name)
   const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
   const folder = folderOf(name)
   const project = join(parent, folder)
@@ -221,7 +238,7 @@ if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
   for (const name of names) {
     const result = await smokeTemplate(name)
     if (result.problems.length === 0) {
-      process.stdout.write(result.workerSha256 !== undefined ? `smoke ${name}: ok · worker ${result.workerSha256}\n` : kindOf(name) === 'desktop' ? `smoke ${name}: ok · no worker made\n` : result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
+      process.stdout.write(kindOf(name) === 'plugin' ? `smoke ${name}: ok · init only\n` : result.workerSha256 !== undefined ? `smoke ${name}: ok · worker ${result.workerSha256}\n` : kindOf(name) === 'desktop' ? `smoke ${name}: ok · no worker made\n` : result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
       for (const note of result.notes ?? []) process.stdout.write(`smoke ${name}: note · ${note}\n`)
       process.stdout.write(shellRow(name, result) ?? '')
       continue

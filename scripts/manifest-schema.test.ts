@@ -31,8 +31,8 @@ describe('the manifest schema', () => {
     // A framework template holds no manifest: `build` composes it from `orivon.json` and what the code uses.
     const kinds = await Promise.all(folders.map(async (name) => (JSON.parse(await readFile(join(TEMPLATES, name, 'template.json'), 'utf8')) as { kind?: unknown }).kind))
     // A desktop template holds no manifest either: its build composes one.
-    const templates = folders.filter((_name, at) => kinds[at] !== 'web3site' && kinds[at] !== 'desktop')
-    expect(templates.length).toBe(folders.length - 9)
+    const templates = folders.filter((_name, at) => kinds[at] !== 'web3site' && kinds[at] !== 'desktop' && kinds[at] !== 'plugin')
+    expect(templates.length).toBe(folders.length - 11)
     const wanted = await schema()
     for (const template of templates) expect(schemaProblems(wanted, await manifestOf(template)), template).toEqual([])
   })

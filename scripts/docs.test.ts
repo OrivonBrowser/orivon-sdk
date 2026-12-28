@@ -432,8 +432,8 @@ describe('templates.md, the flag of each question', () => {
       const questions = (JSON.parse(await read(`templates/${name}/template.json`)) as { prompts?: Array<{ key: string }> }).prompts ?? []
       for (const { key } of questions) asked.set(key, [...(asked.get(key) ?? []), name])
     }
-    expect(asked.get('name')).toHaveLength(10)
-    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site' && name !== 'pear-desktop'))
+    expect(asked.get('name')).toHaveLength(12)
+    expect(asked.get('package')).toEqual(asked.get('name')?.filter((name) => name !== 'site' && name !== 'pear-desktop' && !name.startsWith('java-')))
     expect(asked.get('id')).toEqual(['pear-desktop', 'site'])
     expect(asked.get('namespace')).toEqual(['component-rust', 'name-resolution'])
     expect(asked.get('codes')).toEqual(['name-resolution'])

@@ -1,0 +1,13 @@
+{
+  "name": "java-server",
+  "kind": "plugin",
+  "description": "A Java web server (jdk.httpserver) in a Web3site, its page shown in a frame.",
+  "prompts": [
+    { "key": "name", "label": "Project name", "default": "my-java-app", "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$", "hint": "lower-case letters, digits, dots, hyphens or underscores, as npm takes a package name" }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json"
+  ],
+  "vendor": []
+}

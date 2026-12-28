@@ -56,6 +56,7 @@ export const pluginPathBackslash = (path: string): string => `gives the file ${s
 export const pluginPathUnheld = (path: string): string => `gives the file ${shown(path)}, a name Windows cannot hold (no : * ? " < > |, no dot or space at the end, no device name such as CON)`
 export const pluginWaited = (name: string): string => `still waiting for the plugin ${name}`
 export const pluginOwnFolder = (folder: string): string => `the folder ${folder}/ is where the plugins' files go, so a site cannot hold files of its own there: move them to another folder`
+export const pluginWraps = (name: string): string => `wraps ${name}, which is no Node module: "imports" takes the place of a package`
 export const pluginEarlyNoElectron = 'gives a program to start early, which only an Electron app has: it is left unused'
 export const pluginPathLeaves = (path: string): string => `gives the file ${shown(path)}, which leaves its own folder`
 export const pluginImportTwice = (name: string, other: string): string => `replaces the import ${shown(name)}, which ${other} replaces too: leave one of them out with "plugins" in orivon.json`

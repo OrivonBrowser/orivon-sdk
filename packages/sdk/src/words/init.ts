@@ -179,3 +179,13 @@ export const fwParcelPath = 'pass --public-url ./ in the build command, so the b
 export const fwParcelRouting = `Parcel chooses no router: ${HASH_ROUTING}`
 export const fwPlainPath = 'write every link and file address without a leading slash (style.css, about/index.html), so the pages work wherever the site is opened'
 export const fwPlainRouting = 'each page is its own HTML file, linked by relative addresses; a folder serves its own index.html when the site is opened by ipfs:// or a name and in the Orivon this SDK is synced to, which no release of Orivon does yet: a release answers an address with no file extension with the entry page'
+
+// `init` in a folder that is a plugin's to start (`init-plugin.ts`).
+export const initSuggested = (what: string, plugin: string): string => `this folder holds ${what}: ${plugin} puts it in a site`
+/** `command` installs the plugin; `init` runs none itself. */
+export const initPluginInstall = (command: string): string[] => ['Install it, then run init again:', `  ${command}`, '  npx orivon-sdk init']
+export const initPluginNoInit = (why: string): string => `is installed and cannot start a project here${why === '' ? '' : `: ${why}`}`
+export const initPluginFailed = (why: string): string => `could not start the project: ${why}`
+export const initPluginFlag = (flag: string, plugin: string, flags: readonly string[]): string => `--${flag} answers no question of ${plugin}, which takes ${list(flags.map((one) => `--${one}`), 'none')}`
+export const initNextPlugin = (run: string): string[] => ['Next:', `  ${run} orivon-sdk start`, `  ${run} orivon-sdk build`, `  ${run} orivon-sdk check`]
+export const initNextPluginProject = (dir: string): string[] => [`Next, in ${dir}:`, '  npm install', '  npm start', '  npm run build, then orivon-sdk check']

@@ -45,6 +45,11 @@ export interface PluginFinding { readonly level: 'problem' | 'warning' | 'hint',
 export interface PluginSetup {
   /** By the name code imports: the absolute file of a JavaScript module that takes its place in the page, main, preload and processes. */
   readonly imports?: Readonly<Record<string, string | Replacement>>
+  /**
+   * By the name of a Node module (`child_process`), the absolute file of a module that stands in front of it: the app's imports
+   * of the name, and of `node:<name>`, load the plugin's module, whose own import of the name loads the module behind.
+   */
+  readonly wraps?: Readonly<Record<string, string>>
   /** Native add-on packages whose binding throws when it is called and not when it is required. */
   readonly deferAddons?: readonly string[]
   /** By the name `server.with` gives: the absolute file of a module whose default export starts the server in the page (`ServerStart`). Answered only where `app.server` is there. */
@@ -100,4 +105,42 @@ export interface RunningServer {
   /** Once. `reason`: why it could not start, in words, where it never ran. */
   onExit (heard: (code: number | null, signal: string | null, reason?: string) => void): void
   stop (): void
+}
+
+/** A question `init` puts for a plugin: `key` is also the flag that answers it. `check` says what is wrong with an answer. */
+export interface InitQuestion {
+  key: string
+  label: string
+  fallback: string
+  check?: (value: string) => string | undefined
+}
+
+export interface InitApp {
+  dir: string
+  /** The files of the folder, those one folder down too, written with `/`. */
+  files: readonly string[]
+  /** The flags of the command line, by name. */
+  flags: Readonly<Record<string, string>>
+  /** False where nothing is asked, as with `--yes`. */
+  interactive: boolean
+  /** The answer to a question, or undefined once it was refused and said: stop then. */
+  ask: (question: InitQuestion) => Promise<string | undefined>
+  say: (line: string) => void
+}
+
+export interface InitAnswer {
+  /** Merged into the project's package.json; a member it already has keeps its value. */
+  package?: Record<string, unknown>
+  lines?: string[]
+  findings?: { level: 'problem' | 'warning' | 'hint', file: string, what: string }[]
+}
+
+/** The default export of the module a plugin's package.json names as `orivon.init`. */
+export interface InitPlugin {
+  api: 1
+  /** The flags its questions take. */
+  flags?: readonly string[]
+  /** Whether this folder is one it starts. */
+  claims?: (folder: { dir: string, files: readonly string[] }) => boolean
+  init: (app: InitApp) => Promise<InitAnswer> | InitAnswer
 }

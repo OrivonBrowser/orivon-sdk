@@ -17,6 +17,7 @@ import type { Gate } from './project-settings.ts'
 import { factsOf, fillRow } from './site-project.ts'
 import type { ServerSettings } from './server/settings.ts'
 import * as words from './words.ts'
+import { pluginPages } from './plugins/listed.ts'
 
 export type { Gate }
 
@@ -331,7 +332,7 @@ export function makingOf (project: Project): Making | undefined {
   if (settings.server !== undefined) return { maker: 'server' }
   if (settings.build !== undefined) return { maker: 'command', build: settings.build, ...start, output: settings.build.output }
   const framework = frameworkOf(project)
-  if (framework === undefined) return undefined
+  if (framework === undefined) return pluginPages(project) === undefined ? undefined : { maker: 'static', ...start }
   if (VITE_FRAMEWORKS.includes(framework)) return { maker: 'vite', ...start, output: rowOf('vite')?.build?.output ?? DEFAULTS.out }
   if (framework === NEXT_FRAMEWORK) return { maker: 'next', ...start, output: rowOf(NEXT_FRAMEWORK)?.build?.output ?? DEFAULTS.out }
   if (PAGES_FRAMEWORKS.includes(framework)) return { maker: 'static', ...start }

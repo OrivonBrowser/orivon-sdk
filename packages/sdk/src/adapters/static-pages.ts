@@ -20,6 +20,7 @@ import { blankedOutside } from '../detect/entries.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { bundleExtras } from '../plugins/find.ts'
+import { pluginPages } from '../plugins/listed.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
@@ -48,7 +49,9 @@ export function pagesFolder (project: Project): { dir: string } | { tried: strin
   if (project.settings.site !== undefined) return { dir: join(project.dir, project.settings.site) }
   const folders = ['', ...FRAMEWORKS.find((row) => row.id === 'plain')?.site ?? []]
   const found = folders.find((folder) => existsSync(join(project.dir, folder, 'index.html')))
-  return found === undefined ? { tried: folders.map((folder) => (folder === '' ? '.' : folder)) } : { dir: join(project.dir, found) }
+  if (found !== undefined) return { dir: join(project.dir, found) }
+  const offered = pluginPages(project)
+  return offered === undefined ? { tried: folders.map((folder) => (folder === '' ? '.' : folder)) } : { dir: offered }
 }
 
 /** The file of the site an address written in a page leads to, from the site's root, for a page whose relative addresses resolve against `folder`; undefined for an address that leads anywhere else. */
