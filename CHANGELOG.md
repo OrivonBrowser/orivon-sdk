@@ -6,6 +6,8 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
 ### Changed
 
 - The shim is `orivon-shim` 0.12.1: what a WebAssembly program with threads stores in a file it mapped is no longer lost when the file is written back at that moment.
