@@ -1,7 +1,7 @@
 # Linux windows on every system
 
 `.github/workflows/linux-windows.yml` opens programs written for Linux with a window in a tab of Orivon on Linux,
-Windows and macOS. It runs weekly, on a pull request that touches `packages/site/linux/` or a template, and by hand.
+Windows and macOS: in the package of the browser's newest release, and in a build of its public `main`. It runs weekly, on a pull request that touches `packages/site/linux/` or a template, and by hand.
 
 | File | What it does |
 |---|---|
@@ -9,6 +9,7 @@ Windows and macOS. It runs weekly, on a pull request that touches `packages/site
 | `projects.mjs`, `vkcube/` | foot, xterm and vkcube, each a developer's project built from the released kit and library sets |
 | `make.mjs` | Makes every site with this checkout's `orivon-sdk`; the Linux job runs it and hands the sites on |
 | `open.mjs`, `verdict.mjs` | Opens them in Orivon with `../orivon/open.mjs` and judges each |
+| `released.mjs` | The same runs in a released package, driven over its DevTools port: the tab's size is emulated |
 
 A site passes where its window is drawn, typing or a click is answered and the console has no error; vkcube also has
 the WebGPU question answered and a cube that moves. Pictures are not compared between systems: look at them, in the
@@ -23,4 +24,5 @@ By hand, on a machine with a browser checkout built by `scripts/build/build-e2e.
 ```bash
 node packages/site/linux/tests/systems/make.mjs out/sites [site...]      # on Linux
 ORIVON=<browser checkout> node packages/site/linux/tests/systems/open.mjs out/sites out/opened [site...]
+# a release: ORIVON_APP=<its program> PLAYWRIGHT_CORE=<folder of playwright-core> in place of ORIVON
 ```

@@ -10,7 +10,7 @@ const PROMPTS = ['overlay=question', 'overlay=site-prompt']
 // SwiftShader draws WebGL and WebGPU on a machine with no graphics card. ANGLE stays at the browser's own choice:
 // forced to SwiftShader, Orivon's tab loses the WebGPU device when its canvas is probed.
 // ORIVON_LINUX_CARD=1: the computer's own graphics card, chosen as the browser chooses it for a person.
-const FLAGS = process.env.ORIVON_LINUX_CARD === '1' ? ['--force-color-profile=srgb'] : [`--use-angle=${process.env.ANGLE ?? 'default'}`, '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader',
+export const FLAGS = process.env.ORIVON_LINUX_CARD === '1' ? ['--force-color-profile=srgb'] : [`--use-angle=${process.env.ANGLE ?? 'default'}`, '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader',
   '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist', '--force-color-profile=srgb']
 
 export async function tools () {

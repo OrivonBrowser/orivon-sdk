@@ -1,5 +1,6 @@
 // open.mjs <sites> <out> [site...]
-// Opens the sites make.mjs made in Orivon (ORIVON: a built checkout of the browser) and judges each: see verdict.mjs.
+// Opens the sites make.mjs made in Orivon (ORIVON: a built checkout of the browser; ORIVON_APP: a released program) and
+// judges each: see verdict.mjs.
 // Each pass draws one way and writes <out>/<pass>/<site>/; <out>/verdict.md says them all. Exit code 1 where the pass
 // that stands for a person's computer has a site that fails.
 import { spawnSync } from 'node:child_process'
@@ -9,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { SITES } from './sites.mjs'
 import { wrongWith } from './verdict.mjs'
 
-const RUNNER = fileURLToPath(new URL('../orivon/open.mjs', import.meta.url))
+// A released package where ORIVON_APP names its program, else the built checkout ORIVON names.
+const RUNNER = fileURLToPath(new URL(process.env.ORIVON_APP === undefined ? '../orivon/open.mjs' : './released.mjs', import.meta.url))
 const card = { ORIVON_LINUX_CARD: '1' }
 // A Mac draws with its own graphics, at the scale of one of its screens too; a hosted runner of another system has no
 // graphics card, so Chromium's software drawing stands in for one.

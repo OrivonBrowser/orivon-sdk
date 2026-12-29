@@ -1,6 +1,7 @@
 # Opens programs written for Linux with a window in Orivon on every system: the sites are made on Linux with this
-# checkout's orivon-sdk, then each system builds the browser's newest release and opens them in a tab of it. What a
-# run saw, its pictures and each result.json, is kept as an artifact. See packages/site/linux/tests/systems/README.md.
+# checkout's orivon-sdk, then each system opens them in a tab of the browser twice over: in the package of its newest
+# release, and in a build of its public main. What a run saw, its pictures and each result.json, is kept as an artifact.
+# See packages/site/linux/tests/systems/README.md.
 name: Linux windows everywhere
 
 on:
@@ -30,7 +31,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
-      browser: ${{ steps.browser.outputs.tag }}
+      release: ${{ steps.browser.outputs.release }}
+      main: ${{ steps.browser.outputs.main }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -40,12 +42,15 @@ jobs:
         with:
           node-version: '24'
 
-      - name: The browser's newest release
+      - name: The browser's newest release, and its main
         id: browser
         run: |
-          tag=$(git ls-remote --tags --refs https://github.com/OrivonBrowser/orivon-mvp.git 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          test -n "$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          repository=https://github.com/OrivonBrowser/orivon-mvp.git
+          release=$(git ls-remote --tags --refs "$repository" 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          main=$(git ls-remote "$repository" refs/heads/main | cut -f1)
+          test -n "$release" && test -n "$main"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "main=$main" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
 
@@ -67,16 +72,18 @@ jobs:
           retention-days: 7
 
   open:
-    name: Open on ${{ matrix.os }}
+    name: Open on ${{ matrix.os }} (${{ matrix.browser }})
     needs: sites
     # A site that did not build does not keep the others from being opened.
-    if: ${{ !cancelled() && needs.sites.outputs.browser != '' }}
+    if: ${{ !cancelled() && needs.sites.outputs.main != '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel, windows-2025, ubuntu-24.04]
+        # release: the newest release's package, as a person downloads it. main: built from the public source.
+        browser: [release, main]
     defaults:
       run:
         shell: bash
@@ -89,10 +96,11 @@ jobs:
           path: sdk
           persist-credentials: false
 
+      # A release's tag holds its packaging files, among them the script that fetches a package and checks it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: OrivonBrowser/orivon-mvp
-          ref: refs/tags/${{ needs.sites.outputs.browser }}
+          ref: ${{ matrix.browser == 'release' && format('refs/tags/{0}', needs.sites.outputs.release) || needs.sites.outputs.main }}
           path: browser
           persist-credentials: false
 
@@ -110,20 +118,53 @@ jobs:
         run: npm ci
 
       - name: Install the browser from source
+        if: matrix.browser == 'main'
         working-directory: browser
         run: npm ci
 
-      - name: Install a virtual display and Chromium's setuid sandbox helper
+      - name: Install a virtual display
         if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Set up Chromium's sandbox helper
+        if: runner.os == 'Linux' && matrix.browser == 'main'
         working-directory: browser
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 
       - name: Build the browser
+        if: matrix.browser == 'main'
         working-directory: browser
         run: node scripts/build/build-e2e.mjs
+
+      - name: Download and install the release
+        if: matrix.browser == 'release'
+        env:
+          TAG: ${{ needs.sites.outputs.release }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              package=$(node browser/scripts/ci/fetch-release-package.mjs "$TAG" linux "$RUNNER_TEMP/package")
+              sudo apt-get install -y "$package"
+              app=/opt/Orivon/orivon ;;
+            Windows)
+              package=$(node browser/scripts/ci/fetch-release-package.mjs "$TAG" win "$RUNNER_TEMP/package")
+              powershell -NoProfile -Command "(Start-Process -FilePath '$(cygpath -w "$package")' -ArgumentList '/S' -PassThru).WaitForExit()"
+              app=$(find "$(cygpath -u "$LOCALAPPDATA")/Programs" -name Orivon.exe | head -1)
+              app=$(cygpath -w "$app") ;;
+            macOS)
+              package=$(node browser/scripts/ci/fetch-release-package.mjs "$TAG" mac "$RUNNER_TEMP/package")
+              hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$package"
+              cp -R "$RUNNER_TEMP/dmg/Orivon.app" "$RUNNER_TEMP/Orivon.app"
+              hdiutil detach "$RUNNER_TEMP/dmg"
+              app=$RUNNER_TEMP/Orivon.app/Contents/MacOS/Orivon ;;
+          esac
+          test -n "$app"
+          echo "ORIVON_APP=$app" >> "$GITHUB_ENV"
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-audit --no-fund playwright-core@1.62.1
+          echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/playwright/node_modules/playwright-core" >> "$GITHUB_ENV"
 
       # The runner's small screen carries the Dock, and a window stops above it.
       - name: Hide the Dock
@@ -136,16 +177,21 @@ jobs:
       - name: Open each site in Orivon
         env:
           ORIVON: ${{ github.workspace }}/browser
-        run: node sdk/packages/site/linux/tests/systems/open.mjs sites opened
+        run: |
+          if [ "$RUNNER_OS" = Linux ] && [ -n "${ORIVON_APP:-}" ]; then
+            xvfb-run -a -s '-screen 0 1920x1200x24' node sdk/packages/site/linux/tests/systems/open.mjs sites opened
+          else
+            node sdk/packages/site/linux/tests/systems/open.mjs sites opened
+          fi
 
       - name: Say what was seen
         if: ${{ !cancelled() }}
         run: |
-          { echo "### ${{ matrix.os }}, Orivon ${{ needs.sites.outputs.browser }}"; cat opened/verdict.md 2>/dev/null || echo "no verdict was written"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### ${{ matrix.os }}, Orivon ${{ matrix.browser == 'release' && needs.sites.outputs.release || needs.sites.outputs.main }}"; cat opened/verdict.md 2>/dev/null || echo "no verdict was written"; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
-          name: opened-${{ matrix.os }}
+          name: opened-${{ matrix.os }}-${{ matrix.browser }}
           path: opened/
           retention-days: 14
