@@ -11,13 +11,14 @@ import type { Build, ElectronSettings, GateSettings, Listing, ProjectSettings, S
 import { publicKeyInName } from './release/ipns.ts'
 import { pathProblem } from './site.ts'
 import { readServer } from './server/settings.ts'
+import { readLinux } from './linux/settings.ts'
 import * as words from './words.ts'
 
 export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server', 'ipns'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server', 'ipns', 'linux'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -345,6 +346,8 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const gate = raw['gate'] === undefined ? DEFAULTS.gate : readGate(raw['gate'], file, findings)
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
   const plugins = raw['plugins'] === undefined ? undefined : readPlugins(raw['plugins'], file, findings)
+  const linux = raw['linux'] === undefined ? undefined : readLinux(raw['linux'], file, findings)
+  if (raw['linux'] !== undefined) for (const key of ['electron', 'server']) if (raw[key] !== undefined) findings.push(problem(file, words.linuxWithOthers(key)))
   if (findings.length > before || out === undefined || gate === undefined) return undefined
   return {
     ...(framework === undefined ? {} : { framework }),
@@ -361,6 +364,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     ...(typeof site === 'string' ? { site } : {}),
     ...(listing === undefined ? {} : { listing }),
     ...(plugins === undefined ? {} : { plugins }),
+    ...(linux === undefined ? {} : { linux }),
     ...(typeof orivon === 'string' ? { orivon } : {}),
     ...(typeof ipns === 'string' ? { ipns } : {})
   }

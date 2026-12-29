@@ -82,9 +82,9 @@ Orivon, and a way to go on. As a whole page, as a card, or off.
 <tr>
 <td valign="top">
 
-### 📦 Twenty templates
+### 📦 Twenty-five templates
 
-A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, two Java programs, and a project for each common kind of
+A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, two Java programs, five Linux programs, and each common kind of
 [integration](INTEGRATIONS.md). All MIT.
 
 </td>
@@ -139,12 +139,17 @@ Back up the key `release ipns` makes: only it can update the address. See [publi
 | Start from | What you get |
 |---|---|
 | Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
-| A folder of plain pages | `orivon-sdk init` in a project whose `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
-| A server run with Bare that serves its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
-| `site` | `orivon-sdk init my-site --template site`: a Web3site with no build: one page that saves a note privately |
+| A folder of plain pages | `init` where `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
+| A Bare server with its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
+| `site` | `init my-site --template site`: one page that saves a note privately, no build |
 | `pear-desktop` | A Pear desktop app (*provisional*): Electron main, page and Hyperswarm Bare worker, as WebAssembly |
 | `java-console` | A Java console program (`orivon-jvm-wasm`) |
 | `java-server` | A Java web server |
+| `linux-wayland` | [Linux](docs/site-linux.md): Wayland |
+| `linux-opengl` | OpenGL ES |
+| `linux-gtk4` | GTK 4 |
+| `linux-sdl3` | SDL 3 |
+| `linux-qt6` | Qt 6 |
 
 Or a new Web3site from a framework template:
 
@@ -157,22 +162,23 @@ Or a new Web3site from a framework template:
 
 A plugin adds to what `build` makes. A Pear desktop app takes one (*provisional*): `npm i orivon-bare-wasm`. See [plugins](docs/plugins.md).
 [Frameworks for a site](docs/site-frameworks.md) has a row for each framework `init` knows, and
-[Templates](docs/templates.md) says what each template needs. The other templates write
+[Templates](docs/templates.md) says what each needs. The others write
 [integrations](INTEGRATIONS.md#what-you-can-build).
 
 ## Documentation
 
-Each of the thirty-seven developer pages is true for the Orivon named at the top. Those for integrations are on
+Each of the thirty-nine developer pages is true for the Orivon named at the top. Those for integrations are on
 [their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
 |---|---|---|
-| **Start** | [Getting started with a site](docs/site-getting-started.md) | Go from a framework project to a site open in Orivon |
+| **Start** | [Getting started with a site](docs/site-getting-started.md) | From a framework project to a site in Orivon |
 | | [Templates](docs/templates.md), [`init` in a folder](docs/site-init.md) | Pick a starting point, or add Orivon to a project |
 | | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
 | **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
 | | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron app in Orivon, one project in Orivon and in Electron, or a Pear desktop app with its Bare worker |
 | | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
+| | [Linux programs](docs/site-linux.md), [libraries](docs/site-linux-libraries.md) | Run a program with a window |
 | | [A server with its own pages](docs/site-server.md) | Open a server that serves its web pages as a site |
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
@@ -188,13 +194,13 @@ Each of the thirty-seven developer pages is true for the Orivon named at the top
 
 | Page | Read it for |
 |---|---|
-| [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is, and how to run it |
-| [Architecture][o-arch] | How Orivon's pieces fit, in five minutes |
-| [Serving a site][o-path] | How Orivon answers each path of an installed site: the code `preview` runs |
-| [A site's page policy][o-csp] | The policy header a registered site's pages are served with |
-| [Bundle hash][o-hash] | How a bundle is hashed, and the file names it may not hold |
-| [The capability API][o-api] | Every `orivon.*` member, as TypeScript types |
-| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Real apps ported to Orivon |
+| [Orivon's README](https://github.com/OrivonBrowser/orivon-mvp#readme) | What Orivon is |
+| [Architecture][o-arch] | How its pieces fit |
+| [Serving a site][o-path] | The code `preview` runs |
+| [A site's page policy][o-csp] | Its policy header |
+| [Bundle hash][o-hash] | Bundle hashing and names |
+| [The capability API][o-api] | Each `orivon.*` member, in TypeScript |
+| [orivon-ports](https://github.com/OrivonBrowser/orivon-ports) | Ported apps |
 
 [o-arch]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/ARCHITECTURE.md
 [o-path]: https://github.com/OrivonBrowser/orivon-mvp/blob/565b3edd3862f1b6845e779b9d8fee4ddb9c6bf1/src/loader/serve/path.ts

@@ -20,6 +20,7 @@ import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
 import { smokeDesktop } from './smoke-desktop.ts'
 import { shellRow, smokeWeb3site } from './smoke-web3site.ts'
+import { managerScript, pathWith, writeStandIn } from '../packages/sdk/tests/stand-in.ts'
 import { checkFirst } from '../packages/sdk/src/words.ts'
 
 export const TEMPLATES = join(REPO_ROOT, 'templates')
@@ -104,8 +105,8 @@ export function bundleHashProblem (name: string, held: string | undefined, text:
   return undefined
 }
 
-function run (cwd: string, argv: string[]): { status: number | null, text: string } {
-  const ran = spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' }, timeout: 120_000 })
+function run (cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}): { status: number | null, text: string } {
+  const ran = spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', ...env }, timeout: 120_000 })
   return { status: ran.status, text: `${ran.stdout}${ran.stderr}`.trim() }
 }
 
@@ -172,11 +173,31 @@ function smokePlugin (name: string): SmokeResult {
   return result
 }
 
+/** A Linux program's template: building it needs the compiler, so what runs here is `init`, and that what it wrote is whole. */
+function smokeLinux (name: string): SmokeResult {
+  const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
+  const folder = folderOf(name)
+  // `init` installs what the template names; a stand-in takes the install, so no network is asked.
+  const bin = mkdtempSync(join(parent, 'bin-'))
+  writeStandIn(bin, 'npm', managerScript('npm', join(bin, 'log')))
+  const { status, text } = run(parent, ['init', folder, '--template', name], { PATH: pathWith(bin) })
+  const result: SmokeResult = { template: name, problems: [], notes: ['built where the compiler is: here it is written from its template only'] }
+  if (status !== 0) result.problems.push(ended(['init', folder, '--template', name], status, text))
+  else for (const file of ['package.json', 'orivon.json', 'README.md', 'Makefile', name === 'linux-qt6' ? 'main.cpp' : 'hello.c']) {
+    if (!existsSync(join(parent, folder, file))) result.problems.push(`init wrote no ${file}`)
+    else if (/\{\{[A-Za-z]+\}\}/.test(readFileSync(join(parent, folder, file), 'utf8'))) result.problems.push(`${file} holds a placeholder no prompt answered`)
+  }
+  if (result.problems.length === 0) rmSync(parent, { recursive: true, force: true })
+  else result.kept = parent
+  return result
+}
+
 /** One template through the path, in a folder of its own that goes away when everything passed. */
 export async function smokeTemplate (name: string): Promise<SmokeResult> {
   if (kindOf(name) === 'web3site') return { template: name, ...await smokeWeb3site(name) }
   if (kindOf(name) === 'desktop') return { template: name, ...smokeDesktop(name) }
   if (kindOf(name) === 'plugin') return smokePlugin(name)
+  if (kindOf(name) === 'linux') return smokeLinux(name)
   const parent = mkdtempSync(join(tmpdir(), 'orivon-sdk-smoke-'))
   const folder = folderOf(name)
   const project = join(parent, folder)
@@ -238,7 +259,7 @@ if (isInvokedDirectly(import.meta.url) && process.argv[2] === '--lock') {
   for (const name of names) {
     const result = await smokeTemplate(name)
     if (result.problems.length === 0) {
-      process.stdout.write(kindOf(name) === 'plugin' ? `smoke ${name}: ok · init only\n` : result.workerSha256 !== undefined ? `smoke ${name}: ok · worker ${result.workerSha256}\n` : kindOf(name) === 'desktop' ? `smoke ${name}: ok · no worker made\n` : result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
+      process.stdout.write(kindOf(name) === 'plugin' || kindOf(name) === 'linux' ? `smoke ${name}: ok · init only\n` : result.workerSha256 !== undefined ? `smoke ${name}: ok · worker ${result.workerSha256}\n` : kindOf(name) === 'desktop' ? `smoke ${name}: ok · no worker made\n` : result.cid === undefined ? `smoke ${name}: ok · pack and listing refuse until the build is run · ${String(result.bundleHash)}\n` : `smoke ${name}: ok · CID ${result.cid}\n`)
       for (const note of result.notes ?? []) process.stdout.write(`smoke ${name}: note · ${note}\n`)
       process.stdout.write(shellRow(name, result) ?? '')
       continue

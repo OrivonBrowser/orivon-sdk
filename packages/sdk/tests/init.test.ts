@@ -215,7 +215,7 @@ describe('init names the package after the folder', () => {
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
       // A desktop app, and a plugin's project, has no manifest until `build` writes one.
-      if (read.template.kind === 'desktop' || read.template.kind === 'plugin') continue
+      if (read.template.kind === 'desktop' || read.template.kind === 'plugin' || read.template.kind === 'linux') continue
       const cwd = temporary()
       const ran = await plain(cwd, 'init', 'my-project', '--template', name, '--yes')
       expect(ran.code, `${name}: ${ran.out.join('\n')}`).toBe(0)
@@ -307,6 +307,8 @@ describe('init with a flag for every question of a template', () => {
     for (const name of listTemplates()) {
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
+      // A Linux template installs what it names, which `linux-init.test.ts` covers with a stand-in.
+      if (read.template.kind === 'linux') continue
       const cwd = temporary()
       // The package default ends with the folder's name, which `flagged` makes `proj`.
       const flags = read.template.prompts.flatMap((prompt) => [`--${prompt.key}`, prompt.key === 'package' ? prompt.default.replace(/[^.]*$/, 'proj') : prompt.default])

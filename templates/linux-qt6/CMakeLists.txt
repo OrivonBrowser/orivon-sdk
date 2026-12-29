@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.21)
+project(hello LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+qt_standard_project_setup()
+qt_add_executable(hello main.cpp)
+target_link_libraries(hello PRIVATE Qt6::Widgets)
+if(EMSCRIPTEN OR CMAKE_SYSTEM_PROCESSOR STREQUAL "wasm32")
+  # Qt is linked in, so the platform it draws through is named here.
+  qt_import_plugins(hello INCLUDE Qt6::QWaylandIntegrationPlugin)
+  set_target_properties(hello PROPERTIES SUFFIX ".wasm")
+endif()

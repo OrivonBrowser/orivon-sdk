@@ -32,6 +32,7 @@ import { factsOf, fillRow, manifestTextOf, outFolderFor, projectTextOf, startPor
 import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
+import { initLinux } from './init-linux.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
 import { initPlugin } from './init-plugin.ts'
 import { initServer } from './init-server.ts'
@@ -210,6 +211,8 @@ async function pluginStart (parsed: Parsed, io: Io): Promise<number | undefined>
 
 /** `init` with no template and no folder, in `io.cwd`; `templatesRoot` holds the framework templates a new project is written from. */
 export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string): Promise<number> {
+  const linux = await initLinux(parsed, io)
+  if (linux !== undefined) return linux
   if (!existsSync(join(io.cwd, words.PROJECT_FILE))) {
     const started = await pluginStart(parsed, io)
     if (started !== undefined) return started

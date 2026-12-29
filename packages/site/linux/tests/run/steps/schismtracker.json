@@ -1,0 +1,1 @@
+[{"type":"sleep","ms":10000},{"type":"sleep","ms":6000},{"type":"shot","name":"first"},{"type":"key","key":"F5"},{"type":"sleep","ms":6000},{"type":"shot","name":"playing"},{"type":"sleep","ms":3000},{"type":"shot","name":"later"}]

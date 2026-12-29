@@ -1,15 +1,19 @@
 // `npm run build:packages`: the five packages compiled to JavaScript and declarations in `dist/`, the form a release
-// publishes (`scripts/stage-packages.ts` lays them out). From source the packages are TypeScript that Node runs as it is
+// publishes (`scripts/stage-packages.ts` lays them out), and the display of Linux programs, bundled into `dist/site-linux/`. From source the packages are TypeScript that Node runs as it is
 // and their `exports` name `.ts` files, which a consumer's compiler refuses (TS5097): the emit below is what settles that.
 // The compiler rewrites the specifiers of the JavaScript it writes, and leaves those of the declarations alone, so the
 // declarations are rewritten here.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { REPO_ROOT, isInvokedDirectly, walk } from './lib.ts'
 
 export const BUILD_CONFIG = 'tsconfig.build.json'
 export const BUILD_OUT = 'dist'
+/** The bundler of the display of Linux programs, from the root, and the folder of `dist/` it fills. */
+export const LINUX_BUNDLE = 'packages/site/linux/build/bundle.js'
+export const LINUX_OUT = 'site-linux'
 
 /** A relative `.ts` specifier of a declaration file, after `from`, `import(` or a bare `import`: the one TS5097 names. */
 const TS_SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.{1,2}\/[^"'\n]*?)\.ts\2/g
@@ -59,6 +63,14 @@ export async function buildPackages (root: string = REPO_ROOT): Promise<BuildRes
     if (after !== before) {
       writeFileSync(path, after)
       declarations += 1
+    }
+  }
+  if (existsSync(join(root, LINUX_BUNDLE))) {
+    const { bundle } = await import(pathToFileURL(join(root, LINUX_BUNDLE)).href) as { bundle: (into: string) => Promise<void> }
+    try {
+      await bundle(join(out, LINUX_OUT))
+    } catch (error) {
+      return { problems: [(error as Error).message], declarations }
     }
   }
   return { problems: [], declarations }

@@ -57,6 +57,8 @@ export async function main (argv: readonly string[], io: Io): Promise<number> {
     io.err(words.HELP)
     return 2
   }
+  // `linux` passes a program's own flags on, so its arguments are read by itself.
+  if (name === 'linux' && !HELP_FLAGS.includes(rest[0] ?? '')) return (await import('./commands/linux.ts')).runLinux(rest, io)
   if (name === 'help' || HELP_FLAGS.includes(name) || rest.some((argument) => HELP_FLAGS.includes(argument))) {
     io.out(words.HELP)
     return 0

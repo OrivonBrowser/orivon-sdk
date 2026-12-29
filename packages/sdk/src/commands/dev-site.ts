@@ -43,6 +43,7 @@ import { gateOf, loadProject, makingOf, readProject } from '../project.ts'
 import type { Project, Start } from '../project.ts'
 import { RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
 import { isReportRow } from '../report/support.ts'
+import { startProgram } from '../linux/start.ts'
 import { shimRoot } from '../shim-location.ts'
 import { watchTree } from '../watch-tree.ts'
 import * as words from '../words.ts'
@@ -221,6 +222,8 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
   // An Electron app's own stage places its plugins' files; the lines of its plugins are said apart from the report.
   const take = (answer: Answer): void => { if (!electron && !answer.failed) served.take(answer.built) }
   take(atStart)
+  // Taken as soon as an answer differs: a page told to reload asks for the files of this one.
+  live.onChange(() => { const held = live.held(); if (held !== undefined) take(held) })
   let toldPlugins = pluginLines(atStart).join('\n')
   if (electron) say(pluginLines(atStart))
   if (atStart.failed) {
@@ -345,6 +348,18 @@ export async function runSite (parsed: Parsed, shell: Io, project: SiteProject, 
   // Every line this command prints carries a value of the project's own file (the command, the address, the folder): what a terminal acts on is shown as its code point.
   // A row of the support report already shows each of its values by its code points, and keeps the mark of its level.
   const io: Io = { ...shell, out: (line) => { shell.out(isReportRow(line) ? line : words.withCodePoints(line)) } }
+  const { file } = project
+  // A Linux program is built before anything is served, and again on each save.
+  const program = await startProgram(project.project, file, io)
+  if (program.failed) return 1
+  try {
+    return await runProject(parsed, io, project, options)
+  } finally {
+    program.started?.close()
+  }
+}
+
+async function runProject (parsed: Parsed, io: Io, project: SiteProject, options: DevSiteOptions): Promise<number> {
   const { file } = project
   const { dir: root, settings } = project.project
   const making = makingOf(project.project)

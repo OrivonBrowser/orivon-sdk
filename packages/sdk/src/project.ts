@@ -16,6 +16,8 @@ import { DEFAULTS, GATES, MANIFEST_KEYS, SDK_KEYS, STATE_FOLDER, nearestOf, read
 import type { Gate } from './project-settings.ts'
 import { factsOf, fillRow } from './site-project.ts'
 import type { ServerSettings } from './server/settings.ts'
+import type { LinuxSettings } from './linux/settings.ts'
+import { implicitLinux } from './linux/implicit.ts'
 import * as words from './words.ts'
 import { pluginPages } from './plugins/listed.ts'
 
@@ -113,6 +115,8 @@ export interface ProjectSettings {
   gate: Gate | GateSettings
   /** The folder that holds `.well-known/orivon.json`, for a site with no build. */
   site?: string
+  /** A Linux program the site is: what runs, what it is given, and how it is built. */
+  linux?: LinuxSettings
   /** What a plugin of the SDK is told, by its package name; `false` leaves it out. */
   plugins?: Record<string, Record<string, unknown> | false>
   /** The Store listing's fields, for an integration. */
@@ -216,6 +220,8 @@ export function readProject (dir: string, shown: string = words.PROJECT_FILE): P
   const pictures = pictureProblems(dir, gateOf(settings), shown)
   if (pictures.length > 0) return { findings: [...findings, ...pictures] }
   const packageJson = readPackage(dir, findings)
+  const linux = read.text === undefined ? implicitLinux(dir, packageJson) : undefined
+  if (linux !== undefined) settings.linux = linux
   return {
     project: { dir, file: read.text === undefined ? null : path, settings, manifestSource: manifestSource as Partial<Manifest>, packageJson, stateDir: join(dir, STATE_FOLDER), outDir: join(dir, settings.out) },
     findings

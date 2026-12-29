@@ -2,9 +2,9 @@
 
 For a developer who writes an integration for Orivon, this page says what the `orivon-sdk` command line does, how its project file is written and what its exit codes mean.
 
-The `orivon-sdk` command line: init, build, check, doctor, hash, pack, release, listing, test, start, dev and preview.
+The `orivon-sdk` command line: init, build, check, doctor, hash, pack, release, listing, test, start, dev, linux and preview.
 
-**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `release`, `listing`, `test`, `start`, `dev` and `preview`.** The
+**In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `release`, `listing`, `test`, `start`, `dev`, `linux` and `preview`.** The
 package is on npm, and `npm install orivon-sdk` (which depends on it) lets `npx orivon-sdk <command>` run it. To run this repository's own copy, after `npm ci`:
 
 ```bash
@@ -31,6 +31,7 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares ([commands.md](commands.md#test)). |
 | `start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
 | `dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | The older name for `start`: the same command. |
+| `linux <setup\|libs\|env\|pkg-config\|data\|record\|native> [...]` | Builds a Linux program by hand ([site-linux.md](../../docs/site-linux.md#building-by-hand)). |
 | `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
 | `release ipns [--config <path>]` | Writes the file to publish ([site-release.md](../../docs/site-release.md)). |
 | `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
@@ -94,8 +95,8 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 |---|---|
 | `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it, which refuses an older Node as the top of this page says and loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
 | `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
-| `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the command registry, dispatch, the argument parser and the questions put to a terminal or a pipe |
-| `src/update-check.ts` | the line a command opens with when npm holds a newer `orivon-sdk`, and the command it names |
+| `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the registry, dispatch, arguments and questions |
+| `src/update-check.ts` | the newer-version line |
 | `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
 | `src/release/` | `release` |
 | `src/project.ts`, `src/project-settings.ts`, `src/manifest/compose.ts`, `src/manifest-read.ts`, `src/json-position.ts` | `orivon.json`, the manifest it composes, the manifest as text, the position of a syntax error |
@@ -106,13 +107,14 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/adapters/`, `src/electron/`, `src/server/` | what makes a site: Vite, Next.js, a folder of pages, a command, a plugin, a server; an Electron app |
+| `src/linux/` | a Linux program: its block, build and display |
 | `src/plugins/` | finding a project's plugins, what they build, and placing it ([plugins](../../docs/plugins.md)) |
-| `src/detect/`, `src/report/` | what a project's source asks of Orivon, and the support report `start` and `build` print of it |
+| `src/detect/`, `src/report/` | what the source asks of Orivon, and the report of it |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts`, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts`, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the scripts a page forks, answered bundled (`forked.ts`, sent by `proxy-forked.ts`), the dev server as a process (`server-process.ts`, `tree-end.ts`, `framework-env.ts`) and the wait for its address (`wait.ts`) |
 | `src/preview/` | what `preview` does: which file answers a path (`answer.ts`, the browser's own decision over the files the folder holds) and the server on loopback (`serve.ts`) |
 | `src/bundle/` | the walk of the site folder (`walk.ts`), the manifest text with `assets[]` replaced (`assets-text.ts`), the declaration (`declare.ts`) what `hash` and `pack` start from (`prepare.ts`), the fitting of a site's pages (`page.ts`, `tree.ts`), what `build` writes and reads back (`build-record.ts`, `build-source.ts`), the scripts a page forks, bundled (`forked.ts`), and the visitor page (`visitor.ts`) |
-| `src/synced/` | the browser's bundle hash and the four files it imports, copied from Orivon by the sync; never edited here |
-| `src/synced-store/` | the Store site's listing reader and the rules it uses, copied by the sync from the Store site; never edited here |
-| `src/car.ts`, `src/kubo.ts` | the folder as a CAR and its CID; the cross-check with Kubo |
+| `src/synced/` | the browser's bundle hash and its four imports, copied by the sync; never edited here |
+| `src/synced-store/` | the Store's listing reader and rules, copied by the sync; never edited here |
+| `src/car.ts`, `src/kubo.ts` | the CAR, its CID, the Kubo cross-check |
 
-Licence: [BSL 1.1](../../LICENSE), as the repository. It is a tool, not code a developer ships.
+Licence: [BSL 1.1](../../LICENSE): a tool, not code you ship.

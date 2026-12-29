@@ -1,0 +1,18 @@
+A page has no demand paging: a pool of 64 MiB would be 64 MiB. No daemon is started, and no memory is shared with the server.
+
+--- a/src/pulse/client-conf.c	2022-06-21 10:54:48.000000000 +0000
++++ b/src/pulse/client-conf.c	2026-12-26 13:14:17.772453711 +0000
+@@ -63,10 +63,10 @@
+     .cookie_from_x11_valid = false,
+     .cookie_file_from_application = NULL,
+     .cookie_file_from_client_conf = NULL,
+-    .autospawn = true,
+-    .disable_shm = false,
++    .autospawn = false,
++    .disable_shm = true,
+     .disable_memfd = false,
+-    .shm_size = 0,
++    .shm_size = 4 * 1024 * 1024,
+     .auto_connect_localhost = false,
+     .auto_connect_display = false
+ };

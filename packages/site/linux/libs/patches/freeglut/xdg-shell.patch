@@ -1,0 +1,485 @@
+freeglut's Wayland side asks for wl_shell, which no current display has: its windows are xdg-shell's, a sub window is a
+subsurface, its events are read while it waits, and it draws when asked to. Desktop OpenGL is asked of EGL as such, and a
+display with no seat is not refused.
+
+--- a/CMakeLists.txt	2025-11-16 18:58:36.000000000 +0000
++++ b/CMakeLists.txt	2026-12-27 02:10:36.706502915 +0000
+@@ -278,6 +278,7 @@
+             src/wayland/fg_state_wl.c
+             src/wayland/fg_structure_wl.c
+             src/wayland/fg_window_wl.c
++            src/wayland/xdg-shell-protocol.c
+             # font, serial port & joystick code are agnostic
+             src/x11/fg_glutfont_definitions_x11.c
+             src/x11/fg_input_devices_x11.c
+--- a/src/egl/fg_window_egl.c	2025-11-16 18:58:36.000000000 +0000
++++ b/src/egl/fg_window_egl.c	2026-12-27 02:10:36.706360008 +0000
+@@ -31,6 +31,10 @@
+   EGLint attributes[32];
+   int where = 0;
+   ATTRIB_VAL(EGL_SURFACE_TYPE, EGL_WINDOW_BIT);
++#ifdef GL_VERSION_1_1
++  /* Desktop OpenGL, which is what this build draws with. */
++  ATTRIB_VAL(EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT);
++#else
+ #ifdef EGL_OPENGL_ES3_BIT
+   if (fgDisplay.pDisplay.egl.MinorVersion >= 5 && fgState.MajorVersion >= 3) {
+     ATTRIB_VAL(EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT);
+@@ -46,6 +50,7 @@
+   } else {
+     ATTRIB_VAL(EGL_RENDERABLE_TYPE, EGL_OPENGL_ES_BIT);
+   }
++#endif
+   /* Technically it's possible to request a standard OpenGL (non-ES)
+      context, but currently our build system assumes EGL => GLES */
+   /* attribs[i++] = EGL_RENDERABLE_TYPE; */
+@@ -91,6 +96,7 @@
+   /* On GLES, user specifies the target version with glutInitContextVersion */
+   EGLint attributes[32];
+   int where = 0;
++#ifndef GL_VERSION_1_1
+   ATTRIB_VAL(EGL_CONTEXT_CLIENT_VERSION, fgState.MajorVersion);
+ #ifdef EGL_CONTEXT_MINOR_VERSION
+   if (fgDisplay.pDisplay.egl.MinorVersion >= 5) {
+@@ -98,6 +104,7 @@
+     ATTRIB_VAL(EGL_CONTEXT_MINOR_VERSION, fgState.MinorVersion);
+   }
+ #endif
++#endif
+   ATTRIB(EGL_NONE);
+ 
+   context = eglCreateContext(eglDisplay, eglConfig, EGL_NO_CONTEXT, attributes);
+@@ -106,6 +113,7 @@
+     fghContextCreationError();
+   }
+ 
++#ifndef GL_VERSION_1_1
+   eglQueryContext(fgDisplay.pDisplay.egl.Display, context, EGL_CONTEXT_CLIENT_VERSION, &ver);
+   if (ver < fgState.MajorVersion) {
+     fgError("Wrong GLES major version: %d\n", ver);
+@@ -119,6 +127,8 @@
+   }
+ #endif
+ 
++#endif
++
+   return context;
+ }
+ 
+--- a/src/wayland/fg_init_wl.c	2025-11-16 18:58:36.000000000 +0000
++++ b/src/wayland/fg_init_wl.c	2026-12-27 02:49:20.411797911 +0000
+@@ -26,6 +26,7 @@
+  */
+ 
+ #define FREEGLUT_BUILDING_LIB
++#include "xdg-shell-client-protocol.h"
+ #include <string.h>
+ #include <GL/freeglut.h>
+ #include "fg_internal.h"
+@@ -35,6 +36,12 @@
+ void fgPlatformCloseInputDevices( void );
+ 
+ 
++static void fghShellPing( void* data, struct xdg_wm_base* shell, uint32_t serial )
++{
++    xdg_wm_base_pong( shell, serial );
++}
++static const struct xdg_wm_base_listener fghShellListener = { fghShellPing };
++
+ static void fghRegistryGlobal( void* data,
+                                struct wl_registry* registry,
+                                uint32_t id,
+@@ -46,9 +53,15 @@
+     if ( ! strcmp( interface, "wl_compositor" ) )
+       pDisplay->compositor = wl_registry_bind ( registry, id,
+                                                 &wl_compositor_interface, 1 );
+-    else if ( ! strcmp( interface, "wl_shell" ) )
++    else if ( ! strcmp( interface, "wl_subcompositor" ) )
++      pDisplay->subcompositor = wl_registry_bind ( registry, id,
++                                                   &wl_subcompositor_interface, 1 );
++    else if ( ! strcmp( interface, "xdg_wm_base" ) )
++    {
+       pDisplay->shell = wl_registry_bind ( registry, id,
+-                                           &wl_shell_interface, 1 );
++                                           &xdg_wm_base_interface, 1 );
++      xdg_wm_base_add_listener( pDisplay->shell, &fghShellListener, NULL );
++    }
+     else if ( ! strcmp( interface, "wl_seat" ) )
+       pDisplay->seat = wl_registry_bind ( registry, id,
+                                           &wl_seat_interface, 1 );
+@@ -91,7 +104,6 @@
+ 
+     if( fgDisplay.pDisplay.compositor == NULL ||
+         fgDisplay.pDisplay.shell == NULL ||
+-        fgDisplay.pDisplay.seat == NULL ||
+         fgDisplay.pDisplay.shm == NULL )
+           fgError( "failed to discover all needed compositor interfaces" );
+ 
+@@ -124,8 +136,11 @@
+     wl_cursor_theme_destroy( fgDisplay.pDisplay.cursor_theme );
+ 
+     wl_shm_destroy( fgDisplay.pDisplay.shm );
+-    wl_seat_destroy( fgDisplay.pDisplay.seat );
+-    wl_shell_destroy( fgDisplay.pDisplay.shell );
++    if( fgDisplay.pDisplay.seat ) /* a display may have no keyboard or pointer at all */
++        wl_seat_destroy( fgDisplay.pDisplay.seat );
++    if( fgDisplay.pDisplay.subcompositor )
++        wl_subcompositor_destroy( fgDisplay.pDisplay.subcompositor );
++    xdg_wm_base_destroy( fgDisplay.pDisplay.shell );
+     wl_compositor_destroy( fgDisplay.pDisplay.compositor );
+     wl_registry_destroy( fgDisplay.pDisplay.registry );
+ 
+--- a/src/wayland/fg_input_devices_wl.c	2025-11-16 18:58:36.000000000 +0000
++++ b/src/wayland/fg_input_devices_wl.c	2026-12-27 02:49:20.417349178 +0000
+@@ -391,6 +391,8 @@
+  */
+ void fgPlatformInitialiseInputDevices( void )
+ {
++    if( ! fgDisplay.pDisplay.seat )
++        return;
+     wl_seat_add_listener( fgDisplay.pDisplay.seat,
+                           &fghSeatListener,
+                           &fgDisplay.pDisplay );
+--- a/src/wayland/fg_internal_wl.h	2025-11-16 18:58:36.000000000 +0000
++++ b/src/wayland/fg_internal_wl.h	2026-12-27 02:10:36.703569672 +0000
+@@ -47,7 +47,8 @@
+     struct wl_display* display;        /* The display we are being run in    */
+     struct wl_registry* registry;      /* The global interface registry      */
+     struct wl_compositor* compositor;  /* The compositor                     */
+-    struct wl_shell* shell;            /* The shell, AKA window manager      */
++    struct xdg_wm_base* shell;         /* The shell, AKA window manager      */
++    struct wl_subcompositor* subcompositor;
+     struct wl_seat* seat;              /* The seat, references input devices */
+ 
+     struct xkb_context* xkb_context;   /* The global XKB keyboard context    */
+@@ -69,7 +70,10 @@
+     GLboolean pointer_button_pressed;
+ 
+     struct wl_surface* surface;            /* The drawing surface             */
+-    struct wl_shell_surface* shsurface;    /* The shell surface, has states   */
++    struct xdg_surface* xsurface;          /* A window of the shell ...       */
++    struct xdg_toplevel* toplevel;
++    struct wl_subsurface* subsurface;      /* ... or a part of another one    */
++    GLboolean configured;
+     struct wl_egl_window* egl_window;      /* Binding between WL/EGL surfaces */
+ 
+     struct wl_cursor* cursor;              /* The active cursor */
+--- a/src/wayland/fg_main_wl.c	2025-11-16 18:58:36.000000000 +0000
++++ b/src/wayland/fg_main_wl.c	2026-12-27 02:49:57.741112498 +0000
+@@ -30,6 +30,7 @@
+ #include <errno.h>
+ #include <poll.h>
+ 
++void fghOnReshapeNotify( SFG_Window *window, int width, int height, GLboolean forceNotify );
+ void fgPlatformFullScreenToggle( SFG_Window *win );
+ void fgPlatformPositionWindow( SFG_Window *window, int x, int y );
+ void fgPlatformReshapeWindow( SFG_Window *window, int width, int height );
+@@ -53,31 +54,39 @@
+ #endif
+ }
+ 
+-void fgPlatformSleepForEvents( fg_time_t msec )
++/* Waits at most msec for the display and runs what it sent. */
++static void fghDispatch( int msec )
+ {
++    struct wl_display *display = fgDisplay.pDisplay.display;
+     struct pollfd pfd;
+-    int err;
+ 
+-    pfd.fd = wl_display_get_fd( fgDisplay.pDisplay.display );
+-    pfd.events = POLLIN | POLLERR | POLLHUP;
++    pfd.fd = wl_display_get_fd( display );
++    pfd.events = POLLIN;
+ 
+-    wl_display_dispatch_pending( fgDisplay.pDisplay.display );
+-    if ( ! wl_display_flush( fgDisplay.pDisplay.display ) )
++    while ( wl_display_prepare_read( display ) != 0 )
+     {
+-        err = poll( &pfd, 1, msec );
+-
+-        if( ( -1 == err ) && ( errno != EINTR ) )
+-          fgWarning ( "freeglut poll() error: %d", errno );
++        wl_display_dispatch_pending( display );
++        msec = 0;
+     }
++    wl_display_flush( display );
++    if ( poll( &pfd, 1, msec ) > 0 )
++        wl_display_read_events( display );
++    else
++        wl_display_cancel_read( display );
++    if ( wl_display_dispatch_pending( display ) < 0 )
++        fgError( "the connection to the Wayland compositor was lost" );
++}
++
++void fgPlatformSleepForEvents( fg_time_t msec )
++{
++    fghDispatch( (int) msec );
+ }
+ 
+ 
++/* What is drawn is what was posted: the main loop's work queue calls Display. */
+ void fgPlatformProcessSingleEvent( void )
+ {
+-    SFG_Window *win = fgStructure.CurrentWindow;
+-
+-    wl_display_dispatch_pending( fgDisplay.pDisplay.display );
+-    INVOKE_WCB( *win, Display, ( ) );
++    fghDispatch( 0 );
+ }
+ 
+ void fgPlatformMainLoopPreliminaryWork( void )
+@@ -87,10 +96,11 @@
+ 
+ void fgPlatformInitWork( SFG_Window* window )
+ {
+-    /* Under Wayland, all events happen relative to input handlers
+-     * -> this is a no-op
+-     */
+-     return;
++    /* No event says that a window shows or how large it first is: said here, before its first picture, as X11's
++     * events would (a program often starts its animation from the status). */
++    fghOnReshapeNotify( window, window->State.Width, window->State.Height, GL_TRUE );
++    window->State.Visible = GL_TRUE;
++    INVOKE_WCB( *window, WindowStatus, ( GLUT_FULLY_RETAINED ) );
+ }
+ 
+ void fgPlatformPosResZordWork( SFG_Window* window, unsigned int workMask )
+--- a/src/wayland/fg_window_wl.c	2025-11-16 18:58:36.000000000 +0000
++++ b/src/wayland/fg_window_wl.c	2026-12-27 02:59:14.560290187 +0000
+@@ -26,6 +26,7 @@
+  */
+ 
+ #define FREEGLUT_BUILDING_LIB
++#include "xdg-shell-client-protocol.h"
+ #include <GL/freeglut.h>
+ #include "../fg_internal.h"
+ #include "egl/fg_window_egl.h"
+@@ -36,25 +37,50 @@
+ void fgPlatformIconifyWindow( SFG_Window *window );
+ 
+ 
+-static void fghShSurfacePing( void* data,
+-                           struct wl_shell_surface* shsurface,
+-                           uint32_t serial )
+-{
+-    wl_shell_surface_pong( shsurface, serial );
+-}
+-static void fghShSurfaceConfigure( void* data,
+-                                struct wl_shell_surface* shsurface,
+-                                uint32_t edges,
+-                                int32_t width, int32_t height )
++static void fghSurfaceConfigure( void* data, struct xdg_surface* xsurface, uint32_t serial )
+ {
+     SFG_Window* window = data;
+-    fgPlatformReshapeWindow( window, width, height );
++    xdg_surface_ack_configure( xsurface, serial );
++    window->Window.pContext.configured = GL_TRUE;
++    if( window->State.Visible )
++        window->State.WorkMask |= GLUT_DISPLAY_WORK;
+ }
+-static const struct wl_shell_surface_listener fghShSurfaceListener =
++static const struct xdg_surface_listener fghSurfaceListener = { fghSurfaceConfigure };
++
++static void fghToplevelConfigure( void* data, struct xdg_toplevel* toplevel,
++                                  int32_t width, int32_t height, struct wl_array* states )
++{
++    SFG_Window* window = data;
++    if( width > 0 && height > 0 && ! window->Window.pContext.egl_window )
++    {
++        /* The first size, before there is a context to tell the program in: InitWork does. */
++        window->State.Width = width;
++        window->State.Height = height;
++    }
++    else if( width > 0 && height > 0 &&
++        ( width != window->State.Width || height != window->State.Height ) )
++    {
++        fgPlatformReshapeWindow( window, width, height );
++        window->State.WorkMask |= GLUT_DISPLAY_WORK;
++    }
++}
++/* As the close button of an X11 window does. */
++static void fghToplevelClose( void* data, struct xdg_toplevel* toplevel )
+ {
+-    fghShSurfacePing,
+-    fghShSurfaceConfigure,
+-    NULL
++    SFG_Window* window = data;
++    fgDestroyWindow( window );
++    if( fgState.ActionOnWindowClose == GLUT_ACTION_EXIT )
++    {
++        fgDeinitialize();
++        exit( 0 );
++    }
++    else if( fgState.ActionOnWindowClose == GLUT_ACTION_GLUTMAINLOOP_RETURNS )
++        fgState.ExecState = GLUT_EXEC_STATE_STOP;
++}
++static const struct xdg_toplevel_listener fghToplevelListener =
++{
++    fghToplevelConfigure,
++    fghToplevelClose
+ };
+ 
+ 
+@@ -66,15 +92,15 @@
+     {
+       win->State.pWState.OldWidth = win->State.Width;
+       win->State.pWState.OldHeight = win->State.Height;
+-      wl_shell_surface_set_fullscreen( win->Window.pContext.shsurface,
+-                                       WL_SHELL_SURFACE_FULLSCREEN_METHOD_DEFAULT,
+-                                       0, NULL );
++      if( win->Window.pContext.toplevel )
++          xdg_toplevel_set_fullscreen( win->Window.pContext.toplevel, NULL );
+     }
+     else
+     {
+       fgPlatformReshapeWindow( win, win->State.pWState.OldWidth,
+                                     win->State.pWState.OldHeight );
+-      wl_shell_surface_set_toplevel( win->Window.pContext.shsurface );
++      if( win->Window.pContext.toplevel )
++          xdg_toplevel_unset_fullscreen( win->Window.pContext.toplevel );
+     }
+ 
+     return 0;
+@@ -126,34 +152,47 @@
+     window->Window.pContext.surface = wl_compositor_create_surface(
+                                         fgDisplay.pDisplay.compositor );
+ 
+-    /*  Create the shell surface with respects to the parent/child tree  */
+-    window->Window.pContext.shsurface = wl_shell_get_shell_surface(
+-                                          fgDisplay.pDisplay.shell,
+-                                           window->Window.pContext.surface );
+-    wl_shell_surface_add_listener( window->Window.pContext.shsurface,
+-                                   &fghShSurfaceListener, window );
+-
+-    if( title)
+-      wl_shell_surface_set_title( window->Window.pContext.shsurface, title );
+-
+-    if( gameMode )
++    window->Window.pContext.xsurface = NULL;
++    window->Window.pContext.toplevel = NULL;
++    window->Window.pContext.subsurface = NULL;
++    window->Window.pContext.configured = GL_FALSE;
++    window->Window.pContext.egl_window = NULL;
++    window->State.Width = w;
++    window->State.Height = h;
++    /* A sub window is a part of its parent's picture; every other one is a window of the shell. */
++    if( isSubWindow && !window->IsMenu && fgDisplay.pDisplay.subcompositor )
+     {
+-        window->State.IsFullscreen = GL_TRUE;
+-        wl_shell_surface_set_fullscreen( window->Window.pContext.shsurface,
+-                                         WL_SHELL_SURFACE_FULLSCREEN_METHOD_DEFAULT,
+-                                         0, NULL );
+-    }
+-    else if( !isSubWindow && !window->IsMenu )
+-    {
+-        wl_shell_surface_set_toplevel( window->Window.pContext.shsurface );
++        window->Window.pContext.subsurface = wl_subcompositor_get_subsurface(
++            fgDisplay.pDisplay.subcompositor, window->Window.pContext.surface,
++            window->Parent->Window.pContext.surface );
++        wl_subsurface_set_position( window->Window.pContext.subsurface,
++                                    positionUse ? x : 0, positionUse ? y : 0 );
++        wl_subsurface_set_desync( window->Window.pContext.subsurface );
+     }
+     else
+     {
+-        wl_shell_surface_set_transient( window->Window.pContext.shsurface,
+-                                        window->Parent->Window.pContext.surface,
+-                                        x, y, 0 );
++        window->Window.pContext.xsurface = xdg_wm_base_get_xdg_surface(
++            fgDisplay.pDisplay.shell, window->Window.pContext.surface );
++        xdg_surface_add_listener( window->Window.pContext.xsurface, &fghSurfaceListener, window );
++        window->Window.pContext.toplevel = xdg_surface_get_toplevel( window->Window.pContext.xsurface );
++        xdg_toplevel_add_listener( window->Window.pContext.toplevel, &fghToplevelListener, window );
++        if( title )
++            xdg_toplevel_set_title( window->Window.pContext.toplevel, title );
++        if( gameMode )
++        {
++            window->State.IsFullscreen = GL_TRUE;
++            xdg_toplevel_set_fullscreen( window->Window.pContext.toplevel, NULL );
++        }
++        /* Nothing may be drawn before the shell has said how. */
++        wl_surface_commit( window->Window.pContext.surface );
++        while( ! window->Window.pContext.configured &&
++               wl_display_roundtrip( fgDisplay.pDisplay.display ) >= 0 )
++            ;
+     }
+ 
++    w = window->State.Width;
++    h = window->State.Height;
++
+     /*  Create the Wl_EGL_Window  */
+     window->Window.Context = fghCreateNewContext( window );
+     window->Window.pContext.egl_window = wl_egl_window_create( 
+@@ -193,8 +232,12 @@
+ 
+     if ( window->Window.pContext.egl_window )
+       wl_egl_window_destroy( window->Window.pContext.egl_window );
+-    if ( window->Window.pContext.shsurface )
+-      wl_shell_surface_destroy( window->Window.pContext.shsurface );
++    if ( window->Window.pContext.toplevel )
++      xdg_toplevel_destroy( window->Window.pContext.toplevel );
++    if ( window->Window.pContext.xsurface )
++      xdg_surface_destroy( window->Window.pContext.xsurface );
++    if ( window->Window.pContext.subsurface )
++      wl_subsurface_destroy( window->Window.pContext.subsurface );
+     if ( window->Window.pContext.surface )
+       wl_surface_destroy( window->Window.pContext.surface );
+     if ( window->Window.pContext.cursor_surface )
+@@ -209,7 +252,7 @@
+ void fgPlatformShowWindow( SFG_Window *window )
+ {
+     if ( ! window->Window.pContext.egl_window ||
+-         ! window->Window.pContext.shsurface ||
++         ! ( window->Window.pContext.toplevel || window->Window.pContext.subsurface ) ||
+          ! window->Window.pContext.surface)
+     {
+         fgPlatformCloseWindow( window );
+@@ -223,7 +266,7 @@
+     {
+     /*     TODO : support this once we start using xdg-shell
+      *
+-     *     xdg_surface_present( window->Window.pContext.shsurface, 0 );
++     *     xdg_surface_present( window->Window.pContext.xsurface, 0 );
+      *     INVOKE_WCB( *window, WindowStatus, ( GLUT_FULLY_RETAINED ) );
+      *     window->State.Visible = GL_TRUE;
+      */
+@@ -245,13 +288,8 @@
+  */
+ void fgPlatformIconifyWindow( SFG_Window *window )
+ {
+-    /* TODO : support this once we start using xdg-shell
+-     *
+-     * xdg_surface_set_minimized( window->Window.pContext.shsurface );
+-     * INVOKE_WCB( *window, WindowStatus, ( GLUT_HIDDEN ) );
+-     * window->State.Visible = GL_FALSE;
+-     */
+-    fgWarning( "glutIconifyWindow(): function unsupported under Wayland" );
++    if( window->Window.pContext.toplevel )
++        xdg_toplevel_set_minimized( window->Window.pContext.toplevel );
+ }
+ 
+ /*
+@@ -260,7 +298,8 @@
+ void fgPlatformGlutSetWindowTitle( const char* title )
+ {
+     SFG_Window* win = fgStructure.CurrentWindow;
+-    wl_shell_surface_set_title( win->Window.pContext.shsurface, title );
++    if( win->Window.pContext.toplevel )
++        xdg_toplevel_set_title( win->Window.pContext.toplevel, title );
+ }
+ 
+ /*
+@@ -276,8 +315,11 @@
+  */
+ void fgPlatformPositionWindow( SFG_Window *window, int x, int y )
+ {
+-    /* pointless under Wayland */
+-    fgWarning( "glutPositionWindow(): function unsupported under Wayland" );
++    /* A window of the shell is placed by the person; a sub window by its program. */
++    if( window->Window.pContext.subsurface )
++        wl_subsurface_set_position( window->Window.pContext.subsurface, x, y );
++    else
++        fgWarning( "glutPositionWindow(): function unsupported under Wayland" );
+ }
+ 
+ /*

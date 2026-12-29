@@ -1,0 +1,56 @@
+# libs/pack: the files that are downloaded
+
+Every download of a Linux program's build is built from source by one script, into one folder with its `SHA256SUMS`:
+
+```sh
+ORIVON_B=<checkout of the C library> SHIM=<checkout of orivon-shim> bash libs/pack/build.sh <out>   # or: ... <out> gtk4 qt6; ORIVON_LIBS_KINDS=eh builds one kind
+node libs/pack/downloads.mjs <out> <release address>          # downloads.json
+```
+
+The two kinds have a prefix each, so `build.sh` builds `eh` beside `fork`, and the kit beside both; `eh` waits for `base` of `fork`.
+`ORIVON_LIBS_KINDS=eh` (or `fork`) builds the archives of one kind alone, so that each kind may have a computer of its own.
+
+`<out>` is what is published: the compiler kit, the library archives, the runtime archive and the sources of the LGPL and GPL libraries. The package pins their sums and holds their address (`--from`, else the
+folder itself). The work is done under `/tmp/orivon-libs-build`; `<out>/times.txt` says how long each part took and `<out>/paths.txt`
+which files of an archive still name a folder of a build (the run then fails). The computer needs what a Linux build of the libraries needs: gcc, meson,
+ninja, cmake, pkg-config, wayland-scanner, `glib-compile-schemas`, `xkbcli`, gperf, xz, bison, `gdk-pixbuf-pixdata` (GTK 3; `libgdk-pixbuf2.0-bin`), and the
+headers of libxml2 (`libxml2-dev`); the `runtime` part also `rsvg-convert`, `gtk4-encode-symbolic-svg` (`libgtk-4-bin`), `gtk-update-icon-cache`, the DejaVu fonts, `xkb-data`, `libx11-data` and cargo.
+
+A set (`../../tool/sets.js`) is what some recipes of `libs/` install into one prefix over the sets it needs; `pack.mjs` takes the files that changed
+between two lists of `sums.sh`.
+
+| Set | Recipes, in order |
+|---|---|
+| `base` | `all.sh`, before any other set |
+| `gl` | `gpu/gl/build.sh`, then `libepoxy.sh` again, so that `epoxy.pc` requires EGL |
+| `libgl` | `gl4es.sh`, `glu.sh`, then `freeglut.sh` (GLUT, which needs no more than `-lglut` on the link line), over the `gl` prefix |
+| `vulkan` | `vulkan-headers.sh`, then `gpu/vk/build.sh` |
+| `x11` | `x11-all.sh` without the X programs, `motif.sh`, `xwayland.sh`, `x11-merge.sh` |
+| `sdl3` | `pulse.sh wasm`, `sdl3.sh wasm` |
+| `sdl2` | `pulse.sh wasm`, `sdl2.sh wasm` |
+| `gtk3` | `gtk3.sh fetch wasm` |
+| `gtk4` | `gtk4.sh fetch wasm` |
+| `qt6` | `openssl.sh wasm`, then `qtbase.sh`, `qtshadertools.sh` (linux), `qtsvg.sh`, `qtdeclarative.sh`, `qtwayland.sh`, each `linux` then `wasm`, and `qttools.sh linux`; before the second list, `bin`, `libexec`, `mkspecs`, `metatypes`, `modules` and `lib/cmake` of this computer's Qt are copied to `<deps>/eh/host/linux-x64`, and `bin/qmake` is pointed there |
+
+## runtime and sources
+
+`orivon-linux-runtime.tar.xz` (`runtime.sh`, the fork build) holds what a site or a build is given and is too large for npm:
+
+| Folder or file | What |
+|---|---|
+| `fonts/` | DejaVu Sans and Sans Mono, `fonts.conf`, and fontconfig's cache of them |
+| `gtk/` | The keymap, settings schemas, icons and file types a GTK program reads |
+| `xkb/`, `locale/` | Keyboard data and Compose tables |
+| `x11/` | The X server and what it starts from; a site gets it only when its program speaks X11 |
+| `naga.wasm` | The shader translator of Vulkan programs |
+| `licenses/` | Every licence text, and `COMPONENTS.md` |
+
+`orivon-linux-sources-<set>.tar` (`sources.mjs`) holds, for each set with a component under the LGPL or GPL, the pinned source
+of each, our patches and its recipe. The archives are the same bytes from the same input: sorted names, one time, owner 0.
+
+`libs/pack/check-paths.mjs` refuses an archive whose files name a folder of a computer that built
+them; `build.sh` runs it
+and fails on a hit.
+
+An archive holds `licenses/<set>/` with the licence texts of its sources, taken from the archive each recipe pins (`--sources` names a
+folder that already holds them, `--recipes` another folder of recipes). It holds no program built for the web.

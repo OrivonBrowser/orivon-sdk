@@ -20,6 +20,7 @@ const HELP = [
   '  test [--live] [--code <CODE>] [--entry <id>] [--config <path>]                                 run the official vectors of each code a page integration declares, through the browser\'s own host and runner',
   '  start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]                            keep the hash fresh and say where to load the folder in Orivon, or proxy your dev server',
   '  dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]                              the older name for start',
+  '  linux <setup|libs|env|pkg-config|data|record|native> [...]                                     the compiler, C library and libraries for a build of one\'s own of a Linux program',
   '  preview [--port <n>] [--quiet] [--config <path>]                                               serve the site folder on 127.0.0.1 and answer each path the way Orivon answers an installed site',
   '',
   '  --version, -v                                                                                  print the SDK version and the Orivon it is synced to',

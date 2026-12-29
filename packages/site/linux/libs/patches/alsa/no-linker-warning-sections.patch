@@ -1,0 +1,14 @@
+WebAssembly's linker has no .gnu.warning sections, which alsa-lib writes in assembly.
+
+--- a/include/local.h
++++ b/include/local.h
+@@ -279,7 +279,9 @@
+ 
+ /*
+  */
++#ifndef __wasm__
+ #define HAVE_GNU_LD
++#endif
+ #define HAVE_ELF
+ #define HAVE_ASM_PREVIOUS_DIRECTIVE
+ 

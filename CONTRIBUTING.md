@@ -67,6 +67,13 @@ One guard needs more than the tree:
   reason. `--against <orivon checkout>` asks that checkout whether each path exists at that commit. A template's README and
   a skill are copied out of this repository, so they link its pages by their address in `main`.
 
+## The display of Linux programs
+
+`packages/site/linux/` (its `README.md` says what is where) is tested by `npm test` where no browser and no compiler are
+needed. The other specs run by `npm run test:linux`, which needs Playwright with its Chromium (`npm i --no-save playwright
+&& npx playwright install chromium`), and for `keymap` gcc with libxkbcommon's headers (CI runs that one); `tests/orivon/` runs inside a built checkout of Orivon (`tests/orivon/run.mjs`).
+The files a build downloads are built by `libs/pack/build.sh`, and `libs/pack/downloads.mjs` writes `downloads.json` from them.
+
 ## The pages of the build section
 
 The five pages under `packages/sdk/tests/synced-docs/docs/build/` say what the SDK does, and `packages/sdk/tests/docs-pages-<page>.test.ts`
@@ -140,7 +147,8 @@ commit is public it refuses the page instead, which is then deleted.
 - TypeScript, run directly by Node 22.18 or newer: relative imports carry the `.ts` extension, and nothing that needs code
   generation (`enum`, `namespace`, parameter properties, decorators) is allowed.
 - Comments say why, never what.
-- Dependencies: the root has `typescript`, `vitest` and `@types/node`, all for development; `packages/sdk` has thirteen runtime
+- Dependencies: the root has `typescript`, `vitest`, `@types/node` and `@webgpu/types` (the GPU types the display's page
+  names), all for development; `packages/sdk` has thirteen runtime
   dependencies (five for `pack`, `tldts` for `check`, `parse5` for fitting pages, `typescript` for reading source, `esbuild-wasm`
   for bundling and `orivon-shim` for the Node and Electron modules a site imports), each with its reason in its README. No native modules.
 

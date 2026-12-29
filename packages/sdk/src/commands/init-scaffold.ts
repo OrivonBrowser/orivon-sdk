@@ -11,6 +11,7 @@ import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { installCommand, packageManagerOf, runInstalled } from '../project-scripts.ts'
+import type { PackageManager } from '../project-scripts.ts'
 import { ASKS, TEMPLATE_FILE, projectFiles, projectPath } from '../scaffold.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
 import { packageNameFor } from '../site-project.ts'
@@ -179,6 +180,17 @@ function runInstall (root: string, program: string, args: readonly string[], io:
   })
 }
 
+/** Installs what `root`'s package.json names with `manager`; the exit code, after what it printed. Only for a folder that holds a package.json: npm climbs to one above otherwise. */
+export async function installIn (root: string, manager: PackageManager, io: Io): Promise<number> {
+  const [program, args] = installCommand(manager)
+  const command = [program, ...args].join(' ')
+  io.out(words.initInstalling(command))
+  const failed = await runInstall(root, program, args, io)
+  if (failed === undefined) return 0
+  io.out(words.findingLine(problem(PACKAGE_FILE, words.initInstallFailed(command, failed, runInstalled(manager)))))
+  return 1
+}
+
 /** The page a developer replaces first, as the template's `template.json` names it. */
 function pageOf (folder: string): string {
   const meta: unknown = JSON.parse(readFileSync(join(folder, TEMPLATE_FILE), 'utf8'))
@@ -242,14 +254,8 @@ export async function scaffold (parsed: Parsed, io: Io, own: Fields | undefined,
   const added = more?.(folder) ?? 0
   if (added !== 0) return added
   const manager = packageManagerOf(merged.pkg, files)
-  const [program, args] = installCommand(manager)
-  const command = [program, ...args].join(' ')
-  io.out(words.initInstalling(command))
-  const failed = await runInstall(root, program, args, io)
-  if (failed !== undefined) {
-    io.out(words.findingLine(problem(PACKAGE_FILE, words.initInstallFailed(command, failed, runInstalled(manager)))))
-    return 1
-  }
+  const installed = await installIn(root, manager, io)
+  if (installed !== 0) return installed
   for (const line of words.initNextNew(pageOf(folder), runInstalled(manager))) io.out(line)
   return 0
 }

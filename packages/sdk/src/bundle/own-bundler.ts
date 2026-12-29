@@ -5,6 +5,7 @@
 // holds it, the minified bundle `build` writes with a source map beside it where the project keeps them, and every refusal as a
 // finding.
 import { createHash } from 'node:crypto'
+import { siteLibrary } from '../linux/page-bundle.ts'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -359,7 +360,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       alias: input.alias,
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      plugins: [entryPlugin(texts, waiting), siteLibrary, ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),

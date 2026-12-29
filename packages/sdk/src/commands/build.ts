@@ -43,6 +43,8 @@ import { NOTHING_BUILT, buildPlugins } from '../plugins/build.ts'
 import type { BuiltPlugins } from '../plugins/build.ts'
 import { bundleExtras, loadPlugins, pluginManifests, pluginsLine } from '../plugins/find.ts'
 import { placeInSite } from '../plugins/site.ts'
+import { PLACED_FOLDERS } from '../plugins/place.ts'
+import { buildLinux, buildsProgram } from '../linux/program.ts'
 import type { LoadedPlugins } from '../plugins/find.ts'
 import { saidEnv } from '../plugins/said.ts'
 import { gateOf, makingOf, projectAt, siteOf } from '../project.ts'
@@ -193,10 +195,10 @@ function ownPluginsFolder (project: Project, plugins: LoadedPlugins, files: read
   if (plugins.plugins.length === 0) return []
   const { electron } = project.settings
   // An Electron app's own stage has placed the plugins' files in the output by now, so its page folder is what is asked.
-  const own = electron === undefined
-    ? files.some((file) => file.relative.startsWith(`${PLUGINS_FOLDER}/`))
-    : existsSync(join(project.dir, layoutOf(electron).folder, PLUGINS_FOLDER))
-  return own ? [problem(PLUGINS_FOLDER, words.pluginOwnFolder(PLUGINS_FOLDER))] : []
+  const taken = PLACED_FOLDERS.filter((folder) => (electron === undefined
+    ? files.some((file) => file.relative.startsWith(`${folder}/`))
+    : existsSync(join(project.dir, layoutOf(electron).folder, folder))))
+  return taken.map((folder) => problem(folder, words.pluginOwnFolder(folder)))
 }
 
 /** Everything after the project is built: stage, fit, declare, record. The exit code, and the lines it printed. */
@@ -319,6 +321,14 @@ export async function run (parsed: Parsed, io: Io): Promise<number> {
     return 1
   }
   const noRun = parsed.switches.has('no-run')
+  // Before the display reads the program: what it asks of the site depends on what the program is.
+  if (!noRun && await buildsProgram(project)) {
+    const why = await buildLinux(project, { env: io.env, say: (line) => { io.out(line) } })
+    if (why !== undefined) {
+      show(io, [problem(loaded.shown, why)])
+      return 1
+    }
+  }
   const plugins = await loadPlugins(project, { mode: 'build', env: io.env })
   const found = pluginsLine(plugins)
   if (found !== undefined) io.out(found)

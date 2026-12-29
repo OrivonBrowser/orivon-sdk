@@ -1,0 +1,15 @@
+[
+  { "at": 300, "event": { "type": "focus", "on": true } },
+  { "at": 400, "event": { "type": "pointer", "kind": "move", "x": 512, "y": 320, "button": 0, "time": 400 } },
+  { "at": 450, "event": { "type": "pointer", "kind": "down", "x": 512, "y": 320, "button": 272, "time": 450 } },
+  { "at": 500, "event": { "type": "pointer", "kind": "move", "x": 540, "y": 340, "button": 0, "time": 500 } },
+  { "at": 550, "event": { "type": "pointer", "kind": "up", "x": 540, "y": 340, "button": 272, "time": 550 } },
+  { "at": 600, "event": { "type": "wheel", "x": 540, "y": 340, "dx": 0, "dy": 1, "steps": true, "time": 600 } },
+  { "at": 650, "event": { "type": "key", "down": true, "code": 30, "time": 650 } },
+  { "at": 700, "event": { "type": "key", "down": false, "code": 30, "time": 700 } },
+  { "at": 750, "event": { "type": "touch", "kind": "down", "id": 1, "x": 512, "y": 320, "time": 750 } },
+  { "at": 800, "event": { "type": "touch", "kind": "up", "id": 1, "x": 512, "y": 320, "time": 800 } },
+  { "at": 850, "event": { "type": "pointer", "kind": "down", "x": 520, "y": 330, "button": 273, "time": 850 } },
+  { "at": 900, "event": { "type": "pointer", "kind": "up", "x": 520, "y": 330, "button": 273, "time": 900 } },
+  { "at": 1100, "event": { "type": "pointer", "kind": "move", "x": 700, "y": 420, "button": 0, "time": 1100 } }
+]

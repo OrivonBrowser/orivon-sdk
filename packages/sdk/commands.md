@@ -163,3 +163,7 @@ differs, until Ctrl-C; a problem in the folder is printed and the watch goes on;
 - **No Unpacked integrations:** when the targeted Orivon has none (`developerMode` is `false` in the compatibility
   table), `dev` says so and prints the recipe and the from-source steps in place of the steps above, and still
   watches. A commit that is no release adds that no release has them.
+
+## `linux`
+
+Builds and serves programs written for Linux with a window: [Linux programs](../../docs/site-linux.md).

@@ -4,7 +4,7 @@ For a developer choosing a starting point: what each template of this SDK versio
 
 `orivon-sdk init <folder> --template <name>` writes one of the first eleven, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([site-init.md](site-init.md#init-in-a-new-folder)).
 
-## The twenty templates
+## The twenty-five templates
 
 | Template | What you get | Hosting |
 |---|---|---|
@@ -20,6 +20,11 @@ For a developer choosing a starting point: what each template of this SDK versio
 | `pear-desktop` | A Pear desktop app: an Electron main, a page and a Bare worker on Hyperswarm, built with the worker as WebAssembly (provisional) | no integration |
 | `java-console` | A Java program in a terminal page: your `src/Main.java`, built to `app.jar`, run in the tab by the plugin `orivon-jvm-wasm` | no integration |
 | `java-server` | A Java web server (`jdk.httpserver`) whose page the site shows in a frame, run in the tab by the plugin `orivon-jvm-wasm` | no integration |
+| `linux-wayland` | A C program on Wayland with a window, for the page and for Linux ([site-linux.md](site-linux.md)) | no integration |
+| `linux-opengl` | The same on EGL and OpenGL ES 2 | no integration |
+| `linux-gtk4` | A GTK 4 program | no integration |
+| `linux-sdl3` | An SDL 3 program | no integration |
+| `linux-qt6` | A Qt 6 program, built with CMake | no integration |
 | `web3site-react` | A Web3site in React and TypeScript on Vite, with the hash router | no integration |
 | `web3site-react-js` | The same in JavaScript, made from `web3site-react` by `npm run generate:templates` | no integration |
 | `web3site-vue` | A Web3site in Vue and TypeScript on Vite, with the hash history | no integration |
@@ -34,8 +39,9 @@ What the hostings mean: [hosting.md](hosting.md). The integration types, templat
 ## What each one needs
 
 - **The `java-` templates** hold Java source and are built by your JDK (or Maven) into a jar, which the plugin `orivon-jvm-wasm` (not part of this repository) puts in the site. `npm run smoke` runs `init` for them alone.
-- **Every template but `component-rust`, `pear-desktop`, the two `java-` ones and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
+- **Every template but the `linux-` ones, `component-rust`, `pear-desktop`, the two `java-` ones and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
 - **`pear-desktop`** is plain JavaScript, built by `orivon-sdk build` into a site that holds its Bare worker as WebAssembly, by the plugin `orivon-bare-wasm` ([pear-desktop.md](pear-desktop.md)), after `npm install --ignore-scripts` of its dependencies, each pinned to one version for the reason its README gives.
+- **The `linux-` templates** need Linux on x86-64 to build; `init` alone runs anywhere. `npm run smoke` runs `init` for them alone.
 - **The `web3site-` templates** are built by Vite (the two Next ones by Next.js) and need the dependencies `init` installs, each pinned to one version for the reason its README gives. `npm run check:templates` holds each JavaScript one to the generator's output.
 - **`component-rust`** needs a Rust toolchain and jco, at the versions its README names.
 - **`site`** declares no integration, so `test` and `listing` have nothing to do and `dev` says how to serve the folder and open it in Orivon. Its own test runs with vitest. Its page carries the visitor page, the seven files in `site/orivon-gate/`, which `doctor` holds to the package's own, with the two pictures `init` copies beside them.

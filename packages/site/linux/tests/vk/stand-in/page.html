@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+window.run = async (url, args, timeout, options = '') => {
+  const wasm = new Uint8Array(await (await fetch(url)).arrayBuffer())
+  const display = new Worker('/display.js' + options, { type: 'module' })
+  const program = new Worker('/program-worker.mjs', { type: 'module' })
+  const channel = new MessageChannel()
+  const chunks = { 1: [], 2: [] }
+  const logs = []
+  const frames = []
+  const start = performance.now()
+  const result = await new Promise(resolve => {
+    setTimeout(() => resolve({ exit: -2, error: 'timed out' }), timeout)
+    display.onmessage = ({ data }) => {
+      if (data.log) logs.push(data.log)
+      if (data.data) frames.push(data)
+    }
+    display.onerror = e => resolve({ exit: -3, error: 'display: ' + e.message })
+    program.onmessage = ({ data }) => { if (data.bytes) chunks[data.fd === 1 ? 1 : 2].push(data.bytes); else resolve(data) }
+    program.onerror = e => resolve({ exit: -4, error: 'program: ' + e.message })
+    display.postMessage({ port: channel.port1 }, [channel.port1])
+    program.postMessage({ wasm, args, port: channel.port2 }, [channel.port2])
+  })
+  const encode = bytes => new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result.slice(r.result.indexOf(',') + 1)); r.readAsDataURL(new Blob([bytes])) })
+  const shown = await Promise.all(frames.map(async f => ({ frame: f.frame, width: f.width, height: f.height, data: await encode(f.data) })))
+  program.terminate()
+  display.terminate()
+  return { ...result, ms: performance.now() - start, stdout: await encode(new Blob(chunks[1])), stderr: await encode(new Blob(chunks[2])), logs, shown }
+}
+</script>

@@ -14,6 +14,7 @@ import type { PageElement } from '../bundle/page-read.ts'
 import { repeatedOnScript, scriptKind, takenOffScript } from '../bundle/page-script.ts'
 import { applySplices } from '../bundle/page-splice.ts'
 import type { Splice } from '../bundle/page-splice.ts'
+import { withLinuxPage } from '../linux/page-bundle.ts'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
 import type { BundleExtras, OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
 import { blankedOutside } from '../detect/entries.ts'
@@ -47,7 +48,8 @@ const attribute = (value: string): string => value.replaceAll('&', '&amp;').repl
  */
 export function pagesFolder (project: Project): { dir: string } | { tried: string[] } {
   if (project.settings.site !== undefined) return { dir: join(project.dir, project.settings.site) }
-  const folders = ['', ...FRAMEWORKS.find((row) => row.id === 'plain')?.site ?? []]
+  // As `pluginPages`: a Linux program's folders of documents are no site.
+  const folders = ['', ...(project.settings.linux === undefined ? FRAMEWORKS.find((row) => row.id === 'plain')?.site ?? [] : [])]
   const found = folders.find((folder) => existsSync(join(project.dir, folder, 'index.html')))
   if (found !== undefined) return { dir: join(project.dir, found) }
   const offered = pluginPages(project)
@@ -131,7 +133,7 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
   const replacedNames = (): ReadonlySet<string> => new Set(Object.keys(extras.replace ?? {}))
 
   async function follow (): Promise<void> {
-    extras = bundles.extras?.() ?? (ctx.plugins === undefined ? {} : bundleExtras(ctx.project, ctx.plugins))
+    extras = withLinuxPage(ctx.project, bundles.extras?.() ?? (ctx.plugins === undefined ? {} : bundleExtras(ctx.project, ctx.plugins)))
     const now = JSON.stringify(extras)
     if (now === asked) return
     asked = now

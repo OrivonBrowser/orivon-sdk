@@ -1,0 +1,4 @@
+[
+ {"type":"sleep","ms":8000}, {"type":"shot","name":"first"},
+ {"type":"click","x":138,"y":17}, {"type":"sleep","ms":10000}, {"type":"shot","name":"played"}
+]

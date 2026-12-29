@@ -7,7 +7,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { REPO_ROOT, isInvokedDirectly } from './lib.ts'
-import { BUILD_OUT } from './build-packages.ts'
+import { BUILD_OUT, LINUX_BUNDLE, LINUX_OUT } from './build-packages.ts'
 
 /** In the order they must be published: a package after those it depends on. */
 export const PACKAGES = ['contracts', 'standards', 'integration', 'site', 'sdk', 'orivon-sdk'] as const
@@ -27,9 +27,14 @@ export const SHIPPED: Readonly<Record<PackageName, readonly string[]>> = {
   contracts: ['manifest.schema.json', 'surface.txt', 'wit', 'README.md', 'LICENSE', 'NOTICE'],
   standards: ['generated/compat.json', 'README.md', 'LICENSE', 'NOTICE'],
   integration: ['src/index.js', 'src/index.d.ts', 'README.md', 'LICENSE', 'NOTICE'],
-  site: ['src/index.js', 'src/index.d.ts', 'gate', 'README.md', 'LICENSE', 'NOTICE'],
+  site: ['src/index.js', 'src/index.d.ts', 'gate', 'linux/site.js', 'linux/site.d.ts', 'linux/tool.js', 'linux/tool.d.ts', 'linux/serve', 'linux/tool', 'linux/downloads.json', 'linux/NOTICES.md', 'linux/README.md', 'README.md', 'LICENSE', 'NOTICE'],
   sdk: ['bin', 'README.md', 'commands.md', 'LICENSE'],
-  'orivon-sdk': ['bin', 'index.js', 'index.d.ts', 'globals.d.ts', 'vite.js', 'vite.d.ts', 'next.js', 'next.d.ts', 'webpack.js', 'webpack.d.ts', 'esbuild.js', 'esbuild.d.ts', 'plugin.js', 'plugin.d.ts', 'electron.js', 'electron.cjs', 'node', 'types', 'README.md', 'LICENSE', 'NOTICE']
+  'orivon-sdk': ['bin', 'index.js', 'index.d.ts', 'globals.d.ts', 'vite.js', 'vite.d.ts', 'next.js', 'next.d.ts', 'webpack.js', 'webpack.d.ts', 'esbuild.js', 'esbuild.d.ts', 'plugin.js', 'plugin.d.ts', 'linux.js', 'linux.d.ts', 'electron.js', 'electron.cjs', 'node', 'types', 'README.md', 'LICENSE', 'NOTICE']
+}
+
+/** Where the staged `exports` name what the build made elsewhere than `dist/`: the page library of Linux programs. */
+const BUILT_EXPORTS: Partial<Record<PackageName, Json>> = {
+  site: { './linux': { types: './linux/dist/types/page/index.d.ts', default: './linux/dist/lib/index.js' } }
 }
 
 /** Names inside a template folder that a project written from it never holds. */
@@ -61,8 +66,8 @@ function mapExports (value: unknown, condition: string): unknown {
 export function stagedManifest (name: PackageName, source: Json, env: NodeJS.ProcessEnv = process.env): Json {
   const staged: Json = { ...source }
   delete staged['private']
-  staged['files'] = [...(AS_WRITTEN.has(name) ? [] : ['dist']), ...(name === 'sdk' ? ['templates', 'skills'] : []), ...SHIPPED[name]]
-  if (source['exports'] !== undefined) staged['exports'] = mapExports(source['exports'], 'default')
+  staged['files'] = [...(AS_WRITTEN.has(name) ? [] : ['dist']), ...(name === 'sdk' ? ['templates', 'skills'] : []), ...(name === 'site' ? ['linux/dist'] : []), ...SHIPPED[name]]
+  if (source['exports'] !== undefined) staged['exports'] = { ...(mapExports(source['exports'], 'default') as Json), ...BUILT_EXPORTS[name] }
   if (isRecord(source['bin'])) staged['bin'] = Object.fromEntries(Object.entries(source['bin']).map(([command, path]) => [command, distPath(String(path), 'default')]))
   const repository = env['GITHUB_REPOSITORY']
   if (repository !== undefined && repository !== '') {
@@ -138,6 +143,11 @@ export function stagePackages (root: string = REPO_ROOT, out: string = join(root
       storeGitignores(join(folder, 'templates'))
       if (existsSync(join(root, 'skills'))) cpSync(join(root, 'skills'), join(folder, 'skills'), { recursive: true })
       else problems.push('sdk: skills/ does not exist at the root, and orivon-cli ships it')
+    }
+    if (name === 'site' && existsSync(join(root, LINUX_BUNDLE))) {
+      const display = join(root, BUILD_OUT, LINUX_OUT)
+      if (!existsSync(display)) problems.push(`${name}: ${BUILD_OUT}/${LINUX_OUT} does not exist: run npm run build:packages first`)
+      else cpSync(display, join(folder, 'linux', 'dist'), { recursive: true })
     }
     writeFileSync(join(folder, '.npmignore'), NPMIGNORE)
     const staged = stagedManifest(name, JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as Json)

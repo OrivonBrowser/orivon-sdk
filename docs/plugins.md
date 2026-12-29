@@ -27,6 +27,8 @@ That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `d
 - Add files to your site, under `orivon-plugins/<package>/`. Where one is a WebAssembly program, the `<meta>` policy of each page of your own that has one is widened by what lets the page start it.
 - Add `crossOriginIsolated` and capabilities to the manifest. A list, such as `net.tcp.connect`, holds the entries `orivon.json` writes and the ones a plugin adds together; any other value you write in `orivon.json` wins. The commands print what each plugin adds; to keep a list to your own entries, leave the plugin out with `false`.
 
+**Linux programs are not a plugin**: `orivon-sdk` does that itself, with a `linux` block in `orivon.json` ([Linux programs](site-linux.md)).
+
 ## A plugin that starts a project (*provisional*)
 
 A folder that no framework is recognised in, that has no page of its own, may be a plugin's to start: today a folder that holds a `.jar`, a `pom.xml` or a Gradle build is `orivon-jvm-wasm`'s. `orivon-sdk init` says the command that installs that plugin (`--plugin <spec>` names it from somewhere else, such as a tarball). Run again once it is installed, `init` lets it ask its own questions, and writes its answer into `package.json` with the `start` and `build` scripts. A member `package.json` already has keeps its value. Where an install would run or follow something in the folder, `init` prints the command instead.

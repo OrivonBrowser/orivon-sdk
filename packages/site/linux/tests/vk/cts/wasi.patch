@@ -1,0 +1,90 @@
+diff --git a/external/vulkancts/framework/vulkan/vkMemUtil.cpp b/external/vulkancts/framework/vulkan/vkMemUtil.cpp
+index f231e62..9b59a39 100644
+--- a/external/vulkancts/framework/vulkan/vkMemUtil.cpp
++++ b/external/vulkancts/framework/vulkan/vkMemUtil.cpp
+@@ -38,7 +38,7 @@
+ #include <cstring>
+ 
+ #undef ENABLE_DMA_HEAP_ALLOCATOR
+-#if (DE_OS == DE_OS_ANDROID) || defined(__linux) || defined(__linux__)
++#if !defined(__wasm__) && ((DE_OS == DE_OS_ANDROID) || defined(__linux) || defined(__linux__))
+ #include <linux/version.h>
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
+ #define ENABLE_DMA_HEAP_ALLOCATOR 1
+diff --git a/framework/delibs/deutil/deDynamicLibrary.c b/framework/delibs/deutil/deDynamicLibrary.c
+index 2ad99aa..c7b01d9 100644
+--- a/framework/delibs/deutil/deDynamicLibrary.c
++++ b/framework/delibs/deutil/deDynamicLibrary.c
+@@ -28,7 +28,15 @@
+     (DE_OS == DE_OS_IOS) || (DE_OS == DE_OS_QNX) || (DE_OS == DE_OS_FUCHSIA)
+ /* Posix implementation. */
+ 
++#if defined(__wasm__)
++/* A tab's build links what it uses: there is no library to load. */
++#define dlopen(name, flags) NULL
++#define dlclose(handle) ((void)(handle))
++#define dlsym(handle, name) NULL
++#define RTLD_LAZY 0
++#else
+ #include <dlfcn.h>
++#endif
+ 
+ struct deDynamicLibrary_s
+ {
+diff --git a/framework/delibs/deutil/deProcess.c b/framework/delibs/deutil/deProcess.c
+index f3fa652..16a3fc2 100644
+--- a/framework/delibs/deutil/deProcess.c
++++ b/framework/delibs/deutil/deProcess.c
+@@ -249,7 +249,13 @@ bool deProcess_start(deProcess *process, const char *commandLine, const char *wo
+         return false;
+     }
+ 
++#if defined(__wasm__)
++    /* A tab's build has threads and no fork: no subprocess is started. */
++    pid = -1;
++    errno = ENOSYS;
++#else
+     pid = fork();
++#endif
+ 
+     if (pid < 0)
+     {
+diff --git a/framework/platform/lnx/tcuLnxVulkanPlatform.cpp b/framework/platform/lnx/tcuLnxVulkanPlatform.cpp
+index 608cfd6..ed6fd7f 100644
+--- a/framework/platform/lnx/tcuLnxVulkanPlatform.cpp
++++ b/framework/platform/lnx/tcuLnxVulkanPlatform.cpp
+@@ -445,11 +445,22 @@ public:
+ };
+ #endif // !defined (CTS_USES_VULKANSC)
+ 
++#if defined(__wasm__)
++// The driver is linked into the program: there is no library to open.
++extern "C" void (*vkGetInstanceProcAddr(void *instance, const char *name))(void);
++static const tcu::StaticFunctionLibrary::Entry s_linked[] = {
++    {"vkGetInstanceProcAddr", reinterpret_cast<deFunctionPtr>(vkGetInstanceProcAddr)}};
++#endif
++
+ class VulkanLibrary : public vk::Library
+ {
+ public:
+     VulkanLibrary(const char *libraryPath)
++#if defined(__wasm__)
++        : m_library(s_linked, 1)
++#else
+         : m_library(libraryPath != nullptr ? libraryPath : DEQP_VULKAN_LIBRARY_PATH)
++#endif
+         , m_driver(m_library)
+     {
+     }
+@@ -465,7 +476,11 @@ public:
+     }
+ 
+ private:
++#if defined(__wasm__)
++    const StaticFunctionLibrary m_library;
++#else
+     const DynamicFunctionLibrary m_library;
++#endif
+     const vk::PlatformDriver m_driver;
+ };
+ 

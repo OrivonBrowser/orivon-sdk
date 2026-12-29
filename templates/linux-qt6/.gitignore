@@ -1,0 +1,6 @@
+node_modules/
+.orivon/
+program/
+build/
+dist/
+orivon-libs/

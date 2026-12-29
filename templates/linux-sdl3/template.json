@@ -1,0 +1,19 @@
+{
+  "name": "linux-sdl3",
+  "kind": "linux",
+  "description": "An SDL 3 program in a Web3site.",
+  "prompts": [
+    {
+      "key": "name",
+      "label": "Project name",
+      "default": "hello-sdl3",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$",
+      "hint": "lower-case letters, digits, dots, hyphens or underscores, as npm takes a package name"
+    }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json"
+  ],
+  "vendor": []
+}

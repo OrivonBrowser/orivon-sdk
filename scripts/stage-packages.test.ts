@@ -84,6 +84,9 @@ describe('stagedManifest', () => {
     expect(exports).toEqual({
       '.': { types: './src/index.d.ts', default: './src/index.js' },
       './testing': { types: './dist/src/testing/index.d.ts', default: './dist/src/testing/index.js' },
+      './linux': { types: './linux/dist/types/page/index.d.ts', default: './linux/dist/lib/index.js' },
+      './linux/site.js': { types: './linux/site.d.ts', default: './linux/site.js' },
+      './linux/tool.js': { types: './linux/tool.d.ts', default: './linux/tool.js' },
       './gate/core.js': './gate/core.js',
       './gate/gate.js': './gate/gate.js',
       './gate/gate.css': './gate/gate.css',

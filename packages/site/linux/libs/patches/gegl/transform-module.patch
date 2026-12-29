@@ -1,0 +1,62 @@
+The registering functions return nothing: declared as returning a GType, a call has another signature than the
+function, which WebAssembly traps on.
+--- a/operations/transform/module.c
++++ b/operations/transform/module.c
+@@ -39,17 +39,17 @@
+   return &modinfo;
+ }
+ 
+-GType gegl_op_border_align_register_type          (GTypeModule *module);
+-GType gegl_op_rotate_register_type                (GTypeModule *module);
+-GType gegl_op_rotate_on_center_register_type      (GTypeModule *module);
+-GType gegl_op_reflect_register_type               (GTypeModule *module);
+-GType gegl_op_reset_origin_register_type          (GTypeModule *module);
+-GType gegl_op_scale_ratio_register_type           (GTypeModule *module);
+-GType gegl_op_scale_size_register_type            (GTypeModule *module);
+-GType gegl_op_scale_size_keepaspect_register_type (GTypeModule *module);
+-GType gegl_op_shear_register_type                 (GTypeModule *module);
+-GType gegl_op_translate_register_type             (GTypeModule *module);
+-GType gegl_op_transform_register_type             (GTypeModule *module);
++void  gegl_op_border_align_register_type          (GTypeModule *module);
++void  gegl_op_rotate_register_type                (GTypeModule *module);
++void  gegl_op_rotate_on_center_register_type      (GTypeModule *module);
++void  gegl_op_reflect_register_type               (GTypeModule *module);
++void  gegl_op_reset_origin_register_type          (GTypeModule *module);
++void  gegl_op_scale_ratio_register_type           (GTypeModule *module);
++void  gegl_op_scale_size_register_type            (GTypeModule *module);
++void  gegl_op_scale_size_keepaspect_register_type (GTypeModule *module);
++void  gegl_op_shear_register_type                 (GTypeModule *module);
++void  gegl_op_translate_register_type             (GTypeModule *module);
++void  gegl_op_transform_register_type             (GTypeModule *module);
+ 
+ #include <stdio.h>
+ 
+@@ -60,17 +60,17 @@
+   transform_module = module;
+ 
+   dummy = op_transform_get_type ();
+-  dummy = gegl_op_border_align_register_type (module);
+-  dummy = gegl_op_scale_ratio_register_type (module);
+-  dummy = gegl_op_scale_size_register_type (module);
+-  dummy = gegl_op_scale_size_keepaspect_register_type (module);
+-  dummy = gegl_op_rotate_register_type (module);
+-  dummy = gegl_op_reflect_register_type (module);
+-  dummy = gegl_op_shear_register_type (module);
+-  dummy = gegl_op_translate_register_type (module);
+-  dummy = gegl_op_transform_register_type (module);
+-  dummy = gegl_op_reset_origin_register_type (module);
+-  dummy = gegl_op_rotate_on_center_register_type (module);
++  gegl_op_border_align_register_type (module);
++  gegl_op_scale_ratio_register_type (module);
++  gegl_op_scale_size_register_type (module);
++  gegl_op_scale_size_keepaspect_register_type (module);
++  gegl_op_rotate_register_type (module);
++  gegl_op_reflect_register_type (module);
++  gegl_op_shear_register_type (module);
++  gegl_op_translate_register_type (module);
++  gegl_op_transform_register_type (module);
++  gegl_op_reset_origin_register_type (module);
++  gegl_op_rotate_on_center_register_type (module);
+ 
+   dummy ++; /* silence gcc, having it is required to avoid optimizing
+                away the _get_type calls themselves */

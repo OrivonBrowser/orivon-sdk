@@ -1,0 +1,49 @@
+There is no dlopen in a static program: the PulseAudio plugin is linked in and named among the built-in ones.
+
+--- a/src/pcm/pcm.c
++++ b/src/pcm/pcm.c
+@@ -2555,6 +2555,7 @@
+ 	"adpcm", "alaw", "copy", "dmix", "file", "hooks", "hw", "ladspa", "lfloat",
+ 	"linear", "meter", "mulaw", "multi", "null", "empty", "plug", "rate", "route", "share",
+ 	"shm", "dsnoop", "dshare", "asym", "iec958", "softvol", "mmap_emul",
++	"pulse",
+ 	NULL
+ };
+ 
+--- a/src/pcm/pcm_symbols.c
++++ b/src/pcm/pcm_symbols.c
+@@ -51,7 +51,10 @@
+ extern const char *_snd_module_pcm_ioplug;
+ extern const char *_snd_module_pcm_mmap_emul;
+ 
++extern void _snd_pcm_pulse_open(void);
++
+ static const char **snd_pcm_open_objects[] = {
++	(const char **)(void *)_snd_pcm_pulse_open,
+ 	&_snd_module_pcm_hw,
+ #include "pcm_symbols_list.c"
+ };
+--- a/src/control/control.c
++++ b/src/control/control.c
+@@ -1434,7 +1434,7 @@
+ }
+ 
+ static const char *const build_in_ctls[] = {
+-	"hw", "empty", "remap", "shm", NULL
++	"hw", "empty", "remap", "shm", "pulse", NULL
+ };
+ 
+ static int snd_ctl_open_conf(snd_ctl_t **ctlp, const char *name,
+--- a/src/control/control_symbols.c
++++ b/src/control/control_symbols.c
+@@ -26,7 +26,10 @@
+ extern const char *_snd_module_control_shm;
+ extern const char *_snd_module_control_ext;
+ 
++extern void _snd_ctl_pulse_open(void);
++
+ static const char **snd_control_open_objects[] = {
++	(const char **)(void *)_snd_ctl_pulse_open,
+ 	&_snd_module_control_hw,
+ 	&_snd_module_control_empty,
+ #include "ctl_symbols_list.c"

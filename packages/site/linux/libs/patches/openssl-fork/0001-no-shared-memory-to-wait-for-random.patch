@@ -1,0 +1,14 @@
+Waiting for the kernel's random pool to be seeded shares a System V segment between processes. getrandom here never answers
+unseeded, and a program that names shmat takes memory its family shares, which costs it a second compilation at its start.
+
+--- a/include/crypto/rand.h
++++ b/include/crypto/rand.h
+@@ -41,7 +41,7 @@
+  * default, we will try to read at least one of these files
+  */
+ # define DEVRANDOM "/dev/urandom", "/dev/random", "/dev/hwrng", "/dev/srandom"
+-# if defined(__linux) && !defined(__ANDROID__)
++# if defined(__linux) && !defined(__ANDROID__) && !defined(__wasm__)
+ #  ifndef DEVRANDOM_WAIT
+ #   define DEVRANDOM_WAIT   "/dev/random"
+ #  endif

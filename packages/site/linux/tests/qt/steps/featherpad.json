@@ -1,0 +1,12 @@
+[
+ {"type":"sleep","ms":5000}, {"type":"shot","name":"first"},
+ {"type":"click","x":300,"y":300}, {"type":"key","key":"Control+End"}, {"type":"key","key":"Enter"}, {"type":"type","text":"echo typed here"}, {"type":"sleep","ms":1000}, {"type":"shot","name":"typed"},
+ {"type":"key","key":"Control+a"}, {"type":"key","key":"Control+c"}, {"type":"sleep","ms":1000}, {"type":"copy"},
+ {"type":"key","key":"Control+End"}, {"type":"key","key":"Enter"}, {"type":"paste","text":"# pasted from outside"}, {"type":"sleep","ms":1500}, {"type":"shot","name":"pasted"},
+ {"type":"key","key":"Control+s"}, {"type":"sleep","ms":1500}, {"type":"shot","name":"saveas"},
+ {"type":"type","text":"/tmp/note.txt"}, {"type":"key","key":"Enter"}, {"type":"sleep","ms":1500}, {"type":"shot","name":"saved"},
+ {"type":"click","x":20,"y":9}, {"type":"sleep","ms":1500}, {"type":"shot","name":"menu"}, {"type":"key","key":"Escape"}, {"type":"sleep","ms":1000},
+ {"type":"key","key":"Control+o"}, {"type":"sleep","ms":3000}, {"type":"shot","name":"open"}, {"type":"key","key":"Escape"}, {"type":"sleep","ms":1000},
+ {"type":"resize","width":1000,"height":700}, {"type":"sleep","ms":2000}, {"type":"shot","name":"resized"},
+ {"type":"key","key":"Control+q"}, {"type":"sleep","ms":3000}
+]

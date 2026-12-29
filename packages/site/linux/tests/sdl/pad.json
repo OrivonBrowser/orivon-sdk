@@ -1,0 +1,11 @@
+[{ "type": "expect", "text": "joysticks at start: 0" },
+ { "type": "pad", "action": "connect" }, { "type": "expect", "text": "added:" },
+ { "type": "pad", "action": "press", "index": 0 }, { "type": "expect", "text": "rumble: 0" },
+ { "type": "pad", "action": "release", "index": 0 }, { "type": "expect", "text": "up a" },
+ { "type": "pad", "action": "press", "index": 14 }, { "type": "expect", "text": "down dpleft" },
+ { "type": "pad", "action": "press", "index": 4 }, { "type": "expect", "text": "down leftshoulder" },
+ { "type": "pad", "action": "axis", "index": 1, "value": -1 }, { "type": "expect", "text": "axis lefty -" },
+ { "type": "pad", "action": "axis", "index": 2, "value": 1 }, { "type": "expect", "text": "axis rightx +" },
+ { "type": "pad", "action": "press", "index": 7 }, { "type": "expect", "text": "axis righttrigger +" },
+ { "type": "pad", "action": "disconnect" }, { "type": "expect", "text": "removed" },
+ { "type": "sleep", "ms": 500 }]

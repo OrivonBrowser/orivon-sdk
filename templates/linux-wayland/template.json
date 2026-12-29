@@ -1,0 +1,19 @@
+{
+  "name": "linux-wayland",
+  "kind": "linux",
+  "description": "A C program on Wayland in a Web3site: a window drawn in shared memory.",
+  "prompts": [
+    {
+      "key": "name",
+      "label": "Project name",
+      "default": "hello-wayland",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$",
+      "hint": "lower-case letters, digits, dots, hyphens or underscores, as npm takes a package name"
+    }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json"
+  ],
+  "vendor": []
+}

@@ -1,0 +1,11 @@
+#version 450
+// Reads one buffer, not said to be read only, and writes another.
+layout(local_size_x = 16) in;
+layout(set = 0, binding = 0) buffer In { uint a[]; };
+layout(set = 0, binding = 1) buffer Out { uint b[]; };
+void main() {
+  uint i = gl_GlobalInvocationID.x, x = i;
+  // Long enough that the program can write while the submit is under way.
+  for (uint k = 0; k < 2000000; k++) x = x * 31 + k;
+  b[i] = a[i] + 1 + uint(x == 12345u && a[i] == 4000000000u);
+}

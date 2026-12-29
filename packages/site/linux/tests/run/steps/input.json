@@ -1,0 +1,1 @@
+[{"type":"expect","text":"configured"},{"type":"still"},{"type":"shot","name":"first"},{"type":"click","x":100,"y":200},{"type":"key","key":"a"},{"type":"wheel","x":100,"y":200,"dy":1},{"type":"expect","text":"axis"},{"type":"still"},{"type":"shot","name":"marked"}]

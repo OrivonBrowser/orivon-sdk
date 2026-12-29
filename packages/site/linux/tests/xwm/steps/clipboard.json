@@ -1,0 +1,8 @@
+[
+ { "type": "sleep", "ms": 10000 }, { "type": "sleep", "ms": 10000 },
+ { "type": "click", "x": 500, "y": 300 }, { "type": "type", "text": "seq 20" }, { "type": "key", "key": "Enter" }, { "type": "sleep", "ms": 2000 },
+ { "type": "click", "x": 100, "y": 100 }, { "type": "sleep", "ms": 500 }, { "type": "key", "key": "c" }, { "type": "sleep", "ms": 1500 }, { "type": "copy" },
+ { "type": "click", "x": 500, "y": 300 }, { "type": "sleep", "ms": 1000 }, { "type": "key", "key": "Shift+Insert" }, { "type": "sleep", "ms": 2000 }, { "type": "shot", "name": "inx" },
+ { "type": "click", "x": 30, "y": 280 }, { "type": "click", "x": 30, "y": 280 }, { "type": "sleep", "ms": 1500 }, { "type": "copy" },
+ { "type": "click", "x": 100, "y": 100 }, { "type": "sleep", "ms": 500 }, { "type": "key", "key": "p" }, { "type": "sleep", "ms": 2000 }, { "type": "shot", "name": "end" }
+]

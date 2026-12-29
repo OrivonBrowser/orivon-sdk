@@ -1,0 +1,11 @@
+# The kit's toolchain, and what a static Qt needs last on every link line, its checks' among them.
+include("$ENV{ORIVON_KIT}/share/orivon.cmake")
+set(_qt_last "-lfontconfig -lexpat -lfreetype -lpng16 -lz -lEGL -lGLESv2 -lwayland-client -lffi")
+if(EXISTS "$ENV{ORIVON_PREFIX}/lib/libdbus-1.a")
+  string(APPEND _qt_last " -ldbus-1")
+endif()
+if(EXISTS "$ENV{ORIVON_PREFIX}/lib/libnodl.a")
+  string(APPEND _qt_last " -lnodl")
+endif()
+set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_qt_last}")
+set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "${_qt_last}")

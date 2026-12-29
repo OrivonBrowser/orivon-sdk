@@ -15,6 +15,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`start`](#start) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |
 | [`dev`](#dev) | The older name for `start` | What `hash` writes |
+| [`linux`](#linux) | Build a Linux program by hand | `orivon-libs/`, the cache |
 | [`preview`](cli-site.md#preview) | Serve the built site as Orivon answers an installed one | Nothing |
 
 What each command checks, writes and prints: [`packages/sdk/commands.md`](../packages/sdk/commands.md). The project file's keys: [`packages/sdk/README.md`](../packages/sdk/README.md).
@@ -157,6 +158,16 @@ orivon-sdk dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]
 - **The steps** are for the Orivon `dev` targets. The one this SDK is synced to loads a folder ([getting-started.md](getting-started.md#5-load-it-in-orivon) lists the steps); for an older one `dev` prints the from-source steps instead.
 - **`--recipe`:** writes nothing and prints the from-source recipe in place of the steps. Orivon's ports tool takes the recipe as it is, saved as `apps/<id>/recipe.json` beside a copy (never a link) of your site folder at `apps/<id>/site/` ([getting-started.md](getting-started.md#if-your-orivon-cannot-load-a-folder), which lists its fields).
 - **`--no-run`:** starts nothing: a dev server you started is expected at `start.url`, and Ctrl+C closes the proxy only. It is for a project with a `build` and a `start` section ([site-dev.md](site-dev.md)); any other project is exit 2.
+
+## `linux`
+
+```
+orivon-sdk linux <setup|libs|env|pkg-config|data|record|native> [...]
+```
+
+> the compiler, C library and libraries for a build of one's own of a Linux program
+
+[site-linux.md](site-linux.md#building-by-hand) lists what each does.
 
 ## The project file
 

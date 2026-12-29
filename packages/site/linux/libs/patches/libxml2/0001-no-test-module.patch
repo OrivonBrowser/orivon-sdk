@@ -1,0 +1,28 @@
+A test module is a shared library, which a build for fork() cannot make: it is built only with modules on.
+
+--- a/meson.build	2024-11-12 17:19:24.000000000 +0000
++++ b/meson.build	2026-12-26 14:17:26.087391290 +0000
+@@ -710,13 +710,16 @@
+ 
+ ## testdso module
+ 
+-testdso_mod = shared_module(
+-    'testdso',
+-    files('testdso.c'),
+-    build_rpath: get_option('libdir'),
+-    include_directories: config_dir,
+-    name_prefix: '',
+-)
++# A program built for fork() loads no shared library.
++if get_option('modules').allowed()
++    testdso_mod = shared_module(
++        'testdso',
++        files('testdso.c'),
++        build_rpath: get_option('libdir'),
++        include_directories: config_dir,
++        name_prefix: '',
++    )
++endif
+ 
+ ## tests
+ 

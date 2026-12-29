@@ -5,6 +5,8 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Project } from '../project.ts'
+import { linuxPlugin } from '../linux/plugin.ts'
+import { linuxPages } from '../linux/pages.ts'
 
 /** The lists of package.json a plugin may be named in. */
 const LISTS = ['dependencies', 'devDependencies', 'optionalDependencies']
@@ -49,15 +51,17 @@ export function listedNames (packageJson: Record<string, unknown> | null): strin
   return [...new Set(names)].filter((name) => /^(?:@[^/]+\/)?[^/@.][^/]*$/.test(name))
 }
 
-/** Every listed package that says it is a plugin, with what orivon.json writes for it. */
+/** Every listed package that says it is a plugin, with what orivon.json writes for it, then the display of a `linux` block. */
 export function installedPlugins (project: Project): InstalledPlugin[] {
-  return listedNames(project.packageJson).flatMap((name) => {
+  const listed = listedNames(project.packageJson).flatMap((name) => {
     const found = packageDir(name, project.dir)
     const orivon = found?.manifest['orivon']
     if (found === undefined || !isFields(orivon) || orivon['plugin'] === undefined) return []
     const written = project.settings.plugins?.[name]
     return [{ name, version: String(found.manifest['version'] ?? ''), dir: found.dir, module: orivon['plugin'], pages: orivon['pages'], init: orivon['init'], options: written ?? {} }]
   })
+  const linux = linuxPlugin(project)
+  return linux === undefined ? listed : [...listed, linux]
 }
 
 /** The folders, from a project's, in which a page of its own would stand. */
@@ -70,7 +74,10 @@ const PAGE_FOLDERS = ['', 'site', 'public', 'www', 'docs']
 export function pluginPages (project: Project): string | undefined {
   const { settings } = project
   if (settings.site !== undefined || settings.electron !== undefined || settings.build !== undefined) return undefined
-  if (PAGE_FOLDERS.some((folder) => existsSync(join(project.dir, folder, 'index.html')))) return undefined
+  // A program's own folder may hold pages that are its documents: only one at the root is a site's.
+  const folders = settings.linux === undefined ? PAGE_FOLDERS : ['']
+  if (folders.some((folder) => existsSync(join(project.dir, folder, 'index.html')))) return undefined
+  if (settings.linux !== undefined) return linuxPages(project)
   for (const plugin of installedPlugins(project)) {
     if (plugin.options === false || typeof plugin.pages !== 'string') continue
     const dir = resolve(plugin.dir, plugin.pages)

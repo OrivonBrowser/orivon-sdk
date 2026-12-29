@@ -63,6 +63,7 @@ export const staticAdapter: Adapter = {
     })
     let closed = false
     let timer: NodeJS.Timeout | undefined
+    let filesChanged = false
     let running: Promise<void> = Promise.resolve()
     const again = (): void => {
       clearTimeout(timer)
@@ -70,8 +71,10 @@ export const staticAdapter: Adapter = {
         running = running.then(async () => {
           if (closed) return
           const count = await pass()
-          if (count === 0 || closed) return
-          ctx.log(words.staticChanged(count))
+          const plugins = filesChanged
+          filesChanged = false
+          if ((count === 0 && !plugins) || closed) return
+          if (count > 0) ctx.log(words.staticChanged(count))
           served.changed()
         }).catch((error: unknown) => { ctx.log(words.staticPassFailed(error instanceof Error ? error.message : String(error))) })
       }, SETTLE_MS)
@@ -82,7 +85,8 @@ export const staticAdapter: Adapter = {
     } catch (error) {
       ctx.log(words.staticWatchFailed(pages.dir, (error as Error).message))
     }
-    const unheard = ctx.live?.onChange(again)
+    // The files a plugin serves are no page, and a page that runs them shows the old ones until it is reloaded.
+    const unheard = ctx.live?.onChange(() => { filesChanged = true; again() })
     return {
       upstream: served.upstream,
       async close () {

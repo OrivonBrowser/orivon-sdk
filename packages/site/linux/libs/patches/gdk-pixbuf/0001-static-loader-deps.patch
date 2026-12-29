@@ -1,0 +1,23 @@
+A static build of a built-in loader did not link the libraries the loader uses.
+
+diff -ru a/gdk-pixbuf/meson.build b/gdk-pixbuf/meson.build
+--- a/gdk-pixbuf/meson.build	2024-05-15 02:15:41.000000000 +0000
++++ b/gdk-pixbuf/meson.build	2026-12-26 14:14:36.589435241 +0000
+@@ -164,7 +164,7 @@
+                          include_directories: [ root_inc, gdk_pixbuf_inc ],
+                          c_args: common_cflags + gdk_pixbuf_cflags + cflags + cflag_for_included_loader)
+ 
+-    included_loaders_deps += declare_dependency(link_with: mod)
++    included_loaders_deps += declare_dependency(link_with: mod, dependencies: loaders_deps)
+   endif
+ endforeach
+ 
+@@ -189,7 +189,7 @@
+                          include_directories: [ root_inc, gdk_pixbuf_inc ],
+                          c_args: common_cflags + gdk_pixbuf_cflags + cflag_for_included_loader)
+ 
+-    included_loaders_deps += declare_dependency(link_with: mod)
++    included_loaders_deps += declare_dependency(link_with: mod, dependencies: loaders_deps)
+   endif
+ endif
+ 

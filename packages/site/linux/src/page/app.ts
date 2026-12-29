@@ -1,0 +1,39 @@
+// The `app.json` a site of a Linux program holds: which program it was built with and what it is started with.
+
+import type { ProgramFile, ProgramOptions, ProgramPack } from './display.js'
+
+export interface AppFile {
+  program: string
+  /** A gzip copy of the program, for a server that does not compress it. */
+  gzip?: string
+  /** The site holds the gzip copy alone. */
+  gzipOnly?: boolean
+  sha256: string
+  argv0: string
+  args: string[]
+  env: Record<string, string>
+  cwd: string
+  files: ProgramFile[]
+  packs?: ProgramPack[]
+  ahead?: string[]
+}
+
+export const APP_FILE = '/orivon-linux/app.json'
+
+/** A program of this site: a path from its root, never an address of another host (`//host/...`). */
+const OF_THE_SITE = /^(?:\/[\w.-]+)+\.wasm$/
+
+/** What `spawn` is given to start the site's program. */
+export async function appOf (): Promise<{ program: string, args: string[], options: ProgramOptions }> {
+  const answer = await fetch(APP_FILE)
+  if (!answer.ok) throw new Error(`${APP_FILE} is missing: add "linux": { "program": "program/app.wasm" } to orivon.json and run orivon-sdk build again`)
+  const app = await answer.json() as AppFile
+  const { program } = app
+  if (!OF_THE_SITE.test(program)) throw new Error(`${APP_FILE} names no program of this site: run orivon-sdk build again`)
+  // `orivon-sdk linux record` asks which files a start reads.
+  const record = new URLSearchParams(location.search).has('orivon-files-log')
+  const env = { ...app.env, ...(record ? { ORIVON_FILES_LOG: '1' } : {}) }
+  const ahead = record || app.ahead === undefined ? {} : { ahead: app.ahead }
+  const options: ProgramOptions = { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), ...(app.gzipOnly === true ? { gzipOnly: true } : {}), argv0: app.argv0, env, cwd: app.cwd, files: app.files, ...(app.packs === undefined ? {} : { packs: app.packs }), ...ahead }
+  return { program, args: app.args, options }
+}

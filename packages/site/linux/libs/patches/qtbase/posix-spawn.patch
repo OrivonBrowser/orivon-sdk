@@ -1,0 +1,218 @@
+A build of the C library without fork() (ORIVON_NO_FORK) starts QProcess's programs with posix_spawn(), and a crashed
+test starts no debugger.
+
+--- a/src/3rdparty/forkfd/forkfd.c
++++ b/src/3rdparty/forkfd/forkfd.c
+@@ -29,6 +29,11 @@
+ 
+ #include "forkfd.h"
+ 
++#ifdef ORIVON_NO_FORK
++// A build without fork(): only spawnfd() is left.
++#  define FORKFD_NO_FORKFD 1
++#endif
++
+ /* Macros fine-tuning the build: */
+ //#define FORKFD_NO_FORKFD 1                /* disable the forkfd() function */
+ //#define FORKFD_NO_SPAWNFD 1               /* disable the spawnfd() function */
+@@ -928,7 +933,7 @@
+ 
+ #if defined(__FreeBSD__) && __FreeBSD__ >= 9
+ #  include "forkfd_freebsd.c"
+-#elif defined(__linux__)
++#elif defined(__linux__) && !defined(ORIVON_NO_FORK)
+ #  include "forkfd_linux.c"
+ #else
+ int system_has_forkfd()
+--- a/src/corelib/io/forkfd_qt.c
++++ b/src/corelib/io/forkfd_qt.c
+@@ -7,7 +7,10 @@
+ #endif
+ #include <QtCore/qglobal.h>
+ 
+-#define FORKFD_NO_SPAWNFD
++// Without fork(), spawnfd() is what starts a program.
++#ifndef ORIVON_NO_FORK
++#  define FORKFD_NO_SPAWNFD
++#endif
+ #if defined(QT_NO_DEBUG) && !defined(NDEBUG)
+ #  define NDEBUG
+ #endif
+--- a/src/corelib/io/qprocess_unix.cpp
++++ b/src/corelib/io/qprocess_unix.cpp
+@@ -47,6 +47,9 @@
+ 
+ #if QT_CONFIG(process)
+ #include <forkfd.h>
++#ifdef ORIVON_NO_FORK
++#  include <spawn.h>
++#endif
+ #endif
+ 
+ #ifndef O_PATH
+@@ -316,9 +319,19 @@
+ 
+     bool usingVfork() const noexcept;
+ 
++#ifdef ORIVON_NO_FORK
++    int spawn(pid_t *pid, bool detached) const noexcept;
++#endif
++
+     template <typename Lambda> int doFork(Lambda &&childLambda)
+     {
+         pid_t pid;
++#ifdef ORIVON_NO_FORK
++        Q_UNUSED(childLambda);
++        Q_UNUSED(pid);
++        errno = ENOSYS;
++        return -1;
++#else
+         if (isUsingVfork) {
+             QT_IGNORE_DEPRECATIONS(pid = vfork();)
+         } else {
+@@ -327,12 +340,17 @@
+         if (pid == 0)
+             _exit(childLambda());
+         return pid;
++#endif
+     }
+ 
+     int startChild(pid_t *pid)
+     {
++#ifdef ORIVON_NO_FORK
++        return spawn(pid, false);
++#else
+         int ffdflags = FFD_CLOEXEC | (isUsingVfork ? 0 : FFD_USE_FORK);
+         return ::vforkfd(ffdflags, pid, &QChildProcess::startProcess, this);
++#endif
+     }
+ 
+ private:
+@@ -641,6 +659,9 @@
+ 
+ inline bool globalUsingVfork() noexcept
+ {
++#ifdef ORIVON_NO_FORK
++    return false;
++#endif
+ #if defined(__SANITIZE_ADDRESS__) || __has_feature(address_sanitizer)
+     // ASan writes to global memory, so we mustn't use vfork().
+     return false;
+@@ -738,8 +759,12 @@
+         qDebug("fork failed: %ls", qUtf16Printable(qt_error_string(lastForkErrno)));
+ #endif
+         q->setProcessState(QProcess::NotRunning);
++#ifdef ORIVON_NO_FORK
++        setErrorAndEmit(QProcess::FailedToStart, "execve: "_L1 + qt_error_string(lastForkErrno));
++#else
+         setErrorAndEmit(QProcess::FailedToStart,
+                         QProcess::tr("Resource error (fork failure): %1").arg(qt_error_string(lastForkErrno)));
++#endif
+         cleanup();
+         return;
+     }
+@@ -910,6 +935,67 @@
+     }
+ }
+ 
++#ifdef ORIVON_NO_FORK
++// What startProcess() does in a forked child, said to posix_spawn(). Answers the descriptor that reports the child's
++// end (or 0 for a detached one), or -1 with errno set.
++int QChildProcess::spawn(pid_t *pid, bool detached) const noexcept
++{
++    using P = QProcess::UnixProcessFlag;
++    QProcess::UnixProcessFlags flags;
++    if (d->unixExtras) {
++        // Code of the caller cannot run between posix_spawn() and the new program.
++        if (d->unixExtras->childProcessModifier) {
++            errno = ENOSYS;
++            return -1;
++        }
++        flags = d->unixExtras->processParameters.flags;
++    }
++    posix_spawn_file_actions_t actions;
++    posix_spawnattr_t attr;
++    posix_spawn_file_actions_init(&actions);
++    posix_spawnattr_init(&attr);
++    if (d->stdinChannel.pipe[0] != INVALID_Q_PIPE)
++        posix_spawn_file_actions_adddup2(&actions, d->stdinChannel.pipe[0], STDIN_FILENO);
++    if (d->stdoutChannel.pipe[1] != INVALID_Q_PIPE)
++        posix_spawn_file_actions_adddup2(&actions, d->stdoutChannel.pipe[1], STDOUT_FILENO);
++    if (d->stderrChannel.pipe[1] != INVALID_Q_PIPE)
++        posix_spawn_file_actions_adddup2(&actions, d->stderrChannel.pipe[1], STDERR_FILENO);
++    else if (d->processChannelMode == QProcess::MergedChannels)
++        posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
++    if (workingDirectory >= 0)
++        posix_spawn_file_actions_addfchdir_np(&actions, workingDirectory);
++
++    short spawnFlags = POSIX_SPAWN_SETSIGDEF;
++    sigset_t defaults, none;
++    sigemptyset(&defaults);
++    sigemptyset(&none);
++    if (flags.testFlag(P::ResetSignalHandlers)) {
++        sigfillset(&defaults);
++        posix_spawnattr_setsigmask(&attr, &none);
++        spawnFlags |= POSIX_SPAWN_SETSIGMASK;
++    }
++    if (flags.testFlag(P::IgnoreSigPipe))
++        sigdelset(&defaults, SIGPIPE);
++    else
++        sigaddset(&defaults, SIGPIPE);
++    posix_spawnattr_setsigdefault(&attr, &defaults);
++    if (detached || flags.testFlag(P::CreateNewSession))
++        spawnFlags |= POSIX_SPAWN_SETSID;
++    if (flags.testFlag(P::ResetIds))
++        spawnFlags |= POSIX_SPAWN_RESETIDS;
++    posix_spawnattr_setflags(&attr, spawnFlags);
++
++    char **environment = envp.pointers ? static_cast<char **>(envp) : environ;
++    const int fd = spawnfd(FFD_CLOEXEC, pid, argv.pointers[0], &actions, &attr,
++                           static_cast<char **>(argv), environment);
++    const int error = errno;
++    posix_spawn_file_actions_destroy(&actions);
++    posix_spawnattr_destroy(&attr);
++    errno = error;
++    return fd;
++}
++#endif
++
+ // IMPORTANT:
+ //
+ // This function is called in a vfork() context on some OSes (notably, Linux
+@@ -1326,6 +1412,24 @@
+         return false;
+     }
+ 
++#ifdef ORIVON_NO_FORK
++    // One posix_spawn() in a new session; the SIGCHLD handler reaps it when it ends.
++    {
++        pid_t spawned = -1;
++        const int fd = childProcess.spawn(&spawned, true);
++        const int error = errno;
++        closeChannels();
++        childProcess.cleanup();
++        if (pid)
++            *pid = fd == -1 ? -1 : spawned;
++        if (fd == -1) {
++            setErrorAndEmit(QProcess::FailedToStart, "execve: "_L1 + qt_error_string(error));
++            return false;
++        }
++        forkfd_close(fd);
++        return true;
++    }
++#endif
+     childStartedPipe[1] = startedPipe[1];   // for failChildProcess()
+     pid_t childPid = childProcess.doFork([&] {
+         ::setsid();
+--- a/src/testlib/qtestcrashhandler.cpp
++++ b/src/testlib/qtestcrashhandler.cpp
+@@ -339,7 +339,8 @@
+     (void) prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY);
+ #  endif
+ 
+-#  if defined(Q_OS_UNIX) && !defined(Q_OS_WASM) && !defined(Q_OS_INTEGRITY) && !defined(Q_OS_VXWORKS)
++#  if defined(Q_OS_UNIX) && !defined(Q_OS_WASM) && !defined(Q_OS_INTEGRITY) && !defined(Q_OS_VXWORKS) \
++      && !defined(ORIVON_NO_FORK)
+     writeToStderr("\n=== Stack trace ===\n");
+ 
+     // execlp() requires null-termination, so call the default constructor

@@ -1,0 +1,6 @@
+[
+ {"type":"sleep","ms":6000}, {"type":"shot","name":"first"},
+ {"type":"click","x":20,"y":14}, {"type":"sleep","ms":2000}, {"type":"shot","name":"drawer"},
+ {"type":"click","x":80,"y":445}, {"type":"sleep","ms":2000}, {"type":"click","x":400,"y":300}, {"type":"sleep","ms":1000}, {"type":"shot","name":"slider"},
+ {"type":"click","x":20,"y":14}, {"type":"sleep","ms":2000}, {"type":"click","x":80,"y":40}, {"type":"sleep","ms":2000}, {"type":"shot","name":"button"}
+]

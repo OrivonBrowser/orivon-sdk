@@ -1,6 +1,6 @@
 {
   "name": "orivon-site",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "What a Web3site's page imports to find window.orivon, follow its permissions, hear the links sent to it and word errors",
@@ -15,6 +15,18 @@
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
     },
+    "./linux": {
+      "types": "./linux/src/page/index.ts",
+      "default": "./linux/src/page/index.ts"
+    },
+    "./linux/site.js": {
+      "types": "./linux/site.d.ts",
+      "default": "./linux/site.js"
+    },
+    "./linux/tool.js": {
+      "types": "./linux/tool.d.ts",
+      "default": "./linux/tool.js"
+    },
     "./gate/core.js": "./gate/core.js",
     "./gate/gate.js": "./gate/gate.js",
     "./gate/gate.css": "./gate/gate.css",
@@ -26,13 +38,26 @@
   "files": [
     "src",
     "gate",
+    "linux",
     "README.md",
     "LICENSE",
     "NOTICE"
   ],
   "dependencies": {
-    "orivon-contracts": "0.5.0",
-    "orivon-integration": "0.5.0",
-    "orivon-standards": "0.5.0"
+    "orivon-contracts": "0.6.0",
+    "orivon-integration": "0.6.0",
+    "orivon-standards": "0.6.0"
+  },
+  "peerDependencies": {
+    "esbuild-wasm": "0.28.2",
+    "orivon-shim": "*"
+  },
+  "peerDependenciesMeta": {
+    "esbuild-wasm": {
+      "optional": true
+    },
+    "orivon-shim": {
+      "optional": true
+    }
   }
 }

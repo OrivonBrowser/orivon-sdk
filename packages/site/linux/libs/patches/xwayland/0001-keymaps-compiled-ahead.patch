@@ -1,0 +1,151 @@
+A program in a page has no /bin/sh for popen, and compiling the keymap with xkbcomp at each start costs time: a keymap
+compiled ahead is found by the hash of its source, and xkbcomp is else started itself.
+
+--- a/xkb/ddxLoad.c	2026-12-26 13:53:17.190108080 +0000
++++ b/xkb/ddxLoad.c	2026-12-26 13:53:23.598370974 +0000
+@@ -33,6 +33,14 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <ctype.h>
++#ifndef WIN32
++#include <errno.h>
++#include <spawn.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#include "xsha1.h"
++extern char **environ;
++#endif
+ #include <X11/X.h>
+ #include <X11/Xos.h>
+ #include <X11/Xproto.h>
+@@ -99,6 +107,109 @@
+  */
+ typedef void (*xkbcomp_buffer_callback)(FILE *out, void *userdata);
+ 
++#ifndef WIN32
++/* A keymap is looked up by the hash of its source among those compiled ahead (ORIVON_XKM_DIR), so that xkbcomp does not run
++ * at each start; else xkbcomp is started itself, as there may be no shell. ORIVON_XKM_SAVE names a folder that keeps what was compiled. */
++static Bool
++CopyFile(const char *from, const char *to)
++{
++    char block[4096];
++    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
++    size_t got;
++    Bool ok = out != NULL;
++
++    while (ok && (got = fread(block, 1, sizeof(block), in)) > 0)
++        ok = fwrite(block, 1, got, out) == got;
++    if (in)
++        ok = !ferror(in) && ok, fclose(in);
++    if (out)
++        ok = fclose(out) == 0 && ok;
++    return ok;
++}
++
++static void
++HashName(const char *source, size_t length, char name[41])
++{
++    unsigned char digest[20];
++    void *sha = x_sha1_init();
++    int i;
++
++    name[0] = 0;
++    if (!sha || !x_sha1_update(sha, (void *) source, length) || !x_sha1_final(sha, digest))
++        return;
++    for (i = 0; i < 20; i++)
++        snprintf(name + 2 * i, 3, "%02x", digest[i]);
++}
++
++static Bool
++SpawnXkbComp(const char *source, size_t length, const char *result)
++{
++    char program[PATH_MAX], base[PATH_MAX];
++    char *argv[] = { program, (char *) "-w", (char *) "1", base, (char *) "-xkm", (char *) "-", (char *) result, NULL };
++    posix_spawn_file_actions_t actions;
++    int ends[2], status = -1;
++    size_t done = 0;
++    pid_t pid;
++    Bool started;
++
++    if (getenv("ORIVON_XKBCOMP"))
++        snprintf(program, sizeof(program), "%s", getenv("ORIVON_XKBCOMP"));
++    else
++        snprintf(program, sizeof(program), "%s%sxkbcomp", XkbBinDirectory ? XkbBinDirectory : "",
++                 XkbBinDirectory && *XkbBinDirectory ? PATHSEPARATOR : "");
++    snprintf(base, sizeof(base), "-R%s", XkbBaseDirectory ? XkbBaseDirectory : ".");
++    if (pipe(ends) != 0)
++        return FALSE;
++    posix_spawn_file_actions_init(&actions);
++    posix_spawn_file_actions_adddup2(&actions, ends[0], 0);
++    posix_spawn_file_actions_addclose(&actions, ends[0]);
++    posix_spawn_file_actions_addclose(&actions, ends[1]);
++    started = posix_spawnp(&pid, program, &actions, NULL, argv, environ) == 0;
++    posix_spawn_file_actions_destroy(&actions);
++    close(ends[0]);
++    while (started && done < length) {
++        ssize_t wrote = write(ends[1], source + done, length - done);
++
++        if (wrote < 0 && errno != EINTR)
++            break;
++        done += wrote > 0 ? wrote : 0;
++    }
++    close(ends[1]);
++    while (started && waitpid(pid, &status, 0) < 0)
++        if (errno != EINTR)
++            return FALSE;
++    return started && done == length && WIFEXITED(status) && WEXITSTATUS(status) == 0;
++}
++
++static Bool
++CompileKeymap(xkbcomp_buffer_callback callback, void *userdata, const char *result)
++{
++    char *source = NULL, name[41], path[PATH_MAX];
++    const char *ready = getenv("ORIVON_XKM_DIR"), *keep = getenv("ORIVON_XKM_SAVE");
++    size_t length = 0;
++    FILE *out = open_memstream(&source, &length);
++    Bool ok = FALSE;
++
++    if (!out)
++        return FALSE;
++    callback(out, userdata);
++    if (fclose(out) == 0) {
++        HashName(source, length, name);
++        snprintf(path, sizeof(path), "%s/%s.xkm", ready ? ready : "/usr/share/X11/xkb/compiled", name);
++        ok = *name && access(path, R_OK) == 0 && CopyFile(path, result);
++        if (!ok) {
++            ok = SpawnXkbComp(source, length, result);
++            if (ok && keep && *name) {
++                snprintf(path, sizeof(path), "%s/%s.xkm", keep, name);
++                (void) CopyFile(result, path);
++            }
++        }
++    }
++    free(source);
++    return ok;
++}
++#endif
++
+ /**
+  * Start xkbcomp, let the callback write into xkbcomp's stdin. When done,
+  * return a strdup'd copy of the file name we've written to.
+@@ -169,6 +280,20 @@
+     }
+ 
+ #ifndef WIN32
++    free(buf);
++    free(xkbbasedirflag);
++    if (asprintf(&buf, "%s%s.xkm", xkm_output_dir, keymap) == -1)
++        return NULL;
++    if (CompileKeymap(callback, userdata, buf)) {
++        free(buf);
++        return xnfstrdup(keymap);
++    }
++    LogMessage(X_ERROR, "XKB: Error compiling keymap (%s)\n", keymap);
++    free(buf);
++    return NULL;
++#endif
++
++#ifndef WIN32
+     out = Popen(buf, "w");
+ #else
+     out = fopen(tmpname, "w");

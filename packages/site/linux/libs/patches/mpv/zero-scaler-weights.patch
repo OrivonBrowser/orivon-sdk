@@ -1,0 +1,16 @@
+A scaler's lookup texture has four weights a texel, and mpv leaves what follows the last tap unwritten. In a page that
+memory is often not zero: it becomes an infinity in the half-float texture, linear filtering multiplies it by zero,
+and the picture is black.
+
+--- a/video/out/gpu/video.c	2026-12-27 02:07:04.475448323 +0000
++++ b/video/out/gpu/video.c	2026-12-27 02:07:04.477587646 +0000
+@@ -1777,7 +1777,8 @@
+     assert(size <= stride);
+ 
+     static const int lut_size = 256;
+-    float *weights = talloc_array(NULL, float, lut_size * stride);
++    // Zeroed: mp_compute_lut leaves the texels after the last tap as they were.
++    float *weights = talloc_zero_array(NULL, float, lut_size * stride);
+     mp_compute_lut(scaler->kernel, lut_size, stride, weights);
+ 
+     bool use_1d = scaler->kernel->polar && (p->ra->caps & RA_CAP_TEX_1D);

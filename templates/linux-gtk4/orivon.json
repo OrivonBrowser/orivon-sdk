@@ -1,0 +1,11 @@
+{
+  "linux": {
+    "program": "program/hello.wasm",
+    "build": {
+      "libs": [
+        "gtk4"
+      ],
+      "kind": "fork"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+The host does not yet make a terminal a session leader opens its controlling one, as Linux does: xterm asks for it.
+
+--- a/main.c	2026-12-26 14:42:08.555092147 +0000
++++ b/main.c	2026-12-26 14:42:08.567271626 +0000
+@@ -4496,7 +4496,7 @@
+ 			/* make /dev/tty work */
+ 			ioctl(ttyfd, TCSETCTTY, 0);
+ #endif
+-#if ((defined(__GLIBC__) && defined(__FreeBSD_kernel__)) || defined(__GNU__)) && defined(TIOCSCTTY)
++#if ((defined(__GLIBC__) && defined(__FreeBSD_kernel__)) || defined(__GNU__) || defined(__orivon__)) && defined(TIOCSCTTY)
+ 			/* make /dev/tty work */
+ 			ioctl(ttyfd, TIOCSCTTY, 0);
+ #endif

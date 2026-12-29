@@ -1,0 +1,29 @@
+A page has no /usr/share/alsa: with no configuration file, the default device and mixer are PulseAudio.
+
+--- a/src/conf.c
++++ b/src/conf.c
+@@ -4576,7 +4576,6 @@
+ 			lf->ino = st.st_ino;
+ 			lf->mtime = st.st_mtime;
+ 		} else {
+-			SNDERR("Cannot access file %s", lf->name);
+ 			free(lf->name);
+ 			memmove(&local->finfo[k], &local->finfo[k+1], sizeof(struct finfo) * (local->count - k - 1));
+ 			k--;
+@@ -4644,6 +4643,16 @@
+ 		}
+ 	}
+  _skip:
++	if (!local || local->count == 0) {
++		snd_input_t *in;
++		err = snd_input_buffer_open(&in, "pcm.!default { type pulse }\nctl.!default { type pulse }\n", -1);
++		if (err < 0)
++			goto _end;
++		err = snd_config_load(top, in);
++		snd_input_close(in);
++		if (err < 0)
++			goto _end;
++	}
+ 	err = snd_config_hooks(top, NULL);
+ 	if (err < 0) {
+ 		SNDERR("hooks failed, removing configuration");
