@@ -31,7 +31,7 @@ int main(void) {
       ok(pixel(w, 5, 5) == 0x123456, "ext.shm-put", "read %06lx", pixel(w, 5, 5));
       XSetForeground(d, gc, 0xabcdef); XFillRectangle(d, w, gc, 0, 0, 300, 200);
       int got = XShmGetImage(d, w, i, 0, 0, AllPlanes);
-      ok(got && (XGetPixel(i, 7, 7) & 0xffffff) == 0xabcdef, "ext.shm-get", "read %06lx", XGetPixel(i, 7, 7) & 0xffffff);
+      ok(got && (XGetPixel(i, 7, 7) & 0xffffff) == 0xabcdef, "ext.shm-get", "read %06lx", (unsigned long) XGetPixel(i, 7, 7) & 0xffffff);
       XShmDetach(d, &s);
     }
   } else ok(0, "ext.shm-attach", "no MIT-SHM");

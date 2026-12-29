@@ -53,5 +53,5 @@ await session({ program, out: `${out}/plain` }, async (t) => {
   await t.page.evaluate(() => { globalThis.inputs = []; document.querySelector('textarea').addEventListener('input', (e) => globalThis.inputs.push([e.inputType, e.data]), { capture: true }) })
   l = await step(t, () => insert(t, 'a\nb\tc'))
   console.log('note inputs', JSON.stringify(await t.page.evaluate(() => globalThis.inputs)))
-  check('typed.newline-tab', typed(l).replace('\r', '\n') === 'a\nb\tc', [typed(l), l])
+  check('typed.newline-tab', typed(l).replaceAll('\r', '\n') === 'a\nb\tc', [typed(l), l])
 })

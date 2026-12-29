@@ -11,10 +11,10 @@ static uint32_t sum (const uint8_t *p, size_t n) { uint32_t h = 2166136261u; for
 
 static void look (const char *when, const char *path) {
   struct stat st;
-  if (stat (path, &st)) { say ("obs %s %s: %s", when, path, strerror (errno)); return; }
-  if (S_ISDIR (st.st_mode)) { DIR *d = opendir (path); int n = 0; if (d) { while (readdir (d)) n++; closedir (d); } say ("obs %s %s: folder %d", when, path, n); return; }
+  DIR *d = opendir (path);
+  if (d) { int n = 0; while (readdir (d)) n++; closedir (d); say ("obs %s %s: folder %d", when, path, n); return; }
   int fd = open (path, O_RDONLY);
-  if (fd < 0) { say ("obs %s %s: open %s", when, path, strerror (errno)); return; }
+  if (fd < 0 || fstat (fd, &st)) { say ("obs %s %s: %s", when, path, strerror (errno)); if (fd >= 0) close (fd); return; }
   uint8_t *all = malloc (st.st_size ? st.st_size : 1); size_t at = 0; ssize_t got;
   while (at < (size_t) st.st_size && (got = read (fd, all + at, st.st_size - at)) > 0) at += got;
   say ("obs %s %s: size=%lld read=%zu sum=%08x", when, path, (long long) st.st_size, at, sum (all, at));

@@ -37,6 +37,7 @@ socketserver.ThreadingTCPServer.allow_reuse_address = True
 run(http.server.ThreadingHTTPServer(("127.0.0.1", 47831), Page))
 secure = http.server.ThreadingHTTPServer(("127.0.0.1", 47832), Page)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.minimum_version = ssl.TLSVersion.TLSv1_2
 context.load_cert_chain(sys.argv[1] + "/cert.pem", sys.argv[1] + "/key.pem")
 secure.socket = context.wrap_socket(secure.socket, server_side=True)
 run(secure)
