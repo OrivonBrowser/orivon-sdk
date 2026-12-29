@@ -16,6 +16,7 @@ import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
 import { keptImports } from './kept-imports.ts'
+import { wrappedImports } from './wrapped-imports.ts'
 import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
 import { realBuffer } from './real-buffer.ts'
@@ -94,20 +95,22 @@ export interface WritingBundler extends OwnBundler {
 export interface BundleExtras {
   replace?: Readonly<Record<string, string | { readonly file: string, readonly since?: number }>>
   deferAddons?: readonly string[]
+  /** By Node module, a module that stands in front of the shim's own (`wrapped-imports.ts`). */
+  wraps?: Readonly<Record<string, string>>
   /** Absolute files of the app that run apart from the page: a `require.resolve` of one answers its path, and no bundle holds it. */
   apart?: readonly string[]
-  /** By replaced name, the folders whose files keep the import as it is. This bundler's own, never the shim's. */
+  /** By replaced or wrapped name, the folders whose files keep the import as it is. This bundler's own, never the shim's. */
   kept?: Readonly<Record<string, readonly string[]>>
 }
 
 /** `extras` with the members that hold nothing left out: a bundle with none is asked for exactly as one of a project with no plugin. */
-const extrasOf = ({ replace, deferAddons, apart }: BundleExtras): Omit<BundleExtras, 'kept'> => ({
+const extrasOf = ({ replace, deferAddons, apart }: BundleExtras): Omit<BundleExtras, 'kept' | 'wraps'> => ({
   ...(replace === undefined || Object.keys(replace).length === 0 ? {} : { replace }),
   ...(deferAddons === undefined || deferAddons.length === 0 ? {} : { deferAddons }),
   ...(apart === undefined || apart.length === 0 ? {} : { apart })
 })
 
-interface ShimPluginOptions extends BundleExtras {
+interface ShimPluginOptions extends Omit<BundleExtras, 'wraps'> {
   modules?: 'bundled' | 'shared'
   role?: OwnBundleInput['role']
   dirname?: 'main-folder' | 'source-folder'
@@ -356,7 +359,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       alias: input.alias,
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), ...realBuffer(shimDir), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      plugins: [entryPlugin(texts, waiting), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),

@@ -56,6 +56,12 @@ function replaced (name: string, value: unknown, shimNames: readonly string[], u
   return { file: absolute(row['file'], `${what}.file`), ...(since === undefined ? {} : { since: since as number }) }
 }
 
+/** The module that stands in front of `name`, which is a Node module written without `node:`. */
+function wrapped (name: string, value: unknown): string {
+  if (!builtinModules.includes(name)) throw new Wrong(words.pluginWraps(name))
+  return absolute(value, `wraps.${name}`)
+}
+
 export function findingsOf (value: unknown, what: string, unknown: string[] = []): Finding[] {
   return list(value, what, (item, at) => {
     const one = fields(item, at)
@@ -82,11 +88,12 @@ export function setupOf (value: unknown, shimNames: readonly string[] = []): { s
   const unknown: string[] = []
   try {
     const answer = fields(value, 'setup')
-    members(answer, '', ['imports', 'deferAddons', 'servers', 'manifest', 'sources', 'findings', 'build'], unknown)
+    members(answer, '', ['imports', 'wraps', 'deferAddons', 'servers', 'manifest', 'sources', 'findings', 'build'], unknown)
     const build = answer['build']
     if (build !== undefined && typeof build !== 'function') wrong('build', build, 'a function')
     const setup: PluginSetup = {
       ...(answer['imports'] === undefined ? {} : { imports: Object.fromEntries(Object.entries(fields(answer['imports'], 'imports')).map(([name, row]) => [name, replaced(name, row, shimNames, unknown)])) }),
+      ...(answer['wraps'] === undefined ? {} : { wraps: Object.fromEntries(Object.entries(fields(answer['wraps'], 'wraps')).map(([name, file]) => [name, wrapped(name, file)])) }),
       ...(answer['deferAddons'] === undefined ? {} : { deferAddons: strings(answer['deferAddons'], 'deferAddons') }),
       ...(answer['servers'] === undefined ? {} : { servers: Object.fromEntries(Object.entries(fields(answer['servers'], 'servers')).map(([name, file]) => [name, absolute(file, `servers.${name}`)])) }),
       ...(answer['manifest'] === undefined ? {} : { manifest: manifestPart(answer['manifest'], unknown) }),

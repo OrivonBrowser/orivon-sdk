@@ -14,5 +14,5 @@
     "test/node.test.ts"
   ],
   "vendor": ["site/vendor/orivon-integration.js"],
-  "smoke": { "cid": "bafybeici3u3uxxk7j4o5keyund53azyystcbge3625aljyto24z2mj3yo4" }
+  "smoke": { "cid": "bafybeihlffwhbs45auczifh7bcvi5dr3zjwjf3fzreun5s3ni53o37sag4" }
 }

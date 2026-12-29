@@ -1,7 +1,7 @@
 // Which plugins a project has and what each answers to `setup`. Only the packages the project's own package.json lists are
 // looked at, each found on the disk as Node finds a package from the project's folder. With no plugin nothing is read beyond
 // that file and the listed packages' own, and nothing is written.
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { LIMITS } from 'orivon-contracts'
@@ -12,6 +12,8 @@ import type { Project } from '../project.ts'
 import { APP_PATH } from '../electron/app.ts'
 import type { PluginManifest } from '../manifest/compose.ts'
 import { PLUGINS_FOLDER } from '../site.ts'
+import { installedPlugins } from './listed.ts'
+import type { InstalledPlugin } from './listed.ts'
 import { shimModules } from '../adapters/shim-modules.ts'
 import { shimRoot } from '../shim-location.ts'
 import * as words from '../words.ts'
@@ -22,24 +24,13 @@ import { moduleStamp, packageHash } from './package-hash.ts'
 import { PLUGIN_API } from './types.ts'
 import type { PluginApp, PluginSetup, PluginSource, Replacement } from './types.ts'
 
+export { installedPlugins, listedNames } from './listed.ts'
+export type { InstalledPlugin } from './listed.ts'
+
 /** The folder of the state folder that holds each plugin's scratch. */
 export const SCRATCH_FOLDER = 'plugins'
 /** The folder the app's source tree has while a site that is no Electron app runs. */
 const SITE_APP_PATH = '/orivon/app'
-/** The lists of package.json a plugin may be named in. */
-const LISTS = ['dependencies', 'devDependencies', 'optionalDependencies']
-
-/** A package that says it is a plugin: what is known before it is loaded. */
-export interface InstalledPlugin {
-  name: string
-  version: string
-  /** The package's folder. */
-  dir: string
-  /** What `orivon.plugin` of its package.json holds, as written. */
-  module: unknown
-  /** What orivon.json writes for it: `false` leaves it out. */
-  options: Readonly<Record<string, unknown>> | false
-}
 
 export interface LoadedPlugin extends InstalledPlugin { setup: PluginSetup }
 
@@ -49,6 +40,8 @@ export interface LoadedPlugins {
   findings: Finding[]
   /** The imports every plugin replaces, by name. */
   replace: Record<string, string | Replacement>
+  /** The Node modules a plugin's module stands in front of, each with that module. */
+  wraps: Record<string, string>
   deferAddons: string[]
   /** By replaced name, the folders whose files keep the import: the replacing plugin's package and its scratch. */
   kept: Record<string, string[]>
@@ -61,45 +54,10 @@ export interface LoadedPlugins {
   mode: PluginApp['mode']
 }
 
-export const NO_PLUGINS: LoadedPlugins = { plugins: [], findings: [], replace: {}, deferAddons: [], kept: {}, sources: [], read: () => [], mode: 'check' }
+export const NO_PLUGINS: LoadedPlugins = { plugins: [], findings: [], replace: {}, wraps: {}, deferAddons: [], kept: {}, sources: [], read: () => [], mode: 'check' }
 
 /** A package's scratch folder in the project's state folder. */
 export const scratchOf = (project: Project, name: string): string => join(project.stateDir, SCRATCH_FOLDER, ...name.split('/'))
-
-function packageAt (file: string): Fields | undefined {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    return isFields(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** The folder of the package `name` as Node finds it from `from`, by its package.json on the disk. */
-function packageDir (name: string, from: string): { dir: string, manifest: Fields } | undefined {
-  for (let dir = resolve(from); ; dir = dirname(dir)) {
-    const found = packageAt(join(dir, 'node_modules', ...name.split('/'), 'package.json'))
-    if (found !== undefined) return { dir: join(dir, 'node_modules', ...name.split('/')), manifest: found }
-    if (dirname(dir) === dir) return undefined
-  }
-}
-
-/** The names `package.json` lists: each list in the order the file has them, the names of one sorted, a name once. */
-export function listedNames (packageJson: Record<string, unknown> | null): string[] {
-  const names = Object.entries(packageJson ?? {}).flatMap(([key, value]) => (LISTS.includes(key) && isFields(value) ? Object.keys(value).sort() : []))
-  return [...new Set(names)].filter((name) => /^(?:@[^/]+\/)?[^/@.][^/]*$/.test(name))
-}
-
-/** Every listed package that says it is a plugin, with what orivon.json writes for it. */
-export function installedPlugins (project: Project): InstalledPlugin[] {
-  return listedNames(project.packageJson).flatMap((name) => {
-    const found = packageDir(name, project.dir)
-    const orivon = found?.manifest['orivon']
-    if (found === undefined || !isFields(orivon) || orivon['plugin'] === undefined) return []
-    const written = project.settings.plugins?.[name]
-    return [{ name, version: String(found.manifest['version'] ?? ''), dir: found.dir, module: orivon['plugin'], options: written ?? {} }]
-  })
-}
 
 /** The module a plugin's package.json names, or undefined where it is none below the package. */
 function moduleOf (plugin: InstalledPlugin): string | undefined {
@@ -210,6 +168,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
   }
   const plugins: LoadedPlugin[] = []
   const replace: Record<string, string | Replacement> = {}
+  const wraps: Record<string, string> = {}
   const kept: Record<string, string[]> = {}
   const replacedBy = new Map<string, string>()
   let started: LoadedPlugins['server']
@@ -232,6 +191,13 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
       const module = server === undefined || !Object.hasOwn(setup.servers ?? {}, server.with) ? undefined : setup.servers?.[server.with]
       if (module !== undefined && started !== undefined) findings.push(problem(plugin.name, words.serverTwoRunners(server?.with ?? '', started.plugin)))
       else if (module !== undefined) started = { plugin: plugin.name, module }
+      for (const [name, file] of Object.entries(setup.wraps ?? {})) {
+        const other = replacedBy.get(name)
+        if (other !== undefined) findings.push(problem(plugin.name, words.pluginImportTwice(name, other)))
+        replacedBy.set(name, plugin.name)
+        wraps[name] = file
+        kept[name] = [realFolder(plugin.dir), realFolder(scratch)]
+      }
       findings.push(...(setup.findings ?? []) as Finding[])
       plugins.push({ ...plugin, setup })
     }
@@ -243,6 +209,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     plugins,
     findings,
     replace,
+    wraps,
     kept,
     deferAddons: [...new Set(plugins.flatMap((plugin) => plugin.setup.deferAddons ?? []))],
     sources: [...new Set(plugins.flatMap((plugin) => plugin.setup.sources ?? []))],
@@ -254,7 +221,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
 
 /** What the plugins ask of every bundle: the imports they replace, the add-ons to defer, and their files that run apart from the page. */
 export const bundleExtras = (project: Project, loaded: LoadedPlugins): BundleExtras =>
-  ({ replace: loaded.replace, kept: loaded.kept, deferAddons: loaded.deferAddons, apart: loaded.sources.map((file) => join(project.dir, file)) })
+  ({ replace: loaded.replace, wraps: loaded.wraps, kept: loaded.kept, deferAddons: loaded.deferAddons, apart: loaded.sources.map((file) => join(project.dir, file)) })
 
 /** What the plugins add to the manifest, in the order they were found. */
 export const pluginManifests = (loaded: LoadedPlugins): PluginManifest[] =>

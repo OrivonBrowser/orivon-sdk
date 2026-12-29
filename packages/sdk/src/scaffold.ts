@@ -46,8 +46,8 @@ export interface TemplatePrompt {
   hint: string
 }
 
-/** What a template makes: a project whose manifest declares integrations, a Web3site, whose does not, or a desktop app that needs its dependencies installed and a build before it packs. */
-export const TEMPLATE_KINDS = ['integration', 'site', 'desktop'] as const
+/** What a template makes: a project whose manifest declares integrations, a Web3site, whose does not, a desktop app that needs its dependencies installed and a build before it packs, or a project whose site an installed plugin builds. */
+export const TEMPLATE_KINDS = ['integration', 'site', 'desktop', 'plugin'] as const
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
 
 export interface Template {

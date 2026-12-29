@@ -144,13 +144,13 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   }
   // `hash` writes the bundle's own file, so the count is taken after it ran and said before what it printed.
   const hashing: string[] = []
-  // A desktop app has no site to declare until `build` has made it.
-  const hashed = template.kind === 'desktop' ? 0 : await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
+  // A desktop app, and a plugin's project, has no site to declare until `build` has made it.
+  const hashed = template.kind === 'desktop' || template.kind === 'plugin' ? 0 : await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
   io.out(words.initWrote(dir, template.name, countFiles(target)))
   for (const line of [...invited, ...hashing]) io.out(line)
   if (hashed !== 0) return hashed
   for (const finding of placeholdersOf(target)) io.out(words.findingLine(finding))
-  for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : words.initNext(dir)) io.out(line)
+  for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : template.kind === 'plugin' ? words.initNextPluginProject(dir) : words.initNext(dir)) io.out(line)
   return 0
 }
 

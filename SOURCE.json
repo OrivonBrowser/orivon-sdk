@@ -742,7 +742,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "b75467cd855552abed2c312ce65128d76c7f66bf",
+    "commit": "98a182691500de7a10670589e8d3b859e1ac8cdd",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -782,8 +782,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-wasix-functions.mdx": {
         "from": "docs/build/supported-wasix-functions.mdx",
-        "upstream": "sha256:ec6534c62c6e06d696dd702e24df290024ab8f55f3c2ab0f4d3f79399971ffc3",
-        "here": "sha256:ec6534c62c6e06d696dd702e24df290024ab8f55f3c2ab0f4d3f79399971ffc3"
+        "upstream": "sha256:03b300d1ffc247711ae6a3867eacfa0b8c03a5b2104b22d95cf93a2d64374eeb",
+        "here": "sha256:03b300d1ffc247711ae6a3867eacfa0b8c03a5b2104b22d95cf93a2d64374eeb"
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
@@ -792,8 +792,8 @@
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
-        "upstream": "sha256:5c1940dd2f5bdc7d4ecf3eaa53c4b512d960961e175e87cc15bde3db9f6516ec",
-        "here": "sha256:5c1940dd2f5bdc7d4ecf3eaa53c4b512d960961e175e87cc15bde3db9f6516ec"
+        "upstream": "sha256:e4bc0f4f03de6fe6baf3637fc65204b027b51df3fddc76b269ee85f4426bac25",
+        "here": "sha256:e4bc0f4f03de6fe6baf3637fc65204b027b51df3fddc76b269ee85f4426bac25"
       }
     }
   }

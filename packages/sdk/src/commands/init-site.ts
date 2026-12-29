@@ -33,6 +33,7 @@ import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
+import { initPlugin } from './init-plugin.ts'
 import { initServer } from './init-server.ts'
 import { inviteProject } from './init-visitor.ts'
 import { ignoreFolders } from './init-ignore.ts'
@@ -195,8 +196,24 @@ function usage (io: Io, message: string): number {
   return 2
 }
 
+/** A folder of no framework that a plugin takes, such as one holding a .jar: that plugin starts it. */
+async function pluginStart (parsed: Parsed, io: Io): Promise<number | undefined> {
+  const read = readPackage(io.cwd)
+  if ('reason' in read && !read.missing) return undefined
+  const pkg = 'pkg' in read ? read.pkg : {}
+  const files = listProject(io.cwd)
+  // The script a plugin's own start wrote is no build of the project's: a second run asks again.
+  const ownBuild = hasScript(pkg, 'build') && (pkg['scripts'] as Fields)['build'] !== 'orivon-sdk build'
+  if (isElectronApp(pkg) || detect(files, pkg) !== 'unknown' || ownBuild) return undefined
+  return await initPlugin(parsed, io.cwd, files, io)
+}
+
 /** `init` with no template and no folder, in `io.cwd`; `templatesRoot` holds the framework templates a new project is written from. */
 export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string): Promise<number> {
+  if (!existsSync(join(io.cwd, words.PROJECT_FILE))) {
+    const started = await pluginStart(parsed, io)
+    if (started !== undefined) return started
+  }
   const flag = Object.keys(parsed.values).find((one) => !IN_PLACE_FLAGS.includes(one))
   if (flag !== undefined) return usage(io, words.initSiteFlagUnknown(flag))
   const root = io.cwd

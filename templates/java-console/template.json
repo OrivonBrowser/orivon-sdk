@@ -1,0 +1,13 @@
+{
+  "name": "java-console",
+  "kind": "plugin",
+  "description": "A Java console program in a Web3site: it reads lines and keeps them in private storage.",
+  "prompts": [
+    { "key": "name", "label": "Project name", "default": "my-java-app", "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$", "hint": "lower-case letters, digits, dots, hyphens or underscores, as npm takes a package name" }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json"
+  ],
+  "vendor": []
+}

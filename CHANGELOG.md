@@ -6,6 +6,29 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- `orivon-jvm-wasm`, a plugin in a repository of its own, runs a Java program in a site. In a folder that holds a `.jar`, a
+  `pom.xml` or a Gradle build, `init` says how to install it, then lets it start the project (`docs/plugins.md`).
+- The templates `java-console` and `java-server`.
+- For plugins, *provisional*: `wraps`, a module that stands in front of a Node module; `"orivon": { "pages" }`, the pages of a
+  project that has none; and `"orivon": { "init" }`, a plugin that starts a project (`docs/plugins.md`).
+
+### Changed
+
+- `orivon-shim` 0.14.1, over 0.12.1. A WebAssembly program may run code it writes, a page may serve one a socket and input devices, and the
+  files a site ships are read at their paths. Many repairs, several of them for security: build a site again to get them.
+
+### Fixed
+
+- A program with threads no longer ends by itself on a computer with an ARM processor, recent Macs among them (`orivon-shim` 0.14.1).
+
+### Synced from Orivon
+
+- Synced the documentation pages the conformance tests read from the docs checkout at 98a182691
+
 ## [0.4.2] - 2026-12-28
 
 ### Changed

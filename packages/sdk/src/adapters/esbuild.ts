@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'esbuild-wasm'
 import { keptImports } from '../bundle/kept-imports.ts'
+import { wrappedImports } from '../bundle/wrapped-imports.ts'
 import { shimTakesReplacements } from '../bundle/own-bundler.ts'
 import type { BundleExtras } from '../bundle/own-bundler.ts'
 import { isFields } from '../findings.ts'
@@ -76,6 +77,7 @@ export function orivon (options: OrivonOptions = {}): OrivonEsbuildPlugin {
         if (Object.keys(extras).length > 0 && !await shimTakesReplacements(shim, dir)) throw new Error(words.bundleShimNoReplace(shim))
         if (loaded.sources.length > 0) Object.assign(extras, { apart: loaded.sources.map((file) => join(dir, file)) })
         // Before the shim's, so it answers first.
+        if (Object.keys(loaded.wraps).length > 0) wrappedImports(loaded.wraps, loaded.kept, shim).setup(build as unknown as Parameters<Plugin['setup']>[0])
         if (extras.replace !== undefined) await keptImports(extras.replace, loaded.kept).setup(build as unknown as Parameters<Plugin['setup']>[0])
         await (await pagePlugin(shim, extras)).setup(build)
         return

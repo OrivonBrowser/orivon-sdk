@@ -1,0 +1,19 @@
+{
+  "name": "{{name}}",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "jar": "node build-jar.mjs",
+    "start": "npm run jar && orivon-sdk start",
+    "build": "npm run jar && orivon-sdk build"
+  },
+  "devDependencies": {
+    "orivon-jvm-wasm": "^0.1.0",
+    "orivon-sdk": "^0.5.0"
+  },
+  "orivon-jvm": {
+    "jar": "app.jar",
+    "show": "http://localhost:8080/"
+  }
+}

@@ -37,7 +37,7 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       expect('template' in read, name).toBe(true)
       if ('template' in read) expect(templateProblems(join(TEMPLATES_ROOT, name), read.template), name).toEqual([])
-      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : name === 'pear-desktop' ? 'desktop' : 'integration')
+      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : name === 'pear-desktop' ? 'desktop' : name.startsWith('java-') ? 'plugin' : 'integration')
     }
   })
 
@@ -57,7 +57,8 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       if ('reason' in read) throw new Error(read.reason)
       // A desktop app has no `test/`, and its main process is CommonJS, as Electron apps are.
-      if (read.template.kind === 'desktop') continue
+      // A plugin's project is built and tested where the plugin is.
+      if (read.template.kind === 'desktop' || read.template.kind === 'plugin') continue
       expect(existsSync(join(dir, 'test')), name).toBe(true)
       expect(projectFiles(dir), name).toContain('package.json')
       expect(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')), name).toMatchObject({ private: true, type: 'module' })

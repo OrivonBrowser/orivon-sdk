@@ -22,8 +22,16 @@ That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `d
 ## What a plugin can do
 
 - Put a module of its own in place of an npm package's import, in the code of your pages and of the packages they load, and in an Electron app's main process, preload and processes. Never for code that runs on a server, and never where the import is written in the plugin's own package or in a file of its `scratch` folder, so its module can wrap the package it stands for.
+- *Provisional:* stand in front of a Node module (`wraps`), such as `child_process`: the app's imports of it, and of `node:<name>`, load your module, whose own `import` of the name still loads the module behind, so you answer what you know and hand on the rest. `require()` gets your module's default export. The SDK's own bundler and `orivon-sdk/esbuild` do it; Vite, webpack and Next.js do not.
+- *Provisional:* bring the pages of a project that has none: `"orivon": { "plugin": ..., "pages": "./pages" }` in your `package.json` names a folder with an `index.html`. `build` and `start` by default make the site of it where the project has no `index.html` and its `orivon.json` names no `site`, `electron` or `build`; its pages' scripts are bundled like any page's.
 - Add files to your site, under `orivon-plugins/<package>/`. Where one is a WebAssembly program, the `<meta>` policy of each page of your own that has one is widened by what lets the page start it.
 - Add `crossOriginIsolated` and capabilities to the manifest. A list, such as `net.tcp.connect`, holds the entries `orivon.json` writes and the ones a plugin adds together; any other value you write in `orivon.json` wins. The commands print what each plugin adds; to keep a list to your own entries, leave the plugin out with `false`.
+
+## A plugin that starts a project (*provisional*)
+
+A folder that no framework is recognised in, that has no page of its own, may be a plugin's to start: today a folder that holds a `.jar`, a `pom.xml` or a Gradle build is `orivon-jvm-wasm`'s. `orivon-sdk init` says the command that installs that plugin (`--plugin <spec>` names it from somewhere else, such as a tarball). Run again once it is installed, `init` lets it ask its own questions, and writes its answer into `package.json` with the `start` and `build` scripts. A member `package.json` already has keeps its value. Where an install would run or follow something in the folder, `init` prints the command instead.
+
+A plugin does this with `"orivon": { "init": "./init.js" }` in its `package.json`; the module's default export is an `InitPlugin` of `orivon-sdk/plugin`: `claims({ dir, files })` says whether the folder is its own, `flags` names the flags its questions take, and `init(app)` asks with `app.ask({ key, label, fallback, check })` (a flag named as the key answers it, and `--yes` takes the defaults) and answers `{ package, lines, findings }`.
 
 ## Writing one
 
@@ -88,6 +96,7 @@ It answers any of:
 |---|---|
 | `imports` | By the name code imports, the absolute file of the module that takes its place. `{ file, since }` holds only where the package installed for the importing file has that major version or later |
 | `servers` | By the name `server.with` takes, the absolute file of the module that runs that server; answered only where `app.server` is there |
+| `wraps` | By the name of a Node module, the absolute file of the module that stands in front of it |
 | `deferAddons` | Native add-on packages whose binding throws when it is called, not when it is required |
 | `manifest` | `{ crossOriginIsolated: true, capabilities: {...} }` |
 | `sources` | Files of the project an Electron app may name with `require.resolve` though the site does not hold them, written with `/` |
@@ -102,7 +111,7 @@ The module of `servers` is bundled into the site's page, like one of `imports`. 
 
 ### What the SDK checks
 
-Each of these is a problem that names your package: the module does not load, has no `setup` or has another `api`; `setup` or `build` throws, throws later or leaves a promise rejected; two plugins replace one import; an answer has the wrong shape (the line says what was wanted); a replaced name is one the shim answers itself (a Node built-in, `electron`, `better-sqlite3`) or is no package name; a file's path leaves your folder, holds a backslash, or names a file Windows cannot hold (`: * ? " < > |`, a trailing dot or space, a device name); a file of `sources` or a replaced import's module is not there after `build`. A member of an answer that the SDK does not know is a warning. A `setup` or `build` that has not answered after a minute is named, and still waited for. When two plugins give `early`, the first (in the order of your `package.json`, sorted by name within a list) has it, and a hint names the other.
+Each of these is a problem that names your package: the module does not load, has no `setup` or has another `api`; `setup` or `build` throws, throws later or leaves a promise rejected; two plugins replace one import; `wraps` names what is no Node module; an answer has the wrong shape (the line says what was wanted); a replaced name is one the shim answers itself (a Node built-in, `electron`, `better-sqlite3`) or is no package name; a file's path leaves your folder, holds a backslash, or names a file Windows cannot hold (`: * ? " < > |`, a trailing dot or space, a device name); a file of `sources` or a replaced import's module is not there after `build`. A member of an answer that the SDK does not know is a warning. A `setup` or `build` that has not answered after a minute is named, and still waited for. When two plugins give `early`, the first (in the order of your `package.json`, sorted by name within a list) has it, and a hint names the other.
 
 A site that holds an `orivon-plugins/` folder of its own, with a plugin installed, is refused: the folder is the plugins'.
 
