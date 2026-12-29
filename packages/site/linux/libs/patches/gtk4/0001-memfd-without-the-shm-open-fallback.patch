@@ -1,0 +1,22 @@
+GTK keeps shm_open for a kernel without memfd_create. A program that only refers to shm_open is given shared memory for the
+whole of itself, which makes its code 2.4 times the size and costs seconds at its first start. Where the headers name
+memfd_create the fallback is left out.
+
+--- a/gdk/wayland/gdkdisplay-wayland.c	2026-12-26 16:40:17.928138212 +0000
++++ b/gdk/wayland/gdkdisplay-wayland.c	2026-12-26 16:40:17.976048233 +0000
+@@ -1299,6 +1299,7 @@
+         }
+ #endif
+ 
++#if !defined (__NR_memfd_create)
+       if (force_shm_open)
+         {
+ #if defined (__FreeBSD__)
+@@ -1316,6 +1317,7 @@
+             continue;
+ #endif
+         }
++#endif
+     }
+   while (ret < 0 && errno == EINTR);
+ 

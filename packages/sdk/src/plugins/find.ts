@@ -13,6 +13,8 @@ import { APP_PATH } from '../electron/app.ts'
 import type { PluginManifest } from '../manifest/compose.ts'
 import { PLUGINS_FOLDER } from '../site.ts'
 import { installedPlugins } from './listed.ts'
+import { LINUX_NAME, PLUGINS_FOLDER_OF } from '../linux/names.ts'
+import { makeLinuxPages } from '../linux/pages.ts'
 import type { InstalledPlugin } from './listed.ts'
 import { shimModules } from '../adapters/shim-modules.ts'
 import { shimRoot } from '../shim-location.ts'
@@ -117,7 +119,7 @@ async function loaded (project: Project, plugin: InstalledPlugin, app: App, env:
     if (made['api'] !== PLUGIN_API) return { why: words.pluginApi(made['api'], PLUGIN_API), unknown: [] }
     const scratch = ensureScratch(project, plugin.name)
     // Its own copies: what a plugin fills in of what it was handed is not the project's.
-    const given: PluginApp = { ...app, ...(app.server === undefined ? {} : { server: structuredClone(app.server) }), options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER}/${plugin.name}/`, scratch }
+    const given: PluginApp = { ...app, ...(app.server === undefined ? {} : { server: structuredClone(app.server) }), options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER_OF(plugin.name, PLUGINS_FOLDER)}/`, scratch }
     const answer: unknown = await inPlugin(plugin.name, () => (made['setup'] as (app: PluginApp) => unknown).call(made, given))
     return setupOf(answer, isFields(answer) && answer['imports'] !== undefined ? shimNames(env) : [])
   } catch (error) {
@@ -200,6 +202,13 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
       }
       findings.push(...(setup.findings ?? []) as Finding[])
       plugins.push({ ...plugin, setup })
+      if (plugin.name === LINUX_NAME && mode !== 'check') {
+        try {
+          await makeLinuxPages(project)
+        } catch (error) {
+          findings.push(problem(plugin.name, error instanceof Error ? error.message : String(error)))
+        }
+      }
     }
     if (made !== undefined) removeEmpty(scratch, made)
   }
@@ -228,5 +237,7 @@ export const pluginManifests = (loaded: LoadedPlugins): PluginManifest[] =>
   loaded.plugins.flatMap((plugin) => (plugin.setup.manifest === undefined ? [] : [{ plugin: plugin.name, manifest: plugin.setup.manifest }]))
 
 /** The line that names what was found, or undefined for a project with no plugin. */
-export const pluginsLine = (loaded: LoadedPlugins): string | undefined =>
-  (loaded.plugins.length === 0 ? undefined : words.pluginsFound(loaded.plugins.map((plugin) => `${plugin.name} ${plugin.version}`)))
+export const pluginsLine = (loaded: LoadedPlugins): string | undefined => {
+  const named = loaded.plugins.filter((plugin) => plugin.name !== LINUX_NAME)
+  return named.length === 0 ? undefined : words.pluginsFound(named.map((plugin) => `${plugin.name} ${plugin.version}`))
+}

@@ -14,6 +14,7 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 60_000,
     include: ['packages/**/*.test.ts', 'scripts/**/*.test.ts', 'templates/*/smoke.test.ts', 'templates/*/smoke.test.mts'],
-    exclude: ['**/node_modules/**', 'out', 'dist']
+    // Of the display of Linux programs, the specs that need a browser or a compiler: `npm run test:linux`.
+    exclude: ['**/node_modules/**', 'out', 'dist', 'packages/site/linux/tests/{orivon,render,hostile}/**', 'packages/site/linux/tests/page/{browser,headful,own}.test.ts']
   }
 })

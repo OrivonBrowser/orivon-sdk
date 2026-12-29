@@ -1,0 +1,7 @@
+The function returns a gboolean and this declaration says void: a call with another signature than its function makes a
+WebAssembly module that does not load.
+--- a/app/gimp-log.h
++++ b/app/gimp-log.h
+@@ -136 +136 @@
+-#define fnord(kosmoso)   void gimp_##kosmoso##bl_dialog(void);
++#define fnord(kosmoso)   gboolean gimp_##kosmoso##bl_dialog(void);

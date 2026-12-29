@@ -1,0 +1,16 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  // These run inside a built checkout of the browser, or against a program's own host.
+  "exclude": [
+    "tests/xwm/host.ts", "tests/gtk/run-wasm.ts", "tests/orivon",
+    // These need Playwright: `npm run test:linux`.
+    "tests/render", "tests/hostile", "tests/page/browser.test.ts", "tests/page/headful.test.ts", "tests/page/own.test.ts", "tests/sound/tab.ts", "tests/sound/in-tab.ts"
+  ]
+}

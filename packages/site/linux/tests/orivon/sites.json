@@ -1,0 +1,339 @@
+{
+  "input": {
+    "program": "input.wasm"
+  },
+  "shm": {
+    "program": "shm.wasm"
+  },
+  "foot": {
+    "program": "foot.wasm",
+    "files": "foot.files",
+    "args": [
+      "--",
+      "/orivon/app/files/termdemo.wasm"
+    ]
+  },
+  "doom": {
+    "program": "doom.wasm",
+    "files": "doom.files",
+    "args": [
+      "-iwad",
+      "/orivon/app/files/games/doom/freedoom2.wad",
+      "-window",
+      "-nomusic"
+    ]
+  },
+  "save": {
+    "program": "save.wasm",
+    "files": "save.files"
+  },
+  "vkcube": {
+    "program": "vkcube.wasm",
+    "args": [
+      "--suppress_popups"
+    ]
+  },
+  "mic": {
+    "program": "mic.wasm",
+    "args": [
+      "--record",
+      "--verbose",
+      "--raw",
+      "/dev/null"
+    ]
+  },
+  "chooser": {
+    "program": "chooser.wasm",
+    "files": "chooser.files"
+  },
+  "testsprite2": {
+    "program": "testsprite2.wasm",
+    "files": "testsprite2.files",
+    "args": [
+      "/orivon/app/files/icon.bmp"
+    ]
+  },
+  "es2gears": {
+    "program": "es2gears.wasm"
+  },
+  "popup": {
+    "program": "popup.wasm"
+  },
+  "anim": {
+    "program": "anim.wasm"
+  },
+  "clip": {
+    "program": "clip.wasm"
+  },
+  "keep": {
+    "program": "keep.wasm",
+    "files": "save.files"
+  },
+  "hog": {
+    "program": "hog.wasm"
+  },
+  "mpv": {
+    "program": "mpv.wasm",
+    "files": "mpv.files",
+    "args": [
+      "--no-config",
+      "--vo=wlshm",
+      "--ao=pulse",
+      "--loop-file=inf",
+      "--no-input-terminal",
+      "--osd-level=1",
+      "/orivon/app/files/clip.mp4"
+    ]
+  },
+  "vimterm": {
+    "program": "vimterm.wasm",
+    "files": "vimterm.files",
+    "args": [
+      "-t",
+      "xterm-256color",
+      "--",
+      "/orivon/app/files/usr/bin/vim",
+      "-u",
+      "NONE",
+      "-c",
+      "set writebackup backupcopy=no",
+      "/orivon/app/notes.txt"
+    ]
+  },
+  "mousepad": {
+    "program": "mousepad.wasm",
+    "files": "mousepad.files"
+  },
+  "gimp": {
+    "program": "gimp.wasm",
+    "files": "gimp.files/usr",
+    "args": [
+      "--no-splash"
+    ]
+  },
+  "vim": {
+    "program": "vim.wasm",
+    "args": [
+      "-N",
+      "-u",
+      "NONE",
+      "-i",
+      "NONE",
+      "-es",
+      "-V1",
+      "-c",
+      "%s/old/new/g",
+      "-c",
+      "wq"
+    ]
+  },
+  "hello3": {
+    "program": "hello3.wasm"
+  },
+  "gtkedit": {
+    "program": "mousepad.wasm",
+    "files": "mousepad.files"
+  },
+  "dial": {
+    "program": "dial.wasm",
+    "args": [
+      "93.184.216.34",
+      "47811"
+    ],
+    "capabilities": {
+      "net": {
+        "tcp": {
+          "connect": [
+            "93.184.216.34:47811"
+          ]
+        }
+      }
+    }
+  },
+  "featherpad": {
+    "program": "featherpad.wasm",
+    "args": [
+      "--standalone"
+    ]
+  },
+  "torrent-seed": {
+    "program": "qbittorrent.wasm",
+    "files": "torrent-seed.files",
+    "args": [
+      "--confirm-legal-notice",
+      "--skip-dialog=true",
+      "--add-stopped=false",
+      "--torrenting-port=47813",
+      "--save-path=/orivon/app/files",
+      "/orivon/app/files/t.torrent"
+    ],
+    "capabilities": {
+      "net": {
+        "udp": {
+          "bind": {
+            "local": [
+              "47813"
+            ],
+            "network": [
+              "47813"
+            ]
+          },
+          "send": [
+            "*:*",
+            "127.0.0.1:47813",
+            "127.0.0.1:47814",
+            "127.0.0.1:47815",
+            "@own:47813",
+            "@own:47814",
+            "@own:47816"
+          ]
+        },
+        "tcp": {
+          "connect": [
+            "*:*",
+            "127.0.0.1:47812",
+            "127.0.0.1:47813",
+            "127.0.0.1:47814",
+            "@own:47813",
+            "@own:47814"
+          ],
+          "listen": {
+            "local": [
+              "47813"
+            ],
+            "network": [
+              "47813"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "torrent-fetch": {
+    "program": "qbittorrent.wasm",
+    "files": "torrent-fetch.files",
+    "args": [
+      "--confirm-legal-notice",
+      "--skip-dialog=true",
+      "--add-stopped=false",
+      "--torrenting-port=47814",
+      "--save-path=/orivon/app/downloads",
+      "/orivon/app/files/t.torrent"
+    ],
+    "capabilities": {
+      "net": {
+        "udp": {
+          "bind": {
+            "local": [
+              "47814"
+            ],
+            "network": [
+              "47814"
+            ]
+          },
+          "send": [
+            "*:*",
+            "127.0.0.1:47813",
+            "127.0.0.1:47814",
+            "127.0.0.1:47815",
+            "@own:47813",
+            "@own:47814",
+            "@own:47816"
+          ]
+        },
+        "tcp": {
+          "connect": [
+            "*:*",
+            "127.0.0.1:47812",
+            "127.0.0.1:47813",
+            "127.0.0.1:47814",
+            "@own:47813",
+            "@own:47814"
+          ],
+          "listen": {
+            "local": [
+              "47814"
+            ],
+            "network": [
+              "47814"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "scummvm": {
+    "program": "scummvm.wasm",
+    "files": "scummvm.files",
+    "args": [
+      "--themepath=/orivon/app/files/scummvm",
+      "--extrapath=/orivon/app/files/scummvm",
+      "--path=/orivon/app/files/scummvm/beneath-a-steel-sky",
+      "sky"
+    ]
+  },
+  "xterm": {
+    "program": "xterm.wasm",
+    "files": "xterm.files",
+    "args": [
+      "-geometry",
+      "80x30+0+0",
+      "-bw",
+      "0",
+      "-fn",
+      "fixed",
+      "-e",
+      "/orivon/app/files/termdemo.wasm"
+    ]
+  },
+  "vkquake": {
+    "program": "vkquake.wasm",
+    "files": "vkquake.files",
+    "args": [
+      "-basedir",
+      "/orivon/app/files/games/quake",
+      "-width",
+      "640",
+      "-height",
+      "480",
+      "-window"
+    ]
+  },
+  "factory3": {
+    "program": "gtk3-widget-factory.wasm",
+    "files": "gtk3-widget-factory.files/share"
+  },
+  "factory4": {
+    "program": "gtk4-widget-factory.wasm",
+    "files": "gtk4-widget-factory.files/share"
+  },
+  "calculator": {
+    "program": "gnome-calculator.wasm",
+    "files": "gnome-calculator.files/share"
+  },
+  "mpvsound": {
+    "program": "mpv-gpu.wasm",
+    "files": "mpv-gpu.files",
+    "args": [
+      "--no-config",
+      "--vo=gpu",
+      "--cscale=bilinear",
+      "--ao=pulse",
+      "--loop-file=inf",
+      "--no-input-terminal",
+      "--osd-level=1",
+      "/orivon/app/files/clip720.mp4"
+    ]
+  },
+  "galleryqt": {
+    "program": "qt-gallery.wasm",
+    "files": "qt-gallery.files"
+  },
+  "qtquick": {
+    "program": "qtquick.wasm"
+  },
+  "gtkdemo": {
+    "program": "gtk4-demo.wasm",
+    "files": "gtk4-demo.files/share"
+  }
+}

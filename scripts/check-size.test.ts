@@ -30,6 +30,11 @@ describe('checkSize', () => {
     expect(await checkSize(root)).toEqual([{ file: 'src/a.ts', what: expect.stringContaining('501 lines, limit 500') }])
   })
 
+  it('leaves the Wayland protocols written from their XML, and nothing else near them', async () => {
+    const root = await makeTree({ 'packages/site/linux/src/display/wire/gen/core.ts': lines(SOURCE_LIMIT + 1), 'packages/site/linux/src/display/wire/server.ts': lines(SOURCE_LIMIT + 1) })
+    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/site/linux/src/display/wire/server.ts'])
+  })
+
   it('holds tests to their own limit', async () => {
     const root = await makeTree({ 'a.test.ts': lines(TEST_LIMIT + 1), 'b.test.ts': lines(SOURCE_LIMIT + 1) })
     expect((await checkSize(root)).map((p) => p.file)).toEqual(['a.test.ts'])

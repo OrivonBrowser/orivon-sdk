@@ -1,0 +1,31 @@
+A build with no fork() starts no daemon: a page's server is there before the program.
+
+--- a/src/pulse/context.c	2026-12-26 14:45:57.557399253 +0000
++++ b/src/pulse/context.c	2026-12-26 14:45:57.580435065 +0000
+@@ -683,7 +683,7 @@
+     return l;
+ }
+ 
+-#ifndef OS_IS_WIN32
++#if !defined(OS_IS_WIN32) && defined(HAVE_FORK)
+ 
+ static int context_autospawn(pa_context *c) {
+     pid_t pid;
+@@ -793,7 +793,7 @@
+     return -1;
+ }
+ 
+-#endif /* OS_IS_WIN32 */
++#endif /* OS_IS_WIN32, HAVE_FORK */
+ 
+ static void on_connection(pa_socket_client *client, pa_iochannel*io, void *userdata);
+ 
+@@ -852,7 +852,7 @@
+ 
+         if (!u) {
+ 
+-#ifndef OS_IS_WIN32
++#if !defined(OS_IS_WIN32) && defined(HAVE_FORK)
+             if (c->do_autospawn) {
+ 
+                 if ((r = context_autospawn(c)) < 0)

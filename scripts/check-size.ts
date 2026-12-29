@@ -20,6 +20,9 @@ const CODE = /\.(?:ts|mts|cts|js|mjs|cjs)$/
 // Declaration files are generated from code that is itself measured.
 const DECLARATION = /\.d\.[cm]?ts$/
 const TEST = /\.test\.[cm]?[tj]s$/
+// The Wayland protocols as TypeScript, written by packages/site/linux/scripts/protocols.mjs from their XML and never by hand:
+// one file a group of interfaces, as long as the protocols are.
+const GENERATED = /^packages\/site\/linux\/src\/display\/wire\/gen\/[^/]+\.ts$/
 
 export function countLines (text: string): number {
   if (text === '') return 0
@@ -38,7 +41,7 @@ export async function checkSize (root: string): Promise<Problem[]> {
       }
       continue
     }
-    if (!CODE.test(file) || DECLARATION.test(file)) continue
+    if (!CODE.test(file) || DECLARATION.test(file) || GENERATED.test(file)) continue
     const text = await readText(root, file)
     if (text === undefined) continue
     const lines = countLines(text)

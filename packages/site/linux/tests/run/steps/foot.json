@@ -1,0 +1,1 @@
+[{"type":"sleep","ms":6000},{"type":"shot","name":"first"},{"type":"type","text":"hello"},{"type":"key","key":"Enter"},{"type":"sleep","ms":1500},{"type":"shot","name":"typed"}]

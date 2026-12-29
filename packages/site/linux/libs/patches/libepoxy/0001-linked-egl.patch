@@ -1,0 +1,62 @@
+EGL and GLES are static libraries here: no dlopen, every name comes from eglGetProcAddress (EGL_KHR_get_all_proc_addresses).
+
+diff -ruN a/src/dispatch_common.c b/src/dispatch_common.c
+--- a/src/dispatch_common.c	2022-02-17 12:56:12.000000000 +0000
++++ b/src/dispatch_common.c	2026-12-26 13:18:47.381559388 +0000
+@@ -300,7 +300,10 @@
+         abort();
+     }
+ 
+-#ifdef _WIN32
++#ifdef __orivon__
++    /* EGL and GLES are linked in: there is nothing to open, and every name is asked of eglGetProcAddress. */
++    *handle = &api;
++#elif defined(_WIN32)
+     *handle = LoadLibraryA(lib_name);
+ #else
+     pthread_mutex_lock(&api.mutex);
+@@ -325,13 +328,19 @@
+     return *handle != NULL;
+ }
+ 
++#ifdef __orivon__
++void *epoxy_linked_lookup(const char *name);
++#endif
++
+ static void *
+ do_dlsym(void **handle, const char *name, bool exit_on_fail)
+ {
+     void *result;
+     const char *error = "";
+ 
+-#ifdef _WIN32
++#ifdef __orivon__
++    result = epoxy_linked_lookup(name);
++#elif defined(_WIN32)
+     result = GetProcAddress(*handle, name);
+ #else
+     result = dlsym(*handle, name);
+diff -ruN a/src/linked_lookup.c b/src/linked_lookup.c
+--- a/src/linked_lookup.c	1970-01-01 00:00:00.000000000 +0000
++++ b/src/linked_lookup.c	2026-12-26 13:18:47.381724101 +0000
+@@ -0,0 +1,8 @@
++/* Apart from the headers of epoxy, which rename eglGetProcAddress to its own dispatch. */
++typedef void (*proc) (void);
++#ifdef __orivon__
++extern proc eglGetProcAddress (const char *name);
++void *epoxy_linked_lookup (const char *name) { return (void *) eglGetProcAddress (name); }
++#else
++int epoxy_linked_lookup_unused;
++#endif
+diff -ruN a/src/meson.build b/src/meson.build
+--- a/src/meson.build	2022-02-17 12:56:12.000000000 +0000
++++ b/src/meson.build	2026-12-26 13:18:47.381667819 +0000
+@@ -44,7 +44,7 @@
+   sources += [ source ]
+ endforeach
+ 
+-epoxy_sources = sources + gen_sources
++epoxy_sources = sources + gen_sources + [ 'linked_lookup.c' ]
+ 
+ common_ldflags = []
+ 

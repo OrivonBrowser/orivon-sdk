@@ -1,0 +1,108 @@
+{
+  "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.6.0/",
+  "kit": {
+    "from": "https://github.com/OrivonBrowser/orivon-shim/releases/download/v0.14.0/"
+  },
+  "files": {
+    "orivon-linux-libs-base-eh.tar.xz": {
+      "sha256": "8fc0a7f598a2fec65c7d732f7f797ef75bbf020340d26d2c194aa344ba8f9531",
+      "size": 5101308
+    },
+    "orivon-linux-libs-base-fork.tar.xz": {
+      "sha256": "2d2d1509913772f4e5a7797aac823ea6fdcb8bfeca509843301138e3a34742cb",
+      "size": 9335424
+    },
+    "orivon-linux-libs-gl-eh.tar.xz": {
+      "sha256": "3be55b9763526c1b8204db3ae698f9e628cfeb8d1294a40ed690262a251ebd87",
+      "size": 78816
+    },
+    "orivon-linux-libs-gl-fork.tar.xz": {
+      "sha256": "1634a17c81ff9bd964b5d578126c6692b8f5d1e4023d27669447eb5a01fc639b",
+      "size": 78768
+    },
+    "orivon-linux-libs-gtk3-fork.tar.xz": {
+      "sha256": "65e45c2a2bf1f23c42c4807655c5f9537feb2fda17c469c24a0ce01ca67886b9",
+      "size": 7474356
+    },
+    "orivon-linux-libs-gtk4-fork.tar.xz": {
+      "sha256": "7a4011527e78d5fd093b20bc15b9845e6c58c938cfe904417eed29d170a1aca3",
+      "size": 6086632
+    },
+    "orivon-linux-libs-libgl-eh.tar.xz": {
+      "sha256": "364070b0b84974aea871f144508bc407436309f306f8747d8676cac6c94796bc",
+      "size": 914236
+    },
+    "orivon-linux-libs-libgl-fork.tar.xz": {
+      "sha256": "0758b418e89a364908d4de668adbab18cc588650f1b24319a2ae532a79c04dfe",
+      "size": 910848
+    },
+    "orivon-linux-libs-qt6-eh.tar.xz": {
+      "sha256": "92dcb0b6b76f11a30265dc3c8a243febd48c6a9bc7c05c8c254f70d6e20a0c7a",
+      "size": 65431232
+    },
+    "orivon-linux-libs-sdl2-fork.tar.xz": {
+      "sha256": "ddcc8c22ffabbe8600180e452a7866d89aab0e0fabd4ae6fe2e26bcfd40009b1",
+      "size": 2459580
+    },
+    "orivon-linux-libs-sdl3-fork.tar.xz": {
+      "sha256": "79dd93aaf8e0a5e3f4bf6189cf30f6268786fca64cf69a4149f725f08c3370e9",
+      "size": 2588248
+    },
+    "orivon-linux-libs-vulkan-eh.tar.xz": {
+      "sha256": "e8fad5e88c51d8da14fef9461862f46ed987a70a6e730ee345ab4ef47ea858b7",
+      "size": 849376
+    },
+    "orivon-linux-libs-vulkan-fork.tar.xz": {
+      "sha256": "a4edc96956430acd7230cb5f89f9cf90a68392e4f43a6d0107ca6a7481dcc33c",
+      "size": 849456
+    },
+    "orivon-linux-libs-x11-fork.tar.xz": {
+      "sha256": "0979c50fd7abb88237f35ec91870ecbd5a1dc7b7384a74d6150bb4e48870ed4c",
+      "size": 15459696
+    },
+    "orivon-linux-runtime.tar.xz": {
+      "sha256": "919901824f2a290bb37054500387f77080c06c6dbada5b09fa734dc31c6544e1",
+      "size": 4119436
+    },
+    "orivon-linux-sources-base.tar": {
+      "sha256": "9c86251687ee4f6dd53503b34b879aa362425c2be024c4dc514fec07a41b1c50",
+      "size": 72345600
+    },
+    "orivon-linux-sources-gtk3.tar": {
+      "sha256": "c9cfa69ffc5ba0f8f4da9de3b8d263b7503f14c443203d91bdbbadd0941db52b",
+      "size": 22609920
+    },
+    "orivon-linux-sources-gtk4.tar": {
+      "sha256": "8262cf6dde68e932b5442a74a335e8cb6c2e393875c050ac1985be59cb1df4e6",
+      "size": 23070720
+    },
+    "orivon-linux-sources-qt6.tar": {
+      "sha256": "484f39cf0aec94787010b20664bb23f460ade95def2ad0069d4dd6ee97f49e3b",
+      "size": 122306560
+    },
+    "orivon-linux-sources-sdl2.tar": {
+      "sha256": "815eb7996918462a945daaf2868d8eb4d9ca7a5c4e7026bb85335e376e5c180e",
+      "size": 3409920
+    },
+    "orivon-linux-sources-sdl3.tar": {
+      "sha256": "6297347497da64f2b3c72c86158d166d2d08758c11289e0fe7ee723f32af1ad2",
+      "size": 3409920
+    },
+    "orivon-linux-sources-x11.tar": {
+      "sha256": "7d7e69f570d7ca9d58c18e110ffd5294fc634d330a16781fa45021ffa2564444",
+      "size": 5734400
+    },
+    "orivon-wasix-0.2.0-darwin-arm64.tar.xz": {
+      "sha256": "cbd372ffcfb2e0e5181d98ab63e18f3d8b97e8744ccc03482ef031d1acc3e913",
+      "size": 18020488
+    },
+    "orivon-wasix-0.2.0-darwin-x64.tar.xz": {
+      "sha256": "7a467b378ea3673acb8ea2b0d3cd6dc846506156847e909060b7c1314506b1d7",
+      "size": 18014064
+    },
+    "orivon-wasix-0.2.0-linux-x64.tar.xz": {
+      "sha256": "e85ab9179582450f553fd4f07e9190548635b35c07f3b00d50ea78c5faf449c1",
+      "size": 18005528
+    }
+  }
+}

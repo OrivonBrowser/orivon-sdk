@@ -1,0 +1,197 @@
+WebAssembly vectors for the two loops of swscale that take most of the time of a full-chroma YUV to BGR0 conversion, which
+is what a player asks for by default. The output is the C loops' byte for byte. LGPL-2.1-or-later, as the file they are in.
+
+diff -urN a/libswscale/output.c b/libswscale/output.c
+--- a/libswscale/output.c	2026-12-26 18:59:42.623260711 +0000
++++ b/libswscale/output.c	2026-12-26 18:59:42.662162248 +0000
+@@ -35,6 +35,9 @@
+ #include "rgb2rgb.h"
+ #include "swscale.h"
+ #include "swscale_internal.h"
++#ifdef __wasm_simd128__
++#include "wasm_simd128.h"
++#endif
+ 
+ DECLARE_ALIGNED(8, const uint8_t, ff_dither_2x2_4)[][8] = {
+ {  1,   3,   1,   3,   1,   3,   1,   3, },
+@@ -2083,7 +2086,14 @@
+        || target == AV_PIX_FMT_BGR8      || target == AV_PIX_FMT_RGB8)
+         step = 1;
+ 
+-    for (i = 0; i < dstW; i++) {
++    i = 0;
++#ifdef __wasm_simd128__
++    if (target == AV_PIX_FMT_BGRA && !hasAlpha) {
++        i = yuv2bgrx_full_X_simd128(c, lumFilter, lumSrc, lumFilterSize, chrFilter, chrUSrc, chrVSrc, chrFilterSize, dest, dstW);
++        dest += step * i;
++    }
++#endif
++    for (; i < dstW; i++) {
+         int j;
+         int Y = 1<<9;
+         int U = (1<<9)-(128 << 19);
+diff -urN a/libswscale/swscale.c b/libswscale/swscale.c
+--- a/libswscale/swscale.c	2026-12-26 18:59:42.623339747 +0000
++++ b/libswscale/swscale.c	2026-12-26 18:59:42.662433422 +0000
+@@ -33,6 +33,9 @@
+ #include "libavutil/pixdesc.h"
+ #include "config.h"
+ #include "swscale_internal.h"
++#ifdef __wasm_simd128__
++#include "wasm_simd128.h"
++#endif
+ #include "swscale.h"
+ 
+ DECLARE_ALIGNED(8, const uint8_t, ff_dither_8x8_128)[9][8] = {
+@@ -569,6 +572,9 @@
+     if (c->srcBpc == 8) {
+         if (c->dstBpc <= 14) {
+             c->hyScale = c->hcScale = hScale8To15_c;
++#ifdef __wasm_simd128__
++            c->hyScale = c->hcScale = hScale8To15_simd128;
++#endif
+             if (c->flags & SWS_FAST_BILINEAR) {
+                 c->hyscale_fast = ff_hyscale_fast_c;
+                 c->hcscale_fast = ff_hcscale_fast_c;
+diff -urN a/libswscale/utils.c b/libswscale/utils.c
+--- a/libswscale/utils.c	2026-12-26 19:01:17.663691498 +0000
++++ b/libswscale/utils.c	2026-12-26 19:01:17.695007671 +0000
+@@ -1854,10 +1854,16 @@
+                                     have_neon(cpu_flags)   ? 4 :
+                                     have_lsx(cpu_flags)    ? 8 :
+                                     have_lasx(cpu_flags)   ? 8 : 1;
++#ifdef __wasm_simd128__
++            /* filters of 4 or 8 taps, the added ones zero, for the vector loops; an unscaled plane keeps its one tap */
++            const int lumAlign = srcW != dstW ? 4 : filterAlign, chrAlign = c->chrSrcW != c->chrDstW ? 4 : filterAlign;
++#else
++            const int lumAlign = filterAlign, chrAlign = filterAlign;
++#endif
+ 
+             if ((ret = initFilter(&c->hLumFilter, &c->hLumFilterPos,
+                            &c->hLumFilterSize, c->lumXInc,
+-                           srcW, dstW, filterAlign, 1 << 14,
++                           srcW, dstW, lumAlign, 1 << 14,
+                            (flags & SWS_BICUBLIN) ? (flags | SWS_BICUBIC) : flags,
+                            cpu_flags, srcFilter->lumH, dstFilter->lumH,
+                            c->param,
+@@ -1868,7 +1874,7 @@
+                 goto nomem;
+             if ((ret = initFilter(&c->hChrFilter, &c->hChrFilterPos,
+                            &c->hChrFilterSize, c->chrXInc,
+-                           c->chrSrcW, c->chrDstW, filterAlign, 1 << 14,
++                           c->chrSrcW, c->chrDstW, chrAlign, 1 << 14,
+                            (flags & SWS_BICUBLIN) ? (flags | SWS_BILINEAR) : flags,
+                            cpu_flags, srcFilter->chrH, dstFilter->chrH,
+                            c->param,
+diff -urN a/libswscale/wasm_simd128.h b/libswscale/wasm_simd128.h
+--- a/libswscale/wasm_simd128.h	1970-01-01 00:00:00.000000000 +0000
++++ b/libswscale/wasm_simd128.h	2026-12-26 19:01:17.700651579 +0000
+@@ -0,0 +1,108 @@
++/* The two loops that take most of a full-chroma conversion, with WebAssembly's vectors. Each gives the bytes the C loop gives;
++ * it has no assembly for this platform, and the compiler vectorises neither. */
++#ifndef SWSCALE_WASM_SIMD128_H
++#define SWSCALE_WASM_SIMD128_H
++
++#include <wasm_simd128.h>
++#include <stdint.h>
++
++#include "swscale_internal.h"
++
++/* The vertical filter and the matrix, eight pixels at once, into B, G, R, 255. Returns how many pixels it wrote. */
++static int yuv2bgrx_full_X_simd128(const SwsContext *c, const int16_t *lumFilter, const int16_t **lumSrc, int lumFilterSize,
++                                   const int16_t *chrFilter, const int16_t **chrUSrc, const int16_t **chrVSrc,
++                                   int chrFilterSize, uint8_t *dest, int dstW)
++{
++    const v128_t offset = wasm_i32x4_splat(c->yuv2rgb_y_offset), coeff = wasm_i32x4_splat(c->yuv2rgb_y_coeff);
++    const v128_t v2r = wasm_i32x4_splat(c->yuv2rgb_v2r_coeff), v2g = wasm_i32x4_splat(c->yuv2rgb_v2g_coeff);
++    const v128_t u2g = wasm_i32x4_splat(c->yuv2rgb_u2g_coeff), u2b = wasm_i32x4_splat(c->yuv2rgb_u2b_coeff);
++    const v128_t zero = wasm_i32x4_splat(0), most = wasm_i32x4_splat(0x3FFFFFFF), alpha = wasm_i32x4_splat(0xFF000000u);
++    int i, j, h;
++
++    for (i = 0; i + 8 <= dstW; i += 8) {
++        v128_t y[2], u[2], v[2];
++
++        y[0] = y[1] = wasm_i32x4_splat(1 << 9);
++        u[0] = u[1] = v[0] = v[1] = wasm_i32x4_splat((1 << 9) - (128 << 19));
++        for (j = 0; j < lumFilterSize; j++) {
++            const v128_t s = wasm_v128_load(lumSrc[j] + i), f = wasm_i16x8_splat(lumFilter[j]);
++            y[0] = wasm_i32x4_add(y[0], wasm_i32x4_extmul_low_i16x8(s, f));
++            y[1] = wasm_i32x4_add(y[1], wasm_i32x4_extmul_high_i16x8(s, f));
++        }
++        for (j = 0; j < chrFilterSize; j++) {
++            const v128_t a = wasm_v128_load(chrUSrc[j] + i), b = wasm_v128_load(chrVSrc[j] + i), f = wasm_i16x8_splat(chrFilter[j]);
++            u[0] = wasm_i32x4_add(u[0], wasm_i32x4_extmul_low_i16x8(a, f));
++            u[1] = wasm_i32x4_add(u[1], wasm_i32x4_extmul_high_i16x8(a, f));
++            v[0] = wasm_i32x4_add(v[0], wasm_i32x4_extmul_low_i16x8(b, f));
++            v[1] = wasm_i32x4_add(v[1], wasm_i32x4_extmul_high_i16x8(b, f));
++        }
++        for (h = 0; h < 2; h++) {
++            const v128_t U = wasm_i32x4_shr(u[h], 10), V = wasm_i32x4_shr(v[h], 10);
++            v128_t Y = wasm_i32x4_mul(wasm_i32x4_sub(wasm_i32x4_shr(y[h], 10), offset), coeff);
++            v128_t R, G, B;
++
++            Y = wasm_i32x4_add(Y, wasm_i32x4_splat(1 << 21));
++            R = wasm_i32x4_add(Y, wasm_i32x4_mul(V, v2r));
++            G = wasm_i32x4_add(Y, wasm_i32x4_add(wasm_i32x4_mul(V, v2g), wasm_i32x4_mul(U, u2g)));
++            B = wasm_i32x4_add(Y, wasm_i32x4_mul(U, u2b));
++            R = wasm_u32x4_shr(wasm_i32x4_min(wasm_i32x4_max(R, zero), most), 22);
++            G = wasm_u32x4_shr(wasm_i32x4_min(wasm_i32x4_max(G, zero), most), 22);
++            B = wasm_u32x4_shr(wasm_i32x4_min(wasm_i32x4_max(B, zero), most), 22);
++            wasm_v128_store(dest + 4 * i + 16 * h, wasm_v128_or(wasm_v128_or(B, alpha),
++                            wasm_v128_or(wasm_i32x4_shl(G, 8), wasm_i32x4_shl(R, 16))));
++        }
++    }
++    return i;
++}
++
++/* The horizontal filter, for the sizes a converter asks for: one tap of an unscaled plane, and four or eight taps. */
++static void hScale8To15_simd128(SwsContext *c, int16_t *dst, int dstW, const uint8_t *src, const int16_t *filter,
++                                const int32_t *filterPos, int filterSize)
++{
++    int i = 0, j, k;
++
++    if (filterSize == 1) {
++        for (; i + 8 <= dstW; i += 8) {
++            v128_t s, f, lo, hi;
++            if (filterPos[i + 7] - filterPos[i] != 7)
++                break;
++            s = wasm_u16x8_load8x8(src + filterPos[i]);
++            f = wasm_v128_load(filter + i);
++            lo = wasm_i32x4_shr(wasm_i32x4_extmul_low_i16x8(s, f), 7);
++            hi = wasm_i32x4_shr(wasm_i32x4_extmul_high_i16x8(s, f), 7);
++            /* the narrowing saturates at 32767 as FFMIN does */
++            wasm_v128_store(dst + i, wasm_i16x8_narrow_i32x4(lo, hi));
++        }
++    } else if (filterSize == 4) {
++        for (; i + 4 <= dstW; i += 4) {
++            v128_t s = wasm_v128_load32_zero(src + filterPos[i]), a, b, sum;
++            s = wasm_v128_load32_lane(src + filterPos[i + 1], s, 1);
++            s = wasm_v128_load32_lane(src + filterPos[i + 2], s, 2);
++            s = wasm_v128_load32_lane(src + filterPos[i + 3], s, 3);
++            a = wasm_i32x4_dot_i16x8(wasm_u16x8_extend_low_u8x16(s), wasm_v128_load(filter + 4 * i));
++            b = wasm_i32x4_dot_i16x8(wasm_u16x8_extend_high_u8x16(s), wasm_v128_load(filter + 4 * i + 8));
++            sum = wasm_i32x4_add(wasm_i32x4_shuffle(a, b, 0, 2, 4, 6), wasm_i32x4_shuffle(a, b, 1, 3, 5, 7));
++            sum = wasm_i32x4_shr(sum, 7);
++            wasm_v128_store64_lane(dst + i, wasm_i16x8_narrow_i32x4(sum, sum), 0);
++        }
++    } else if (filterSize == 8) {
++        for (; i + 4 <= dstW; i += 4) {
++            v128_t d[4], ab, cd, sum;
++            for (k = 0; k < 4; k++)
++                d[k] = wasm_i32x4_dot_i16x8(wasm_u16x8_load8x8(src + filterPos[i + k]), wasm_v128_load(filter + 8 * (i + k)));
++            ab = wasm_i32x4_add(wasm_i32x4_shuffle(d[0], d[1], 0, 2, 4, 6), wasm_i32x4_shuffle(d[0], d[1], 1, 3, 5, 7));
++            cd = wasm_i32x4_add(wasm_i32x4_shuffle(d[2], d[3], 0, 2, 4, 6), wasm_i32x4_shuffle(d[2], d[3], 1, 3, 5, 7));
++            sum = wasm_i32x4_add(wasm_i32x4_shuffle(ab, cd, 0, 2, 4, 6), wasm_i32x4_shuffle(ab, cd, 1, 3, 5, 7));
++            sum = wasm_i32x4_shr(sum, 7);
++            wasm_v128_store64_lane(dst + i, wasm_i16x8_narrow_i32x4(sum, sum), 0);
++        }
++    }
++    for (; i < dstW; i++) {
++        int val = 0;
++        for (j = 0; j < filterSize; j++)
++            val += src[filterPos[i] + j] * filter[filterSize * i + j];
++        dst[i] = FFMIN(val >> 7, (1 << 15) - 1);
++    }
++}
++
++#endif /* SWSCALE_WASM_SIMD128_H */

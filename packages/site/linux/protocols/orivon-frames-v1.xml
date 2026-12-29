@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="orivon_frames_v1">
+  <copyright>MIT, the licence of this repository.</copyright>
+
+  <interface name="orivon_frames_v1" version="1">
+    <description summary="buffers whose content is a frame the display already holds">
+      A graphics library that draws through the display's own OpenGL or Vulkan decoder has its frames
+      in the display Worker. This global turns a finished frame, named by a token, into a wl_buffer.
+    </description>
+    <request name="create_buffer">
+      <description summary="a wl_buffer showing one frame">
+        The content of the buffer is the frame (token_hi, token_lo). A frame is shown once: the
+        buffer is committed once and destroyed after its release.
+      </description>
+      <arg name="id" type="new_id" interface="wl_buffer"/>
+      <arg name="token_hi" type="uint"/>
+      <arg name="token_lo" type="uint"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+  </interface>
+</protocol>

@@ -26,7 +26,9 @@ function matched (detector: Detector, files: readonly string[], pkg: Fields): st
 
 function applies (row: Framework, pkg: Fields): boolean {
   const scripts = pkg['scripts']
-  return row.unlessScript === undefined || !(isFields(scripts) && Object.hasOwn(scripts, row.unlessScript))
+  if (row.unlessScript === undefined || !isFields(scripts) || !Object.hasOwn(scripts, row.unlessScript)) return true
+  // The script `init` writes is this command itself, so it says nothing of how the project is built.
+  return scripts[row.unlessScript] === 'orivon-sdk build'
 }
 
 /** The first row of the table that the project matches, or `'unknown'`. `files` are paths relative to the project folder, forward-slashed, down to one level of folders. */

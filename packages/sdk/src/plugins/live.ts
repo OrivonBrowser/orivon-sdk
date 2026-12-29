@@ -20,6 +20,7 @@ import type { BuiltPlugins } from './build.ts'
 import { NO_PLUGINS, SCRATCH_FOLDER, loadPlugins, pluginManifests, pluginsLine } from './find.ts'
 import type { LoadedPlugins } from './find.ts'
 import { outputsOf } from './sources.ts'
+import { PLACED_FOLDERS } from './place.ts'
 
 /** How long the project's folder is quiet after an edit before the plugins are asked again, in milliseconds. */
 const QUIET_MS = 100
@@ -82,7 +83,8 @@ function signatureOf (project: Project, loaded: LoadedPlugins, built: BuiltPlugi
 
 /** Whether the site has files of its own where the plugins' go: `build` refuses it, and so does `start`. */
 function holdsOurFolder ({ dir, settings: { electron } }: Project): boolean {
-  return existsSync(join(electron === undefined ? dir : join(dir, layoutOf(electron).folder), PLUGINS_FOLDER))
+  const root = electron === undefined ? dir : join(dir, layoutOf(electron).folder)
+  return PLACED_FOLDERS.some((folder) => existsSync(join(root, folder)))
 }
 
 export function livePlugins (first: Project, { env = process.env, quietMs = QUIET_MS }: { env?: NodeJS.ProcessEnv, quietMs?: number } = {}): LivePlugins {
@@ -140,7 +142,8 @@ export function livePlugins (first: Project, { env = process.env, quietMs = QUIE
     return await running
   }
 
-  const unread = ['node_modules', '.git', STATE_FOLDER, RELEASE_FOLDER, ...outputsOf(first)]
+  // What a program's build writes on the way is no edit; what it lays in `program/` is.
+  const unread = ['node_modules', '.git', STATE_FOLDER, RELEASE_FOLDER, ...(first.settings.linux === undefined ? [] : ['build', 'orivon-libs']), ...outputsOf(first)]
   try {
     watcher = watchTree(first.dir, (name) => {
       if (name !== null && unread.some((folder) => name === folder || name.startsWith(`${folder}/`))) return

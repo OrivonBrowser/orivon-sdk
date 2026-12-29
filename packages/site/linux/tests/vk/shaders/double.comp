@@ -1,0 +1,6 @@
+#version 450
+layout(local_size_x_id = 0, local_size_y = 1, local_size_z = 1) in;
+layout(set = 0, binding = 0) readonly buffer In { uint v[]; } a;
+layout(set = 0, binding = 1) buffer Out { uint v[]; } b;
+layout(push_constant) uniform P { uint add; float arr[3]; } p;
+void main() { uint i = gl_GlobalInvocationID.x; b.v[i] = a.v[i] * 2u + p.add + uint(p.arr[2]); }

@@ -1,0 +1,1 @@
+[{"type":"sleep","ms":8000},{"type":"shot","name":"first"},{"type":"key","key":"Escape"},{"type":"sleep","ms":2000},{"type":"shot","name":"typed"},{"type":"key","key":"Escape"},{"type":"sleep","ms":800},{"type":"key","key":"F10"},{"type":"sleep","ms":800},{"type":"type","text":"y"},{"type":"sleep","ms":5000},{"type":"key","key":"Enter"},{"type":"ended","limit":19000}]

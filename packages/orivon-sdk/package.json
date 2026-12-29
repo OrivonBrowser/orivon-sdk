@@ -1,6 +1,6 @@
 {
   "name": "orivon-sdk",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Build a Web3site: the orivon-sdk command, the page library that finds window.orivon, and the plugins and types a project builds with",
@@ -37,6 +37,10 @@
     "./esbuild": {
       "types": "./esbuild.d.ts",
       "default": "./esbuild.js"
+    },
+    "./linux": {
+      "types": "./linux.d.ts",
+      "default": "./linux.js"
     },
     "./plugin": {
       "types": "./plugin.d.ts",
@@ -77,6 +81,8 @@
     "esbuild.d.ts",
     "plugin.js",
     "plugin.d.ts",
+    "linux.js",
+    "linux.d.ts",
     "electron.js",
     "electron.cjs",
     "node",
@@ -86,9 +92,9 @@
     "NOTICE"
   ],
   "dependencies": {
-    "orivon-cli": "0.5.0",
-    "orivon-contracts": "0.5.0",
+    "orivon-cli": "0.6.0",
+    "orivon-contracts": "0.6.0",
     "orivon-shim": "0.14.1",
-    "orivon-site": "0.5.0"
+    "orivon-site": "0.6.0"
   }
 }

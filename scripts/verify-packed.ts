@@ -109,9 +109,12 @@ export function strayFiles (paths: readonly string[]): string[] {
 /** The files of `orivon-sdk` that make it what it is called: the command, the import and the types of `window.orivon` and of `electron`. */
 export const ORIVON_SDK_FILES = ['bin/orivon-sdk.js', 'index.js', 'index.d.ts', 'globals.d.ts', 'types/electron.d.ts']
 
+/** What `orivon-site` holds of Linux programs: the seam, the built library and the display's Workers. */
+export const LINUX_FILES = ['linux/site.js', 'linux/tool.js', 'linux/downloads.json', 'linux/dist/lib/index.js', 'linux/dist/lib/display.js', 'linux/dist/lib/runnable.js', 'linux/dist/host/library.js', 'linux/dist/page/index.html']
+
 /** The files the tarball of `name` must hold: the three every package has, the NOTICE of an MIT package, the skills `orivon-cli` carries and the files `orivon-sdk` is for. */
 export function wantedFiles (name: PackageName, license: unknown): string[] {
-  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : []), ...(name === 'orivon-sdk' ? ORIVON_SDK_FILES : [])]
+  return ['package.json', 'LICENSE', 'README.md', ...(license === 'MIT' ? ['NOTICE'] : []), ...(name === 'sdk' ? SKILL_FILES : []), ...(name === 'site' ? LINUX_FILES : []), ...(name === 'orivon-sdk' ? ORIVON_SDK_FILES : [])]
 }
 
 /**

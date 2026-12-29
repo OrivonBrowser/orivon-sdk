@@ -1,0 +1,95 @@
+// The steps of a run in the tab: real events of the browser, and pictures of the whole viewport.
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+const BUTTONS = { 1: 'left', 2: 'middle', 3: 'right' }
+
+/** Waits until two pictures `quiet` ms apart are the same, and says how long that took. */
+async function still (page, { quiet = 500, limit = 15000 }) {
+  const from = Date.now()
+  let last = await page.screenshot()
+  let since = Date.now()
+  while (Date.now() - from < limit) {
+    await page.waitForTimeout(100)
+    const next = await page.screenshot()
+    if (!next.equals(last)) { last = next; since = Date.now() } else if (Date.now() - since >= quiet) return
+  }
+  throw new Error(`the picture did not stay still within ${limit} ms`)
+}
+
+/** Runs in the page: standard gamepads in the browser's slots, one a player, whose motors are said on the console. */
+function pad ({ action, player = 0, index = 0, value = 0 }) {
+  const slots = globalThis.padSlots ??= [null, null, null, null]
+  const state = slots[player] ??= {
+    index: player, id: 'Test pad (STANDARD GAMEPAD Vendor: 045e Product: 02e0)', mapping: 'standard',
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0],
+    vibrationActuator: {
+      playEffect: async (kind, params) => { console.log(`${kind} ${params.duration} ${params.strongMagnitude.toFixed(2)} ${params.weakMagnitude.toFixed(2)}`) },
+      reset: async () => { console.log('rumble reset') }
+    }
+  }
+  const there = globalThis.padThere ??= new Set()
+  const tell = (type) => { const event = new Event(type); Object.defineProperty(event, 'gamepad', { value: state }); window.dispatchEvent(event) }
+  navigator.getGamepads = () => slots.map((each) => each !== null && there.has(each.index) ? each : null)
+  if (action === 'connect') { there.add(player); tell('gamepadconnected') }
+  else if (action === 'disconnect') { there.delete(player); tell('gamepaddisconnected') }
+  else if (action === 'axis') state.axes[index] = value
+  else state.buttons[index] = { pressed: action === 'press', value: action === 'press' ? 1 : 0 }
+}
+
+// What a US keyboard gives only with Shift held. Playwright's own typing holds nothing, and a program then reads the key's
+// unshifted character, which no person's typing gives it.
+const SHIFTED = /[A-Z~!@#$%^&*()_+{}|:"<>?]/
+async function type (page, text) {
+  for (const each of text) {
+    if (!SHIFTED.test(each)) { await page.keyboard.type(each, { delay: 10 }); continue }
+    await page.keyboard.down('Shift'); await page.keyboard.press(each, { delay: 10 }); await page.keyboard.up('Shift')
+  }
+}
+
+export async function takeSteps ({ page, run, steps, result }) {
+  for (const step of steps) {
+    switch (step.type) {
+      case 'move': await page.mouse.move(step.x, step.y); break
+      case 'click': await page.mouse.click(step.x, step.y, { button: BUTTONS[step.button ?? 1] }); break
+      case 'down': await page.mouse.down({ button: BUTTONS[step.button ?? 1] }); break
+      case 'up': await page.mouse.up({ button: BUTTONS[step.button ?? 1] }); break
+      // One notch of a wheel is 120 in a browser.
+      case 'wheel': await page.mouse.move(step.x, step.y); await page.mouse.wheel((step.dx ?? 0) * 120, step.dy * 120); break
+      case 'key': await page.keyboard.press(step.key); break
+      // A modifier held over a press of the pointer.
+      case 'keydown': await page.keyboard.down(step.key); break
+      case 'keyup': await page.keyboard.up(step.key); break
+      case 'type': await type(page, step.text); break
+      case 'resize': await page.setViewportSize({ width: step.width, height: step.height }); break
+      case 'scheme': await page.emulateMedia({ colorScheme: step.value }); break
+      case 'restart': await page.evaluate(() => globalThis.harness.stop()); await run.again(); break
+      case 'still': await still(page, step); break
+      case 'sleep': await page.waitForTimeout(step.ms); break
+      case 'shot': {
+        const file = join(run.out, `${step.name}.png`)
+        writeFileSync(file, await page.screenshot())
+        result.shots.push(step.name)
+        // The picture of an ended program shows the page's line about its end, not a window.
+        if (await page.evaluate(() => globalThis.harness.said.exit !== null)) result.after.push(step.name)
+        break
+      }
+      case 'expect': await page.waitForFunction((text) => globalThis.harness.said.output.includes(text), step.text, { timeout: step.limit ?? 15000 }).catch(() => { throw new Error(`the program did not say ${JSON.stringify(step.text)}`) }); break
+      case 'pad': await page.evaluate(pad, step); break
+      case 'drop': {
+        const cdp = await page.context().newCDPSession(page)
+        const items = Object.entries(step.data ?? {}).map(([mimeType, data]) => ({ mimeType, data }))
+        const data = { items, files: (step.files ?? []).map((file) => resolve(file)), dragOperationsMask: 1 }
+        for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: step.x, y: step.y, data })
+        await cdp.detach()
+        break
+      }
+      // The browser's bubble holds the keyboard, on Cancel.
+      case 'allow': execFileSync('xdotool', ['key', 'Tab', 'Return']); break
+      case 'ended': await page.waitForFunction(() => globalThis.harness.said.exit !== null, undefined, { timeout: step.limit ?? 15000 }).catch(() => { throw new Error('the program did not end') }); break
+      case 'copy': result.copied.push(await page.evaluate(() => navigator.clipboard.readText())); break
+      case 'paste': await page.evaluate((text) => navigator.clipboard.writeText(text), step.text); await page.keyboard.press('Control+v'); break
+    }
+  }
+}

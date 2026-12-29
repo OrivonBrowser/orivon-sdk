@@ -1,0 +1,12 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "erasableSyntaxOnly": false,
+    "rootDir": "../src",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
+  },
+  "files": ["../src/page/index.ts"]
+}

@@ -1,0 +1,9 @@
+[
+ { "type": "sleep", "ms": 10000 }, { "type": "sleep", "ms": 5000 },
+ { "type": "type", "text": "echo typed-ok" }, { "type": "key", "key": "Enter" }, { "type": "sleep", "ms": 2000 }, { "type": "shot", "name": "typed" },
+ { "type": "click", "x": 20, "y": 20 }, { "type": "click", "x": 20, "y": 20 }, { "type": "sleep", "ms": 2000 }, { "type": "copy" },
+ { "type": "paste", "text": "from-the-page" }, { "type": "sleep", "ms": 1000 }, { "type": "key", "key": "Shift+Insert" }, { "type": "sleep", "ms": 2000 }, { "type": "shot", "name": "pasted" },
+ { "type": "keydown", "key": "Control" }, { "type": "move", "x": 200, "y": 200 }, { "type": "down" }, { "type": "sleep", "ms": 2000 }, { "type": "shot", "name": "menu" }, { "type": "up" }, { "type": "keyup", "key": "Control" },
+ { "type": "resize", "width": 640, "height": 480 }, { "type": "sleep", "ms": 3000 }, { "type": "shot", "name": "resized" },
+ { "type": "key", "key": "Control+u" }, { "type": "type", "text": "tput cols; tput lines" }, { "type": "key", "key": "Enter" }, { "type": "sleep", "ms": 3000 }, { "type": "shot", "name": "size" }
+]

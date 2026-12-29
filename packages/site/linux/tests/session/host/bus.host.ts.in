@@ -1,0 +1,91 @@
+// D-Bus's own clients, built with Orivon's C library, against the session bus over the host's served socket. Run by
+// host.sh, which puts this file among the host's tests: UI is this repository, PROGRAMS the folder of the built programs.
+
+import esbuild from 'esbuild-wasm'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createSession, BUS_SOCKET } from 'UI/src/session/session.js'
+import type { SessionHost } from 'UI/src/session/host.js'
+import { buildGuest } from './support/guest-bundle.mjs'
+import { runProgram } from './support/run-program.js'
+
+const PROGRAMS = process.env['PROGRAMS'] as string
+let guestSource = ''
+beforeAll(async () => { guestSource = await buildGuest(esbuild) }, 60_000)
+
+const asked: string[] = []
+const host: SessionHost = {
+  openFiles: async (request) => { asked.push(`open ${request.title}`); return ['/orivon/picked/1/a.txt'] },
+  saveFile: async () => undefined,
+  saveFiles: async () => undefined,
+  openUri: async (uri) => { asked.push(`uri ${uri}`); return true },
+  notify: (notice) => { asked.push(`notify ${notice.title}`) },
+  closeNotification: () => {},
+  keepAwake: () => () => {},
+  settings: () => ({ colorScheme: 1, highContrast: false, reducedMotion: false, font: 'F 11', monospaceFont: 'M 11', textScale: 1 }),
+  onSettings: () => {}
+}
+const bus = createSession(host, { report: (line) => { asked.push(line) } })
+
+async function run (program: string, args: string[], options: { seconds?: number, started?: () => void } = {}) {
+  const { port1, port2 } = new MessageChannel()
+  const end = bus.serve(port1)
+  try {
+    return await runProgram(new Uint8Array(readFileSync(join(PROGRAMS, program))), {
+      guestSource, args: [program, ...args], env: [`DBUS_SESSION_BUS_ADDRESS=unix:path=${BUS_SOCKET}`, 'HOME=/', 'ORIVON_CALL_CASTS=1'],
+      sockets: [{ path: BUS_SOCKET, port: port2 }], files: { 'etc/machine-id': `${'0'.repeat(31)}1\n` },
+      ...(options.started === undefined ? {} : { onStart: options.started })
+    })
+  } finally {
+    end()
+    port1.close()
+  }
+}
+
+const send = async (dest: string, path: string, method: string, ...args: string[]) =>
+  await run('dbus-send', ['--session', '--print-reply', `--dest=${dest}`, path, method, ...args])
+
+describe('D-Bus clients on the host', () => {
+  it('dbus-send lists names and introspects the portal', async () => {
+    const names = await send('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus.ListNames')
+    expect(names.stderr).toBe('')
+    expect(names.stdout).toContain('org.freedesktop.portal.Desktop')
+    const xml = await send('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.DBus.Introspectable.Introspect')
+    expect(xml.stdout).toContain('org.freedesktop.portal.FileChooser')
+  }, 60_000)
+
+  it('dbus-send reads a setting and gets an error for an absent name at once', async () => {
+    const read = await send('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.portal.Settings.ReadOne', 'string:org.freedesktop.appearance', 'string:color-scheme')
+    expect(read.stdout).toContain('uint32 1')
+    const before = Date.now()
+    const absent = await send('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Bus.GetAddress')
+    expect(absent.stderr).toContain('ServiceUnknown')
+    expect(Date.now() - before).toBeLessThan(10_000)
+  }, 60_000)
+
+  it('dbus-test-tool echoes across two programs', async () => {
+    let echoing: (() => void) | undefined
+    const listening = new Promise<void>((resolve) => { echoing = resolve })
+    // The echo server is another program of the page, which a daemon in one program's family could not be.
+    const echo = run('dbus-test-tool', ['echo', '--session', '--name=dev.orivon.Echo'], { started: () => echoing?.() })
+    await listening
+    let spam
+    for (let tries = 0; tries < 20; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      spam = await run('dbus-test-tool', ['spam', '--session', '--dest=dev.orivon.Echo', '--count=200', '--flood'])
+      if (spam.stderr === '') break
+    }
+    expect(spam?.stderr).toBe('')
+    expect(spam?.code).toBe(0)
+    void echo
+  }, 90_000)
+
+  it('passes a memory file and a pipe on', async () => {
+    const out = await run('fds', [])
+    expect(out.stderr).toBe('')
+    expect(out.stdout).toContain('can pass: 1')
+    expect(out.stdout).toContain('memory: 16 in a memory file')
+    expect(out.stdout).toContain('pipe: 14 through a pipe')
+  }, 60_000)
+})

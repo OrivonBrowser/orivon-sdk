@@ -1,0 +1,5 @@
+[{"type":"sleep","ms":9000},{"type":"still"},{"type":"shot","name":"first"},
+ {"type":"type","text":"printf 'one\\ntwo\\n'; echo done\n"},{"type":"still","quiet":1500},{"type":"shot","name":"typed"},
+ {"type":"type","text":"vim -N -u NONE notes.txt\n"},{"type":"sleep","ms":8000},{"type":"still","quiet":1500},
+ {"type":"type","text":"ihello from vim"},{"type":"key","key":"Escape"},{"type":"still","quiet":1500},{"type":"shot","name":"vim"},
+ {"type":"type","text":":wq\n"},{"type":"sleep","ms":3000},{"type":"type","text":"cat notes.txt\n"},{"type":"still","quiet":1500},{"type":"shot","name":"saved"}]

@@ -1,0 +1,8 @@
+[{ "type": "expect", "text": "ready" },
+ { "type": "pad", "action": "connect", "player": 0 }, { "type": "expect", "text": "player 1 joined" },
+ { "type": "pad", "action": "connect", "player": 1 }, { "type": "expect", "text": "player 2 joined" },
+ { "type": "pad", "action": "press", "player": 1, "index": 0 }, { "type": "expect", "text": "player 2: a" },
+ { "type": "pad", "action": "press", "player": 0, "index": 1 }, { "type": "expect", "text": "player 1: b" },
+ { "type": "pad", "action": "release", "player": 1, "index": 0 }, { "type": "pad", "action": "release", "player": 0, "index": 1 },
+ { "type": "pad", "action": "disconnect", "player": 0 }, { "type": "pad", "action": "disconnect", "player": 1 },
+ { "type": "sleep", "ms": 2000 }]

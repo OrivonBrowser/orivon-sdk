@@ -19,11 +19,12 @@ export const initNoAnswer = (key: string): string => `no answer for ${key}: the 
 export const initWrote = (dir: string, template: string, files: number): string => `wrote ${dir} from the ${template} template · ${counted(files, 'file')}`
 export const initNext = (dir: string): string[] => [`Next, in ${dir}:`, '  orivon-sdk check', '  orivon-sdk test', '  orivon-sdk dev']
 export const initNextDesktop = (dir: string): string[] => [`Next, in ${dir}:`, '  npm install --ignore-scripts', '  orivon-sdk build', '  orivon-sdk check']
+export const initNextLinux = (dir: string, manager: string): string[] => [`Next, in ${dir}:`, `  ${manager} start`]
 export const initCannotWrite = (reason: string): string => `cannot write the project: ${reason}`
 export const initAnswerLine = (key: string): string => `${key} must be one line of text`
 export const initFlagUnknown = (flag: string, template: string, keys: readonly string[]): string => `--${flag} answers no question of the ${template} template, which asks ${list(keys.map((key) => `--${key}`), 'nothing')}`
 export const templateUnreadable = (reason: string): string => `template.json cannot be read: ${reason}`
-export const templateShape = 'template.json must hold name, kind (integration, site or desktop), description, prompts, placeholders and vendor, and name must be the folder\'s'
+export const templateShape = 'template.json must hold name, kind (integration, site, desktop, plugin or linux), description, prompts, placeholders and vendor, and name must be the folder\'s'
 export const templatePromptShape = 'each prompt in template.json needs a key, a label, a default and a hint, and a pattern when it has one'
 export const templateUnknownPlaceholder = (path: string, key: string): string => `${path} holds {{${key}}}, which no prompt of template.json answers`
 export const templateListedMissing = (path: string): string => `template.json lists ${path} among the placeholders, and no such file is in the template`

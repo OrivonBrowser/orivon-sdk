@@ -1,0 +1,241 @@
+[
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "click",
+  "x": 70,
+  "y": 57
+ },
+ {
+  "type": "click",
+  "x": 70,
+  "y": 57
+ },
+ {
+  "type": "sleep",
+  "ms": 8000
+ },
+ {
+  "type": "click",
+  "x": 748,
+  "y": 75
+ },
+ {
+  "type": "sleep",
+  "ms": 3000
+ },
+ {
+  "type": "key",
+  "key": "Shift+Control+E"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "key",
+  "key": "Control+a"
+ },
+ {
+  "type": "type",
+  "text": "a.jpg"
+ },
+ {
+  "type": "sleep",
+  "ms": 1000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 8000
+ },
+ {
+  "type": "shot",
+  "name": "dialog-jpg"
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "key",
+  "key": "Control+o"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "type",
+  "text": "a.jpg"
+ },
+ {
+  "type": "sleep",
+  "ms": 2000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "shot",
+  "name": "open-jpg"
+ },
+ {
+  "type": "key",
+  "key": "Shift+Control+E"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "key",
+  "key": "Control+a"
+ },
+ {
+  "type": "type",
+  "text": "a.tif"
+ },
+ {
+  "type": "sleep",
+  "ms": 1000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 8000
+ },
+ {
+  "type": "shot",
+  "name": "dialog-tif"
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "key",
+  "key": "Control+o"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "type",
+  "text": "a.tif"
+ },
+ {
+  "type": "sleep",
+  "ms": 2000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "shot",
+  "name": "open-tif"
+ },
+ {
+  "type": "key",
+  "key": "Shift+Control+E"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "key",
+  "key": "Control+a"
+ },
+ {
+  "type": "type",
+  "text": "a.webp"
+ },
+ {
+  "type": "sleep",
+  "ms": 1000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 8000
+ },
+ {
+  "type": "shot",
+  "name": "dialog-webp"
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "key",
+  "key": "Control+o"
+ },
+ {
+  "type": "sleep",
+  "ms": 6000
+ },
+ {
+  "type": "type",
+  "text": "a.webp"
+ },
+ {
+  "type": "sleep",
+  "ms": 2000
+ },
+ {
+  "type": "key",
+  "key": "Enter"
+ },
+ {
+  "type": "sleep",
+  "ms": 10000
+ },
+ {
+  "type": "shot",
+  "name": "open-webp"
+ }
+]

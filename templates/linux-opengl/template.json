@@ -1,0 +1,19 @@
+{
+  "name": "linux-opengl",
+  "kind": "linux",
+  "description": "An OpenGL ES 2 program in a Web3site, drawn with the graphics card.",
+  "prompts": [
+    {
+      "key": "name",
+      "label": "Project name",
+      "default": "hello-opengl",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$",
+      "hint": "lower-case letters, digits, dots, hyphens or underscores, as npm takes a package name"
+    }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json"
+  ],
+  "vendor": []
+}

@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { PLUGINS_FOLDER } from '../site.ts'
+import { LINUX_FOLDER, PLUGINS_FOLDER_OF } from '../linux/names.ts'
 import * as words from '../words.ts'
 import type { BuiltPlugins } from './build.ts'
 
@@ -21,27 +22,33 @@ function pruneEmpty (dir: string): void {
   if (readdirSync(dir).length === 0) rmdirSync(dir)
 }
 
-/** The path, from the site's root, of each file `built` places. */
-export const placedPaths = (built: BuiltPlugins): string[] => [...built.files].flatMap(([name, own]) => [...own.keys()].map((path) => `${PLUGINS_FOLDER}/${name}/${path}`))
+/** The folders of a site that hold what plugins placed. */
+export const PLACED_FOLDERS: readonly string[] = [PLUGINS_FOLDER, LINUX_FOLDER]
 
-/** Writes into `orivon-plugins/` below `outDir` the files of `built`. Says how many it wrote or removed. */
+/** The path, from the site's root, of each file `built` places. */
+export const placedPaths = (built: BuiltPlugins): string[] => [...built.files].flatMap(([name, own]) => [...own.keys()].map((path) => `${PLUGINS_FOLDER_OF(name, PLUGINS_FOLDER)}/${path}`))
+
+/** Writes into the folders of `outDir` the files of `built`. Says how many it wrote or removed. */
 export function placePlugins (outDir: string, built: BuiltPlugins): { findings: Finding[], changed: number } {
-  const root = join(outDir, PLUGINS_FOLDER)
   let changed = 0
+  let folder: string = PLUGINS_FOLDER
   try {
     const wanted = new Map<string, Buffer>()
-    for (const [name, own] of built.files) for (const [path, bytes] of own) wanted.set(`${name}/${path}`, bytes)
+    for (const [name, own] of built.files) for (const [path, bytes] of own) wanted.set(`${PLUGINS_FOLDER_OF(name, PLUGINS_FOLDER)}/${path}`, bytes)
     // What is not wanted goes first: a file of an earlier build may stand where a folder is wanted now, or the other way round.
-    if (existsSync(root)) {
+    for (folder of PLACED_FOLDERS) {
+      const root = join(outDir, folder)
+      if (!existsSync(root)) continue
       for (const path of filesBelow(root)) {
-        if (wanted.has(path)) continue
+        if (wanted.has(`${folder}/${path}`)) continue
         rmSync(join(root, ...path.split('/')), { force: true })
         changed += 1
       }
       pruneEmpty(root)
     }
     for (const [path, bytes] of wanted) {
-      const target = join(root, ...path.split('/'))
+      folder = path.split('/')[0] as string
+      const target = join(outDir, ...path.split('/'))
       let held: Buffer | undefined
       try {
         held = readFileSync(target)
@@ -55,6 +62,6 @@ export function placePlugins (outDir: string, built: BuiltPlugins): { findings: 
     }
     return { findings: [], changed }
   } catch (error) {
-    return { findings: [problem(PLUGINS_FOLDER, words.cannotWrite(PLUGINS_FOLDER, (error as Error).message))], changed }
+    return { findings: [problem(folder, words.cannotWrite(folder, (error as Error).message))], changed }
   }
 }

@@ -18,6 +18,8 @@ import * as words from '../words.ts'
 import { run as hash } from './hash.ts'
 import { initDesktop } from './init-desktop.ts'
 import { initInPlace } from './init-site.ts'
+import { installIn } from './init-scaffold.ts'
+import { packageManagerOf } from '../project-scripts.ts'
 import { inviteProject } from './init-visitor.ts'
 
 /**
@@ -144,12 +146,19 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
   }
   // `hash` writes the bundle's own file, so the count is taken after it ran and said before what it printed.
   const hashing: string[] = []
-  // A desktop app, and a plugin's project, has no site to declare until `build` has made it.
-  const hashed = template.kind === 'desktop' || template.kind === 'plugin' ? 0 : await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
+  // A desktop app, a plugin's project and a Linux program have no site to declare until `build` has made it.
+  const hashed = template.kind === 'desktop' || template.kind === 'plugin' || template.kind === 'linux' ? 0 : await hash({ values: {}, switches: new Set(), positional: [] }, { ...io, cwd: target, out: (line) => hashing.push(line) })
   io.out(words.initWrote(dir, template.name, countFiles(target)))
   for (const line of [...invited, ...hashing]) io.out(line)
   if (hashed !== 0) return hashed
   for (const finding of placeholdersOf(target)) io.out(words.findingLine(finding))
+  if (template.kind === 'linux') {
+    const manager = packageManagerOf({}, [])
+    const installed = await installIn(target, manager, io)
+    if (installed !== 0) return installed
+    for (const line of words.initNextLinux(dir, manager)) io.out(line)
+    return 0
+  }
   for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : template.kind === 'plugin' ? words.initNextPluginProject(dir) : words.initNext(dir)) io.out(line)
   return 0
 }

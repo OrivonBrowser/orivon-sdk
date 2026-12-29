@@ -37,7 +37,7 @@ describe('the package', () => {
   })
 
   it('names the specifiers a project uses and no others', () => {
-    expect(Object.keys(exportsMap)).toEqual(['.', './globals', './types/electron', './vite', './next', './webpack', './esbuild', './plugin', './electron', './node/*', './package.json'])
+    expect(Object.keys(exportsMap)).toEqual(['.', './globals', './types/electron', './vite', './next', './webpack', './esbuild', './linux', './plugin', './electron', './node/*', './package.json'])
   })
 
   it('has the electron specifier carry the conditions the shim carries, each for a module and for require', () => {

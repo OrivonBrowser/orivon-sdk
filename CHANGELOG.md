@@ -6,6 +6,20 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+### Added
+
+- Programs written for Linux with a window open in a Web3site, from unmodified source, with nothing to install but `orivon-sdk`:
+  Wayland, X11, GTK 3 and 4, Qt 6, SDL 2 and 3, OpenGL and Vulkan. In the folder of a Meson, CMake, qmake, configure or make project
+  (or of one `.wasm`), `init` writes a `linux` block and installs; `start` builds the program, and again on a save; `build` makes the
+  site; `check` reads the block (`docs/site-linux.md`, `docs/site-linux-libraries.md`). They need Orivon 0.2.1 or newer.
+- `orivon-sdk linux setup|libs|env|pkg-config|data|record|native`, for a build of one's own.
+- `orivon-sdk/linux`: `openDisplay`, for a project with a page of its own.
+- The templates `linux-wayland`, `linux-opengl`, `linux-gtk4`, `linux-sdl3` and `linux-qt6`.
+- The compiler and the libraries are fetched when a build first needs them, from the GitHub releases of `orivon-shim` and of this
+  repository, each checked against its SHA-256 in the package. The release holds the source of the LGPL and GPL ones too.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

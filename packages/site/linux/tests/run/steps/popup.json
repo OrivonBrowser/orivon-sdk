@@ -1,0 +1,1 @@
+[{"type":"expect","text":"configured"},{"type":"still"},{"type":"click","x":300,"y":200},{"type":"expect","text":"popup shown"},{"type":"still"},{"type":"shot","name":"menu"},{"type":"click","x":700,"y":500},{"type":"still"},{"type":"shot","name":"closed"}]

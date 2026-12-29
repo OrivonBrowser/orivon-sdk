@@ -9,6 +9,7 @@ import { letWorkerStart } from '../electron/worker-policy.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import { PLUGINS_FOLDER } from '../site.ts'
+import { LINUX_FOLDER, LINUX_NAME } from '../linux/names.ts'
 import { contentTypeFor } from '../synced/content-type.ts'
 import { NOTHING_BUILT } from './build.ts'
 import type { BuiltPlugins } from './build.ts'
@@ -41,6 +42,7 @@ export function servedPlugins (): ServedPlugins {
   const under = `/${PLUGINS_FOLDER}/`
   /** The package's name takes one part of a path, or two with a scope. */
   const fileAt = (pathname: string): Buffer | undefined => {
+    if (pathname.startsWith(`/${LINUX_FOLDER}/`)) return built.files.get(LINUX_NAME)?.get(pathname.slice(LINUX_FOLDER.length + 2))
     if (!pathname.startsWith(under)) return undefined
     const parts = pathname.slice(under.length).split('/')
     const taken = parts[0]?.startsWith('@') === true ? 2 : 1

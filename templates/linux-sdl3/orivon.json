@@ -1,0 +1,11 @@
+{
+  "linux": {
+    "program": "program/hello.wasm",
+    "build": {
+      "libs": [
+        "sdl3"
+      ],
+      "kind": "fork"
+    }
+  }
+}
