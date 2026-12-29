@@ -40,8 +40,9 @@ jobs:
       - run: npm test
 
   # Of the display of Linux programs, the spec that needs a compiler and no browser. `npm test` leaves it out, so that it runs on every system.
+  # It compares with the system's own layout, so the system is the one whose keyboard data (xkeyboard-config 2.41) a site ships.
   compiled:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

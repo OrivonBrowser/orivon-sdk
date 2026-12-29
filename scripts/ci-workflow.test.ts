@@ -39,8 +39,9 @@ describe('ci.yml', () => {
     expect(test).not.toContain('npm run check')
   })
 
-  it('runs the spec that npm test leaves out for its compiler, with the headers it needs', async () => {
+  it('runs the spec that npm test leaves out for its compiler, on the system whose keyboard data a site ships', async () => {
     const compiled = (await jobs()).jobs.get('compiled') ?? ''
+    expect(compiled).toContain('runs-on: ubuntu-24.04')
     expect(compiled).toContain('libxkbcommon-dev')
     expect(compiled).toContain('- run: npm run test:linux -- tests/page/keymap.test.ts')
   })
