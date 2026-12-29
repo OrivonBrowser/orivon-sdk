@@ -1,0 +1,22 @@
+project('gtk3demos', 'c')
+gnome = import('gnome')
+deps = [dependency('gtk+-3.0'), dependency('gtk+-unix-print-3.0'), dependency('gmodule-export-2.0'), dependency('harfbuzz'), dependency('pangoft2', required: false),
+  meson.get_compiler('c').find_library('m', required: false)]
+inc = include_directories('.', 'demo')
+demos = []
+foreach n : ['application_demo','assistant','builder','button_box','changedisplay','clipboard','colorsel','combobox','css_accordion',
+    'css_basics','css_blendmodes','css_multiplebgs','css_pixbufs','css_shadows','cursors','dialog','drawingarea','editable_cells',
+    'entry_buffer','entry_completion','event_axes','expander','filtermodel','fishbowl','foreigndrawing','gestures','glarea',
+    'headerbar','hypertext','iconview','iconview_edit','images','infobar','links','listbox','flowbox','list_store','markup','menus',
+    'modelbutton','offscreen_window','offscreen_window2','overlay','overlay2','paint','panes','pickers','pixbufs','popover',
+    'printing','revealer','rotated_text','scale','search_entry','search_entry2','shortcuts','sidebar','sizegroup','spinbutton',
+    'spinner','stack','tabs','textmask','textview','textscroll','theming_style_classes','toolpalette','transparent','tree_store',
+    'font_features','pagesetup']
+  demos += files('demo/' + n + '.c')
+endforeach
+demos_h = custom_target('demos.h', output: 'demos.h', input: demos,
+  command: [find_program('demo/geninclude.py'), '@OUTPUT@', '@INPUT@'])
+res = gnome.compile_resources('gtkdemo_resources', 'demo/demo.gresource.xml', source_dir: 'demo')
+executable('gtk3-demo', demos, 'demo/gtkfishbowl.c', 'demo/main.c', demos_h, res, dependencies: deps, include_directories: inc)
+wres = gnome.compile_resources('widgetfactory_resources', 'factory/widget-factory.gresource.xml', source_dir: 'factory')
+executable('gtk3-widget-factory', 'factory/widget-factory.c', wres, dependencies: deps, include_directories: inc)

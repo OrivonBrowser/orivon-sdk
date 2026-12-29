@@ -75,7 +75,8 @@ export class Connection {
     try {
       const handler = HANDLERS[command]
       if (handler === undefined) {
-        this.server.warn(`Sound: PulseAudio command ${command} is not supported`)
+        const name = Object.entries(CMD).find(([, n]) => n === command)?.[0] ?? String(command)
+        this.server.warn(`Sound: the PulseAudio command ${name} is not supported`)
         throw new Refused(ERR.command)
       }
       if (handler(this, args, reply, tag, command) !== false) this.packetOut(reply)

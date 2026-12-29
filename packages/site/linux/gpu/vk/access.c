@@ -10,16 +10,22 @@
 #define JOIN 4096u   /* one write carries a gap this long */
 #define MAX_RUNS 64  /* of one buffer in one submit, before they are sent as one */
 
+/* The last note of this buffer among the few before: a draw notes several buffers, and the next draw the same
+ * ones again. Only the last of one buffer may take a new range, so that its notes stay in their order. */
+static struct ovk_access *latest(struct ovk_accesses *a, const struct ovk_buffer *b) {
+  for (size_t i = a->n; i > 0 && i + 8 > a->n; i--)
+    if (a->items[i - 1].buffer == b) return &a->items[i - 1];
+  return 0;
+}
+
 void ovk_access(struct ovk_accesses *a, struct ovk_buffer *b, uint64_t start, uint64_t end, enum ovk_access_kind kind) {
   if (!b || start >= b->size) return;
   if (end > b->size) end = b->size;
-  if (a->n) {
-    struct ovk_access *last = &a->items[a->n - 1];
-    if (last->buffer == b && kind != OVK_INDEXED && last->kind == (uint32_t)kind && start <= last->end && end >= last->start) {
-      if (start < last->start) last->start = start;
-      if (end > last->end) last->end = end;
-      return;
-    }
+  struct ovk_access *last = latest(a, b);
+  if (last && kind != OVK_INDEXED && last->kind == (uint32_t)kind && start <= last->end && end >= last->start) {
+    if (start < last->start) last->start = start;
+    if (end > last->end) last->end = end;
+    return;
   }
   if (a->n == a->room) {
     size_t more = a->room ? a->room * 2 : 16;
@@ -33,12 +39,10 @@ void ovk_access(struct ovk_accesses *a, struct ovk_buffer *b, uint64_t start, ui
 
 /* A draw, not joined with others: its range is known only when its indices are. */
 void ovk_access_indexed(struct ovk_accesses *a, const struct ovk_access *draw) {
-  if (a->n) {
-    const struct ovk_access *last = &a->items[a->n - 1];
-    if (last->kind == OVK_INDEXED && last->buffer == draw->buffer && last->index == draw->index && last->start == draw->start &&
-        last->istart == draw->istart && last->iend == draw->iend && last->base == draw->base && last->stride == draw->stride &&
-        last->reach == draw->reach && last->size == draw->size && last->restart == draw->restart) return;
-  }
+  const struct ovk_access *last = latest(a, draw->buffer);
+  if (last && last->kind == OVK_INDEXED && last->index == draw->index && last->start == draw->start &&
+      last->istart == draw->istart && last->iend == draw->iend && last->base == draw->base && last->stride == draw->stride &&
+      last->reach == draw->reach && last->size == draw->size && last->restart == draw->restart) return;
   size_t before = a->n;
   ovk_access(a, draw->buffer, draw->start, draw->end, OVK_INDEXED);
   if (a->n > before) a->items[a->n - 1] = *draw, a->items[a->n - 1].kind = OVK_INDEXED;
@@ -341,6 +345,10 @@ int ovk_plan(struct ovk_access *all, size_t n, uint32_t serial, struct ovk_plan 
       if (vkMapMemory(0, OVK_HANDLE(VkDeviceMemory, b->memory), 0, VK_WHOLE_SIZE, 0, &unused)) continue;
     }
     uint64_t start = a->start & ~(uint64_t)3, end = (a->end + 3) & ~(uint64_t)3;
+    /* The words at the ends of a write that begins or ends inside one go back whole: the card gets the program's
+     * bytes of them first, or the rest of each word would come back as the card last had it. */
+    if (a->start % 4) unwritten(&up, b, start, start + 4 < b->size ? start + 4 : b->size, 0);
+    if (a->end % 4 && a->end < b->size) unwritten(&up, b, end - 4, end < b->size ? end : b->size, 0);
     writes(b, start, end, serial);
     /* What a shader may write only in part is marked (bit 0 of the offset): the display then puts back over the
      * program's bytes those the card changed, and no other. A copy that lands there writes it all. */

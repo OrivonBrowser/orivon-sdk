@@ -76,6 +76,11 @@ export class Frames {
     }
   }
 
+  /** The decoder behind `high` is gone: no commit can name its frames any more, and they hold memory of the card. */
+  discard (high: number): void {
+    for (const [token, bitmap] of this.bitmaps) if (Math.floor(token / 2 ** 32) === high) this.drop(token, bitmap)
+  }
+
   private drop (token: number, bitmap: ImageBitmap): void {
     bitmap.close()
     this.forget(token)

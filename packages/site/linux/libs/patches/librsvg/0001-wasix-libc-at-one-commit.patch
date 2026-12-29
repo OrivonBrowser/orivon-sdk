@@ -1,0 +1,30 @@
+libc is the WASIX fork, at one commit: the lock names it, and the build fetches with --locked, so two builds are the same and
+a branch that moves changes nothing.
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 0984d08..a267fa8 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1004,9 +1004,8 @@ checksum = "03087c2bad5e1034e8cace5926dec053fb3790248370865f5117a7d0213354c8"
+ 
+ [[package]]
+ name = "libc"
+-version = "0.2.153"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9c198f91728a82281a64e1f4f9eeb25d82cb32a5de251c6bd1b5154d63a8e7bd"
++version = "0.2.186"
++source = "git+https://github.com/wasix-org/libc?rev=8fe0f443fc54abb0f2dfef0b4e05d42b10f16ddf#8fe0f443fc54abb0f2dfef0b4e05d42b10f16ddf"
+ 
+ [[package]]
+ name = "libloading"
+diff --git a/Cargo.toml b/Cargo.toml
+index 26e1efc..b3ef5db 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -35,3 +35,6 @@ exclude = [
+     "fuzz",
+ ]
+ resolver = "2"
++
++[patch.crates-io]
++libc = { git = "https://github.com/wasix-org/libc", rev = "8fe0f443fc54abb0f2dfef0b4e05d42b10f16ddf" }

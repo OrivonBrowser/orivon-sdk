@@ -22,9 +22,6 @@ export function textField (parent: HTMLElement, keyboard: Keyboard, signal: Abor
 
   on('keydown', (event) => { keyboard.keydown(event) })
   on('keyup', (event) => { keyboard.keyup(event) })
-  on('compositionupdate', (event) => {
-    keyboard.preedit(event.data, utf8Length(event.data.slice(0, element.selectionEnd ?? event.data.length)))
-  })
   on('compositionend', (event) => {
     keyboard.preedit('', 0)
     keyboard.commit(event.data, event.timeStamp)
@@ -32,11 +29,25 @@ export function textField (parent: HTMLElement, keyboard: Keyboard, signal: Abor
   })
   on('input', (event) => {
     const input = event as globalThis.InputEvent
-    if (input.isComposing) return
+    // Here and not on compositionupdate, which comes before the field holds the text: its caret is a step behind there.
+    if (input.isComposing) {
+      const data = input.data ?? ''
+      keyboard.preedit(data, utf8Length(data.slice(0, element.selectionEnd)))
+      return
+    }
     // Text that arrived with no key of its own: an emoji picker, a phone's keyboard. A paste is the clipboard's.
     if (input.inputType === 'insertText' && input.data !== null) keyboard.commit(input.data, input.timeStamp)
+    // A line break inside inserted text comes with no data.
+    else if (input.inputType === 'insertText' || input.inputType === 'insertLineBreak') keyboard.commit('\n', input.timeStamp)
     element.value = ''
   })
+
+  // Another tab in front does not blur the field, and a program must still be told the keyboard left and came back.
+  const doc = parent.ownerDocument
+  doc.addEventListener('visibilitychange', () => {
+    // The field stays the document's while the keyboard is in the address bar or another window: that is no focus.
+    if (doc.activeElement === element) element.dispatchEvent(new FocusEvent(doc.visibilityState === 'visible' && doc.hasFocus() ? 'focus' : 'blur'))
+  }, { signal })
 
   return {
     element,

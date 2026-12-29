@@ -1,0 +1,2 @@
+[{"type":"expect","text":"# ready","limit":90000},{"type":"sleep","ms":1500},{"type":"click","x":200,"y":200},{"type":"sleep","ms":500},
+{"type":"type","text":"aé€ßΩж😀ñÅ"},{"type":"sleep","ms":8000},{"type":"key","key":"Enter"},{"type":"expect","text":"# failed","limit":120000},{"type":"shot","name":"end"}]

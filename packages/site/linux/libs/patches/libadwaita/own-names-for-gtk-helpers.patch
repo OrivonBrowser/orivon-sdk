@@ -1,0 +1,15 @@
+--- a/src/adw-gtkbuilder-utils-private.h
++++ b/src/adw-gtkbuilder-utils-private.h
+@@ -24,6 +24,12 @@
+ #error "Only <adwaita.h> can be included directly."
+ #endif
+ 
++/* Copies of GTK's private helpers. A shared library hides them; in a static one they would meet GTK's own. */
++#define _gtk_builder_check_parent _adw_gtk_builder_check_parent
++#define _gtk_builder_error_unhandled_tag _adw_gtk_builder_error_unhandled_tag
++#define _gtk_builder_parser_translate _adw_gtk_builder_parser_translate
++#define _gtk_builder_prefix_error _adw_gtk_builder_prefix_error
++
+ #include <gtk/gtk.h>
+ 
+ G_BEGIN_DECLS

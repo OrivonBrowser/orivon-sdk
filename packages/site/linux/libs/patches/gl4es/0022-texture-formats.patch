@@ -1,0 +1,158 @@
+diff --git a/src/gl/const.h b/src/gl/const.h
+index 7731888..8a3eb3b 100644
+--- a/src/gl/const.h
++++ b/src/gl/const.h
+@@ -434,6 +434,10 @@
+ #define GL_POLYGON_STIPPLE       0x0B42
+ #define GL_EDGE_FLAG             0x0B43
+ #define GL_CURRENT_INDEX         0x0B01
++#ifndef GL_GREEN
++#define GL_GREEN                 0x1904
++#define GL_BLUE                  0x1905
++#endif
+ #define GL_CULL_FACE             0x0B44
+ #define GL_CULL_FACE_MODE        0x0B45
+ #define GL_FRONT_FACE            0x0B46
+diff --git a/src/gl/enum_info.h b/src/gl/enum_info.h
+index 934ccc4..13f9c18 100644
+--- a/src/gl/enum_info.h
++++ b/src/gl/enum_info.h
+@@ -100,6 +100,8 @@ static const GLsizei pixel_sizeof(GLenum format, GLenum type) {
+     switch (format) {
+         case GL_R:
+         case GL_RED:
++        case GL_GREEN:
++        case GL_BLUE:
+ 		case GL_ALPHA:
+ 		case GL_LUMINANCE:
+         case GL_DEPTH_COMPONENT:
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 2e6ae19..81cb97e 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -352,6 +352,8 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+             *params = glstate->texture.pack_image_height;
+             break;
+         case GL_UNPACK_SWAP_BYTES:
++            *params = glstate->texture.unpack_swap;
++            break;
+         case GL_PACK_SWAP_BYTES:
+             //Fake, *TODO* ?
+ 			*params = 0;
+diff --git a/src/gl/pixel.c b/src/gl/pixel.c
+index 34f00db..59bed72 100644
+--- a/src/gl/pixel.c
++++ b/src/gl/pixel.c
+@@ -43,6 +43,8 @@ static const colorlayout_t *get_color_map(GLenum format) {
+         map(GL_RED, 0, -1, -1, -1, 0);
+         map(GL_R,   0, -1, -1, -1, 0);
+         map(GL_RG,  0,  1, -1, -1, 0);
++        map(GL_GREEN, -1, 0, -1, -1, 0);
++        map(GL_BLUE, -1, -1, 0, -1, 0);
+         map(GL_RGBA,0,  1, 2, 3, 3);
+         map(GL_RGB, 0,  1, 2, -1, 2);
+         map(GL_BGRA,2,  1, 0, 3, 3);
+@@ -156,7 +158,27 @@ bool remap_pixel(const GLvoid *src, GLvoid *dst,
+         type_case(GL_BYTE, GLbyte, read_each(, / 128.0f,))
+         case GL_INT8_REV:
+         type_case(GL_UNSIGNED_BYTE, GLubyte, read_each(, / 255.0f,))
+-        type_case(GL_UNSIGNED_SHORT, GLubyte, read_each(, / 65535.0f,))
++        type_case(GL_UNSIGNED_SHORT, GLushort, read_each(, / 65535.0f,))
++        type_case(GL_SHORT, GLshort, read_each(, / 32767.0f,))
++        type_case(GL_UNSIGNED_INT, GLuint, read_each(, / 4294967295.0f,))
++        type_case(GL_INT, GLint, read_each(, / 2147483647.0f,))
++        // Packed types: each component scaled to the range of the widest.
++        type_case(GL_UNSIGNED_BYTE_3_3_2, GLubyte,
++            s = (const GLubyte[]) { ((v >> 5) & 7) * 3, ((v >> 2) & 7) * 3, (v & 3) * 7 };
++            read_each(, / 21.0f,);
++        )
++        type_case(GL_UNSIGNED_BYTE_2_3_3_REV, GLubyte,
++            s = (const GLubyte[]) { (v & 7) * 3, ((v >> 3) & 7) * 3, ((v >> 6) & 3) * 7 };
++            read_each(, / 21.0f,);
++        )
++        type_case(GL_UNSIGNED_INT_10_10_10_2, GLuint,
++            s = (const GLuint[]) { (v >> 22) & 1023, (v >> 12) & 1023, (v >> 2) & 1023, (v & 3) * 341 };
++            read_each(, / 1023.0f,);
++        )
++        type_case(GL_UNSIGNED_INT_2_10_10_10_REV, GLuint,
++            s = (const GLuint[]) { v & 1023, (v >> 10) & 1023, (v >> 20) & 1023, (v >> 30) * 341 };
++            read_each(, / 1023.0f,);
++        )
+         type_case(GL_INT8, GLubyte, read_each(max_a - , / 255.0f,))
+         type_case(GL_UNSIGNED_SHORT_5_6_5_REV, GLushort,
+             s = (const GLushort[]) {
+diff --git a/src/gl/state.h b/src/gl/state.h
+index 2de01d8..ef2d731 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -88,6 +88,7 @@ typedef struct {
+ } texenv_state_t;
+ 
+ typedef struct {
++    GLboolean unpack_swap;
+     GLuint unpack_row_length,
+            unpack_skip_pixels,
+            unpack_skip_rows,
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 83391cb..5bc14e8 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -893,6 +893,20 @@ GLenum minmag_float(GLenum filt) {
+     }
+ }
+ 
++// GL_UNPACK_SWAP_BYTES: each element of two or four bytes of the program's data is turned round. Returns data itself
++// when there is nothing to turn, else a copy the caller frees.
++static void* swap_unpack(const void* data, int width, int height, GLenum format, GLenum type) {
++    const int size = gl_sizeof(type);
++    if(!glstate->texture.unpack_swap || size<2 || !data) return (void*)data;
++    const size_t total = (size_t)height*widthalign(width*pixel_sizeof(format, type), glstate->texture.unpack_align);
++    unsigned char* out = (unsigned char*)malloc(total);
++    const unsigned char* in = (const unsigned char*)data;
++    for(size_t i=0; i+size<=total; i+=size)
++        for(int k=0; k<size; ++k)
++            out[i+k] = in[i+size-1-k];
++    return out;
++}
++
+ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint internalformat,
+                   GLsizei width, GLsizei height, GLint border,
+                   GLenum format, GLenum type, const GLvoid *data) {
+@@ -1112,6 +1126,12 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+             }
+         }
+ 
++        GLvoid *swapped = swap_unpack(pixels, width, height, format, type);
++        if (swapped != pixels) {
++            if (pixels != datab) free(pixels);
++            pixels = swapped;
++        }
++
+         GLvoid *old = pixels;
+         pixels = (GLvoid *)swizzle_texture(width, height, &format, &type, internalformat, new_format, old, bound);
+         if (old != pixels && old != datab) {
+@@ -1579,6 +1599,11 @@ void APIENTRY_GL4ES gl4es_glTexSubImage2D(GLenum target, GLint level, GLint xoff
+         }
+     }
+     
++    GLvoid *swapped = swap_unpack(pixels, width, height, format, type);
++    if (swapped != pixels) {
++        if (pixels != datab) free(pixels);
++        pixels = swapped;
++    }
+     GLvoid *old = pixels;
+ #ifdef TEXSTREAM
+     if (globals4es.texstream && (bound->streamed)) {
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 5260a47..01cfc52 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -671,6 +671,8 @@ void APIENTRY_GL4ES gl4es_glPixelStorei(GLenum pname, GLint param) {
+             glstate->texture.unpack_image_height = param;
+             return;
+         case GL_UNPACK_SWAP_BYTES:
++            glstate->texture.unpack_swap = param?1:0;
++            return;
+         case GL_PACK_SWAP_BYTES:
+             // Fake... TODO?
+             //glstate->texture.unpack_lsb_first = param;

@@ -1,0 +1,5 @@
+[{"type":"expect","text":"# ready","limit":90000},{"type":"sleep","ms":1500},{"type":"shot","name":"ready"},
+{"type":"move","x":150,"y":200},{"type":"down"},{"type":"sleep","ms":300},{"type":"move","x":300,"y":200},{"type":"sleep","ms":300},{"type":"move","x":550,"y":200},{"type":"sleep","ms":500},{"type":"move","x":560,"y":210},{"type":"sleep","ms":500},{"type":"up"},
+{"type":"expect","text":"source: finished","limit":60000},
+{"type":"drop","x":550,"y":180,"data":{"text/plain":"from-computer"}},{"type":"sleep","ms":5000},
+{"type":"drop","x":550,"y":180,"files":["xdnd-file.txt"]},{"type":"sleep","ms":8000},{"type":"shot","name":"end"}]

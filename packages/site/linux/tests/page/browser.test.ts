@@ -29,6 +29,7 @@ beforeAll(async () => {
     files.set(`/${name}`, out.outputFiles[0]!.text)
   }
   files.set('/', '<!doctype html><meta charset="utf-8"><body style="margin:0"><script type="module" src="page.js"></script>')
+  files.set('/orivon-linux/app.json', JSON.stringify({ program: '/orivon-linux/app.wasm', sha256: '0'.repeat(64), argv0: 'app', args: [], env: {}, cwd: '/', files: [] }))
   server = createServer((request, response) => {
     const body = files.get(request.url ?? '/')
     response.writeHead(body === undefined ? 404 : 200, {
@@ -332,6 +333,10 @@ describe('the page', () => {
     expect((await seen()).find((c) => c.call === 'resize')?.args[0]).toEqual({ width: 640, height: 480, scale: 1 })
   })
 
+  it('has the browser ask before the page is left while a program runs', async () => {
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true)
+  })
+
   it('says how a program ended', async () => {
     await page.evaluate(() => {
       const [child] = (globalThis as any).children
@@ -341,5 +346,46 @@ describe('the page', () => {
     await settle()
     expect(await page.textContent('[role="status"]')).toBe('app.wasm ended with exit code 3\nno such file')
     expect((await seen()).find((c) => c.call === 'ended')?.args).toEqual([1])
+  })
+
+  it('says a program is arriving, and calls it by the name it calls itself', async () => {
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false)
+    await page.evaluate(() => { (globalThis as any).display.spawn('/orivon-linux/app.wasm', [], { sha256: '0'.repeat(64), argv0: 'sample' }) })
+    await page.waitForSelector('[role="progressbar"]', { timeout: 5000 })
+    expect(await page.textContent('[role="progressbar"]')).toBe('Loading sample ...')
+    await page.evaluate(() => { (globalThis as any).children.at(-1).emit('exit', 0, null) })
+    expect(await page.locator('[role="progressbar"]').count()).toBe(0)
+    expect(await page.textContent('[role="status"]')).toContain('sample ended with exit code 0')
+  })
+
+  it('gives the programs of two displays of one page X displays of their own', async () => {
+    const numbers = await page.evaluate(async () => {
+      const scope = globalThis as any
+      const other = await scope.openDisplay({ workerUrl: './stand-in.js', parent: document.body.appendChild(document.createElement('div')) })
+      other.spawn('/app.wasm', [], { sha256: '0'.repeat(64) })
+      other.close()
+      return scope.spawned.map((one: any) => one.env.ORIVON_X_DISPLAY)
+    })
+    expect(new Set(numbers).size).toBe(numbers.length)
+  })
+
+  it('starts nothing once it is closed, and lets its keys go at the time it is', async () => {
+    await page.locator('textarea[aria-label="Program input"]').focus()
+    await page.keyboard.down('a')
+    await settle()
+    await clear()
+    const said = await page.evaluate(async () => {
+      const { display } = globalThis as any
+      const starting = display.start().then(() => 'started', (error: Error) => error.message)
+      display.close()
+      let thrown = 'spawned'
+      try { display.spawn('/app.wasm', [], { sha256: '0'.repeat(64) }) } catch (error) { thrown = (error as Error).message }
+      return [await starting, thrown]
+    })
+    expect(said).toEqual(['the display was closed', 'the display was closed'])
+    const released = (await inputs()).find((input) => input.type === 'key' && input.down === false)
+    const now = await page.evaluate(() => Math.round(performance.timeOrigin + performance.now()) >>> 0)
+    expect(Math.abs(now - (released?.time as number))).toBeLessThan(60_000)
+    await page.keyboard.up('a')
   })
 })

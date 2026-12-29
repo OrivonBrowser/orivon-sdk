@@ -1,0 +1,30 @@
+#!/bin/bash
+# The wayland-scanner of a library build for a page. A program here is linked statically, so the protocol tables a library
+# has for itself would meet the program's own of the same names, and the program's win: a library then reads events its
+# table does not know, and the connection ends ("Error reading events from display"). A shared library on Linux keeps them
+# to itself (private-code), so each library's get a name of their own here, in the code and in the header alike.
+# libwayland's own (wl_*) are everybody's. The real scanner is the next one in PATH.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+real=$(PATH=$(printf '%s' "$PATH" | tr : '\n' | grep -vxF "$here" | paste -sd:) command -v wayland-scanner) || { echo "wayland-scanner: not found" >&2; exit 127; }
+# The options may stand anywhere (meson's wayland module adds --include-core-only last): what is left is mode, XML, output.
+# A mode alone reads the XML on stdin and writes stdout, as Qt's CMake files run it.
+words=()
+for arg in "$@"; do case $arg in -?*) ;; *) words+=("$arg") ;; esac; done
+case ${words[0]:-} in client-header|private-code|public-code|code) ;; *) exec "$real" "$@" ;; esac
+if [ "${#words[@]}" -eq 3 ]; then
+  "$real" "$@" || exit
+  out=${words[2]}
+elif [ "${#words[@]}" -eq 1 ]; then
+  out=$(mktemp) || exit
+  trap 'rm -f "$out" "$out.new"' EXIT
+  "$real" "$@" > "$out" || exit
+else
+  exec "$real" "$@"
+fi
+prefix=orivon_$(printf '%s' "${ORIVON_LIB:?the library being built}" | tr -c 'A-Za-z0-9' _)
+# The names are read from what was written, not from the XML: a code file also refers to interfaces of another protocol
+# (xdg-dialog to xdg_toplevel), which have their new name in that protocol's table.
+names=$(grep -oE 'struct wl_interface [A-Za-z0-9_]+_interface' "$out" | awk '{print $3}' | grep -v '^wl_' | sort -u)
+[ -z "$names" ] || { { for name in $names; do echo "#define ${name} ${prefix}_${name}"; done; cat "$out"; } > "$out.new" && cat "$out.new" > "$out"; rm -f "$out.new"; }
+[ "${#words[@]}" -eq 3 ] || cat "$out"

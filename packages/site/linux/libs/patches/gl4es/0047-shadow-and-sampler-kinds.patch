@@ -1,0 +1,115 @@
+Shadow samplers compare (depth textures are stored as depth, by a sized format, and compare mode reaches OpenGL ES); a program's sampler reads a 1D or rectangle texture.
+
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 83391cb..38f3cee 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -696,6 +696,7 @@ GLenum swizzle_internalformat(GLenum *internalformat, GLenum format, GLenum type
+             }
+             break;
+         case GL_DEPTH_COMPONENT16:
++        case GL_DEPTH_COMPONENT24:
+             if(hardext.depthtex) {
+                 sret = ret = GL_DEPTH_COMPONENT;
+             } else {
+@@ -1399,9 +1400,13 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+                 }
+             }
+             
++            // OpenGL ES 3 takes a depth texture by a sized format alone.
++            GLint stored = format;
++            if(hardext.glsl300es && format==GL_DEPTH_COMPONENT)
++                stored = (type==GL_FLOAT)?0x8CAC:(type==GL_UNSIGNED_SHORT)?0x81A5:0x81A6; // 32F, 16, 24
+             if (height != nheight || width != nwidth) {
+                 errorGL();
+-                gles_glTexImage2D(rtarget, level, format, nwidth, nheight, border,
++                gles_glTexImage2D(rtarget, level, stored, nwidth, nheight, border,
+                                 format, type, NULL);
+                 DBG(CheckGLError(1);)
+                 if (pixels) {
+@@ -1423,7 +1428,7 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+ #endif
+             } else {
+                 errorGL();
+-                gles_glTexImage2D(rtarget, level, format, width, height, border,
++                gles_glTexImage2D(rtarget, level, stored, width, height, border,
+                                 format, type, pixels);
+                 DBG(CheckGLError(1);)
+             }
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 5260a47..e6c032a 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -849,6 +849,28 @@ void realize_1texture(GLenum target, int wantedTMU, gltexture_t* tex, glsampler_
+         gles_glTexParameteri(target, GL_TEXTURE_WRAP_T, param);
+         tex->actual.wrap_t=param;
+     }
++    // Comparing is for a program's shadow sampler; the fixed pipeline here reads the depth itself.
++    if(hardext.glsl300es) {
++        param = glstate->glsl->program ? sampler->compare : GL_NONE;
++        GLenum func = param ? (sampler->func ? sampler->func : GL_LEQUAL) : tex->actual.func;
++        if(tex->actual.compare!=param || tex->actual.func!=func) {
++            if(wantedTMU==-1) {
++                realize_textures(0);
++                gltexture_t *bound = glstate->texture.bound[TMU][ENABLED_TEX2D];
++                oldtex = bound->glname;
++                if (oldtex!=tex->glname) gles_glBindTexture(GL_TEXTURE_2D, tex->glname);
++                wantedTMU=-2;
++            }
++            if(glstate->gleshard->active!=TMU) {
++                glstate->gleshard->active = TMU;
++                gles_glActiveTexture(GL_TEXTURE0+TMU);
++            }
++            gles_glTexParameteri(target, 0x884C, param); // GL_TEXTURE_COMPARE_MODE
++            if(func) gles_glTexParameteri(target, 0x884D, func); // GL_TEXTURE_COMPARE_FUNC
++            tex->actual.compare = param;
++            tex->actual.func = func;
++        }
++    }
+     if(wantedTMU==-2) {
+         if (oldtex!=tex->glname) gles_glBindTexture(GL_TEXTURE_2D, oldtex);
+     }
+@@ -880,6 +902,14 @@ void realize_textures(int drawing) {
+         else if(IS_CUBE_MAP(tmp))
+             tgt = ENABLED_CUBE_MAP;
+ 
++        // A program enables nothing: what its sampler2D reads is what the unit holds, of the kinds kept as 2D.
++        if(!tmp && glstate->glsl->program && !glstate->texture.bound[i][tgt]->glname) {
++            if(glstate->texture.bound[i][ENABLED_TEXTURE_RECTANGLE]->glname)
++                tgt = ENABLED_TEXTURE_RECTANGLE;
++            else if(glstate->texture.bound[i][ENABLED_TEX1D]->glname)
++                tgt = ENABLED_TEX1D;
++        }
++
+         GLenum target = map_tex_target(to_target(tgt));
+         gltexture_t *tex = glstate->texture.bound[i][tgt];
+         GLuint t = tex->glname;
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index 514daee..3c5ee54 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -116,6 +116,8 @@ int n_uniform(GLenum type) {
+         case GL_BOOL:
+         case GL_SAMPLER_2D:
+         case GL_SAMPLER_CUBE:
++        case GL_SAMPLER_3D:
++        case GL_SAMPLER_2D_SHADOW:
+             return 1;
+         case GL_FLOAT_VEC2:
+         case GL_INT_VEC2:
+diff --git a/src/glx/hardext.c b/src/glx/hardext.c
+index bcb56c4..27582c2 100644
+--- a/src/glx/hardext.c
++++ b/src/glx/hardext.c
+@@ -446,7 +446,11 @@ void GetHardwareExtensions(int notest)
+         if(testGLSL("#version 120", 1))
+             hardext.glsl120 = 1;
+         if(compiles("#version 300 es\nvoid main() {}\n"))
++        {
+             hardext.glsl300es = 1;
++            // Depth textures are part of OpenGL ES 3, whether or not an extension is told.
++            if(!globals4es.nodepthtex) hardext.depthtex = 1;
++        }
+         if(testGLSL("#version 310 es", 1))
+             hardext.glsl310es = 1;
+     }

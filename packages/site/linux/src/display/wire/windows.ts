@@ -38,9 +38,29 @@ export class Window {
     this.parent = parent
   }
 
+  /** "The set window geometry clamped to the bounding rectangle of the combined geometry of the surface of the
+   *  xdg_surface and the associated subsurfaces" (xdg_surface.set_window_geometry). */
   get geometry (): { x: number, y: number, width: number, height: number } {
-    return this.set ?? { x: 0, y: 0, ...this.surface.size }
+    const set = this.set
+    if (set === undefined) return { x: 0, y: 0, ...this.surface.size }
+    const bounds = extent(this.surface)
+    const x = Math.max(set.x, bounds.left), y = Math.max(set.y, bounds.top)
+    const width = Math.min(set.x + set.width, bounds.right) - x, height = Math.min(set.y + set.height, bounds.bottom) - y
+    // Nothing of it left (a surface without a picture yet): as it was set.
+    return width > 0 && height > 0 ? { x, y, width, height } : set
   }
+}
+
+interface Extent { left: number, top: number, right: number, bottom: number }
+
+/** The rectangle around a surface and the subsurfaces that are shown, in its own coordinates. */
+function extent (surface: Surface, x = 0, y = 0, into: Extent = { left: 0, top: 0, right: 0, bottom: 0 }): Extent {
+  into.left = Math.min(into.left, x)
+  into.top = Math.min(into.top, y)
+  into.right = Math.max(into.right, x + surface.size.width)
+  into.bottom = Math.max(into.bottom, y + surface.size.height)
+  for (const sub of [...surface.below, ...surface.above]) if (sub.surface.buffer !== null) extent(sub.surface, x + sub.position.x, y + sub.position.y, into)
+  return into
 }
 
 const marked = (w: Window): string => w.waiting ? `[new] ${w.title || w.appId || 'Window'}` : w.title
@@ -65,6 +85,9 @@ export class Windows {
     return new Window(this.next++, surface, role, parent)
   }
 
+  /** A number for a row that has no window, of the same count as theirs. */
+  ticket (): number { return this.next++ }
+
   add (window: Window): void {
     if (window.role === 'cursor') this.cursor = window
     else if (window.role === 'drag') this.drag = window
@@ -78,10 +101,9 @@ export class Windows {
     this.stack = this.stack.filter(w => w !== window)
     for (const child of this.stack) if (child.parent === window && child.role === 'toplevel') child.parent = window.parent
     // A popup does not outlive what it hangs from.
-    for (const popup of this.stack.filter(w => w.parent === window && w.role === 'popup')) {
-      this.remove(popup)
-      this.server.seat.windowGone(popup)
-    }
+    // Its program is told (popup_done), or it would wait for ever for a menu that is no longer on the screen.
+    for (const popup of this.stack.filter(w => w.parent === window && w.role === 'popup')) this.server.popupOf(popup)?.dismiss()
+    this.server.activation.windowGone(window)
     this.changed()
   }
 
@@ -150,13 +172,14 @@ export class Windows {
   publish (): void {
     this.scheduled = false
     for (const popup of this.server.popups) popup.reconsider()
+    const barred = (w: Window): boolean => w.surface.toplevel?.barred === true
     const list: WindowState[] = [...this.stack, this.drag, this.cursor].flatMap(w => w === undefined || w.native || !w.surface.mapped || this.hidden(w)
       ? []
       : [{
           id: w.id, surface: w.surface.id, role: w.role, ...(w.parent === undefined ? {} : { parent: w.parent.id }), x: w.x, y: w.y, geometry: w.geometry,
-          title: marked(w), appId: w.appId, decorated: w.decorated && !w.maximized && !w.fullscreen, active: w.active, maximized: w.maximized, fullscreen: w.fullscreen,
+          title: marked(w), appId: w.appId, decorated: w.decorated && !w.fullscreen && !(w.maximized && w.y < TITLE_HEIGHT), active: w.active, maximized: w.maximized && !barred(w), fullscreen: w.fullscreen,
         }])
-    const away = this.stack.filter(w => w.minimized || w.waiting).map(w => ({ id: w.id, title: marked(w) || w.appId || 'Window' }))
+    const away = [...this.stack.filter(w => w.minimized || w.waiting).map(w => ({ id: w.id, title: marked(w) || w.appId || 'Window' })), ...this.server.xwayland.rows]
     const row = JSON.stringify(away)
     if (row !== this.row) {
       this.row = row
@@ -169,6 +192,6 @@ export class Windows {
     this.server.renderer.windows(list)
     this.server.seat.pointer.refresh()
     const main = this.stack.find(w => w.role === 'toplevel')
-    if (main !== undefined) this.server.titled(main.title)
+    this.server.titled(main?.title ?? '')
   }
 }

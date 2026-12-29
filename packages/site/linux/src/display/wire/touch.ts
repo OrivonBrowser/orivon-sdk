@@ -6,7 +6,8 @@ import type { Server } from './server.js'
 import type { Surface } from './surface.js'
 import { TouchPointer } from './touch-pointer.js'
 
-interface Finger { surface: Surface, originX: number, originY: number, serial: number, dragging?: boolean }
+/** `slot` is the id the program is told: small and used again, as on Linux, where the browser's only grows. */
+interface Finger { slot: number, surface: Surface, originX: number, originY: number, serial: number, dragging?: boolean }
 
 export class Touch {
   private readonly objects: Resource[] = []
@@ -31,7 +32,20 @@ export class Touch {
     const finger = this.fingers.get(id)
     if (finger === undefined) return
     finger.dragging = true
+    this.cancel(finger)
+  }
+
+  /** wl_touch.cancel ends every point of its program, not one. */
+  private cancel (finger: Finger): void {
     for (const touch of this.of(finger)) wlTouchSend.cancel(touch)
+    for (const [id, other] of this.fingers) if (other !== finger && other.dragging !== true && other.surface.resource.client === finger.surface.resource.client) this.fingers.delete(id)
+  }
+
+  private free (): number {
+    const taken = new Set(Array.from(this.fingers.values(), f => f.slot))
+    let slot = 0
+    while (taken.has(slot)) slot++
+    return slot
   }
 
   add (resource: Resource): void {
@@ -59,13 +73,13 @@ export class Touch {
       this.server.dismissOutside(surface)
       if (hit === undefined || surface === undefined || hit.part !== 'client' || this.fingers.size >= 32) return
       const serial = this.server.serial()
-      const finger = { surface, originX: event.x - hit.x, originY: event.y - hit.y, serial }
+      const finger = { slot: this.free(), surface, originX: event.x - hit.x, originY: event.y - hit.y, serial }
       this.fingers.set(event.id, finger)
       const window = this.server.windows.windowOf(surface)
       if (window !== undefined) this.server.activateByClick(window)
       this.server.pressed(serial, surface.resource.client)
       for (const touch of this.of(finger)) {
-        wlTouchSend.down(touch, serial, event.time >>> 0, surface.resource, event.id, hit.x, hit.y)
+        wlTouchSend.down(touch, serial, event.time >>> 0, surface.resource, finger.slot, hit.x, hit.y)
         wlTouchSend.frame(touch)
       }
       return
@@ -81,11 +95,13 @@ export class Touch {
       }
       return
     }
-    for (const touch of this.of(finger)) {
-      if (event.kind === 'move') wlTouchSend.motion(touch, event.time >>> 0, event.id, event.x - finger.originX, event.y - finger.originY)
-      else if (event.kind === 'up') wlTouchSend.up(touch, this.server.serial(), event.time >>> 0, event.id)
-      else wlTouchSend.cancel(touch)
-      if (event.kind !== 'cancel') wlTouchSend.frame(touch)
+    if (event.kind === 'cancel') this.cancel(finger)
+    else {
+      for (const touch of this.of(finger)) {
+        if (event.kind === 'move') wlTouchSend.motion(touch, event.time >>> 0, finger.slot, event.x - finger.originX, event.y - finger.originY)
+        else wlTouchSend.up(touch, this.server.serial(), event.time >>> 0, finger.slot)
+        wlTouchSend.frame(touch)
+      }
     }
     if (event.kind !== 'move') this.fingers.delete(event.id)
   }

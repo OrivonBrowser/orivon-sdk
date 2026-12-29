@@ -4,7 +4,9 @@ NAME=xbitmaps V=1.1.1 URL=http://archive.ubuntu.com/ubuntu/pool/main/x/xbitmaps/
 SUM=3bc89e05be4179ce4d3dbba1ae554da4591d41f7a489d9e2735a18cfd8378188
 . "$(dirname "$0")/common.sh"
 linux () { built linux; }
-wasm () { mkdir -p "$DEPS/include/X11/bitmaps" && find "$(tree_of)" -maxdepth 1 -type f ! -name '*.*' ! -name COPYING ! -name README ! -name INSTALL ! -name ChangeLog ! -name AUTHORS ! -name NEWS -exec cp {} "$DEPS/include/X11/bitmaps/" \; && built; }
+# Projects ask `pkg-config xbitmaps` before they include one.
+pc () { mkdir -p "$DEPS/share/pkgconfig" && printf '%s\n' 'prefix=${pcfiledir}/../..' 'includedir=${prefix}/include' '' 'Name: X bitmaps' 'Description: Bitmaps that are shared between X applications' "Version: $V" 'Cflags: -I${includedir}' 'Libs:' > "$DEPS/share/pkgconfig/xbitmaps.pc"; }
+wasm () { mkdir -p "$DEPS/include/X11/bitmaps" && { grep -rlZE '^#define [A-Za-z0-9_]+_width ' "$(tree_of)" | xargs -0 -r cp -t "$DEPS/include/X11/bitmaps/"; } && pc && built; }
 test_linux () { :; }
 test_host () { :; }
 run_recipe "$@"

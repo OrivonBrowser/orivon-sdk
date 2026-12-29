@@ -2,7 +2,7 @@
 // The browser names a pad only once the person has pressed a button of it, and nothing asks it before. Pads are read once
 // a frame, only while a program holds one open, and only what changed crosses.
 
-import { changes, modelOf, type PadLike, type PadModel } from './gamepad-map.js'
+import { changes, modelOf, released, type PadLike, type PadModel } from './gamepad-map.js'
 
 export const PADS = 4
 /** The longest one rumble is asked for; the browser's own most. */
@@ -110,7 +110,13 @@ export function gamepads (signal: AbortSignal, source: GamepadSource = browser()
   }, { signal })
   source.addEventListener('gamepaddisconnected', ({ gamepad }) => {
     if (!there.delete(gamepad.index)) return
-    for (const link of links()) if (link.slot === gamepad.index) link.port.postMessage({ type: 'remove' })
+    for (const link of links()) {
+      if (link.slot !== gamepad.index) continue
+      // As Linux does when a device goes away: its held buttons are released first.
+      const up = link.open ? released(link.sent) : undefined
+      if (up !== undefined) link.port.postMessage({ type: 'report', events: up }, [up.buffer as ArrayBuffer])
+      link.port.postMessage({ type: 'remove' })
+    }
   }, { signal })
 
   return {

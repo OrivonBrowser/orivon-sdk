@@ -1,0 +1,1 @@
+<schemalist><schema id="org.probe.libs" path="/org/probe/libs/"><key name="count" type="i"><range min="0" max="100"/><default>3</default></key><key name="name" type="s"><default>'probe'</default></key></schema></schemalist>

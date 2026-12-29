@@ -27,7 +27,9 @@ wasm_env_file () {
 export WASIXCC_WASM_EXCEPTIONS=$([ $KIND = eh ] && echo yes || echo no)
 # A source that stamps __DATE__ into an object (gl4es) stamps the same at every build.
 export SOURCE_DATE_EPOCH=1577836800
-export PATH="$LDEPS/bin:\$PATH" PKG_CONFIG_PATH_FOR_BUILD="$LDEPS/lib/pkgconfig:$LDEPS/share/pkgconfig"
+# The library keeps its protocol tables to itself: scanner/wayland-scanner says why.
+export ORIVON_LIB=$NAME
+export PATH="$LIBS/scanner:$LDEPS/bin:\$PATH" PKG_CONFIG_PATH_FOR_BUILD="$LDEPS/lib/pkgconfig:$LDEPS/share/pkgconfig"
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig:$DEPS/share/pkgconfig:$BW_ROOT/build/sysroots/$([ $KIND = eh ] && echo sysroot-exnref-eh || echo sysroot)/lib/wasm32-wasi/pkgconfig"
 END
 }
@@ -212,6 +214,7 @@ cross_file () { # cross_file <file>
   local t; { echo; echo '[binaries]'; for t in glib-mkenums glib-genmarshal glib-compile-resources glib-compile-schemas gdbus-codegen wayland-scanner; do
       # Where the judge's build of the libraries is not there, this machine's own tool.
       local at=$LDEPS/bin/$t; [ -x "$at" ] || at=$(command -v $t) || continue
+      [ $t != wayland-scanner ] || at=$LIBS/scanner/wayland-scanner
       echo "$t = '$at'"; done; } >> "$1.bins"
   # A second [binaries] section is an error: the lines are put into the first.
   sed -i "/^\[binaries\]/r /dev/stdin" "$1" < <(sed 1,2d "$1.bins"); rm -f "$1.bins"

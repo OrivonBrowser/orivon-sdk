@@ -15,7 +15,7 @@ async function main (): Promise<void> {
     const [file] = await orivon.fs.userSelected({ multiple: false })
     if (file === undefined) return
     const path = registerPickedFile(file, file.name)
-    const child = display.spawn(app.program, [...app.args, path], { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), argv0: app.argv0, env: app.env, cwd: app.cwd, files: app.files })
+    const child = display.spawn(app.program, [...app.args, path], { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), argv0: app.argv0, env: app.env, cwd: app.cwd, files: app.files, ...(app.packs === undefined ? {} : { packs: app.packs }) })
     child.on('exit', (code: number | null) => { console.log(`picked: exit ${String(code)}`) })
     child.stdin?.end()
     console.log('picked: started')

@@ -17,6 +17,8 @@ export class XdgSurface {
   private acked = false
   private initial = false
   geometry: { x: number, y: number, width: number, height: number } | undefined
+  /** The window's size at its last commit: a program that sets no geometry has a new size before this one is looked at. */
+  private last = { width: 0, height: 0 }
   private nextGeometry: XdgSurface['geometry']
 
   readonly server: Server
@@ -47,6 +49,7 @@ export class XdgSurface {
         this.nextGeometry = { x, y, width, height }
       },
       ackConfigure: serial => {
+        if (this.child === undefined) throw resource.error(xdgSurfaceError.notConstructed, 'no role yet')
         const at = this.serials.indexOf(serial)
         if (at < 0 && serial > this.forgotten) throw resource.error(xdgSurfaceError.invalidSerial, `serial ${serial} was never sent`)
         if (at < 0) return
@@ -113,10 +116,12 @@ export class XdgSurface {
       this.server.windows.add(this.window)
       this.surface.shown()
       child.mapped(this.window)
+      this.last = this.window.geometry
     } else {
-      const before = this.window.geometry
+      const before = this.last
       if (this.geometry !== undefined) this.window.set = this.geometry
       child.updated(this.window, before)
+      this.last = this.window.geometry
       this.server.windows.changed()
     }
   }
@@ -141,7 +146,8 @@ export function wmBase (server: Server, resource: Resource): void {
     createPositioner: id => { new Positioner(id) },
     getXdgSurface: (id, target) => {
       const surface = dataOf(target, Surface)
-      if (surface.role !== undefined && !surface.role.name.startsWith('xdg_')) throw resource.error(xdgWmBaseError.role, 'the surface has a role')
+      // One xdg_surface for a surface: a second one would take its place under the first one's role.
+      if (surface.xdg !== undefined || (surface.role !== undefined && !surface.role.name.startsWith('xdg_'))) throw resource.error(xdgWmBaseError.role, 'the surface has a role')
       if (surface.buffer !== null) throw resource.error(xdgWmBaseError.invalidSurfaceState, 'the surface has a buffer already')
       new XdgSurface(server, id, surface, resource)
     },

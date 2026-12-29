@@ -74,7 +74,11 @@ static void note(VkCommandBuffer c, VkQueryPool pool, uint32_t first, uint32_t n
   }
   c->queries[c->nqueries++] = (struct ovk_query_op){ p, first, n, ended };
 }
-OVK void VKAPI_CALL vkCmdResetQueryPool(VkCommandBuffer c, VkQueryPool pool, uint32_t first, uint32_t n) { note(c, pool, first, n, 0); }
+OVK void VKAPI_CALL vkCmdResetQueryPool(VkCommandBuffer c, VkQueryPool pool, uint32_t first, uint32_t n) {
+  uint32_t w[3] = { OVK_OBJECT(ovk_query_pool, pool)->id, first, n };
+  ovk_cmd(c, CMD_RESET_QUERIES, w, 3);
+  note(c, pool, first, n, 0);
+}
 OVK void VKAPI_CALL vkCmdBeginQuery(VkCommandBuffer c, VkQueryPool pool, uint32_t query, VkQueryControlFlags f) {
   (void)f;
   uint32_t w[2] = { OVK_OBJECT(ovk_query_pool, pool)->id, query };
@@ -87,7 +91,12 @@ OVK void VKAPI_CALL vkCmdEndQuery(VkCommandBuffer c, VkQueryPool pool, uint32_t 
 }
 OVK void VKAPI_CALL vkCmdCopyQueryPoolResults(VkCommandBuffer c, VkQueryPool pool, uint32_t first, uint32_t n, VkBuffer buffer,
     VkDeviceSize offset, VkDeviceSize stride, VkQueryResultFlags flags) {
-  struct ovk_buffer *b = ovk_writes(c, buffer, offset, n ? offset + (n - 1) * stride + 16 : offset);
+  /* Each result's own bytes. The card gets the program's first: a result that is not available, and what a stride
+   * leaves between them, stays as it was. */
+  uint64_t each = (flags & VK_QUERY_RESULT_64_BIT ? 8 : 4) * (flags & VK_QUERY_RESULT_WITH_AVAILABILITY_BIT ? 2 : 1);
+  uint64_t end = n ? offset + (n - 1) * stride + each : offset;
+  if (n) ovk_reads(c, buffer, offset, end);
+  struct ovk_buffer *b = ovk_writes(c, buffer, offset, end);
   if (!b) return;
   uint32_t w[9] = { OVK_OBJECT(ovk_query_pool, pool)->id, first, n, b->id, 0, 0, 0, 0, flags };
   ovk_u64(w + 4, offset);

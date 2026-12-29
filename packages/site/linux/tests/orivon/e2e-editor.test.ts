@@ -3,7 +3,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
-import { browser, closeElectronApp, colours, delay, open, picture, previewSite, siteBuilt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, colours, delay, open, picture, previewSite, reloadTab, siteBuilt, waitFor, type Browser } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -43,7 +43,7 @@ describe.skipIf(!siteBuilt('vimterm'))('an editor in a terminal', () => {
       await picture(page, 'orivon-vim')
       running(on)
       expect(await shown(on, page, 2)).toMatch(/^one\s*\ntwo/)
-      await page.reload()
+      await reloadTab(on, site.url)
       page = await open(on, site.url)
       expect(await waitFor(async () => await colours(page) > 2, 60_000)).toBe(true)
       await delay(1500)
@@ -57,7 +57,7 @@ describe.skipIf(!siteBuilt('vimterm'))('an editor in a terminal', () => {
       await page.keyboard.press('Enter')
       expect(await waitFor(() => on.lines.some((one) => /ended with exit 0|exit(ed)? .*0/.test(one)), 30_000), on.lines.slice(-20).join('\n')).toBe(true)
       // The last save, read by the editor at one more visit.
-      await page.reload()
+      await reloadTab(on, site.url)
       page = await open(on, site.url)
       expect(await waitFor(async () => await colours(page) > 2, 60_000)).toBe(true)
       await delay(1500)

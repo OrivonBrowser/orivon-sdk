@@ -27,6 +27,8 @@ export class Names {
   owner (name: string): string | undefined { return this.queues.get(name)?.[0]?.owner }
   queue (name: string): string[] { return (this.queues.get(name) ?? []).map((claim) => claim.owner) }
   list (): string[] { return [...this.queues.keys()] }
+  /** The names `owner` is the first of. */
+  ownedBy (owner: string): string[] { return this.list().filter((name) => this.owner(name) === owner) }
   held (owner: string): number {
     let count = 0
     for (const queue of this.queues.values()) if (queue.some((claim) => claim.owner === owner)) count++

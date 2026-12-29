@@ -11,10 +11,13 @@ import { eglCalls, type Display, type Frames, type Plain } from './calls-egl.ts'
 import { noted } from './state.ts'
 import { memoryCalls } from './memory.ts'
 import { refusedCalls } from './refused.ts'
+import { integerCalls } from './integer.ts'
+import { derivativeCalls } from './derivatives.ts'
 import { aliasingCalls } from './aliasing.ts'
 import { swizzleCalls } from './swizzle.ts'
 import { blockCalls } from './blocks.ts'
 import { feedbackCalls } from './feedback.ts'
+import { parkedFeedbackCalls } from './parked-feedback.ts'
 import { NoObject, type Ctx, type Surface, type Group } from './group.ts'
 import { Args, BadRecord, breathe, type Table } from './wire.ts'
 import { RING } from './layout.ts'
@@ -56,14 +59,17 @@ export class Connection implements Display {
     scalarCalls(this.table)
     dataCalls(this.table)
     bufferCalls(this.table, once)
-    textureCalls(this.table)
+    textureCalls(this.table, n => new Uint8Array(this.buffer, this.start + RING.REPLY_AT, Math.min(n, RING.REPLY_BYTES)))
     programCalls(this.table, () => this.contexts.values(), once)
     getCalls(this.table, a => { this.reply(a) })
     eglCalls(this.table, this.plain, this)
+    integerCalls(this.table)
+    derivativeCalls(this.table)
     aliasingCalls(this.table, once)
     swizzleCalls(this.table, once)
     blockCalls(this.table, once)
     feedbackCalls(this.table, once)
+    parkedFeedbackCalls(this.table)
     refusedCalls(noted(this.table), once)
     memoryCalls(this.table, once)
   }

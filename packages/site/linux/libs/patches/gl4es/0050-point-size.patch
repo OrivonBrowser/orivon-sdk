@@ -1,0 +1,29 @@
+A program's fragment stage with the fixed vertex stage draws points at the size set: the stage made knows it draws points, and both stages have one precision.
+
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index 1697966..2d4d19a 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -1164,6 +1164,8 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+     if(glstate->glsl->program) {
+         // but first, check if some fixedpipeline state (like GL_ALPHA_TEST) need to alter the original program
+         fpe_state_t state;
++        // The fixed vertex stage made for a program writes the size of the points it draws.
++        glstate->fpe_state->point = ispoint;
+         fpe_ReleventState(&state, glstate->fpe_state, 0);
+         GLuint program = glstate->glsl->program;
+         program_t *glprogram = glstate->glsl->glprogram;
+diff --git a/src/gl/shaderconv.c b/src/gl/shaderconv.c
+index d2d9ceb..b22dd7f 100644
+--- a/src/gl/shaderconv.c
++++ b/src/gl/shaderconv.c
+@@ -510,7 +510,8 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+ 
+   //const char* GLESUseFragHighp = "#extension GL_OES_fragment_precision_high : enable\n"; // does this one is needed?  
+   char GLESFullHeader[512];
+-  int wanthighp = !fpeShader;
++  // In ESSL 3.00 a uniform both stages declare must have one precision in both.
++  int wanthighp = !fpeShader || hardext.glsl300es;
+   if(wanthighp && !hardext.highp) wanthighp = 0;
+   int versionHeader = 0;
+   #if 0

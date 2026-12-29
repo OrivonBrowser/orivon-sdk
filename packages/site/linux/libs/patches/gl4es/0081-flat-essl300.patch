@@ -1,0 +1,38 @@
+GL_FLAT again in shaders already carried to ESSL 3.00: the colours were looked for as they stand in 1.00, none
+was found, and flat shading was drawn smooth.
+
+diff --git a/src/gl/flat.c b/src/gl/flat.c
+index 37e568b..cc061ec 100644
+--- a/src/gl/flat.c
++++ b/src/gl/flat.c
+@@ -93,17 +93,21 @@ static char* replaced(char* src, const char* from, const char* to) {
+     return out;
+ }
+ 
++// The fixed pipeline's colours are flat: in ESSL 3.00 as the conversion made it, else carried over to 3.00 here.
+ char* flat_shader(char* src, int vertex) {
+     static const char* const colors[] = {"Color", "BackColor", "SecColor", "SecBackColor"};
+-    for(int i=0; i<4; ++i) {
+-        char from[64], to[64];
+-        snprintf(from, sizeof(from), "varying vec4 %s;", colors[i]);
+-        snprintf(to, sizeof(to), "flat varying vec4 %s;", colors[i]);
+-        src = replaced(src, from, to);
+-        snprintf(from, sizeof(from), "varying lowp vec4 %s;", colors[i]);
+-        snprintf(to, sizeof(to), "flat varying lowp vec4 %s;", colors[i]);
+-        src = replaced(src, from, to);
+-    }
++    static const char* const precisions[] = {"", "lowp ", "mediump ", "highp "};
++    const int converted = !strncmp(src, "#version 300 es\n", 16);
++    const char* storage = converted?(vertex?"out":"in"):"varying";
++    for(int i=0; i<4; ++i)
++        for(int p=0; p<4; ++p) {
++            char from[64], to[64];
++            snprintf(from, sizeof(from), "%s %svec4 %s;", storage, precisions[p], colors[i]);
++            snprintf(to, sizeof(to), "flat %s", from);
++            src = replaced(src, from, to);
++        }
++    if(converted)
++        return src;
+     if(vertex)
+         return replaced(src, "#version 100\n", "#version 300 es\n#define attribute in\n#define varying out\n#define texture2D texture\n#define texture2DProj textureProj\n#define textureCube texture\n");
+     src = replaced(src, "gl_FragColor", "_gl4es_Color0");

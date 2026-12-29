@@ -1,0 +1,15 @@
+With every loader built in there is no loaders.cache: the list of formats was then made again at every look, one more
+copy of each loader for every picture loaded.
+
+--- a/gdk-pixbuf/gdk-pixbuf-io.c
++++ b/gdk-pixbuf/gdk-pixbuf-io.c
+@@ -681,7 +681,8 @@
+ #endif
+ 	ret = gdk_pixbuf_io_init_modules (module_file, NULL);
+ 	g_free (module_file);
+-	return ret;
++	/* With the loaders built in there is no module file to read, and the list is made all the same. */
++	return ret || file_formats != NULL;
+ }
+ 
+ #define module(type) \

@@ -60,7 +60,7 @@ compiled ahead is found by the hash of its source, and xkbcomp is else started i
 +SpawnXkbComp(const char *source, size_t length, const char *result)
 +{
 +    char program[PATH_MAX], base[PATH_MAX];
-+    char *argv[] = { program, (char *) "-w", (char *) "1", base, (char *) "-xkm", (char *) "-", (char *) result, NULL };
++    char *argv[] = { program, (char *) "-w", (char *) "0", base, (char *) "-xkm", (char *) "-", (char *) result, NULL };
 +    posix_spawn_file_actions_t actions;
 +    int ends[2], status = -1;
 +    size_t done = 0;

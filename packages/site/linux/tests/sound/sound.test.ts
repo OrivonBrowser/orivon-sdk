@@ -73,6 +73,16 @@ describe('samples', () => {
     expect(left[1]).toBe(0)
   })
 
+  it('weighs more than two channels as a daemon does', () => {
+    // Measured from PulseAudio 16.1, channel by channel: 5.1 (FL FR RL RR FC LFE), 7.1, two rears alone, a centre pair.
+    const near = (map: number[], left: number[]) => matrix(map).left.forEach((w, i) => expect(w).toBeCloseTo(left[i]!, 2))
+    near([1, 2, 5, 6, 3, 7], [0.621, 0, 0.069, 0, 0.310, 0])
+    near([1, 2, 5, 6, 3, 7, 10, 11], [0.621, 0, 0.035, 0, 0.310, 0, 0.035, 0])
+    near([10, 11, 3], [0.667, 0, 0.333])
+    near([5, 6], [1, 0])
+    near([3, 7, 4], [0.25, 0, 0.25])
+  })
+
   it('is resampled by the mixer at the ratio of the rates, and says when it runs dry', () => {
     const ring = createRing(512, 1, 24000)
     for (let i = 0; i < 100; i++) ring.data[i] = i / 100

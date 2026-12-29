@@ -4,7 +4,7 @@
 # Needs libgtk-3-dev and weston.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ui=$(cd "$here/../.." && pwd); tmp=$(mktemp -d); trap 'kill ${bus:-} ${weston:-} 2>/dev/null || true; rm -rf "$tmp"' EXIT
-"$ui/node_modules/.bin/esbuild" "$here/serve-portal.ts" --bundle --platform=node --format=esm --outfile="$tmp/serve.mjs" --log-level=warning
+"$ui/../../../node_modules/.bin/esbuild" "$here/serve-portal.ts" --bundle --platform=node --format=esm --outfile="$tmp/serve.mjs" --log-level=warning
 cc -O1 -o "$tmp/dialogs" "$here/native/dialogs.c" $(pkg-config --cflags --libs gtk+-3.0)
 mkdir -p "$tmp/run" "$tmp/home"; chmod 700 "$tmp/run"; printf 'the chosen text' > "$tmp/chosen.txt"
 export XDG_RUNTIME_DIR="$tmp/run" HOME="$tmp/home"

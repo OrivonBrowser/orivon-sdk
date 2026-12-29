@@ -215,7 +215,9 @@ export function fixAttr (spec: SampleSpec, asked: Asked, sinkLatency: number): A
   let tlength = asked.tlength === UNSET ? bytes(2) : Math.max(size, whole(asked.tlength))
   let minreq = asked.minreq === UNSET ? Math.min(bytes(0.02), whole(tlength / 4)) : whole(asked.minreq)
   minreq = Math.max(minreq, Math.min(bytes(0.005), second))
-  if (asked.adjustLatency && !asked.earlyRequests) tlength = tlength - bytes(sinkLatency)
+  // The device's latency is part of what was asked for, but the device takes its samples in bursts of that order: as a
+  // daemon does, keep that much and two requests in the stream, though never more than the program asked for.
+  if (asked.adjustLatency && !asked.earlyRequests) tlength = Math.max(tlength - bytes(sinkLatency), Math.min(tlength, bytes(sinkLatency) + 2 * minreq))
   // A request and the samples that answer it cross several threads: less than this underruns.
   tlength = Math.max(tlength, 2 * minreq, minreq + bytes(0.03))
   tlength = Math.min(tlength, Math.max(size, whole(maxlength)))

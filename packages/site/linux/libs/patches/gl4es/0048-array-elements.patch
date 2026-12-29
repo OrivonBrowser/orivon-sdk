@@ -1,0 +1,33 @@
+Each element of a uniform array is asked its location: OpenGL ES need not number them one after another, and a page's does not.
+
+diff --git a/src/gl/program.c b/src/gl/program.c
+index 798f7f1..77033b5 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -575,9 +575,18 @@ static void fill_program(program_t *glprogram)
+             int array = 0;
+             if(name[strlen(name)-1]==']' && strrchr(name, '[')) { (*strrchr(name, '['))='\0'; array = 1; }
+             GLint id = gles_glGetUniformLocation(glprogram->id, name);
++            char es_name[160];
++            snprintf(es_name, sizeof es_name, "%s", name);
+             glsl_own_name(name);
+             if(id!=-1) {
+                 for (int j = 0; j<size; j++) {
++                    // The elements of an array need not follow one another: each is asked for.
++                    if(j) {
++                        char element[176];
++                        snprintf(element, sizeof element, "%s[%d]", es_name, j);
++                        id = gles_glGetUniformLocation(glprogram->id, element);
++                        if(id==-1) continue;
++                    }
+                     k = kh_put(uniformlist, uniforms, id, &ret);
+                     gluniform = kh_value(uniforms, k) = malloc(sizeof(uniform_t));
+                     memset(gluniform, 0, sizeof(uniform_t));
+@@ -610,7 +619,6 @@ static void fill_program(program_t *glprogram)
+                     }
+                     DBG(printf(" uniform #%d : \"%s\"%s type=%s size=%d\n", id, gluniform->name, gluniform->builtin?" (builtin) ":"", PrintEnum(gluniform->type), gluniform->size);)
+                     if(gluniform->size==1) ++glprogram->num_uniform;
+-                    id++;
+                 }
+                 uniform_cache += uniformsize(type)*size;
+             }

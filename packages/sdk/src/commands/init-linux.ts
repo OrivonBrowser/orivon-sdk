@@ -7,7 +7,7 @@ import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { listProject } from '../project-files.ts'
-import { detectLinux } from '../linux/detect.ts'
+import { detectLinux, looseSources } from '../linux/detect.ts'
 import type { Found } from '../linux/detect.ts'
 import { linuxTool } from '../linux/parts.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
@@ -53,7 +53,12 @@ export async function initLinux (parsed: Parsed, io: Io): Promise<number | undef
   const own: Fields | undefined = 'pkg' in read ? read.pkg : undefined
   const asked = parsed.values['program'] !== undefined || parsed.values['libs'] !== undefined
   const found = detectLinux(root, listProject(root), own ?? {}, asked)
-  if (found === undefined) return undefined
+  if (found === undefined) {
+    const source = asked ? undefined : looseSources(listProject(root))
+    if (source === undefined) return undefined
+    io.out(words.findingLine(problem(source, words.linuxLooseSources)))
+    return 1
+  }
   if (found.kind === 'wasi') {
     io.out(words.findingLine(problem(found.program, words.linuxNotWasix(found.program))))
     return 1
@@ -69,8 +74,10 @@ export async function initLinux (parsed: Parsed, io: Io): Promise<number | undef
     io.out(words.findingLine(problem(words.PROJECT_FILE, made.why)))
     return 1
   }
-  const sets = found.kind === 'build' ? parsed.values['libs']?.split(',').map((name) => name.trim()) ?? tool?.setsOf(root) ?? [] : []
+  const sets = found.kind === 'build' ? parsed.values['libs']?.split(',').map((name) => name.trim()).filter((name) => name !== '') ?? tool?.setsOf(root) ?? [] : []
   io.out(words.linuxFound(found.kind === 'build' ? SYSTEM_NAMES[found.system] : undefined, sets.map((name) => SET_NAMES[name] ?? name)))
+  const older = found.kind === 'build' && parsed.values['libs'] === undefined ? tool?.olderOf(root) : undefined
+  if (older !== undefined) io.out(words.linuxOlder(older))
   const added = mergeInto(
     mergeInto(own ?? { name: packageNameFor(basename(root)).name, version: '1.0.0', private: true }, { scripts: { start: 'orivon-sdk start', build: 'orivon-sdk build' } }).pkg,
     hasSdk(own) ? {} : { devDependencies: { 'orivon-sdk': `^${SDK_VERSION}` } }

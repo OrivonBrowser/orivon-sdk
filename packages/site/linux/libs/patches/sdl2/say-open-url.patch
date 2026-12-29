@@ -1,0 +1,33 @@
+--- a/src/misc/unix/SDL_sysurl.c
++++ b/src/misc/unix/SDL_sysurl.c
+@@ -28,8 +28,30 @@
+ #include <sys/wait.h>
+ #include <errno.h>
+ 
++#ifdef __orivon__
++#include <spawn.h>
++extern char **environ;
++#endif
++
+ int SDL_SYS_OpenURL(const char *url)
+ {
++#ifdef __orivon__
++    /* The double fork below reports success whatever becomes of xdg-open, and there is none here unless a site ships it. */
++    const char *direct[] = { "xdg-open", url, NULL };
++    pid_t started;
++    /* The one of the last call is waited for, or each address opened would leave a dead process behind. */
++    static pid_t last;
++    if (last > 0 && waitpid(last, NULL, WNOHANG) != 0) {
++        last = 0;
++    }
++    const int failed = posix_spawnp(&started, direct[0], NULL, NULL, (char **)direct, environ);
++    if (failed) {
++        fprintf(stderr, "SDL_OpenURL: a program cannot open an address here: %s\n", url);
++        return SDL_SetError("xdg-open could not be started: %s", strerror(failed));
++    }
++    last = started;
++    return 0;
++#endif
+     const pid_t pid1 = fork();
+     if (pid1 == 0) { /* child process */
+ #ifdef USE_POSIX_SPAWN

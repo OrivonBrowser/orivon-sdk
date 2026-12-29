@@ -2,6 +2,7 @@
 import type { Rect, Renderer, SurfaceState, WindowState } from '../../seams.js'
 import { again } from '../again.js'
 import { changes, type Drawn } from './changes.js'
+import { NO_WEBGL, watchContext } from './context.js'
 import { Hold } from './hold.js'
 import { covered } from './covered.js'
 import { hit, type Hit } from './hit.js'
@@ -19,6 +20,7 @@ export interface Options {
   background?: readonly [number, number, number]          // where no window is, each from 0 to 1
   requestFrame?: (callback: (time: number) => void) => void
   warn?: (text: string) => void
+  lost?: (text: string) => void                            // nothing is drawn any more: for the person to read
 }
 
 export interface Stats { frames: number, quads: number, pixels: number, uploadedBytes: number }
@@ -55,7 +57,7 @@ export async function contextReady (canvas: OffscreenCanvas, waits = again()): P
 
 export function createRenderer (canvas: OffscreenCanvas, options: Options = {}): CanvasRenderer {
   const context = canvas.getContext('webgl2', CONTEXT)
-  if (!context) throw new Error('this browser gives the display no WebGL2: windows cannot be drawn')
+  if (!context) throw new Error(NO_WEBGL)
   const gl: WebGL2RenderingContext = context
   const background = options.background ?? [0.2, 0.22, 0.25]
   const requestFrame = options.requestFrame ?? ((callback) => { requestAnimationFrame(callback) })
@@ -145,7 +147,6 @@ export function createRenderer (canvas: OffscreenCanvas, options: Options = {}):
     painter.paint(items, rects, width, height, background)
   }
 
-  const lost = (event: Event): void => { event.preventDefault() }
   const restored = (): void => {
     bars.forget()
     painter = Object.assign(new Painter(gl), { quads: painter.quads, pixels: painter.pixels })
@@ -154,8 +155,7 @@ export function createRenderer (canvas: OffscreenCanvas, options: Options = {}):
     redraw = true
     schedule()
   }
-  canvas.addEventListener('webglcontextlost', lost)
-  canvas.addEventListener('webglcontextrestored', restored)
+  const unwatch = watchContext(canvas, restored, options.lost ?? warn)
 
   const renderer: CanvasRenderer = {
     onFrame: () => {},
@@ -196,8 +196,7 @@ export function createRenderer (canvas: OffscreenCanvas, options: Options = {}):
     close (): void {
       closed = true
       hold.flush()
-      canvas.removeEventListener('webglcontextlost', lost)
-      canvas.removeEventListener('webglcontextrestored', restored)
+      unwatch()
       surfaces.clear()
       waiting.clear()
       bars.keep(new Set())

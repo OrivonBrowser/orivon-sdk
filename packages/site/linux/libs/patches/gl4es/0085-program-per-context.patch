@@ -1,0 +1,624 @@
+The program in use (and the ARB ones) is each context's own: contexts that share had one. And another program
+in use binds the textures again: what a unit holds for a program is not what the fixed pipeline reads.
+
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index f01c885..8248df1 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -891,7 +891,7 @@ void APIENTRY_GL4ES fpe_glNormal3f(GLfloat nx, GLfloat ny, GLfloat nz) {
+ }
+ 
+ void APIENTRY_GL4ES fpe_glDrawArrays(GLenum mode, GLint first, GLsizei count) {
+-    DBG(printf("fpe_glDrawArrays(%s, %d, %d), program=%d, instanceID=%u\n", PrintEnum(mode), first, count, glstate->glsl->program, glstate->instanceID);)
++    DBG(printf("fpe_glDrawArrays(%s, %d, %d), program=%d, instanceID=%u\n", PrintEnum(mode), first, count, glstate->program_name, glstate->instanceID);)
+     scratch_t scratch = {0};
+     realize_glenv(mode==GL_POINTS, first, count, 0, NULL, &scratch);
+     LOAD_GLES(glDrawArrays);
+@@ -900,7 +900,7 @@ void APIENTRY_GL4ES fpe_glDrawArrays(GLenum mode, GLint first, GLsizei count) {
+ }
+ 
+ void APIENTRY_GL4ES fpe_glDrawElements(GLenum mode, GLsizei count, GLenum type, const GLvoid *indices) {
+-    DBG(printf("fpe_glDrawElements(%s, %d, %s, %p), program=%d, instanceID=%u\n", PrintEnum(mode), count, PrintEnum(type), indices, glstate->glsl->program, glstate->instanceID);)
++    DBG(printf("fpe_glDrawElements(%s, %d, %s, %p), program=%d, instanceID=%u\n", PrintEnum(mode), count, PrintEnum(type), indices, glstate->program_name, glstate->instanceID);)
+     scratch_t scratch = {0};
+     realize_glenv(mode==GL_POINTS, 0, count, type, indices, &scratch);
+     LOAD_GLES(glDrawElements);
+@@ -918,7 +918,7 @@ void APIENTRY_GL4ES fpe_glDrawElements(GLenum mode, GLsizei count, GLenum type,
+     free_scratch(&scratch);
+ }
+ void APIENTRY_GL4ES fpe_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei primcount) {
+-    DBG(printf("fpe_glDrawArraysInstanced(%s, %d, %d, %d), program=%d\n", PrintEnum(mode), first, count, primcount, glstate->glsl->program);)
++    DBG(printf("fpe_glDrawArraysInstanced(%s, %d, %d, %d), program=%d\n", PrintEnum(mode), first, count, primcount, glstate->program_name);)
+     LOAD_GLES(glDrawArrays);
+     LOAD_GLES2(glVertexAttrib4fv);
+     scratch_t scratch = {0};
+@@ -968,7 +968,7 @@ void APIENTRY_GL4ES fpe_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei
+     free_scratch(&scratch);
+ }
+ void APIENTRY_GL4ES fpe_glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const GLvoid *indices, GLsizei primcount) {
+-    DBG(printf("fpe_glDrawElementsInstanced(%s, %d, %s, %p, %d), program=%d\n", PrintEnum(mode), count, PrintEnum(type), indices, primcount, glstate->glsl->program);)
++    DBG(printf("fpe_glDrawElementsInstanced(%s, %d, %s, %p, %d), program=%d\n", PrintEnum(mode), count, PrintEnum(type), indices, primcount, glstate->program_name);)
+     LOAD_GLES(glDrawElements);
+     LOAD_GLES2(glVertexAttrib4fv);
+     scratch_t scratch = {0};
+@@ -1138,7 +1138,7 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+     LOAD_GLES2(glVertexAttrib4fv);
+     LOAD_GLES2(glUseProgram);
+     // update texture state for fpe only
+-    if(glstate->fpe_bound_changed && (!glstate->glsl->program || glstate->glsl->glprogram->default_fragment)) {
++    if(glstate->fpe_bound_changed && (!glstate->program_name || glstate->glprogram->default_fragment)) {
+         for(int i=0; i<glstate->fpe_bound_changed; i++) {
+             glstate->fpe_state->texture[i].texformat = 0;
+             glstate->fpe_state->texture[i].texadjust = 0;
+@@ -1168,14 +1168,14 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+         glstate->fpe_bound_changed = 0;
+     }
+     // activate program if needed
+-    if(glstate->glsl->program) {
++    if(glstate->program_name) {
+         // but first, check if some fixedpipeline state (like GL_ALPHA_TEST) need to alter the original program
+         fpe_state_t state;
+         // The fixed vertex stage made for a program writes the size of the points it draws.
+         glstate->fpe_state->point = ispoint;
+         fpe_ReleventState(&state, glstate->fpe_state, 0);
+-        GLuint program = glstate->glsl->program;
+-        program_t *glprogram = glstate->glsl->glprogram;
++        GLuint program = glstate->program_name;
++        program_t *glprogram = glstate->glprogram;
+         if(glprogram->default_vertex) {
+             fpe_state_t vertex_state;
+             fpe_ReleventState_DefaultVertex(&vertex_state, glstate->fpe_state, glprogram->default_need);
+@@ -1208,8 +1208,8 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+             DBG(printf("Use GLSL program %d\n", glstate->gleshard->program);)
+         }
+         // synchronize uniforms with parent!
+-        if(glprogram != glstate->glsl->glprogram)
+-            fpe_SyncUniforms(&glstate->glsl->glprogram->cache, glprogram);
++        if(glprogram != glstate->glprogram)
++            fpe_SyncUniforms(&glstate->glprogram->cache, glprogram);
+     } else {
+         fpe_program(ispoint);
+         if(glstate->gleshard->program != glstate->fpe->prog)
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 4bbe22f..8c30526 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -727,7 +727,7 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+             break;
+         // shader stuff
+         case GL_CURRENT_PROGRAM:
+-            *params=glstate->glsl->program;
++            *params=glstate->program_name;
+             break;
+         // global hints
+         case GL_PERSPECTIVE_CORRECTION_HINT:
+diff --git a/src/gl/gl4es.c b/src/gl/gl4es.c
+index 28aefee..80e4755 100644
+--- a/src/gl/gl4es.c
++++ b/src/gl/gl4es.c
+@@ -464,7 +464,7 @@ void APIENTRY_GL4ES gl4es_glTexCoord4f(GLfloat s, GLfloat t, GLfloat r, GLfloat
+             gl4es_flush();
+         else {
+             // test if called between glBegin / glEnd but Texture is not active and not using a program. In that case, ignore the call
+-            if(hardext.esversion==1 || glstate->glsl->program || (glstate->list.begin && (glstate->list.compiling || glstate->enable.texture[0])))
++            if(hardext.esversion==1 || glstate->program_name || (glstate->list.begin && (glstate->list.compiling || glstate->enable.texture[0])))
+                 rlMultiTexCoord4f(glstate->list.active, GL_TEXTURE0, s, t, r, q);
+         }
+     }
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index 1b499ff..fa993fb 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -159,6 +159,24 @@ static void sweep(int all) {
+     }
+ }
+ 
++int gl4es_program_used(const program_t *glprogram) {
++    const glstate_t *s = glstate;
++    do {
++        if(s->glprogram==glprogram) return 1;
++        s = s->peer;
++    } while(s!=glstate);
++    return 0;
++}
++
++void gl4es_unuse_arb(const oldprogram_t *old) {
++    glstate_t *s = glstate;
++    do {
++        if(s->vtx_prog==old) s->vtx_prog = NULL;
++        if(s->frg_prog==old) s->frg_prog = NULL;
++        s = s->peer;
++    } while(s!=glstate);
++}
++
+ void gl4es_sweep_held(void) {
+     sweep(0);
+ }
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 6f1cce9..63dc4df 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -63,6 +63,11 @@ typedef struct glstate_s {
+     int                 emulatedPixmap;
+     int                 emulatedWin;
+     int                 *shared_cnt;
++    // the programs in use are each context's own, though the programs are the group's
++    GLuint              program_name;
++    program_t           *glprogram;
++    oldprogram_t        *vtx_prog;
++    oldprogram_t        *frg_prog;
+     struct glstate_s    *peer;      // the states of its share group, a ring
+     struct held_s       **held;     // deleted objects that one of them still has bound
+     light_state_t       light;
+@@ -145,5 +150,8 @@ enum { HELD_TEXTURE, HELD_BUFFER, HELD_FRAMEBUFFER, HELD_RENDERBUFFER, HELD_SAMP
+ int gl4es_held(int kind, const void *object);
+ void gl4es_hold(int kind, void *object);
+ void gl4es_sweep_held(void);
++// Whether a context of the share group uses the program; and that none uses an ARB program any more.
++int gl4es_program_used(const program_t *glprogram);
++void gl4es_unuse_arb(const oldprogram_t *old);
+ 
+ #endif // _GL4ES_GLSTATE_H_
+diff --git a/src/gl/oldprogram.c b/src/gl/oldprogram.c
+index a2ff2b7..1ca765b 100644
+--- a/src/gl/oldprogram.c
++++ b/src/gl/oldprogram.c
+@@ -128,11 +128,11 @@ void APIENTRY_GL4ES gl4es_glProgramStringARB(GLenum target, GLenum format, GLsiz
+     int vertex;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             vertex = 1;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             vertex = 0;
+             break;
+         default:
+@@ -220,7 +220,7 @@ void APIENTRY_GL4ES gl4es_glBindProgramARB(GLenum target, GLuint program) {
+                 noerrorShimNoPurge();
+                 if(glstate->fpe_state)
+                     glstate->fpe_state->vertex_prg_id = program;
+-                glstate->glsl->vtx_prog = old;
++                glstate->vtx_prog = old;
+                 if(!old->type) {
+                     // create an empty shader
+                     old->type = target;
+@@ -242,7 +242,7 @@ void APIENTRY_GL4ES gl4es_glBindProgramARB(GLenum target, GLuint program) {
+                 }
+             } else {
+                 noerrorShimNoPurge();
+-                glstate->glsl->vtx_prog = NULL;
++                glstate->vtx_prog = NULL;
+                 if(glstate->fpe_state)
+                     glstate->fpe_state->vertex_prg_id = 0;
+             }
+@@ -252,7 +252,7 @@ void APIENTRY_GL4ES gl4es_glBindProgramARB(GLenum target, GLuint program) {
+                 noerrorShimNoPurge();
+                 if(glstate->fpe_state)
+                     glstate->fpe_state->fragment_prg_id = program;
+-                glstate->glsl->frg_prog = old;
++                glstate->frg_prog = old;
+                 if(!old->type) {
+                     // create an empty shader
+                     old->type = target;
+@@ -274,7 +274,7 @@ void APIENTRY_GL4ES gl4es_glBindProgramARB(GLenum target, GLuint program) {
+                 }
+             } else {
+                 noerrorShimNoPurge();
+-                glstate->glsl->frg_prog = NULL;
++                glstate->frg_prog = NULL;
+                 if(glstate->fpe_state)
+                     glstate->fpe_state->fragment_prg_id = 0;
+             }
+@@ -293,6 +293,7 @@ void APIENTRY_GL4ES gl4es_glDeleteProgramsARB(GLsizei n, const GLuint *programs)
+         GLuint id = programs[i];
+         k = kh_get(oldprograms, oldprograms, id);
+         if(k!=kh_end(oldprograms)) {
++            gl4es_unuse_arb(kh_value(oldprograms, k));
+             freeOldProgram(kh_value(oldprograms, k));
+             kh_del(oldprograms, oldprograms, k);
+         }
+@@ -427,10 +428,10 @@ void APIENTRY_GL4ES gl4es_glProgramLocalParameter4dARB(GLenum target, GLuint ind
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -455,10 +456,10 @@ void APIENTRY_GL4ES gl4es_glProgramLocalParameter4dvARB(GLenum target, GLuint in
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -483,10 +484,10 @@ void APIENTRY_GL4ES gl4es_glProgramLocalParameter4fARB(GLenum target, GLuint ind
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -511,10 +512,10 @@ void APIENTRY_GL4ES gl4es_glProgramLocalParameter4fvARB(GLenum target, GLuint in
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -586,10 +587,10 @@ void APIENTRY_GL4ES gl4es_glGetProgramLocalParameterdvARB(GLenum target, GLuint
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -614,10 +615,10 @@ void APIENTRY_GL4ES gl4es_glGetProgramLocalParameterfvARB(GLenum target, GLuint
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+@@ -639,10 +640,10 @@ void APIENTRY_GL4ES gl4es_glGetProgramivARB(GLenum target, GLenum pname, GLint *
+     oldprogram_t* old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_VALUE);
+@@ -741,10 +742,10 @@ void APIENTRY_GL4ES gl4es_glGetProgramStringARB(GLenum target, GLenum pname, GLv
+     oldprogram_t* old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_VALUE);
+@@ -810,10 +811,10 @@ void APIENTRY_GL4ES gl4es_glProgramLocalParameters4fvEXT(GLenum target, GLuint i
+     oldprogram_t *old = NULL;
+     switch(target) {
+         case GL_VERTEX_PROGRAM_ARB:
+-            old = glstate->glsl->vtx_prog;
++            old = glstate->vtx_prog;
+             break;
+         case GL_FRAGMENT_PROGRAM_ARB:
+-            old = glstate->glsl->frg_prog;
++            old = glstate->frg_prog;
+             break;
+         default:
+             errorShim(GL_INVALID_ENUM);
+diff --git a/src/gl/program.c b/src/gl/program.c
+index 77033b5..b6d4de2 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -182,7 +182,7 @@ void APIENTRY_GL4ES gl4es_glDeleteProgram(GLuint program) {
+     FLUSH_BEGINEND;
+     CHECK_PROGRAM(void, program)
+     // one in use is only flagged: it goes when another is used
+-    if(glprogram==glstate->glsl->glprogram) {
++    if(gl4es_program_used(glprogram)) {
+         glprogram->deleted = 1;
+         noerrorShim();
+         return;
+@@ -839,12 +839,14 @@ void APIENTRY_GL4ES gl4es_glLinkProgram(GLuint program) {
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glUseProgram(GLuint program) {
+-    DBG(printf("glUseProgram(%d) old=%d\n", program, glstate->glsl->program);)
++    DBG(printf("glUseProgram(%d) old=%d\n", program, glstate->program_name);)
+     PUSH_IF_COMPILING(glUseProgram);
+-    program_t *old = glstate->glsl->glprogram;
++    program_t *old = glstate->glprogram;
+     if(program==0) {
+-        glstate->glsl->program=0;
+-        glstate->glsl->glprogram=NULL;
++        glstate->program_name=0;
++        glstate->glprogram=NULL;
++        // what a unit holds for a program is not what it holds for the fixed pipeline: comparing, and the kinds kept as 2D
++        if(old) glstate->bound_changed = hardext.maxtex;
+         if(old && old->deleted) gl4es_glDeleteProgram(old->id);
+         return;
+     }
+@@ -852,8 +854,9 @@ void APIENTRY_GL4ES gl4es_glUseProgram(GLuint program) {
+     noerrorShim();
+     DBG(printf("program id=%d\n", glprogram->id);)
+ 
+-    glstate->glsl->program=glprogram->id;
+-    glstate->glsl->glprogram=glprogram;
++    if(!old) glstate->bound_changed = hardext.maxtex;
++    glstate->program_name=glprogram->id;
++    glstate->glprogram=glprogram;
+     if(old && old!=glprogram && old->deleted) gl4es_glDeleteProgram(old->id);
+ }
+ 
+@@ -932,7 +935,7 @@ GLhandleARB APIENTRY_GL4ES gl4es_glGetHandle(GLenum pname) {
+         errorShim(GL_INVALID_ENUM);
+         return 0;
+     }
+-    return glstate->glsl->program;
++    return glstate->program_name;
+ }
+ 
+ GLvoid APIENTRY_GL4ES gl4es_glDetachObject(GLhandleARB containerObj, GLhandleARB attachedObj) {
+diff --git a/src/gl/state.h b/src/gl/state.h
+index ef2d731..5e8c480 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -219,15 +219,11 @@ typedef struct glsl_s {
+     float                  frg_env_params[MAX_FRG_PROG_ENV_PARAMS*4];  // ARB_fragment_program Program Env Parameters
+     khash_t(shaderlist)    *shaders;
+     khash_t(programlist)   *programs;
+-    GLuint                 program;
+-    program_t              *glprogram;
+     int                    es2; // context is es2
+     // old ARB_vertex_program & ARB_fragment_program states
+     khash_t(oldprograms)   *oldprograms;
+     int                    error_ptr;   // error position from last "Old" program compile
+     char*                  error_msg;   // error msg from last "Old" program compile
+-    oldprogram_t           *vtx_prog;
+-    oldprogram_t           *frg_prog;
+ } glsl_t;
+ 
+ typedef struct {
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index e33217b..0ccfd1c 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -876,7 +876,7 @@ void realize_1texture(GLenum target, int wantedTMU, gltexture_t* tex, glsampler_
+     }
+     // Comparing is for a program's shadow sampler; the fixed pipeline here reads the depth itself.
+     if(hardext.glsl300es) {
+-        param = glstate->glsl->program ? sampler->compare : GL_NONE;
++        param = glstate->program_name ? sampler->compare : GL_NONE;
+         GLenum func = param ? (sampler->func ? sampler->func : GL_LEQUAL) : tex->actual.func;
+         if(tex->actual.compare!=param || tex->actual.func!=func) {
+             if(wantedTMU==-1) {
+@@ -928,7 +928,7 @@ void realize_textures(int drawing) {
+             tgt = ENABLED_CUBE_MAP;
+ 
+         // A program enables nothing: what its sampler2D reads is what the unit holds, of the kinds kept as 2D.
+-        if(!tmp && glstate->glsl->program && !glstate->texture.bound[i][tgt]->texture) {
++        if(!tmp && glstate->program_name && !glstate->texture.bound[i][tgt]->texture) {
+             if(glstate->texture.bound[i][ENABLED_TEXTURE_RECTANGLE]->texture)
+                 tgt = ENABLED_TEXTURE_RECTANGLE;
+             else if(glstate->texture.bound[i][ENABLED_TEX1D]->texture)
+@@ -1002,7 +1002,7 @@ void realize_textures(int drawing) {
+         }
+         realize_1texture(target, i, tex, glstate->samplers.sampler[i]);
+         // A cube map is bound at once, and a program's samplerCube reads it with nothing enabled: its parameters too.
+-        if(glstate->glsl->program && tgt!=ENABLED_CUBE_MAP && glstate->texture.bound[i][ENABLED_CUBE_MAP]->texture)
++        if(glstate->program_name && tgt!=ENABLED_CUBE_MAP && glstate->texture.bound[i][ENABLED_CUBE_MAP]->texture)
+             realize_1texture(GL_TEXTURE_CUBE_MAP, i, glstate->texture.bound[i][ENABLED_CUBE_MAP], glstate->samplers.sampler[i]);
+     }
+     glstate->bound_changed = 0;
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index 3c5ee54..09f759c 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -289,7 +289,7 @@ void GoUniformiv(program_t *glprogram, GLint location, int size, int count, cons
+ void APIENTRY_GL4ES gl4es_glUniform1f(GLint location, GLfloat v0) {
+     DBG(printf("glUniform1f(%d, %f)\n", location, v0);)
+     PUSH_IF_COMPILING(glUniform1f);
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 1, 1, &v0);
+@@ -298,7 +298,7 @@ void APIENTRY_GL4ES gl4es_glUniform2f(GLint location, GLfloat v0, GLfloat v1) {
+     DBG(printf("glUniform2f(%d, %f, %f)\n", location, v0, v1);)
+     PUSH_IF_COMPILING(glUniform2f);
+     GLfloat fl[2] = {v0, v1};
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 2, 1, fl);
+@@ -307,7 +307,7 @@ void APIENTRY_GL4ES gl4es_glUniform3f(GLint location, GLfloat v0, GLfloat v1, GL
+     DBG(printf("glUniform3f(%d, %f, %f, %f)\n", location, v0, v1, v2);)
+     PUSH_IF_COMPILING(glUniform3f);
+     GLfloat fl[3] = {v0, v1, v2};
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 3, 1, fl);
+@@ -316,7 +316,7 @@ void APIENTRY_GL4ES gl4es_glUniform4f(GLint location, GLfloat v0, GLfloat v1, GL
+     DBG(printf("glUniform4f(%d, %f, %f, %f, %f)\n", location, v0, v1, v2, v3);)
+     PUSH_IF_COMPILING(glUniform4f);
+     GLfloat fl[4] = {v0, v1, v2, v3};
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 4, 1, fl);
+@@ -324,7 +324,7 @@ void APIENTRY_GL4ES gl4es_glUniform4f(GLint location, GLfloat v0, GLfloat v1, GL
+ void APIENTRY_GL4ES gl4es_glUniform1i(GLint location, GLint v0) {
+     DBG(printf("glUniform1i(%d, %d)\n", location, v0);)
+     PUSH_IF_COMPILING(glUniform1i);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 1, 1, &v0);
+@@ -333,7 +333,7 @@ void APIENTRY_GL4ES gl4es_glUniform2i(GLint location, GLint v0, GLint v1) {
+     DBG(printf("glUniform2i(%d, %d, %d)\n", location, v0, v1);)
+     PUSH_IF_COMPILING(glUniform2i);
+     GLint fl[2] = {v0, v1};
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 2, 1, fl);
+@@ -342,7 +342,7 @@ void APIENTRY_GL4ES gl4es_glUniform3i(GLint location, GLint v0, GLint v1, GLint
+     DBG(printf("glUniform3i(%d, %d, %d, %d)\n", location, v0, v1, v2);)
+     PUSH_IF_COMPILING(glUniform3i);
+     GLint fl[3] = {v0, v1, v2};
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 3, 1, fl);
+@@ -351,7 +351,7 @@ void APIENTRY_GL4ES gl4es_glUniform4i(GLint location, GLint v0, GLint v1, GLint
+     DBG(printf("glUniform4i(%d, %d, %d, %d, %d)\n", location, v0, v1, v2, v3);)
+     PUSH_IF_COMPILING(glUniform4i);
+     GLint fl[4] = {v0, v1, v2, v3};
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 4, 1, fl);
+@@ -360,7 +360,7 @@ void APIENTRY_GL4ES gl4es_glUniform4i(GLint location, GLint v0, GLint v1, GLint
+ void APIENTRY_GL4ES gl4es_glUniform1fv(GLint location, GLsizei count, const GLfloat *value) {
+     DBG(printf("glUniform1fv(%d, %d, %p) =>(%f)\n", location, count, value, value[0]);)
+     PUSH_IF_COMPILING(glUniform1fv);
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 1, count, value);
+@@ -368,7 +368,7 @@ void APIENTRY_GL4ES gl4es_glUniform1fv(GLint location, GLsizei count, const GLfl
+ void APIENTRY_GL4ES gl4es_glUniform2fv(GLint location, GLsizei count, const GLfloat *value) {
+     DBG(printf("glUniform2fv(%d, %d, %p) =>(%f %f)\n", location, count, value, value[0], value[1]);)
+     PUSH_IF_COMPILING(glUniform2fv);
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 2, count, value);
+@@ -376,7 +376,7 @@ void APIENTRY_GL4ES gl4es_glUniform2fv(GLint location, GLsizei count, const GLfl
+ void APIENTRY_GL4ES gl4es_glUniform3fv(GLint location, GLsizei count, const GLfloat *value) {
+     DBG(printf("glUniform3fv(%d, %d, %p) =>(%f %f, %f)\n", location, count, value, value[0], value[1], value[2]);)
+     PUSH_IF_COMPILING(glUniform3fv);
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 3, count, value);
+@@ -384,35 +384,35 @@ void APIENTRY_GL4ES gl4es_glUniform3fv(GLint location, GLsizei count, const GLfl
+ void APIENTRY_GL4ES gl4es_glUniform4fv(GLint location, GLsizei count, const GLfloat *value) {
+     DBG(printf("glUniform4fv(%d, %d, %p) =>(%f %f, %f, %f)\n", location, count, value, value[0], value[1], value[2], value[3]);)
+     PUSH_IF_COMPILING(glUniform4fv);
+-    GLuint program = glstate->glsl->program; 
++    GLuint program = glstate->program_name; 
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformfv(glprogram, location, 4, count, value);
+ }
+ void APIENTRY_GL4ES gl4es_glUniform1iv(GLint location, GLsizei count, const GLint *value) {
+     PUSH_IF_COMPILING(glUniform1iv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 1, count, value);
+ }
+ void APIENTRY_GL4ES gl4es_glUniform2iv(GLint location, GLsizei count, const GLint *value) {
+     PUSH_IF_COMPILING(glUniform2iv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 2, count, value);
+ }
+ void APIENTRY_GL4ES gl4es_glUniform3iv(GLint location, GLsizei count, const GLint *value) {
+     PUSH_IF_COMPILING(glUniform3iv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 3, count, value);
+ }
+ void APIENTRY_GL4ES gl4es_glUniform4iv(GLint location, GLsizei count, const GLint *value) {
+     PUSH_IF_COMPILING(glUniform4iv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformiv(glprogram, location, 4, count, value);
+@@ -421,7 +421,7 @@ void APIENTRY_GL4ES gl4es_glUniform4iv(GLint location, GLsizei count, const GLin
+ void APIENTRY_GL4ES gl4es_glUniformMatrix2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+     DBG(printf("glUniformMatrix2fv(%d, %d, %d, %p)\n", location, count, transpose, value);)
+     PUSH_IF_COMPILING(glUniformMatrix2fv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformMatrix2fv(glprogram, location, count, transpose, value);
+@@ -603,7 +603,7 @@ void GoUniformMatrix2fv(program_t *glprogram, GLint location, GLsizei count, GLb
+ void APIENTRY_GL4ES gl4es_glUniformMatrix3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+     DBG(printf("glUniformMatrix3fv(%d, %d, %d, %p)\n", location, count, transpose, value);)
+     PUSH_IF_COMPILING(glUniformMatrix3fv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformMatrix3fv(glprogram, location, count, transpose, value);
+@@ -668,7 +668,7 @@ void GoUniformMatrix3fv(program_t *glprogram, GLint location, GLsizei count, GLb
+ void APIENTRY_GL4ES gl4es_glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+     DBG(printf("glUniformMatrix4fv(%d, %d, %d, %p) p=>(%f, %f, %f, %f, %f...)\n", location, count, transpose, value, value[0], value[1], value[2], value[3], value[4]);)
+     PUSH_IF_COMPILING(glUniformMatrix4fv);
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     GoUniformMatrix4fv(glprogram, location, count, transpose, value);
+@@ -867,7 +867,7 @@ static void uniform_rect(GLenum type, int columns, int rows, void (*send)(GLint,
+                          GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
+     FLUSH_BEGINEND;
+     if (glstate->list.active) gl4es_flush();
+-    GLuint program = glstate->glsl->program;
++    GLuint program = glstate->program_name;
+     CHECK_PROGRAM(void, program);
+     APPLY_PROGRAM(program, glprogram);
+     if (location==-1) { noerrorShim(); return; }

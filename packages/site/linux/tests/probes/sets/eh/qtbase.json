@@ -1,0 +1,1 @@
+[{ "type": "expect", "text": "ready", "limit": 60000 }, { "type": "sleep", "ms": 2000 }, { "type": "click", "x": 400, "y": 300 }, { "type": "key", "key": "o" }, { "type": "expect", "text": "qt-openurl", "limit": 20000 }, { "type": "sleep", "ms": 6000 }, { "type": "shot", "name": "after" }]

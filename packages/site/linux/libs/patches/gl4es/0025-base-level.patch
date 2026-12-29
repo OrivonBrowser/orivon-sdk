@@ -1,0 +1,32 @@
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index aaee959..6c642c1 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -311,12 +311,22 @@ void APIENTRY_GL4ES gl4es_glTexParameterfv(GLenum target, GLenum pname, const GL
+         GLint param = params[0];
+         switch (pname) {
+             case GL_TEXTURE_MAX_LEVEL:
+-                if (texture)
+-                    texture->max_level = param;
+-                return;			// not on GLES
+             case GL_TEXTURE_BASE_LEVEL:
+-                texture->base_level = param;
+-                return;			// not on GLES
++                if (!texture)
++                    return;
++                if (pname==GL_TEXTURE_MAX_LEVEL)
++                    texture->max_level = param;
++                else
++                    texture->base_level = param;
++                if (hardext.esversion==1)
++                    return;
++                // OpenGL ES 3 has both.
++                realize_bound(glstate->texture.active, target);
++                {
++                    LOAD_GLES(glTexParameteri);
++                    gles_glTexParameteri(rtarget, pname, param);
++                }
++                return;
+             case GL_TEXTURE_LOD_BIAS:
+                 return;			// not on GLES
+             case GL_GENERATE_MIPMAP:

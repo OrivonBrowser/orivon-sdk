@@ -5,7 +5,8 @@ import {
   type XdgActivationV1Requests, type ZxdgDecorationManagerV1Requests,
   type ZxdgExportedV2Requests, type ZxdgExporterV2Requests, type ZxdgImportedV2Requests, type ZxdgImporterV2Requests,
   orgKdeKwinServerDecorationManagerSend, orgKdeKwinServerDecorationSend, xdgActivationTokenV1Send,
-  zxdgExportedV2Send, zxdgImportedV2Send, zxdgToplevelDecorationV1Error,
+  zxdgExportedV2Send, zxdgImportedV2Send, zxdgToplevelDecorationV1Error, xdgActivationTokenV1Error, zxdgExporterV2Error,
+  zxdgImportedV2Error,
 } from './gen/shell.js'
 import { type ZwpIdleInhibitManagerV1Requests, type ZwpIdleInhibitorV1Requests } from './gen/surface.js'
 import { type Resource, dataOf } from './object.js'
@@ -53,7 +54,7 @@ export class Activation {
   private readonly tokens = new Map<string, number>()
   /** Tokens named for a surface that is not yet a window. */
   private readonly early = new WeakMap<Surface, number>()
-  private readonly exported = new Map<string, Window>()
+  private readonly exported = new Map<string, Export>()
   private next = 0
 
   private readonly server: Server
@@ -67,12 +68,15 @@ export class Activation {
     resource.implement<XdgActivationV1Requests>({
       destroy: () => {},
       getActivationToken: id => {
-        let pressed = 0
+        let pressed = 0, used = false
+        const once = (): void => { if (used) throw id.error(xdgActivationTokenV1Error.alreadyUsed, 'the token was committed') }
         id.implement<XdgActivationTokenV1Requests>({
-          setSerial: serial => { pressed = serial },
-          setAppId: () => {},
-          setSurface: () => {},
+          setSerial: serial => { once(); pressed = serial },
+          setAppId: () => { once() },
+          setSurface: () => { once() },
           commit: () => {
+            once()
+            used = true
             const token = this.name('token')
             // A token of a program the person is not working in is given and does nothing.
             if (this.server.data.allowed(pressed, id.client)) this.tokens.set(token, this.server.programOf(id.client))
@@ -111,11 +115,12 @@ export class Activation {
     resource.implement<ZxdgExporterV2Requests>({
       destroy: () => {},
       exportToplevel: (id, target) => {
-        const window = this.server.windows.windowOf(dataOf(target, Surface))
+        const surface = dataOf(target, Surface)
+        if (surface.toplevel === undefined) throw resource.error(zxdgExporterV2Error.invalidSurface, 'only a toplevel is exported')
         const handle = this.name('window')
-        if (window !== undefined) this.exported.set(handle, window)
+        this.exported.set(handle, { surface, imports: new Set() })
         id.implement<ZxdgExportedV2Requests>({ destroy: () => {} })
-        id.onDestroy(() => { this.exported.delete(handle) })
+        id.onDestroy(() => { this.withdraw(handle) })
         zxdgExportedV2Send.handle(id, handle)
       },
     })
@@ -125,20 +130,48 @@ export class Activation {
     resource.implement<ZxdgImporterV2Requests>({
       destroy: () => {},
       importToplevel: (id, handle) => {
-        const parent = this.exported.get(handle)
+        const found = this.exported.get(handle)
+        const imported: Import = { resource: id, children: new Set() }
+        found?.imports.add(imported)
         id.implement<ZxdgImportedV2Requests>({
           destroy: () => {},
           setParentOf: target => {
-            const window = this.server.windows.windowOf(dataOf(target, Surface))
-            if (window === undefined || parent === undefined || window.role !== 'toplevel' || !this.server.windows.adopt(window, parent)) return
+            const surface = dataOf(target, Surface)
+            if (surface.toplevel === undefined) throw id.error(zxdgImportedV2Error.invalidSurface, 'only a toplevel gets a parent')
+            const window = this.server.windows.windowOf(surface)
+            const parent = this.exported.get(handle)
+            const over = parent === undefined ? undefined : this.server.windows.windowOf(parent.surface)
+            if (window === undefined || over === undefined || !this.server.windows.adopt(window, over)) return
+            imported.children.add(window)
             this.server.windows.raise(window)
           },
         })
-        if (parent === undefined) zxdgImportedV2Send.destroyed(id)
+        id.onDestroy(() => { found?.imports.delete(imported) })
+        if (found === undefined) zxdgImportedV2Send.destroyed(id)
       },
     })
   }
+
+  /** A window is gone: a handle that names it is withdrawn. */
+  windowGone (window: Window): void {
+    for (const [handle, { surface }] of this.exported) if (window.surface === surface) this.withdraw(handle)
+  }
+
+  /** The importers are told, and the dialogs they hung on the window stand on their own again. */
+  private withdraw (handle: string): void {
+    const found = this.exported.get(handle)
+    if (found === undefined) return
+    this.exported.delete(handle)
+    for (const { resource, children } of found.imports) {
+      for (const child of children) if (child.parent?.surface === found.surface) child.parent = undefined
+      zxdgImportedV2Send.destroyed(resource)
+    }
+    this.server.windows.changed()
+  }
 }
+
+interface Import { resource: Resource, children: Set<Window> }
+interface Export { surface: Surface, imports: Set<Import> }
 
 export class Idle {
   private count = 0

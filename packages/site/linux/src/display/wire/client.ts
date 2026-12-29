@@ -178,8 +178,9 @@ export class Client {
         const wanted = message[2][typed++] ?? ''
         const id = reader.uint()
         const found = id === 0 ? null : this.objects.get(id)
-        if (found === undefined || (found === null && !nullable)) throw new ProtocolError(1, 0, `invalid object ${id}`)
-        if (found !== null && wanted !== '' && found.iface.name !== wanted) throw new ProtocolError(1, 0, `object ${id} is not a ${wanted}`)
+        // libwayland refuses an argument as a broken request (invalid_method); invalid_object is for the object asked.
+        if (found === undefined || (found === null && !nullable)) throw bad(`invalid object ${id}`)
+        if (found !== null && wanted !== '' && found.iface.name !== wanted) throw bad(`object ${id} is not a ${wanted}`)
         args.push(found)
       } else if (letter === 'n') {
         const wanted = message[2][typed++] ?? ''
@@ -195,7 +196,7 @@ export class Client {
 
   /** A new object under an id the program chose. */
   create (id: number, iface: Interface, version: number): Resource {
-    if (id < 2 || id >= SERVER_IDS || this.objects.has(id)) throw new ProtocolError(1, 0, `invalid new id ${id}`)
+    if (id < 2 || id >= SERVER_IDS || this.objects.has(id)) throw new ProtocolError(1, 1, `invalid new id ${id}`)
     if (!this.link.budget.take(iface.name)) throw new ProtocolError(1, 2, `too many objects of ${iface.name}`)
     const resource = new Resource(this, id, iface, version)
     this.objects.set(id, resource)

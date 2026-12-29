@@ -1,6 +1,7 @@
 // What the person drops on an X window: the window manager is the drag's source and speaks XDND to the window, which
 // then reads XdndSelection. A window without XdndAware (xterm) takes no drop, as on Linux.
 import { Atom, type Atoms } from './atoms.js'
+import { latin1Of } from './compound.js'
 import { words } from './props.js'
 import { type Requests, clientMessage } from './x11/requests.js'
 
@@ -61,7 +62,8 @@ export class Dnd {
   private request (time: number, requestor: number, selection: number, target: number, property: number): void {
     const value = this.going?.offers.get(this.going.types.get(target) ?? '')
     const into = property === 0 ? target : property
-    if (value !== undefined) this.x.changeProperty(requestor, into, target, 8, new TextEncoder().encode(value))
+    const bytes = value === undefined ? undefined : new TextEncoder().encode(value)
+    if (bytes !== undefined) this.x.changeProperty(requestor, into, target, 8, target === Atom.string ? latin1Of(bytes) : bytes)
     const event = new Uint8Array(32)
     const view = new DataView(event.buffer)
     event[0] = 31

@@ -8,6 +8,10 @@ foreach(_name freetype png16 jpeg z wayland-egl wayland-cursor xkbcommon EGL GLE
     string(APPEND _sdl_last " -l${_name}")
   endif()
 endforeach()
+# A project that loads Vulkan through SDL opens it by its soname: the linked driver answers where these flags put it in.
+if(ORIVON_VULKAN)
+  set(_sdl_last " -Wl,-u,dlclose,--wrap=dlopen,--wrap=dlsym,--wrap=dlclose -lvulkan -lwayland-client${_sdl_last}")
+endif()
 string(APPEND _sdl_last " -lffi -lm")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_sdl_last}")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "${_sdl_last}")

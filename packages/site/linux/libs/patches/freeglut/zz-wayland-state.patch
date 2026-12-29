@@ -1,0 +1,142 @@
+What glutGet and glutGetColor answer under Wayland: the screen's size, an RGBA window, no colour map. A GLUT_SINGLE window is shown after its display callback. glutSwapBuffers shows it too.
+--- a/src/egl/fg_state_egl.c
++++ b/src/egl/fg_state_egl.c
+@@ -50,6 +50,10 @@
+ 
+     switch( eWhat )
+     {
++    /* Every config here has red, green and blue: there is no colour index. */
++    case GLUT_WINDOW_RGBA:
++        return fgStructure.CurrentWindow != NULL;
++
+     /*
+      * The window/context specific queries are handled mostly by
+      * fgPlatformGetConfig().
+--- a/src/fg_display.c
++++ b/src/fg_display.c
+@@ -45,14 +45,29 @@
+ }
+ 
+ /* Swaps the buffers for the current window (if any) */
++#ifdef FREEGLUT_WAYLAND
++/* Whether a display callback is running, whether it swapped, and a window the program swaps from elsewhere (its idle
++ * or timer function): after such a callback, or for such a window, nothing more is swapped. */
++int fghInDisplay, fghSwappedInDisplay;
++SFG_Window* fghSwapsItself;
++#endif
++
+ void FGAPIENTRY glutSwapBuffers( void )
+ {
+     FREEGLUT_EXIT_IF_NOT_INITIALISED ( "glutSwapBuffers" );
+     FREEGLUT_EXIT_IF_NO_WINDOW ( "glutSwapBuffers" );
+ 
+     glFlush( );
++#ifdef FREEGLUT_WAYLAND
++    /* An EGL surface shows nothing until it is swapped, whatever the mode the program asked for. */
++    if( fghInDisplay )
++        fghSwappedInDisplay = 1;
++    else
++        fghSwapsItself = fgStructure.CurrentWindow;
++#else
+     if( ! fgStructure.CurrentWindow->Window.DoubleBuffered )
+         return;
++#endif
+ 
+     fgPlatformGlutSwapBuffers( &fgDisplay.pDisplay, fgStructure.CurrentWindow );
+ 
+--- a/src/fg_main.c
++++ b/src/fg_main.c
+@@ -118,12 +118,28 @@
+  * direct drawing without BeginPaint/EndPaint in the
+  * WM_PAINT handler.
+  */
++#ifdef FREEGLUT_WAYLAND
++extern void fgPlatformGlutSwapBuffers( SFG_PlatformDisplay *pDisplayPtr, SFG_Window* CurrentWindow );
++extern int fghInDisplay, fghSwappedInDisplay;
++extern SFG_Window* fghSwapsItself;
++#endif
+ void fghRedrawWindow ( SFG_Window *window )
+ {
+     SFG_Window *current_window = fgStructure.CurrentWindow;
+ 
+     fgSetWindow( window );
++#ifdef FREEGLUT_WAYLAND
++    fghInDisplay = 1, fghSwappedInDisplay = 0;
++#endif
+     INVOKE_WCB( *window, Display, ( ) );
++#ifdef FREEGLUT_WAYLAND
++    fghInDisplay = 0;
++    /* A GLUT_SINGLE program ends its drawing with glFlush, which shows it under X. An EGL surface shows nothing until it
++     * is swapped. */
++    if( fgStructure.CurrentWindow == window && ! window->Window.DoubleBuffered
++        && ! fghSwappedInDisplay && fghSwapsItself != window )
++        fgPlatformGlutSwapBuffers( &fgDisplay.pDisplay, window );
++#endif
+ 
+     fgSetWindow( current_window );
+ }
+--- a/src/fg_window.c
++++ b/src/fg_window.c
+@@ -117,8 +117,13 @@
+ #else
+     /* - EGL is always double-buffered */
+     /* - No glDrawBuffer/glReadBuffer in GLES */
++#ifdef FREEGLUT_WAYLAND
++    /* A single-buffered window is still known as one: it is shown after its display callback. */
++    window->Window.DoubleBuffered = ( fgState.DisplayMode & GLUT_DOUBLE ) ? 1 : 0;
++#else
+     window->Window.DoubleBuffered = 1;
+ #endif
++#endif
+     window->Window.attribute_v_coord = -1;
+     window->Window.attribute_v_normal = -1;
+     window->Window.attribute_v_texture = -1;
+--- a/src/wayland/fg_init_wl.c
++++ b/src/wayland/fg_init_wl.c
+@@ -42,6 +42,25 @@
+ }
+ static const struct xdg_wm_base_listener fghShellListener = { fghShellPing };
+ 
++/* GLUT_SCREEN_WIDTH and its neighbours, from the output the compositor names. */
++static void fghOutputGeometry( void* data, struct wl_output* output, int32_t x, int32_t y, int32_t width_mm,
++                               int32_t height_mm, int32_t subpixel, const char* make, const char* model,
++                               int32_t transform )
++{
++    fgDisplay.ScreenWidthMM = width_mm;
++    fgDisplay.ScreenHeightMM = height_mm;
++}
++static void fghOutputMode( void* data, struct wl_output* output, uint32_t flags, int32_t width, int32_t height,
++                           int32_t refresh )
++{
++    if( flags & WL_OUTPUT_MODE_CURRENT )
++    {
++        fgDisplay.ScreenWidth = width;
++        fgDisplay.ScreenHeight = height;
++    }
++}
++static const struct wl_output_listener fghOutputListener = { fghOutputGeometry, fghOutputMode };
++
+ static void fghRegistryGlobal( void* data,
+                                struct wl_registry* registry,
+                                uint32_t id,
+@@ -65,6 +84,9 @@
+     else if ( ! strcmp( interface, "wl_seat" ) )
+       pDisplay->seat = wl_registry_bind ( registry, id,
+                                           &wl_seat_interface, 1 );
++    else if ( ! strcmp( interface, "wl_output" ) )
++      wl_output_add_listener ( wl_registry_bind ( registry, id, &wl_output_interface, 1 ),
++                               &fghOutputListener, NULL );
+     else if ( ! strcmp( interface, "wl_shm" ) )
+       pDisplay->shm = wl_registry_bind ( registry, id,
+                                          &wl_shm_interface, 1 );
+--- a/src/wayland/fg_main_wl.c
++++ b/src/wayland/fg_main_wl.c
+@@ -149,6 +149,8 @@
+ 
+ float fgPlatformGetColor(int idx, int comp)
+ {
++    /* No colour map: GLUT says -1, as under GLX. */
++    return -1.0f;
+ }
+ 
+ void fgPlatformCopyColormap(int win)

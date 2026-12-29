@@ -36,7 +36,7 @@ export class TouchPointer {
     }
   }
 
-  private pointer (kind: 'move' | 'down' | 'up', button: number, at: Point, time: number): void {
+  private pointer (kind: 'move' | 'down' | 'up' | 'cancel', button: number, at: Point, time: number): void {
     this.server.seat.pointer.event({ type: 'pointer', kind, x: at.x, y: at.y, button, time })
   }
 
@@ -92,7 +92,7 @@ export class TouchPointer {
     if (first?.id === event.id) {
       clearTimeout(this.timer)
       if (this.mode === 'rest' && event.kind === 'up') this.click(LEFT, first.at, event.time)
-      else if (this.mode === 'drag') this.pointer('up', LEFT, { x: event.x, y: event.y }, event.time)
+      else if (this.mode === 'drag') this.pointer(event.kind === 'cancel' ? 'cancel' : 'up', LEFT, { x: event.x, y: event.y }, event.time)
       if (this.mode !== 'scroll') this.mode = 'spent'
     }
     if (this.fingers.size === 0) this.first = undefined

@@ -78,7 +78,12 @@ pub fn json(module: &Module, info: &ModuleInfo, wgsl: &str, push: &str) -> Strin
         if !bindings.is_empty() {
             bindings.push(',');
         }
-        let _ = write!(bindings, "{{\"group\":{},\"binding\":{},{}}}", at.group, at.binding, kind(module, var.space, var.ty));
+        let _ = write!(bindings, "{{\"group\":{},\"binding\":{},{}", at.group, at.binding, kind(module, var.space, var.ty));
+        // The smallest buffer range WebGPU takes here: the block as WGSL counts it, a runtime array as one element.
+        if matches!(var.space, AddressSpace::Uniform | AddressSpace::Storage { .. }) {
+            let _ = write!(bindings, ",\"size\":{}", module.types[var.ty].inner.size(module.to_ctx()));
+        }
+        bindings.push('}');
         bound.push(handle);
     }
     let mut entries = String::new();
@@ -97,7 +102,29 @@ pub fn json(module: &Module, info: &ModuleInfo, wgsl: &str, push: &str) -> Strin
             entries.push(',');
         }
         let [x, y, z] = entry.workgroup_size;
-        let _ = write!(entries, "{{\"name\":{},\"stage\":\"{stage}\",\"workgroup\":[{x},{y},{z}],\"used\":[{}],\"written\":[{}]}}", quote(&entry.name), used.join(","), written.join(","));
+        let outputs = if entry.stage == ShaderStage::Vertex { widths(module, entry.function.result.as_ref()) } else { Vec::new() };
+        let _ = write!(entries, "{{\"name\":{},\"stage\":\"{stage}\",\"workgroup\":[{x},{y},{z}],\"used\":[{}],\"written\":[{}],\"outputs\":[{}]}}", quote(&entry.name), used.join(","), written.join(","), outputs.join(","));
     }
     format!("{{\"ok\":true,\"push\":{push},\"wgsl\":{},\"bindings\":[{bindings}],\"entries\":[{entries}]}}", quote(wgsl))
+}
+
+/// Location and components of each output of a vertex shader, for the fragment shader that reads fewer (widen.rs).
+fn widths(module: &Module, result: Option<&naga::FunctionResult>) -> Vec<String> {
+    let Some(result) = result else { return Vec::new() };
+    let members: Vec<_> = match &module.types[result.ty].inner {
+        TypeInner::Struct { members, .. } => members.iter().map(|m| (m.binding.clone(), m.ty)).collect(),
+        _ => vec![(result.binding.clone(), result.ty)],
+    };
+    members
+        .iter()
+        .filter_map(|(binding, ty)| {
+            let Some(naga::Binding::Location { location, .. }) = binding else { return None };
+            let n = match module.types[*ty].inner {
+                TypeInner::Scalar(_) => 1,
+                TypeInner::Vector { size, .. } => size as u32,
+                _ => return None,
+            };
+            Some(format!("{location},{n}"))
+        })
+        .collect()
 }

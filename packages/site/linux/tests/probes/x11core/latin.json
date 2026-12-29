@@ -1,0 +1,3 @@
+[{"type":"expect","text":"# ready","limit":90000},{"type":"sleep","ms":4000},{"type":"click","x":150,"y":100},{"type":"sleep","ms":800},{"type":"key","key":"p"},
+{"type":"expect","text":"pasted","limit":60000},{"type":"paste","text":"café ü"},{"type":"sleep","ms":3000},{"type":"click","x":30,"y":290},{"type":"sleep","ms":1000},{"type":"key","key":"s"},
+{"type":"expect","text":"# failed","limit":60000},{"type":"shot","name":"end"}]

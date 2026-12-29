@@ -1,6 +1,7 @@
 // The clipboard, joined: what an X program copies is offered to the rest of the display, and what was copied elsewhere is
 // owned here for X programs to paste.
 import { Atom, type Atoms } from './atoms.js'
+import { latin1Of } from './compound.js'
 import type { XwmShell } from './shell.js'
 import { words } from './props.js'
 import type { Requests } from './x11/requests.js'
@@ -42,7 +43,8 @@ export class Selections {
     if (this.firstEvent !== 0 && type === this.firstEvent) {
       const owner = u(8)
       if (u(12) !== this.atoms.CLIPBOARD) return true
-      if (owner === this.window) return true
+      // ICCCM's TIMESTAMP is when the selection was acquired, which XFIXES tells.
+      if (owner === this.window) { this.ownTime = u(20); return true }
       this.owned = false
       if (owner !== 0) void this.copied()
       return true
@@ -72,9 +74,11 @@ export class Selections {
     }
     if (types.size === 0) return
     this.shell.clipboard?.offered([...types.keys()], async type => {
-      const got = await this.read(types.get(type) ?? this.atoms.UTF8_STRING)
+      const target = types.get(type) ?? this.atoms.UTF8_STRING
+      const got = await this.read(target)
       if (got === undefined) throw new Error('the X program that copied does not answer')
-      return got.data
+      // ICCCM's STRING is Latin-1, and everything outside X reads text as UTF-8.
+      return target === Atom.string ? new TextEncoder().encode(new TextDecoder('latin1').decode(got.data)) : got.data
     })
   }
 
@@ -155,13 +159,17 @@ export class Selections {
     if (target === atoms.TARGETS) {
       const list = [atoms.TARGETS, atoms.TIMESTAMP, ...(text === undefined ? [] : [atoms.UTF8_STRING, atoms.TEXT, Atom.string])]
       for (const type of outside.types) list.push(await x.atom(type))
-      x.changeProperty(requestor, property, Atom.atom, 32, list)
+      const once = [...new Set(list)]
+      x.changeProperty(requestor, property, Atom.atom, 32, once)
       return true
     }
     const isText = target === atoms.UTF8_STRING || target === atoms.TEXT || target === Atom.string
     const type = isText ? text : await x.atomName(target)
     if (type === undefined || !outside.types.includes(type)) return false
-    const data = await outside.read(type)
+    const read = await outside.read(type)
+    // Latin-1 has at least one byte for every four of UTF-8: what cannot fit is not converted at all.
+    if (read.length > MAX_BYTES * 4) return false
+    const data = isText && target === Atom.string ? latin1Of(read) : read
     if (data.length > MAX_BYTES) return false
     const as = target === atoms.TEXT ? atoms.UTF8_STRING : target
     if (data.length <= CHUNK) { x.changeProperty(requestor, property, as, 8, data); return true }

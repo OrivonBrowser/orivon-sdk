@@ -17,6 +17,7 @@ static void reset(CB c) {
   c->accesses.n = 0;
   c->accesses.failed = 0;
   c->nqueries = 0;
+  c->nevents = 0;
   c->graphics = c->compute = 0;
   c->nstored[0] = c->nstored[1] = 0;
   memset(c->vertex, 0, sizeof c->vertex);
@@ -30,6 +31,7 @@ static void release(CB c) {
   free(c->stream.data);
   free(c->accesses.items);
   free(c->queries);
+  free(c->events);
   free(c->clears);
   free(c);
 }
@@ -102,6 +104,7 @@ OVK void VKAPI_CALL vkCmdExecuteCommands(CB c, uint32_t n, const CB *others) {
       }
       c->queries[c->nqueries++] = o->queries[j];
     }
+    for (uint32_t j = 0; j < o->nevents; j++) ovk_event_note(c, o->events[j].event, o->events[j].set);
   }
 }
 

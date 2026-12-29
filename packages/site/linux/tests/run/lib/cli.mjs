@@ -15,6 +15,7 @@ export function readCli (usage, extra = {}) {
       out: { type: 'string' },
       env: { type: 'string', multiple: true, default: [] },
       timeout: { type: 'string', default: '120' },
+      coverage: { type: 'string' },
       ...extra
     }
   })

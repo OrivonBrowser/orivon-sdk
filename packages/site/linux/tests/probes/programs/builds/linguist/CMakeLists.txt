@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(linguist LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6LinguistTools)
+qt_standard_project_setup()
+qt_add_executable(linguist main.cpp)
+# Kept under another name: a .ts file is TypeScript to the checks of this repository.
+configure_file(linguist_it.ts.in linguist_it.ts COPYONLY)
+qt6_add_translation(qm ${CMAKE_CURRENT_BINARY_DIR}/linguist_it.ts)
+add_custom_target(translations ALL DEPENDS ${qm})
+target_link_libraries(linguist PRIVATE Qt6::Widgets)
+install(TARGETS linguist)

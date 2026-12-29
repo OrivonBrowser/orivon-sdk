@@ -19,6 +19,7 @@ export function port (file: PassedFile): MessagePort | undefined {
 export class Source implements Offered {
   readonly types: string[] = []
   actions = 0
+  actionsSet = false
   /** Set once it was used as a selection or a drag: a source is used once. */
   used = false
 

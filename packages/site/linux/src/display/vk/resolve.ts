@@ -1,6 +1,7 @@
 // vkCmdResolveImage and vkCmdCopyQueryPoolResults: what WebGPU calls resolving.
 
 import type { Buffer, Image, QueryPool } from './objects.ts'
+import { resolvable } from './pass.ts'
 import type { Frame } from './transfer.ts'
 import { fail } from './wire.ts'
 
@@ -29,11 +30,11 @@ export class Resolver {
     if (src.samples < 2 || dst.samples !== 1 || src.format.depth === true || (dst.gpu.usage & GPUTextureUsage.RENDER_ATTACHMENT) === 0) return frame.log('a resolve between these images')
     const view = (image: Image, p: Place): GPUTextureView => image.gpu.createView({ dimension: '2d', baseMipLevel: p.mip, mipLevelCount: 1, baseArrayLayer: p.layer, arrayLayerCount: 1 })
     const whole = from.x === 0 && from.y === 0 && to.x === 0 && to.y === 0 && width === src.width && height === src.height && width === Math.max(1, dst.width >> to.mip) && height === Math.max(1, dst.height >> to.mip)
-    if (whole && src.format.gpu === dst.format.gpu) {
+    if (whole && src.format.gpu === dst.format.gpu && resolvable(src.format)) {
       frame.encoder().beginRenderPass({ colorAttachments: [{ view: view(src, from), resolveTarget: view(dst, to), loadOp: 'load', storeOp: 'store' }] }).end()
       return
     }
-    if (src.format.sample !== 'float' || dst.format.sample !== 'float') return frame.log('a resolve of a part of an integer image')
+    if (src.format.sample !== 'float' || dst.format.sample !== 'float') return frame.log('a resolve of an integer image: WebGPU averages float samples alone')
     let pipeline = this.pipelines.get(dst.format.gpu)
     if (pipeline === undefined) {
       const module = this.device.createShaderModule({ code: AVERAGE })
@@ -66,9 +67,14 @@ export class Resolver {
     const encoder = frame.encoder()
     encoder.resolveQuerySet(pool.set, first, count, results, 0)
     for (let i = 0; i < count; i++) {
-      encoder.copyBufferToBuffer(results, i * 8, buffer.gpu, offset + i * stride, word)
-      // A query that was ended before this command is there by the time the copy runs.
-      if (available) encoder.copyBufferToBuffer(one, 0, buffer.gpu, offset + i * stride + word, word)
+      // A query that was ended before this command is there by the time the copy runs. Of one that was not, the
+      // value is left as it is, unless partial results are asked for, and it is told as not available.
+      const there = pool.ended.has(first + i)
+      if (there || (flags & 8) !== 0) encoder.copyBufferToBuffer(results, i * 8, buffer.gpu, offset + i * stride, word)
+      if (available) {
+        if (there) encoder.copyBufferToBuffer(one, 0, buffer.gpu, offset + i * stride + word, word)
+        else encoder.clearBuffer(buffer.gpu, offset + i * stride + word, word)
+      }
     }
   }
 }

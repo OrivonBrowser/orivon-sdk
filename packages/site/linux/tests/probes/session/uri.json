@@ -1,0 +1,1 @@
+[{"type":"expect","text":"asking http","limit":40000},{"type":"sleep","ms":1500},{"type":"click","x":497,"y":37},{"type":"expect","text":"asking mailto","limit":20000},{"type":"sleep","ms":1500},{"type":"click","x":558,"y":37},{"type":"expect","text":"done ","limit":30000}]

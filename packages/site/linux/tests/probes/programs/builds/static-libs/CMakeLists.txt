@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(static_libs C)
+# As SDL_ttf and many libraries have it: shared unless told otherwise, and then SDL's shared library is asked for.
+option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+if(BUILD_SHARED_LIBS)
+  find_package(SDL3 REQUIRED COMPONENTS SDL3-shared)
+else()
+  find_package(SDL3 REQUIRED)
+endif()
+add_executable(static_libs main.c)
+target_link_libraries(static_libs PRIVATE SDL3::SDL3)
+install(TARGETS static_libs)

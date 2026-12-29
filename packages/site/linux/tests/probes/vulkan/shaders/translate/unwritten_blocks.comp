@@ -1,0 +1,5 @@
+#version 450
+// Blocks not declared readonly and only read, the atomic one written from a function.
+layout(local_size_x=1) in; layout(set=0,binding=0) buffer B{uint v[];} a; layout(set=0,binding=1) buffer C{uint v[];} b; layout(set=0,binding=2) buffer D{uint o[];}; layout(set=0,binding=3) buffer E{uint n;};
+void f(){ atomicAdd(n,1u); }
+void main(){ o[0]=a.v[0]+b.v[0]+uint(a.v.length()); f(); }

@@ -1,0 +1,1 @@
+[{"type": "sleep", "ms": 6000}, {"type": "move", "x": 570, "y": 105}, {"type": "sleep", "ms": 500}, {"type": "down"}, {"type": "move", "x": 600, "y": 108}, {"type": "move", "x": 715, "y": 105}, {"type": "sleep", "ms": 1500}, {"type": "shot", "name": "d"}, {"type": "up"}, {"type": "sleep", "ms": 1500}, {"type": "shot", "name": "e"}]

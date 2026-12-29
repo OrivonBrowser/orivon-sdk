@@ -10,7 +10,7 @@ import { Reader } from '../../src/display/wire/marshal.js'
 import { Frames } from '../../src/display/wire/types.js'
 import { Program, memoryFile, start } from '../wire/program.js'
 import { window } from '../wire/scene.js'
-import { Random } from './random.js'
+import { Random, seeds } from './random.js'
 import { Fuzzer } from './wire-fuzz.js'
 
 const fault = (program: Program): unknown[] | undefined => program.of('error')[0]?.args
@@ -20,11 +20,11 @@ const alive = async (program: Program): Promise<boolean> => {
   return program.of('done').some(e => e.id === callback)
 }
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 12)
+const SEEDS = seeds(12)
 
 describe('random requests', () => {
   it('end connections, and never the display', { timeout: 600000 }, async () => {
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    for (const seed of SEEDS) {
       const random = new Random(seed)
       const { server, renderer } = start()
       const bystander = new Program(server, 2)

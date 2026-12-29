@@ -11,7 +11,7 @@ For a developer about to open a Web3site in Orivon: what `orivon-sdk check` says
 | [A page with no visitor page](#a-page-with-no-visitor-page) | `has no visitor page` |
 | [A build that is stale](#a-build-that-is-stale) | `.orivon/build.json` |
 
-Everything here holds for the Orivon this SDK version is synced to. `check` reads the site folder (`site/`, or `<out>` when `orivon.json` has a `build`) the way that Orivon reads an installed site, so each line names a thing Orivon would refuse or ignore, before you open the site there. It prints one line for each finding, then a summary and a closing line, and exits 1 when there is a problem:
+All of this holds for the Orivon this SDK is synced to. `check` reads the site folder (`site/`, or `<out>` when `orivon.json` has a `build`) the way that Orivon reads an installed site, so each line names a thing Orivon would refuse or ignore, before you open the site there. It prints one line for each finding, then a summary and a closing line, and exits 1 when there is a problem:
 
 ```
 the manifest, the files and the capability keys checked · 2 problems, 0 warnings
@@ -24,7 +24,7 @@ The browser's install plan runs more checks when the site is added in Orivon.
 | `warning` | It works in some places only, or loads nothing | 0 |
 | `hint` | Worth knowing; nothing is wrong | 0 |
 
-Why it matters: Orivon serves a registered site's pages under a policy whose scripts come from the site's own files (`script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'`). A page with an inline script may run until the person accepts the site and stop after, with nothing shown but the browser's console. That sequence was seen with the output of Next, Nuxt, SvelteKit and Astro and no test here holds it: it is *provisional* until one in Orivon's repository does.
+Orivon serves a registered site's pages under a policy whose scripts come from the site's own files (`script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'`). A page with an inline script may run until the person accepts the site and stop after, with nothing shown but the browser's console. That sequence was seen with the output of Next, Nuxt, SvelteKit and Astro and no test here holds it: it is *provisional* until one in Orivon's repository does.
 
 ## A capability key Orivon does not read
 
@@ -32,7 +32,7 @@ Why it matters: Orivon serves a registered site's pages under a policy whose scr
 problem .well-known/orivon.json: capabilities.clipboard is not a key the targeted Orivon at 565b3edd3 (no release) reads there (it reads "net", "fs", "id", "web", "secrets", "media", "trust", "fetch", "integrations", "install", "devices", "resources" or "protocols"): it refuses the whole manifest
 ```
 
-A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. The browser refuses `clipboard`, which the contracts declare, ([site-manifest.md](site-manifest.md#capabilities)). Spell the key as listed, or remove it. `check` reads keys, the shape of each value, and a `*` in a listen, a bind or a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `orivon-contracts` checks keys and types.
+A key under `capabilities` that Orivon does not know, at any level (`capabilities.net.https.connectt` is one), makes it refuse the whole manifest. The browser refuses `clipboard`, which the contracts declare, ([site-manifest.md](site-manifest.md#capabilities)). Spell it as listed, or remove it. `check` reads keys, the shape of each value, and a `*` in a listen, a bind or a host ([site-manifest.md](site-manifest.md#other-servers)): the JSON Schema `manifest.schema.json` of `orivon-contracts` checks keys and types.
 
 ## A script that will not run
 
@@ -43,7 +43,7 @@ problem index.html: line 6: an inline import map will not run in Orivon: a brows
 problem index.html: line 7: this script is loaded from another host, "https://cdn.acme.dev/lib.js", so it will not run in Orivon: a registered site's pages run scripts from the site's own files only: save the file in the site and load it from there
 ```
 
-In order: a script written in the page, an `on...` attribute, an import map written in the page, and a script whose address is on another host. The fix is the one the line gives. For a built site, [`build` moves the first two itself](#what-build-fixes-by-itself), and a line about either means the folder was changed after the build: its sentence then ends "run orivon-sdk build again".
+In order: a script written in the page, an `on...` attribute, an import map written in the page, and a script whose address is on another host. The line gives the fix. For a built site, [`build` moves the first two itself](#what-build-fixes-by-itself), and a line about either means the folder was changed after the build: its sentence then ends "run orivon-sdk build again".
 
 ## A server the manifest does not declare
 
@@ -69,13 +69,13 @@ A script or a style sheet whose address leads to a file the folder does not hold
 hint index.html: has no visitor page: a visitor whose browser is not Orivon is shown this page as it is, and a Web3site cannot work there: put <script src="orivon-gate/core.js"></script><script src="orivon-gate/gate.js"></script> in its <head>, ahead of its first script or style sheet, the text of orivon-gate/noscript.html first in its <body>, and the seven files of the gate/ folder of orivon-site in the site folder as orivon-gate/ (the site template does all of it); "gate": "off" in orivon.json says you want none
 ```
 
-Only for a project with no `build` and no integration, since `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor, and the `gate` key, are in [the visitor page](visitor-page.md).
+Only with no `build` and no integration: `build` places the visitor page itself. Add what the line says, or set `"gate": "off"`. What the page shows a visitor, and the `gate` key, are in [the visitor page](visitor-page.md).
 
 ## A build that is stale
 
 ```
 problem .orivon/build.json: is missing, so nothing says the out folder was built from this project as it stands: run orivon-sdk build first
-problem .orivon/build.json: the manifest from orivon.json and package.json changed since orivon-sdk build made the out folder: run orivon-sdk build again
+problem .orivon/build.json: the manifest from orivon.json, package.json and the plugins (another version of orivon-sdk changes it too) changed since orivon-sdk build made the out folder: run orivon-sdk build again
 problem .orivon/build.json: says the last orivon-sdk build put the out folder in place and did not finish: run orivon-sdk build again
 ```
 

@@ -1,0 +1,845 @@
+GLSL 1.20's int to float conversions, written out for OpenGL ES, which has none.
+
+diff --git a/src/gl/glsl_convert.c b/src/gl/glsl_convert.c
+new file mode 100644
+index 0000000..0ddd0a7
+--- /dev/null
++++ b/src/gl/glsl_convert.c
+@@ -0,0 +1,482 @@
++// GLSL 1.20 turns an int into a float where a float is wanted, OpenGL ES never does: `float x = 1;`, `a * 2`,
++// `pow(x, 2)`. This reads the declarations and expressions of a preprocessed shader, knows of each expression whether
++// it is an int, and writes float(...) or vecN(...) around those that GLSL 1.20 would have converted. A source it cannot
++// read is left as it is, for the compiler to say what is wrong with it.
++#include <ctype.h>
++#include <setjmp.h>
++#include <stdlib.h>
++#include <string.h>
++#include "glsl_front.h"
++
++enum { T_UNKNOWN, T_INT, T_FLOAT, T_BOOL, T_STRUCT, T_VOID, T_OTHER };
++typedef struct { unsigned char base, size, array; short sid; } type_t;
++typedef struct { const char *s; int n; char kind; } token_t; // 'w' word, 'i' int, 'f' float, 'p' punctuation
++typedef struct { type_t t; int from, to; } node_t;
++typedef struct { const token_t *name; type_t t; } symbol_t;
++typedef struct { const token_t *name; type_t ret, par[16]; int npar; } func_t;
++typedef struct { const token_t *name; symbol_t field[64]; int nfield; } struct_t;
++typedef struct {
++    token_t *tok; int ntok, at;
++    symbol_t *sym; int nsym, csym;
++    func_t *fn; int nfn, cfn;
++    struct_t *st[64]; int nst;
++    char **open, **close; int changes, depth;
++    jmp_buf fail;
++} conv_t;
++
++static int is(const conv_t *c, const char *s) {
++    const token_t *t = &c->tok[c->at];
++    return t->n == (int)strlen(s) && !memcmp(t->s, s, t->n);
++}
++static int named(const token_t *t, const char *s) { return t->n == (int)strlen(s) && !memcmp(t->s, s, t->n); }
++static int same(const token_t *a, const token_t *b) { return a->n == b->n && !memcmp(a->s, b->s, a->n); }
++static int one_of(const token_t *t, const char *list) {
++    for (const char *p = list; *p;) {
++        const char *e = strchr(p, ' ');
++        int n = e ? (int)(e - p) : (int)strlen(p);
++        if (n == t->n && !memcmp(p, t->s, n)) return 1;
++        p += n + (e != NULL);
++    }
++    return 0;
++}
++static int accept(conv_t *c, const char *s) { if (!is(c, s)) return 0; ++c->at; return 1; }
++static void need(conv_t *c, const char *s) { if (!accept(c, s)) longjmp(c->fail, 1); }
++static const token_t *word(conv_t *c) {
++    if (c->tok[c->at].kind != 'w') longjmp(c->fail, 1);
++    return &c->tok[c->at++];
++}
++
++static void tokenize(conv_t *c, const char *s) {
++    int cap = 0, line_start = 1;
++    while (*s) {
++        if (*s == '\n') { line_start = 1; ++s; continue; }
++        if (isspace((unsigned char)*s)) { ++s; continue; }
++        if (*s == '#' && line_start) { while (*s && *s != '\n') ++s; continue; }
++        line_start = 0;
++        const char *e = s + 1;
++        char kind = 'p';
++        if (isdigit((unsigned char)*s) || (*s == '.' && isdigit((unsigned char)s[1]))) {
++            kind = 'i';
++            if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) { e = s + 2; while (isxdigit((unsigned char)*e)) ++e; }
++            else {
++                for (e = s; isdigit((unsigned char)*e) || *e == '.'; ++e) if (*e == '.') kind = 'f';
++                if (*e == 'e' || *e == 'E') { kind = 'f'; ++e; if (*e == '+' || *e == '-') ++e; while (isdigit((unsigned char)*e)) ++e; }
++                if (*e == 'f' || *e == 'F') { kind = 'f'; ++e; }
++            }
++        } else if (glsl_idchar((unsigned char)*s)) {
++            kind = 'w';
++            while (glsl_idchar((unsigned char)*e)) ++e;
++        } else {
++            static const char *two[] = {"<<=", ">>=", "==", "!=", "<=", ">=", "&&", "||", "^^", "++", "--", "+=", "-=", "*=", "/=", "%=", "<<", ">>", "&=", "|=", "^="};
++            for (size_t i = 0; i < sizeof two / sizeof *two; ++i)
++                if (!strncmp(s, two[i], strlen(two[i]))) { e = s + strlen(two[i]); break; }
++        }
++        if (c->ntok + 2 > cap) { cap = cap * 2 + 512; c->tok = (token_t*)realloc(c->tok, cap * sizeof *c->tok); }
++        c->tok[c->ntok++] = (token_t){s, (int)(e - s), kind};
++        s = e;
++    }
++    if (!c->tok) c->tok = (token_t*)malloc(sizeof *c->tok);
++    c->tok[c->ntok] = (token_t){s, 0, 'p'};
++}
++
++static const char *qualifiers = "const uniform attribute varying centroid invariant flat smooth in out inout highp mediump lowp";
++
++// The type a word names, T_UNKNOWN when it names none.
++static type_t type_of(conv_t *c, const token_t *t) {
++    type_t r = {T_UNKNOWN, 1, 0, 0};
++    if (t->kind != 'w') return r;
++    char last = t->s[t->n - 1];
++    int size = last >= '2' && last <= '4' ? last - '0' : 1;
++    if (named(t, "int") || one_of(t, "ivec2 ivec3 ivec4")) r.base = T_INT, r.size = size;
++    else if (named(t, "float") || one_of(t, "vec2 vec3 vec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3")) r.base = T_FLOAT, r.size = size;
++    else if (named(t, "bool") || one_of(t, "bvec2 bvec3 bvec4")) r.base = T_BOOL, r.size = size;
++    else if (named(t, "void")) r.base = T_VOID;
++    else if (t->n > 7 && (!memcmp(t->s, "sampler", 7))) r.base = T_OTHER;
++    else for (int i = c->nst - 1; i >= 0; --i)
++        if (same(c->st[i]->name, t)) { r.base = T_STRUCT, r.sid = i; break; }
++    return r;
++}
++
++static void wrap(conv_t *c, node_t *n) {
++    if (n->t.base != T_INT || n->t.array) return;
++    static const char *as[] = {"", "float(", "vec2(", "vec3(", "vec4("};
++    char **open = &c->open[n->from], **close = &c->close[n->to];
++    const char *o = as[n->t.size];
++    char *s = (char*)malloc(strlen(o) + (*open ? strlen(*open) : 0) + 1);
++    strcpy(s, o);
++    if (*open) strcat(s, *open);
++    free(*open);
++    *open = s;
++    size_t len = *close ? strlen(*close) : 0;
++    *close = (char*)realloc(*close, len + 2);
++    memcpy(*close + len, ")", 2);
++    n->t.base = T_FLOAT;
++    ++c->changes;
++}
++// `to` receives `n`: converted when `to` is a float and `n` an int.
++static void give(conv_t *c, type_t to, node_t *n) { if (to.base == T_FLOAT) wrap(c, n); }
++
++static void add_symbol(conv_t *c, const token_t *name, type_t t) {
++    if (c->nsym == c->csym) { c->csym = c->csym * 2 + 64; c->sym = (symbol_t*)realloc(c->sym, c->csym * sizeof *c->sym); }
++    c->sym[c->nsym++] = (symbol_t){name, t};
++}
++
++static node_t assignment(conv_t *c);
++static node_t expression(conv_t *c) {
++    node_t n = assignment(c);
++    while (accept(c, ",")) { node_t r = assignment(c); n.t = r.t; n.to = r.to; }
++    return n;
++}
++
++static node_t call(conv_t *c, const token_t *name, int from) {
++    node_t args[32];
++    int n = 0;
++    need(c, "(");
++    if (!is(c, ")") && !accept(c, "void")) do {
++        if (n == 32) longjmp(c->fail, 1);
++        args[n++] = assignment(c);
++    } while (accept(c, ","));
++    node_t r = {{T_UNKNOWN, 1, 0, 0}, from, c->at};
++    need(c, ")");
++    type_t ctor = type_of(c, name);
++    if (ctor.base == T_STRUCT) {
++        struct_t *s = c->st[ctor.sid];
++        for (int i = 0; i < n && i < s->nfield; ++i) give(c, s->field[i].t, &args[i]);
++        r.t = ctor;
++        return r;
++    }
++    if (ctor.base != T_UNKNOWN) { r.t = ctor; return r; }
++    // A function of the shader: the one that takes these, else the first that would after converting.
++    func_t *best = NULL;
++    int declared = 0;
++    for (int f = 0; f < c->nfn; ++f) {
++        func_t *fn = &c->fn[f];
++        if (!same(fn->name, name)) continue;
++        declared = 1;
++        if (fn->npar != n) continue;
++        int exact = 1, fits = 1;
++        for (int i = 0; i < n; ++i) {
++            type_t a = args[i].t, p = fn->par[i];
++            if (a.base == p.base && a.size == p.size) continue;
++            exact = 0;
++            if (!(a.base == T_INT && p.base == T_FLOAT && a.size == p.size) && a.base != T_UNKNOWN) fits = 0;
++        }
++        if (exact) { best = fn; break; }
++        if (fits && !best) best = fn;
++    }
++    if (best) {
++        for (int i = 0; i < n; ++i) give(c, best->par[i], &args[i]);
++        r.t = best->ret;
++        return r;
++    }
++    if (declared) return r;
++    if (one_of(name, "lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual any all not")) { r.t.base = T_BOOL; return r; }
++    int texture = name->n > 6 && (!memcmp(name->s, "texture", 7) || !memcmp(name->s, "shadow", 6));
++    if (texture || one_of(name, "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign floor ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract noise1 noise2 noise3 noise4 dFdx dFdy fwidth ftransform matrixCompMult outerProduct transpose")) {
++        for (int i = 0; i < n; ++i) wrap(c, &args[i]);
++        r.t.base = T_FLOAT;
++    }
++    return r;
++}
++
++static node_t primary(conv_t *c) {
++    int from = c->at;
++    const token_t *t = &c->tok[c->at];
++    node_t r = {{T_UNKNOWN, 1, 0, 0}, from, from};
++    if (t->kind == 'i') { ++c->at; r.t.base = T_INT; return r; }
++    if (t->kind == 'f') { ++c->at; r.t.base = T_FLOAT; return r; }
++    if (accept(c, "(")) {
++        r = expression(c);
++        r.from = from;
++        r.to = c->at;
++        need(c, ")");
++        return r;
++    }
++    word(c);
++    if (named(t, "true") || named(t, "false")) { r.t.base = T_BOOL; return r; }
++    type_t type = type_of(c, t);
++    if (type.base != T_UNKNOWN && is(c, "[")) {
++        // An array constructor.
++        ++c->at;
++        if (!is(c, "]")) assignment(c);
++        need(c, "]");
++        need(c, "(");
++        int n = 0;
++        do { node_t a = assignment(c); give(c, type, &a); ++n; } while (accept(c, ","));
++        r.to = c->at;
++        need(c, ")");
++        r.t = type;
++        r.t.array = 1;
++        return r;
++    }
++    if (is(c, "(")) return call(c, t, from);
++    for (int i = c->nsym - 1; i >= 0; --i)
++        if (same(c->sym[i].name, t)) { r.t = c->sym[i].t; return r; }
++    // What OpenGL itself declares.
++    if (t->n > 6 && !memcmp(t->s, "gl_Max", 6)) r.t.base = T_INT;
++    else if (named(t, "gl_FrontFacing")) r.t.base = T_BOOL;
++    else if (t->n > 3 && !memcmp(t->s, "gl_", 3)) r.t.base = T_FLOAT;
++    return r;
++}
++
++static node_t postfix(conv_t *c) {
++    node_t n = primary(c);
++    for (;;) {
++        if (accept(c, "[")) {
++            expression(c);
++            n.to = c->at;
++            need(c, "]");
++            if (n.t.array) n.t.array = 0;
++            else if (n.t.base == T_INT || n.t.base == T_BOOL) n.t.size = 1;
++        } else if (accept(c, ".")) {
++            const token_t *f = word(c);
++            if (is(c, "(")) {
++                // .length()
++                ++c->at;
++                n.to = c->at;
++                need(c, ")");
++                n.t = (type_t){T_INT, 1, 0, 0};
++                continue;
++            }
++            n.to = c->at - 1;
++            if (n.t.base == T_STRUCT) {
++                struct_t *s = c->st[n.t.sid];
++                int i = 0;
++                while (i < s->nfield && !same(s->field[i].name, f)) ++i;
++                if (i == s->nfield) longjmp(c->fail, 1);
++                n.t = s->field[i].t;
++            } else n.t.size = f->n > 4 ? 1 : f->n;
++        } else if (is(c, "++") || is(c, "--")) {
++            n.to = c->at++;
++        } else return n;
++    }
++}
++
++static node_t unary(conv_t *c) {
++    if (++c->depth > 200) longjmp(c->fail, 1);
++    node_t r;
++    if (is(c, "-") || is(c, "+") || is(c, "!") || is(c, "~") || is(c, "++") || is(c, "--")) {
++        int from = c->at++;
++        int negation = c->tok[from].s[0] == '!';
++        r = unary(c);
++        r.from = from;
++        if (negation) r.t.base = T_BOOL;
++    } else r = postfix(c);
++    --c->depth;
++    return r;
++}
++
++static int precedence(const conv_t *c) {
++    static const char *level[] = {"||", "^^", "&&", "|", "^", "&", "== !=", "< > <= >=", "<< >>", "+ -", "* / %"};
++    for (int i = 0; i < 11; ++i)
++        if (c->tok[c->at].kind == 'p' && c->tok[c->at].n && one_of(&c->tok[c->at], level[i])) return i + 1;
++    return 0;
++}
++
++static node_t binary(conv_t *c, int min) {
++    node_t a = unary(c);
++    int p;
++    while ((p = precedence(c)) >= min && p) {
++        ++c->at;
++        node_t b = binary(c, p + 1);
++        if (p >= 7 && p != 9) {
++            if (a.t.base == T_FLOAT) wrap(c, &b);
++            else if (b.t.base == T_FLOAT) wrap(c, &a);
++        }
++        if (p <= 3 || p == 7 || p == 8) a.t = (type_t){T_BOOL, 1, 0, 0};
++        else if (a.t.base == T_FLOAT || b.t.base == T_FLOAT) a.t = (type_t){T_FLOAT, a.t.size > b.t.size ? a.t.size : b.t.size, 0, 0};
++        else if (a.t.base == T_INT && b.t.base == T_INT) a.t.size = a.t.size > b.t.size ? a.t.size : b.t.size;
++        else a.t.base = T_UNKNOWN;
++        a.to = b.to;
++    }
++    return a;
++}
++
++static node_t assignment(conv_t *c) {
++    node_t a = binary(c, 1);
++    if (accept(c, "?")) {
++        node_t x = expression(c);
++        need(c, ":");
++        node_t y = assignment(c);
++        if (x.t.base == T_FLOAT) wrap(c, &y);
++        else if (y.t.base == T_FLOAT) wrap(c, &x);
++        return (node_t){x.t, a.from, y.to};
++    }
++    if (is(c, "=") || is(c, "+=") || is(c, "-=") || is(c, "*=") || is(c, "/=")) {
++        ++c->at;
++        node_t b = assignment(c);
++        give(c, a.t, &b);
++        a.to = b.to;
++    } else if (is(c, "%=") || is(c, "<<=") || is(c, ">>=") || is(c, "&=") || is(c, "|=") || is(c, "^=")) {
++        ++c->at;
++        a.to = assignment(c).to;
++    }
++    return a;
++}
++
++static void skip_array(conv_t *c, type_t *t) {
++    while (accept(c, "[")) {
++        if (!is(c, "]")) assignment(c);
++        need(c, "]");
++        t->array = 1;
++    }
++}
++
++static type_t specifier(conv_t *c);
++// The declarators after a type, up to the ';'.
++static void declarators(conv_t *c, type_t type, struct_t *into) {
++    if (accept(c, ";")) return;
++    do {
++        const token_t *name = word(c);
++        type_t t = type;
++        skip_array(c, &t);
++        if (into) {
++            if (into->nfield == 64) longjmp(c->fail, 1);
++            into->field[into->nfield++] = (symbol_t){name, t};
++        } else add_symbol(c, name, t);
++        if (accept(c, "=")) {
++            node_t init = assignment(c);
++            if (!t.array) give(c, t, &init);
++        }
++    } while (accept(c, ","));
++    need(c, ";");
++}
++
++static type_t specifier(conv_t *c) {
++    while (one_of(&c->tok[c->at], qualifiers)) ++c->at;
++    if (accept(c, "struct")) {
++        struct_t *s = (struct_t*)calloc(1, sizeof *s);
++        if (c->nst == 64) { free(s); longjmp(c->fail, 1); }
++        s->name = c->tok[c->at].kind == 'w' ? &c->tok[c->at++] : &c->tok[c->ntok];
++        int id = c->nst;
++        c->st[c->nst++] = s;
++        need(c, "{");
++        while (!accept(c, "}")) declarators(c, specifier(c), s);
++        return (type_t){T_STRUCT, 1, 0, (short)id};
++    }
++    const token_t *name = word(c);
++    type_t t = type_of(c, name);
++    skip_array(c, &t);
++    return t;
++}
++
++// Whether a declaration starts here, and not an expression such as `vec3(1.0).x;`.
++static int declares(conv_t *c) {
++    const token_t *t = &c->tok[c->at];
++    if (one_of(t, qualifiers) || named(t, "struct")) return 1;
++    if (type_of(c, t).base == T_UNKNOWN) return 0;
++    int i = c->at + 1, level = 0;
++    while (i < c->ntok && (c->tok[i].s[0] == '[' || level)) {
++        level += c->tok[i].s[0] == '[' ? 1 : c->tok[i].s[0] == ']' ? -1 : 0;
++        ++i;
++    }
++    return c->tok[i].kind == 'w' || c->tok[i].s[0] == ';';
++}
++
++static void statement(conv_t *c) {
++    if (++c->depth > 200) longjmp(c->fail, 1);
++    if (accept(c, "{")) {
++        int scope = c->nsym;
++        while (!accept(c, "}")) statement(c);
++        c->nsym = scope;
++    } else if (accept(c, "if")) {
++        need(c, "(");
++        expression(c);
++        need(c, ")");
++        statement(c);
++        if (accept(c, "else")) statement(c);
++    } else if (accept(c, "while")) {
++        need(c, "(");
++        if (declares(c)) { type_t t = specifier(c); add_symbol(c, word(c), t); need(c, "="); assignment(c); }
++        else expression(c);
++        need(c, ")");
++        statement(c);
++    } else if (accept(c, "do")) {
++        statement(c);
++        need(c, "while");
++        need(c, "(");
++        expression(c);
++        need(c, ")");
++        need(c, ";");
++    } else if (accept(c, "for")) {
++        int scope = c->nsym;
++        need(c, "(");
++        statement(c);
++        if (!is(c, ";")) expression(c);
++        need(c, ";");
++        if (!is(c, ")")) expression(c);
++        need(c, ")");
++        statement(c);
++        c->nsym = scope;
++    } else if (accept(c, "return")) {
++        if (!is(c, ";")) expression(c);
++        need(c, ";");
++    } else if (accept(c, "break") || accept(c, "continue") || accept(c, "discard")) {
++        need(c, ";");
++    } else if (accept(c, ";")) {
++    } else if (declares(c)) {
++        declarators(c, specifier(c), NULL);
++    } else {
++        expression(c);
++        need(c, ";");
++    }
++    --c->depth;
++}
++
++static void external(conv_t *c) {
++    if (accept(c, ";")) return;
++    if (accept(c, "precision")) { while (c->at < c->ntok && !accept(c, ";")) ++c->at; return; }
++    if (named(&c->tok[c->at], "invariant") && c->tok[c->at + 1].kind == 'w' && (c->tok[c->at + 2].s[0] == ';' || c->tok[c->at + 2].s[0] == ',')) {
++        while (c->at < c->ntok && !accept(c, ";")) ++c->at;
++        return;
++    }
++    type_t type = specifier(c);
++    if (c->tok[c->at].kind == 'w' && c->tok[c->at + 1].s[0] == '(') {
++        func_t fn = {word(c), type, {{0}}, 0};
++        int scope = c->nsym;
++        need(c, "(");
++        if (!accept(c, "void") && !is(c, ")")) do {
++            type_t t = specifier(c);
++            const token_t *name = c->tok[c->at].kind == 'w' ? &c->tok[c->at++] : NULL;
++            skip_array(c, &t);
++            if (fn.npar == 16) longjmp(c->fail, 1);
++            fn.par[fn.npar++] = t;
++            if (name) add_symbol(c, name, t);
++        } while (accept(c, ","));
++        need(c, ")");
++        if (c->nfn == c->cfn) { c->cfn = c->cfn * 2 + 32; c->fn = (func_t*)realloc(c->fn, c->cfn * sizeof *c->fn); }
++        c->fn[c->nfn++] = fn;
++        if (!accept(c, ";")) statement(c);
++        c->nsym = scope;
++    } else declarators(c, type, NULL);
++}
++
++char *glsl_convert(const char *source) {
++    conv_t *c = (conv_t*)calloc(1, sizeof *c);
++    tokenize(c, source);
++    c->open = (char**)calloc(c->ntok + 1, sizeof *c->open);
++    c->close = (char**)calloc(c->ntok + 1, sizeof *c->close);
++    char *result = NULL;
++    if (!setjmp(c->fail)) {
++        while (c->at < c->ntok) external(c);
++        if (c->changes) {
++            glsl_buf_t out = {0};
++            const char *from = source;
++            for (int i = 0; i < c->ntok; ++i) {
++                if (c->open[i]) { glsl_put(&out, from, c->tok[i].s - from); from = c->tok[i].s; glsl_put(&out, c->open[i], strlen(c->open[i])); }
++                if (c->close[i]) { const char *e = c->tok[i].s + c->tok[i].n; glsl_put(&out, from, e - from); from = e; glsl_put(&out, c->close[i], strlen(c->close[i])); }
++            }
++            glsl_put(&out, from, strlen(from));
++            result = out.s;
++        }
++    }
++    for (int i = 0; i < c->ntok; ++i) { free(c->open[i]); free(c->close[i]); }
++    for (int i = 0; i < c->nst; ++i) free(c->st[i]);
++    free(c->open);
++    free(c->close);
++    free(c->tok);
++    free(c->sym);
++    free(c->fn);
++    free(c);
++    return result;
++}
+diff --git a/src/gl/glsl_front.h b/src/gl/glsl_front.h
+new file mode 100644
+index 0000000..b6c0bb0
+--- /dev/null
++++ b/src/gl/glsl_front.h
+@@ -0,0 +1,20 @@
++// What a shader of desktop GLSL goes through before and after the rest of the conversion to OpenGL ES.
++#ifndef GLSL_FRONT_H
++#define GLSL_FRONT_H
++#include <stddef.h>
++#include <stdio.h>
++
++typedef struct { char *s; size_t len, cap; } glsl_buf_t;
++void glsl_put(glsl_buf_t *b, const char *s, size_t n);
++int glsl_idchar(int c);
++
++// The source with its macros expanded and its conditions decided, or NULL: then it is left as it was.
++char *glsl_preprocess(const char *source, int version);
++// The source with the int to float conversions of GLSL 1.20 written out, or NULL when there is nothing to write.
++char *glsl_convert(const char *source);
++// The converted ESSL 1.00 as ESSL 3.00, or NULL when it is not ESSL 1.00.
++char *glsl_essl300(const char *source, int vertex);
++// A name of the shader that OpenGL ES 3 reserves is written otherwise in what ES compiles: there and back.
++const char *glsl_es_name(const char *name, char *to, size_t size);
++void glsl_own_name(char *name);
++#endif
+diff --git a/src/gl/glsl_pp.c b/src/gl/glsl_pp.c
+new file mode 100644
+index 0000000..3381793
+--- /dev/null
++++ b/src/gl/glsl_pp.c
+@@ -0,0 +1,323 @@
++// The preprocessor of GLSL 1.10 and 1.20, run here because what follows needs to see plain code: OpenGL ES would
++// expand macros only after the source has been rewritten. A source this cannot read is returned as NULL and goes to
++// OpenGL ES as it was.
++#include <ctype.h>
++#include <stdlib.h>
++#include <string.h>
++#include "glsl_front.h"
++
++typedef struct { char *name, *body; char **par; int npar, busy; } macro_t;
++typedef struct { macro_t *m; int n, cap; int version, bad; } pp_t;
++
++void glsl_put(glsl_buf_t *b, const char *s, size_t n) {
++    if (b->len + n + 1 > b->cap) {
++        b->cap = (b->len + n + 1) * 2 + 256;
++        b->s = (char*)realloc(b->s, b->cap);
++    }
++    memcpy(b->s + b->len, s, n);
++    b->len += n;
++    b->s[b->len] = 0;
++}
++static void puts_(glsl_buf_t *b, const char *s) { glsl_put(b, s, strlen(s)); }
++
++int glsl_idchar(int c) { return isalnum(c) || c == '_'; }
++
++static macro_t *find(pp_t *p, const char *s, size_t n) {
++    for (int i = p->n - 1; i >= 0; --i)
++        if (strlen(p->m[i].name) == n && !memcmp(p->m[i].name, s, n)) return &p->m[i];
++    return NULL;
++}
++
++static void expand(pp_t *p, const char *s, glsl_buf_t *out, int depth, int line);
++
++// The arguments of a macro call, from the '(' at *s: NULL when there is no call.
++static char **arguments(const char **s, int *count) {
++    const char *c = *s;
++    while (isspace((unsigned char)*c)) ++c;
++    if (*c != '(') return NULL;
++    ++c;
++    char **args = NULL;
++    int n = 0, level = 0;
++    const char *start = c;
++    for (;; ++c) {
++        if (!*c) { free(args); return NULL; }
++        if (*c == '(' || *c == '[') ++level;
++        else if (*c == ']') --level;
++        else if (*c == ')' && level-- == 0) break;
++        else if (*c == ',' && level == 0) {
++            args = (char**)realloc(args, (n + 1) * sizeof *args);
++            args[n++] = strndup(start, c - start);
++            start = c + 1;
++        }
++    }
++    args = (char**)realloc(args, (n + 1) * sizeof *args);
++    args[n++] = strndup(start, c - start);
++    *s = c + 1;
++    *count = n;
++    return args;
++}
++
++static void expand(pp_t *p, const char *s, glsl_buf_t *out, int depth, int line) {
++    if (depth > 32 || out->len > 1000000) { p->bad = 1; return; }
++    while (*s && !p->bad) {
++        if (isdigit((unsigned char)*s)) {
++            const char *e = s;
++            while (glsl_idchar((unsigned char)*e) || *e == '.') ++e;
++            glsl_put(out, s, e - s);
++            s = e;
++        } else if (glsl_idchar((unsigned char)*s)) {
++            const char *e = s;
++            while (glsl_idchar((unsigned char)*e)) ++e;
++            size_t n = e - s;
++            char num[16];
++            if (n == 8 && !memcmp(s, "__LINE__", 8)) { snprintf(num, sizeof num, "%d", line); puts_(out, num); s = e; continue; }
++            if (n == 11 && !memcmp(s, "__VERSION__", 11)) { snprintf(num, sizeof num, "%d", p->version); puts_(out, num); s = e; continue; }
++            macro_t *m = find(p, s, n);
++            if (!m || m->busy) { glsl_put(out, s, n); s = e; continue; }
++            int idx = m - p->m;
++            if (m->npar < 0) {
++                s = e;
++                m->busy = 1;
++                glsl_put(out, " ", 1);
++                expand(p, m->body, out, depth + 1, line);
++                glsl_put(out, " ", 1);
++                p->m[idx].busy = 0;
++                continue;
++            }
++            const char *after = e;
++            int argc = 0;
++            char **argv = arguments(&after, &argc);
++            if (!argv) { glsl_put(out, s, n); s = e; continue; }
++            if (argc != (m->npar ? m->npar : 1)) p->bad = 1;
++            glsl_buf_t body = {0};
++            for (const char *b = m->body; !p->bad && *b;) {
++                if (glsl_idchar((unsigned char)*b)) {
++                    const char *be = b;
++                    while (glsl_idchar((unsigned char)*be) || (isdigit((unsigned char)*b) && *be == '.')) ++be;
++                    int k = 0;
++                    while (k < m->npar && !(strlen(m->par[k]) == (size_t)(be - b) && !memcmp(m->par[k], b, be - b))) ++k;
++                    if (k < m->npar) {
++                        glsl_put(&body, " ", 1);
++                        expand(p, argv[k], &body, depth + 1, line);
++                        glsl_put(&body, " ", 1);
++                    } else glsl_put(&body, b, be - b);
++                    b = be;
++                } else glsl_put(&body, b++, 1);
++            }
++            m = &p->m[idx];
++            m->busy = 1;
++            glsl_put(out, " ", 1);
++            if (body.s) expand(p, body.s, out, depth + 1, line);
++            glsl_put(out, " ", 1);
++            p->m[idx].busy = 0;
++            free(body.s);
++            for (int k = 0; k < argc; ++k) free(argv[k]);
++            free(argv);
++            s = after;
++        } else glsl_put(out, s++, 1);
++    }
++}
++
++// The value of an #if line: integers, the operators of C, and `defined`.
++typedef struct { const char *s; int bad; } expr_t;
++static long value(expr_t *e, int level);
++static void space(expr_t *e) { while (isspace((unsigned char)*e->s)) ++e->s; }
++static long primary(expr_t *e) {
++    space(e);
++    if (*e->s == '(') { ++e->s; long v = value(e, 0); space(e); if (*e->s == ')') ++e->s; else e->bad = 1; return v; }
++    if (*e->s == '!') { ++e->s; return !primary(e); }
++    if (*e->s == '~') { ++e->s; return ~primary(e); }
++    if (*e->s == '-') { ++e->s; return -primary(e); }
++    if (*e->s == '+') { ++e->s; return primary(e); }
++    if (isdigit((unsigned char)*e->s)) { char *end; long v = strtol(e->s, &end, 0); e->s = end; return v; }
++    // A name that is no macro is 0.
++    if (glsl_idchar((unsigned char)*e->s)) { while (glsl_idchar((unsigned char)*e->s)) ++e->s; return 0; }
++    e->bad = 1;
++    return 0;
++}
++static const struct { const char *op; int level; } ops[] = {
++    {"||", 1}, {"&&", 2}, {"==", 6}, {"!=", 6}, {"<=", 7}, {">=", 7}, {"<<", 8}, {">>", 8}, {"<", 7}, {">", 7},
++    {"|", 3}, {"^", 4}, {"&", 5}, {"+", 9}, {"-", 9}, {"*", 10}, {"/", 10}, {"%", 10}};
++static long value(expr_t *e, int level) {
++    long a = primary(e);
++    while (!e->bad) {
++        space(e);
++        int i = 0, n = sizeof ops / sizeof *ops;
++        while (i < n && strncmp(e->s, ops[i].op, strlen(ops[i].op))) ++i;
++        if (i == n || ops[i].level <= level) break;
++        e->s += strlen(ops[i].op);
++        long b = value(e, ops[i].level);
++        switch (i) {
++            case 0: a = a || b; break; case 1: a = a && b; break; case 2: a = a == b; break; case 3: a = a != b; break;
++            case 4: a = a <= b; break; case 5: a = a >= b; break; case 6: a = a << b; break; case 7: a = a >> b; break;
++            case 8: a = a < b; break; case 9: a = a > b; break; case 10: a = a | b; break; case 11: a = a ^ b; break;
++            case 12: a = a & b; break; case 13: a = a + b; break; case 14: a = a - b; break; case 15: a = a * b; break;
++            case 16: if (!b) e->bad = 1; else a = a / b; break;
++            case 17: if (!b) e->bad = 1; else a = a % b; break;
++        }
++    }
++    return a;
++}
++
++static long condition(pp_t *p, const char *s, int line) {
++    glsl_buf_t named = {0}, out = {0};
++    // `defined X` is answered before macros are expanded.
++    while (*s) {
++        if (glsl_idchar((unsigned char)*s)) {
++            const char *e = s;
++            while (glsl_idchar((unsigned char)*e)) ++e;
++            if (e - s == 7 && !memcmp(s, "defined", 7)) {
++                while (isspace((unsigned char)*e)) ++e;
++                int paren = *e == '(';
++                if (paren) ++e;
++                while (isspace((unsigned char)*e)) ++e;
++                const char *name = e;
++                while (glsl_idchar((unsigned char)*e)) ++e;
++                puts_(&named, find(p, name, e - name) ? " 1 " : " 0 ");
++                while (isspace((unsigned char)*e)) ++e;
++                if (paren && *e == ')') ++e;
++            } else glsl_put(&named, s, e - s);
++            s = e;
++        } else glsl_put(&named, s++, 1);
++    }
++    if (named.s) expand(p, named.s, &out, 0, line);
++    expr_t e = {out.s ? out.s : "", 0};
++    long v = value(&e, 0);
++    space(&e);
++    if (e.bad || *e.s) p->bad = 1;
++    free(named.s);
++    free(out.s);
++    return v;
++}
++
++static void define(pp_t *p, const char *s) {
++    while (isspace((unsigned char)*s)) ++s;
++    const char *e = s;
++    while (glsl_idchar((unsigned char)*e)) ++e;
++    if (e == s) { p->bad = 1; return; }
++    macro_t m = {strndup(s, e - s), NULL, NULL, -1, 0};
++    if (*e == '(') {
++        m.npar = 0;
++        for (++e; *e && *e != ')';) {
++            while (isspace((unsigned char)*e) || *e == ',') ++e;
++            const char *a = e;
++            while (glsl_idchar((unsigned char)*e)) ++e;
++            if (e == a) break;
++            m.par = (char**)realloc(m.par, (m.npar + 1) * sizeof *m.par);
++            m.par[m.npar++] = strndup(a, e - a);
++        }
++        while (isspace((unsigned char)*e)) ++e;
++        if (*e == ')') ++e; else p->bad = 1;
++    }
++    m.body = strdup(e);
++    if (strstr(m.body, "##")) p->bad = 1;
++    if (p->n == p->cap) {
++        p->cap = p->cap * 2 + 16;
++        p->m = (macro_t*)realloc(p->m, p->cap * sizeof *p->m);
++    }
++    p->m[p->n++] = m;
++}
++
++// Comments become spaces and continued lines one line, the count of lines kept.
++static char *clean(const char *s) {
++    glsl_buf_t out = {0};
++    int owed = 0;
++    while (*s) {
++        if (s[0] == '\\' && (s[1] == '\n' || (s[1] == '\r' && s[2] == '\n'))) { s += s[1] == '\r' ? 3 : 2; ++owed; }
++        else if (s[0] == '/' && s[1] == '/') { while (*s && *s != '\n') ++s; }
++        else if (s[0] == '/' && s[1] == '*') {
++            for (s += 2; *s && !(s[0] == '*' && s[1] == '/'); ++s) if (*s == '\n') glsl_put(&out, "\n", 1);
++            if (*s) s += 2;
++            glsl_put(&out, " ", 1);
++        } else if (*s == '\r') ++s;
++        else {
++            if (*s == '\n') while (owed) { glsl_put(&out, "\n", 1); --owed; }
++            glsl_put(&out, s++, 1);
++        }
++    }
++    return out.s ? out.s : strdup("");
++}
++
++char *glsl_preprocess(const char *source, int version) {
++    pp_t p = {0};
++    p.version = version;
++    char *text = clean(source);
++    glsl_buf_t out = {0};
++    // taken: bit 0, this branch is read; bit 1, one has been read already; bit 2, the outer one is read.
++    unsigned char stack[64];
++    int depth = 0, line = 0;
++    glsl_buf_t pending = {0};
++    for (char *at = text; !p.bad && *at;) {
++        char *end = strchr(at, '\n');
++        if (end) *end = 0;
++        ++line;
++        char *s = at;
++        while (isspace((unsigned char)*s)) ++s;
++        int reading = !depth || (stack[depth - 1] & 1);
++        if (*s == '#') {
++            if (pending.len) { expand(&p, pending.s, &out, 0, line - 1); pending.len = 0; }
++            ++s;
++            while (isspace((unsigned char)*s)) ++s;
++            char *word = s;
++            while (glsl_idchar((unsigned char)*s)) ++s;
++            size_t n = s - word;
++            #define IS(w) (n == sizeof(w) - 1 && !memcmp(word, w, n))
++            if (IS("ifdef") || IS("ifndef") || IS("if")) {
++                int v = 0;
++                if (reading) {
++                    if (IS("if")) v = condition(&p, s, line) != 0;
++                    else {
++                        while (isspace((unsigned char)*s)) ++s;
++                        char *e = s;
++                        while (glsl_idchar((unsigned char)*e)) ++e;
++                        v = (find(&p, s, e - s) != NULL) == IS("ifdef");
++                    }
++                }
++                if (depth == 64) p.bad = 1;
++                else stack[depth++] = (v ? 3 : 0) | (reading ? 4 : 0);
++            } else if (IS("elif") || IS("else")) {
++                if (!depth) p.bad = 1;
++                else {
++                    unsigned char t = stack[depth - 1];
++                    int v = (t & 4) && !(t & 2) && (IS("else") || condition(&p, s, line) != 0);
++                    stack[depth - 1] = (t & 6) | (v ? 3 : 0);
++                }
++            } else if (IS("endif")) {
++                if (!depth) p.bad = 1; else --depth;
++            } else if (reading) {
++                if (IS("define")) define(&p, s);
++                else if (IS("undef")) {
++                    while (isspace((unsigned char)*s)) ++s;
++                    char *e = s;
++                    while (glsl_idchar((unsigned char)*e)) ++e;
++                    macro_t *m = find(&p, s, e - s);
++                    if (m) m->name[0] = 0;
++                } else if (IS("version") || IS("extension") || IS("pragma")) { puts_(&out, at); }
++                else if (IS("error") || IS("line") || n) p.bad = 1;
++            }
++            #undef IS
++            puts_(&out, "\n");
++        } else if (reading) {
++            // A macro's call may go over several lines.
++            puts_(&pending, at);
++            int open = 0;
++            for (char *c = pending.s; c && *c; ++c) open += *c == '(' ? 1 : *c == ')' ? -1 : 0;
++            puts_(&pending, "\n");
++            if (open <= 0 || !p.n) { expand(&p, pending.s, &out, 0, line); pending.len = 0; }
++        } else puts_(&out, "\n");
++        if (!end) break;
++        at = end + 1;
++    }
++    if (pending.len) expand(&p, pending.s, &out, 0, line);
++    for (int i = 0; i < p.n; ++i) {
++        free(p.m[i].name);
++        free(p.m[i].body);
++        for (int k = 0; k < p.m[i].npar; ++k) free(p.m[i].par[k]);
++        free(p.m[i].par);
++    }
++    free(p.m);
++    free(pending.s);
++    free(text);
++    if (p.bad || depth) { free(out.s); return NULL; }
++    return out.s;
++}

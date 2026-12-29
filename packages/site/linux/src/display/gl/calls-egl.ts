@@ -158,7 +158,7 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     const attributes = { alpha: a.u(3) !== 0, depth: a.u(4) !== 0, stencil: a.u(5) !== 0, samples: a.u(6) }
     const made = (group: Group): void => {
       // The program may have gone while a context was waited for: nothing would ever end this one.
-      if (display.dead) { if (group !== shared) group.end(); return }
+      if (display.dead) { if (group !== shared && group !== joined) group.end(); return }
       display.contexts.set(id, new Ctx(id, group, version))
       group.contexts++
       display.answer(1)
@@ -167,8 +167,13 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
       display.say(String(error))
       display.answer(0)
     }
+    const joined = shared === undefined && Group.full ? Group.join(attributes, [...display.contexts.values()].map(c => c.group)) : undefined
+    if (joined !== undefined) {
+      const lacks = (['alpha', 'depth', 'stencil', 'samples'] as const).filter(k => joined.attributes[k] < attributes[k])
+      display.say(`eglCreateContext: a browser keeps ${LIMITS.groups} WebGL contexts for one program, so a further one shares the objects of an earlier one${lacks.length === 0 ? '' : `, and has no ${lacks.join(', no ')} buffer of its own: tests against it pass`}`)
+    }
     try {
-      made(shared ?? new Group(attributes))
+      made(shared ?? joined ?? new Group(attributes))
     } catch (error) {
       if (!(error instanceof NoContext)) { refused(error); return }
       let first: NoContext | undefined = error
@@ -217,6 +222,10 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     const group = c.group, draw = display.surfaces.get(a.u(1)), read = display.surfaces.get(a.u(2))
     const moved = c.draw !== draw || c.read !== read
     c.draw = draw; c.read = read
+    if (draw !== undefined) {
+      if (draw.drawn !== undefined && draw.drawn !== group && draw.drawn.contexts > 0) display.say('two contexts that do not share objects draw to one surface: each has a picture of its own, for WebGL shares none between them')
+      draw.drawn = group
+    }
     // The first surface is the drawing buffer itself; a window takes it from a pbuffer, whose picture is then lost.
     if (draw !== undefined && draw.window && group.primary?.window === true && draw !== group.primary && group.primaryBy !== c) split(group)
     if (draw !== undefined && !group.split && (group.primary === undefined || (draw.window && !group.primary.window))) {
@@ -245,6 +254,8 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     if (group.lost) display.say('the graphics card was lost, and with it what this program drew with: start it again')
     if (s === undefined || group.lost) { display.answer(0); return }
     if (s !== group.primary) {
+      // The first window's picture is in the drawing buffer, which this swap takes: from now on it has one of its own.
+      if (group.primary?.window === true) { split(group); rebind(c) }
       // Copied onto the drawing buffer, which is then taken: the one pass a second window costs.
       const back = backOf(s, group), scissor = gl.isEnabled(gl.SCISSOR_TEST)
       const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null

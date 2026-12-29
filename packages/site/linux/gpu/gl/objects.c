@@ -24,7 +24,11 @@ GL_APICALL void GL_APIENTRY glGenFramebuffers (GLsizei n, GLuint *v) { gen (n, v
 GL_APICALL void GL_APIENTRY glGenRenderbuffers (GLsizei n, GLuint *v) { gen (n, v); }
 GL_APICALL void GL_APIENTRY glGenVertexArrays (GLsizei n, GLuint *v) { gen (n, v); }
 GL_APICALL void GL_APIENTRY glGenQueries (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenSamplers (GLsizei n, GLuint *v) { gen (n, v); }
+/* A sampler is one from the call that names it (the other kinds from their first bind): setting a default makes it. */
+GL_APICALL void GL_APIENTRY glGenSamplers (GLsizei n, GLuint *v) {
+  gen (n, v);
+  for (GLsizei i = 0; i < n; i++) glSamplerParameteri (v[i], GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+}
 GL_APICALL void GL_APIENTRY glGenTransformFeedbacks (GLsizei n, GLuint *v) { gen (n, v); }
 
 GL_APICALL void GL_APIENTRY glDeleteBuffers (GLsizei n, const GLuint *v) {
@@ -38,6 +42,7 @@ GL_APICALL void GL_APIENTRY glDeleteBuffers (GLsizei n, const GLuint *v) {
       if (*slots[k] == id) *slots[k] = 0;
     for (int k = 0; k < ORIVON_ATTRIBS; k++)
       if (c->vao->attrib[k].buffer == id) c->vao->attrib[k].buffer = 0, c->vao->attrib[k].pointer = NULL;
+    pthread_mutex_lock (&orivon_gl_names);
     for (struct orivon_buffer **at = &c->share->buffers[id % 64]; *at; at = &(*at)->next)
       if ((*at)->id == id) {
         struct orivon_buffer *b = *at;
@@ -45,6 +50,7 @@ GL_APICALL void GL_APIENTRY glDeleteBuffers (GLsizei n, const GLuint *v) {
         free (b->shadow), free (b->map), free (b);
         break;
       }
+    pthread_mutex_unlock (&orivon_gl_names);
   }
   destroy (IS_BUFFER, n, v);
 }

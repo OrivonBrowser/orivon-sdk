@@ -3,7 +3,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
 import { pressCommand } from '../support/e2e-helpers.js'
-import { browser, closeElectronApp, delay, open, previewSite, profileDirOf, siteBuilt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, delay, open, previewSite, profileDirOf, siteBuilt, waitFor, type Browser, closeTab } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -36,7 +36,7 @@ describe.skipIf(!siteBuilt('keep'))('a save that is cut off', () => {
       await delay(500)
       await pressCommand(on.app, 'orivon', 'tab.previous')
       await delay(500)
-      await pressCommand(on.app, site.url, 'tab.close')
+      await closeTab(on, site.url)
       await delay(1500)
       let after = on.lines.length
       await open(on, site.url)

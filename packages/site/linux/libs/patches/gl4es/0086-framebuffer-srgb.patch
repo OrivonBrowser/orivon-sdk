@@ -1,0 +1,62 @@
+GL_FRAMEBUFFER_SRGB is taken, and said: nothing encodes what is drawn, so sRGB images loaded while it is on are not
+decoded either.
+
+diff --git a/src/gl/enable.c b/src/gl/enable.c
+index 56cd302..bf71579 100644
+--- a/src/gl/enable.c
++++ b/src/gl/enable.c
+@@ -154,6 +154,12 @@ static void proxy_glEnable(GLenum cap, bool enable, void (APIENTRY_GLES *next)(G
+         proxy_GOFPE(GL_POINT_SPRITE, pointsprite, glstate->fpe_state->pointsprite=enable); // TODO: plugin fpe stuffs
+         proxy_GO(GL_PROGRAM_POINT_SIZE, point_size);
+ 
++        // GL_FRAMEBUFFER_SRGB: nothing here encodes what is drawn, so sRGB images loaded while it is on stay encoded
++        case 0x8DB9:
++            glstate->framebuffer_srgb = enable;
++            if(enable) SAY_ONCE("GL_FRAMEBUFFER_SRGB is not there: nothing is encoded to sRGB, and sRGB images loaded while it is on are not decoded");
++            break;
++
+         // Smooth and multisample (todo: do somthing with fpe?)
+         proxy_GOFPE(GL_MULTISAMPLE, multisample, );
+         proxy_GOFPE(GL_SAMPLE_COVERAGE, sample_coverage, );
+@@ -368,6 +374,7 @@ GLboolean APIENTRY_GL4ES gl4es_glIsEnabled(GLenum cap) {
+         isenabled(GL_COLOR_MATERIAL, color_material);
+ 		isenabled(GL_COLOR_SUM, color_sum);
+         isenabled(GL_POINT_SPRITE, pointsprite);
++        case 0x8DB9: return glstate->framebuffer_srgb;
+         isenabled(GL_PROGRAM_POINT_SIZE, point_size);
+         isenabled(GL_CLIP_PLANE0, plane[0]);
+         isenabled(GL_CLIP_PLANE1, plane[1]);
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 63dc4df..351fc24 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -65,6 +65,7 @@ typedef struct glstate_s {
+     int                 *shared_cnt;
+     // the programs in use are each context's own, though the programs are the group's
+     GLuint              program_name;
++    GLboolean           framebuffer_srgb;
+     program_t           *glprogram;
+     oldprogram_t        *vtx_prog;
+     oldprogram_t        *frg_prog;
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 4a4b84d..f171a0f 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -1166,7 +1166,7 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+         if (old != pixels && old != datab) {
+             free(old);
+         }
+-        if (bound->srgb)
++        if (bound->srgb && !glstate->framebuffer_srgb)
+             pixels = linear_from_srgb(pixels, datab, width, height, format, type);
+ 
+         if (bound->shrink!=0) {
+@@ -1676,7 +1676,7 @@ void APIENTRY_GL4ES gl4es_glTexSubImage2D(GLenum target, GLint level, GLint xoff
+     }
+     if (old != pixels && old != datab)
+         free(old);
+-    if (bound->srgb)
++    if (bound->srgb && !glstate->framebuffer_srgb)
+         pixels = linear_from_srgb(pixels, datab, width, height, format, type);
+ 
+     if (bound->shrink || bound->useratio) {

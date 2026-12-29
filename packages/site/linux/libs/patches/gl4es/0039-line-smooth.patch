@@ -1,0 +1,13 @@
+diff --git a/src/gl/enable.c b/src/gl/enable.c
+index 3261af8..56cd302 100644
+--- a/src/gl/enable.c
++++ b/src/gl/enable.c
+@@ -109,6 +109,8 @@ static void proxy_glEnable(GLenum cap, bool enable, void (APIENTRY_GLES *next)(G
+ 
+     if (enable && (cap==GL_COLOR_LOGIC_OP || cap==0x0BF1 /* GL_INDEX_LOGIC_OP */))
+         SAY_ONCE("glLogicOp: WebGL 2 has no logic operations, drawing replaces the pixel");
++    if (enable && cap==GL_LINE_SMOOTH)
++        SAY_ONCE("GL_LINE_SMOOTH: WebGL 2 draws lines without antialiasing of their own");
+     if (enable && cap==GL_POLYGON_STIPPLE)
+         SAY_ONCE("GL_POLYGON_STIPPLE is not drawn: polygons are filled whole");
+     switch (cap) {

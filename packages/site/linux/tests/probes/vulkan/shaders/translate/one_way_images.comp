@@ -1,0 +1,9 @@
+#version 450
+// Two rgba8 images declared neither readonly nor writeonly, each used one way: WebGPU reads and writes one image in
+// 32-bit formats alone, so each is bound the way it is used.
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, rgba8) uniform image2D source;
+layout(set = 0, binding = 1, rgba8) uniform image2D result;
+void main() {
+  imageStore(result, ivec2(0), imageLoad(source, ivec2(0)));
+}

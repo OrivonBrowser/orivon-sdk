@@ -139,10 +139,14 @@ export class Keyboard {
     if (event.down && this.entered.role === 'popup') this.server.hold.mark(this.entered.surface.resource.client)
   }
 
+  /** The modifiers held down now. */
+  get depressed (): number { return this.mods.depressed }
+
   modifiers (event: Of<'modifiers'>): void {
     // The kept one is told again after the window's enter; the newest is what that enter says.
     if (this.entered === undefined && this.window === undefined) this.keep(event)
     this.mods = { depressed: event.depressed, latched: event.latched, locked: event.locked, group: event.group }
+    this.server.data.modifiers(event.depressed)
     if (this.entered === undefined) return
     const serial = this.server.serial()
     for (const keyboard of this.of(this.entered)) wlKeyboardSend.modifiers(keyboard, serial, event.depressed, event.latched, event.locked, event.group)

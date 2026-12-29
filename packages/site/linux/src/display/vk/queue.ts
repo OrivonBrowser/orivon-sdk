@@ -135,6 +135,11 @@ export class Queue {
     else buffer.destroy()
   }
 
+  /** A card that was lost ends what waits on it too, and the loss is said where it is heard (index.ts). */
+  private failed (e: unknown): void {
+    if (!/Instance dropped|device (is|was) lost/i.test(String(e))) this.log(`a submit failed: ${String(e)}`)
+  }
+
   private add (serial: number, refused: Promise<GPUError | null>, failed: string | undefined, staging: GPUBuffer | undefined, before: GPUBuffer | undefined, total: number, readbacks: Range[], ended: { pool: QueryPool, query: number }[]): void {
     if (++this.pending > PENDING) fail(`more than ${PENDING} submits that are not done`)
     const arrived = staging === undefined ? this.shared.device.queue.onSubmittedWorkDone() : staging.mapAsync(GPUMapMode.READ, 0, total)
@@ -167,13 +172,13 @@ export class Queue {
       staging.unmap()
       this.keep(staging)
     }, (e: unknown) => {
-      this.log(`a submit failed: ${String(e)}`)
+      this.failed(e)
       this.status.lost()
     })
     // Submits end in the order they were made.
     this.chain = this.chain.then(async () => {
       await done.catch((e: unknown) => {
-        this.log(`a submit failed: ${String(e)}`)
+        this.failed(e)
         this.status.lost()
       })
       this.pending--
@@ -182,15 +187,19 @@ export class Queue {
   }
 }
 
-/** Copies into `into` the words of `now` that are not as they were: the program's own writes elsewhere stay. */
+/** Copies into `into` the bytes of `now` that are not as they were: the program's own writes elsewhere stay,
+ *  in the very word the card wrote part of too. Read by words, which most of a buffer is equal by. */
 export function putChanged (into: Uint8Array, now: Uint8Array, was: Uint8Array): void {
   const words = now.length >>> 2
   const a = new Uint32Array(now.buffer, now.byteOffset, words), b = new Uint32Array(was.buffer, was.byteOffset, words)
+  const bytes = (from: number, to: number): void => { for (let i = from; i < to; i++) if (now[i] !== was[i]) into[i] = now[i] as number }
   let from = -1
   for (let i = 0; i <= words; i++) {
-    const changed = i < words && a[i] !== b[i]
-    if (changed && from < 0) from = i * 4
-    else if (!changed && from >= 0) { into.set(now.subarray(from, i * 4), from); from = -1 }
+    // A word changed in all four bytes goes with its neighbours at once.
+    const all = i < words && a[i] !== b[i] && now[i * 4] !== was[i * 4] && now[i * 4 + 1] !== was[i * 4 + 1] && now[i * 4 + 2] !== was[i * 4 + 2] && now[i * 4 + 3] !== was[i * 4 + 3]
+    if (all && from < 0) from = i * 4
+    else if (!all && from >= 0) { into.set(now.subarray(from, i * 4), from); from = -1 }
+    if (!all && i < words && a[i] !== b[i]) bytes(i * 4, i * 4 + 4)
   }
-  for (let i = words * 4; i < now.length; i++) if (now[i] !== was[i]) into[i] = now[i] as number
+  bytes(words * 4, now.length)
 }

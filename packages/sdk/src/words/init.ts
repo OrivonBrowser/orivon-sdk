@@ -190,3 +190,6 @@ export const initPluginFailed = (why: string): string => `could not start the pr
 export const initPluginFlag = (flag: string, plugin: string, flags: readonly string[]): string => `--${flag} answers no question of ${plugin}, which takes ${list(flags.map((one) => `--${one}`), 'none')}`
 export const initNextPlugin = (run: string): string[] => ['Next:', `  ${run} orivon-sdk start`, `  ${run} orivon-sdk build`, `  ${run} orivon-sdk check`]
 export const initNextPluginProject = (dir: string): string[] => [`Next, in ${dir}:`, '  npm install', '  npm start', '  npm run build, then orivon-sdk check']
+
+/** A question of `init` on a pipe nothing has been written to. */
+export const waitingForAnswer = (question: string): string => `${question}(waiting for an answer on standard input; --yes takes the defaults) `

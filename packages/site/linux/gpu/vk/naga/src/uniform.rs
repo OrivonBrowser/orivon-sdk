@@ -1,5 +1,6 @@
 //! GLSL asks that a barrier be reached by all invocations or none, and leaves that to the program. WGSL wants
-//! to see it: an `if` around a barrier takes its condition through `workgroupUniformLoad`.
+//! to see it: an `if` around a barrier takes its condition through `workgroupUniformLoad`, and so does one
+//! whose `return`, `break` or `continue` decides whether a later barrier is reached.
 
 use naga::{AddressSpace, Barrier, Block, Expression, Function, GlobalVariable, Handle, Module, Scalar, Span, Statement, Type, TypeInner};
 
@@ -14,20 +15,60 @@ fn has_barrier(block: &Block) -> bool {
     })
 }
 
-fn walk(block: &mut Block, function: &mut Function, flag: Handle<GlobalVariable>, boolean: Handle<Type>) {
+/// Which statement may be left by: a `return` leaves from anywhere; a `continue` of a loop inside is that loop's
+/// own; a `break` is that of the loop or the switch around it.
+#[derive(Clone, Copy)]
+enum Exit {
+    Return,
+    Continue,
+    Break,
+}
+
+fn leaves(block: &Block, how: Exit) -> bool {
+    block.iter().any(|s| match s {
+        Statement::Return { .. } => matches!(how, Exit::Return),
+        Statement::Continue => matches!(how, Exit::Continue),
+        Statement::Break => matches!(how, Exit::Break),
+        Statement::Block(b) => leaves(b, how),
+        Statement::If { accept, reject, .. } => leaves(accept, how) || leaves(reject, how),
+        Statement::Loop { body, continuing, .. } => matches!(how, Exit::Return) && (leaves(body, how) || leaves(continuing, how)),
+        Statement::Switch { cases, .. } => !matches!(how, Exit::Break) && cases.iter().any(|c| leaves(&c.body, how)),
+        _ => false,
+    })
+}
+
+/// `after`: a barrier may follow this block. `round`: it is in a loop that has one. `switch`: a `break` here leaves a
+/// switch and not the loop, and whether a barrier of that switch follows; an early return is written so.
+fn walk(block: &mut Block, function: &mut Function, flag: Handle<GlobalVariable>, boolean: Handle<Type>, after: bool, round: bool, switch: Option<bool>) {
+    let mut follows = Vec::with_capacity(block.len());
+    let (mut later, mut here) = (after, switch);
+    for statement in block.iter().rev() {
+        follows.push((later, here));
+        let barrier = has_barrier(&Block::from_vec(vec![statement.clone()]));
+        later = later || barrier;
+        here = here.map(|h| h || barrier);
+    }
     let mut out = Block::new();
     for (mut statement, span) in std::mem::take(block).span_into_iter() {
+        let (after, switch) = follows.pop().unwrap_or((after, switch));
         match &mut statement {
-            Statement::Block(b) => walk(b, function, flag, boolean),
+            Statement::Block(b) => walk(b, function, flag, boolean, after, round, switch),
             Statement::Loop { body, continuing, .. } => {
-                walk(body, function, flag, boolean);
-                walk(continuing, function, flag, boolean);
+                let inside = has_barrier(body) || has_barrier(continuing);
+                walk(body, function, flag, boolean, after || inside, inside, None);
+                walk(continuing, function, flag, boolean, after || inside, inside, None);
             }
-            Statement::Switch { cases, .. } => cases.iter_mut().for_each(|c| walk(&mut c.body, function, flag, boolean)),
+            Statement::Switch { cases, .. } => cases.iter_mut().for_each(|c| walk(&mut c.body, function, flag, boolean, after, round, Some(false))),
             Statement::If { condition, accept, reject } => {
-                walk(accept, function, flag, boolean);
-                walk(reject, function, flag, boolean);
-                if has_barrier(accept) || has_barrier(reject) {
+                walk(accept, function, flag, boolean, after, round, switch);
+                walk(reject, function, flag, boolean, after, round, switch);
+                let decides = |how: Exit| leaves(accept, how) || leaves(reject, how);
+                if has_barrier(accept)
+                    || has_barrier(reject)
+                    || (after && decides(Exit::Return))
+                    || (round && decides(Exit::Continue))
+                    || (switch.unwrap_or(round) && decides(Exit::Break))
+                {
                     let pointer = function.expressions.append(Expression::GlobalVariable(flag), Span::UNDEFINED);
                     let result = function.expressions.append(Expression::WorkGroupUniformLoadResult { ty: boolean }, Span::UNDEFINED);
                     out.push(Statement::Store { pointer, value: *condition }, span);
@@ -63,6 +104,6 @@ pub fn apply(module: &mut Module) {
 
 fn walk_in(function: &mut Function, flag: Handle<GlobalVariable>, boolean: Handle<Type>) {
     let mut body = std::mem::take(&mut function.body);
-    walk(&mut body, function, flag, boolean);
+    walk(&mut body, function, flag, boolean, false, false, None);
     function.body = body;
 }

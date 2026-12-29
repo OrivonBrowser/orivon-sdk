@@ -1,0 +1,14 @@
+--- a/src/misc/unix/SDL_sysurl.c
++++ b/src/misc/unix/SDL_sysurl.c
+@@ -64,6 +64,11 @@
+     result = true;
+ 
+ done:
++#ifdef __orivon__
++    if (!result) {
++        fprintf(stderr, "SDL_OpenURL: a program cannot open an address here: %s\n", url);
++    }
++#endif
+     SDL_DestroyEnvironment(env);
+     SDL_DestroyProcess(process);
+ 

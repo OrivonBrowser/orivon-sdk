@@ -1,4 +1,10 @@
 // A repeatable source of the numbers a hostile program would pick.
+/** The seeds of a run: `FUZZ_SEEDS` of them from `FUZZ_FIRST` on, so that a long run can be cut into parts that run side by side. */
+export function seeds (fallback: number): number[] {
+  const first = Number(process.env.FUZZ_FIRST ?? 1)
+  return Array.from({ length: Number(process.env.FUZZ_SEEDS ?? fallback) }, (_, i) => first + i)
+}
+
 export class Random {
   private state: number
   constructor (seed: number) { this.state = (seed * 2654435761) >>> 0 || 1 }

@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { basename, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launch, serve } from './lib/browser.mjs'
+import { counter, coverageFile } from './lib/coverage.mjs'
 import { bundlePage, displayModule, ROOT } from './lib/bundle.mjs'
 import { readCli } from './lib/cli.mjs'
 import { takeSteps } from './lib/tab-steps.mjs'
@@ -28,6 +29,10 @@ export function drawn (bytes) {
 }
 
 export async function open (run, { before, keep, worker: eachWorker, screencast = true, preamble = '', browser: start = () => launch(run.flags, run.headed === true) } = {}) {
+  run = { ...run, coverage: coverageFile(run.coverage) }
+  // Read by the bundling below.
+  if (run.coverage !== undefined) process.env.ORIVON_LINUX_COVERAGE = '1'
+  const counts = counter()
   const display = displayModule(run.display)
   const name = basename(run.program)
   const served = new Map([['index.html', { body: PAGE, type: 'text/html' }], [name, run.program]])
@@ -62,7 +67,7 @@ export async function open (run, { before, keep, worker: eachWorker, screencast 
     const context = await browser.newContext({ viewport: { width: run.width, height: run.height }, deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write', ...(run.permissions ?? [])] })
     if (run.init !== undefined) await context.addInitScript({ content: run.init })
     const page = await context.newPage()
-    const say = (line) => { if (result.console.length < 60000) result.console.push(line.slice(0, 2000)) }
+    const say = (line) => { if (!counts.take(line) && result.console.length < 60000) result.console.push(line.slice(0, 2000)) }
     page.on('console', (message) => say(`${message.type()}: ${message.text()}`))
     page.on('pageerror', (error) => say(`pageerror: ${String(error.stack ?? error.message).split("\n").slice(0, 4).join(" | ")}`))
     page.on('worker', (worker) => {
@@ -108,6 +113,7 @@ export async function open (run, { before, keep, worker: eachWorker, screencast 
     server.close()
     network?.close()
   }
+  if (run.coverage !== undefined) counts.write(run.coverage)
   writeFileSync(join(run.out, 'output.txt'), output)
   writeFileSync(join(run.out, 'result.json'), `${JSON.stringify({ ...result, frames: result.frames.map((time) => time - result.frames[0]) }, null, 1)}\n`)
   return { ...result, output }

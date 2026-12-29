@@ -40,6 +40,7 @@ pub const QUERY_SIZE: u16 = 104;
 pub const CONVERT_F_TO_S: u16 = 110;
 pub const SHIFT_RIGHT: u16 = 195;
 pub const BITWISE_AND: u16 = 199;
+pub const SHIFT_RIGHT_LOGICAL: u16 = 194;
 
 pub const DEC_SPEC_ID: u32 = 1;
 pub const DEC_BUILTIN: u32 = 11;

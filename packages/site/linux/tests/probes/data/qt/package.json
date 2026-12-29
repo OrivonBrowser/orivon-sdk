@@ -1,0 +1,14 @@
+{
+  "name": "qtfile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "orivon-sdk start",
+    "build": "orivon-sdk build",
+    "linux": "orivon-sdk linux native"
+  },
+  "devDependencies": {
+    "orivon-sdk": "^0.6.0"
+  }
+}

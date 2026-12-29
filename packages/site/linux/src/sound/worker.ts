@@ -17,7 +17,7 @@ scope.onmessage = event => {
   if (message.type === 'connect') server.connect(message.port, message.program, message.early)
   else if (message.type === 'ended') server.ended(message.program)
   else if (message.type === 'context') server.context(message.rate, message.latency, message.state)
-  else if (message.type === 'microphone') server.microphone(message.granted, message.latency)
+  else if (message.type === 'microphone') server.microphone(message.granted, message.latency, message.missing)
   else {
     worklet = message.port
     for (const m of early.splice(0)) worklet.postMessage(m)

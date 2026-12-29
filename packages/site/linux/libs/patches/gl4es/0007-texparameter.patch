@@ -1,0 +1,16 @@
+--- a/src/gl/texture_params.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/texture_params.c	2026-12-29 11:01:17.999586025 +0000
+@@ -298,7 +298,12 @@
+     const GLint itarget = what_target(target);
+     const GLuint rtarget = map_tex_target(target);
+     gltexture_t *texture = glstate->texture.bound[glstate->texture.active][itarget];
+-    if(!samplerParameterfv(&texture->sampler, pname, params)) {
++    FLUSH_BEGINEND;     // what is held back is drawn with the parameters it was given under
++    if(samplerParameterfv(&texture->sampler, pname, params)) {
++        // the texture underneath is given its parameters again at the next draw
++        if (glstate->bound_changed < glstate->texture.active+1)
++            glstate->bound_changed = glstate->texture.active+1;
++    } else {
+         LOAD_GLES(glTexParameterfv);
+         GLint param = params[0];
+         switch (pname) {

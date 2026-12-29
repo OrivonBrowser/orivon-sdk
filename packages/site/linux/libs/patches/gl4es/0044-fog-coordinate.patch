@@ -1,0 +1,16 @@
+The fixed vertex stage writes gl_FogFragCoord for a program's fragment stage, which otherwise did not link.
+
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index c67a796..1a47ae6 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -803,6 +803,9 @@ const char* const* fpe_VertexShader(shaderconv_need_t* need, fpe_state_t *state)
+             default: sprintf(buff, "FogSrc = vertex.z;\n");
+         }
+         ShadAppend(buff);
++        // A program's fragment stage reads OpenGL's name for it.
++        if(need && need->need_fogcoord)
++            ShadAppend(fogsource==FPE_FOG_SRC_COORD ? "gl_FogFragCoord = gl_FogCoord;\n" : "gl_FogFragCoord = abs(vertex.z);\n");
+         #endif
+     }
+         

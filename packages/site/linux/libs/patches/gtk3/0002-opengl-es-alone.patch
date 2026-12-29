@@ -1,0 +1,36 @@
+OpenGL ES alone is what EGL has here: GTK asked for desktop OpenGL first and gave up, so a GtkGLArea said
+"No GL implementation is available" unless the program set GDK_GL=gles.
+A context that is refused is not tried again as a legacy one for OpenGL ES: that path asserts the attributes of desktop
+OpenGL, and the program ended there instead of saying so in the GtkGLArea.
+
+--- a/gdk/wayland/gdkglcontext-wayland.c
++++ b/gdk/wayland/gdkglcontext-wayland.c
+@@ -124,6 +124,9 @@ gdk_wayland_gl_context_realize (GdkGLContext *context,
+                (share != NULL && gdk_gl_context_is_legacy (share));
+   use_es = (_gdk_gl_flags & GDK_GL_GLES) != 0 ||
+            (share != NULL && gdk_gl_context_get_use_es (share));
++  /* An EGL that has OpenGL ES alone. */
++  if (!use_es && !eglBindAPI (EGL_OPENGL_API))
++    use_es = TRUE;
+ 
+   flags = 0;
+ 
+@@ -180,7 +183,7 @@ gdk_wayland_gl_context_realize (GdkGLContext *context,
+                           context_attribs);
+ 
+   /* If context creation failed without the legacy bit, let's try again with it */
+-  if (ctx == NULL && !legacy_bit)
++  if (ctx == NULL && !legacy_bit && !use_es)
+     {
+       /* Ensure that re-ordering does not break the offsets */
+       g_assert (context_attribs[0] == EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR);
+@@ -330,7 +333,8 @@ gdk_wayland_display_init_gl (GdkDisplay *display,
+ 
+   use_es = (_gdk_gl_flags & GDK_GL_GLES) != 0 ||
+            (share != NULL && gdk_gl_context_get_use_es (share));
+-  if (!eglBindAPI (use_es ? EGL_OPENGL_ES_API : EGL_OPENGL_API))
++  if (!eglBindAPI (use_es ? EGL_OPENGL_ES_API : EGL_OPENGL_API) &&
++      (use_es || !eglBindAPI (EGL_OPENGL_ES_API)))
+       return FALSE;
+ 
+   display_wayland->egl_display = dpy;

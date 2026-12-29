@@ -69,7 +69,8 @@ function solve (a: Axis, low: number, high: number, slide: boolean, flip: boolea
   const fits = (p: number): boolean => p >= low && p + size <= high
   if (fits(at)) return { at, size }
   if (flip) {
-    const flipped = start({ ...a, anchor: -a.anchor, gravity: -a.gravity, offset: -a.offset })
+    // "The adjusted position is calculated given the original anchor rectangle and offset" (xdg_positioner).
+    const flipped = start({ ...a, anchor: -a.anchor, gravity: -a.gravity })
     if (fits(flipped)) return { at: flipped, size }
   }
   if (slide) at = size > high - low ? (a.gravity < 0 ? high - size : low) : Math.max(low, Math.min(at, high - size))

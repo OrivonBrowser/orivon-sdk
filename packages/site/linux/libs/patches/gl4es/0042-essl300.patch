@@ -1,0 +1,541 @@
+Shaders of desktop GLSL become ESSL 3.00, which has what GLSL 1.20 has.
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 388a90f..ddd2fbf 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -45,6 +45,9 @@ SET(GL_SRC
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/planes.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/pointsprite.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/preproc.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/gl/glsl_pp.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/gl/glsl_convert.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/gl/glsl_es3.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/program.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/queries.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/raster.c
+diff --git a/src/gl/glsl_es3.c b/src/gl/glsl_es3.c
+new file mode 100644
+index 0000000..7424bd2
+--- /dev/null
++++ b/src/gl/glsl_es3.c
+@@ -0,0 +1,281 @@
++// The last step of the conversion: the ESSL 1.00 made so far becomes ESSL 3.00, which has what GLSL 1.20 has and
++// 1.00 lacks (non-square matrices, array constructors, any loop, shadow samplers, gl_FragDepth, derivatives).
++// Every shader goes through it, the fixed pipeline's too, so that the two stages of a program are of one version.
++#include <ctype.h>
++#include <stdlib.h>
++#include <string.h>
++#include "glsl_front.h"
++
++typedef struct { const char *s; size_t n; } tok_t;
++static int eq(tok_t t, const char *s) { return strlen(s) == t.n && !memcmp(t.s, s, t.n); }
++static int in(tok_t t, const char *list) {
++    for (const char *p = list; *p;) {
++        const char *e = strchr(p, ' ');
++        size_t n = e ? (size_t)(e - p) : strlen(p);
++        if (n == t.n && !memcmp(p, t.s, n)) return 1;
++        p += n + (e != NULL);
++    }
++    return 0;
++}
++static void add(glsl_buf_t *b, const char *s) { glsl_put(b, s, strlen(s)); }
++
++// Words OpenGL ES 3 keeps to itself that are ordinary names in GLSL 1.20.
++static const char *reserved = "sample smooth layout patch active common partition coherent restrict readonly writeonly resource atomic_uint noperspective subroutine uint uvec2 uvec3 uvec4 filter shared";
++// Functions OpenGL ES 3 has and GLSL 1.20 has not, which a shader may therefore have written itself.
++static const char *builtins = "round roundEven trunc inverse determinant sinh cosh tanh asinh acosh atanh modf isnan isinf texture textureProj textureLod textureSize texelFetch textureGrad floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat packSnorm2x16 unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packHalf2x16 unpackHalf2x16";
++
++void glsl_own_name(char *name) {
++    for (char *at; (at = strstr(name, "gl4es_w_")) != NULL;) memmove(at, at + 8, strlen(at + 8) + 1);
++}
++const char *glsl_es_name(const char *name, char *to, size_t size) {
++    tok_t t = {name, strlen(name)};
++    if (!in(t, reserved)) return name;
++    snprintf(to, size, "gl4es_w_%s", name);
++    return to;
++}
++
++// The sampling functions of GLSL 1.20, each made of OpenGL ES 3's. `%s` is the sampler.
++typedef struct { const char *name, *sampler, *params, *body; int bias; } sample_t;
++static const sample_t samples[] = {
++    {"texture2D", "sampler2D", "vec2 c", "texture(%s, c)", 1},
++    {"texture2DProj", "sampler2D", "vec3 c", "textureProj(%s, c)", 1},
++    {"texture2DProj", "sampler2D", "vec4 c", "textureProj(%s, c)", 1},
++    {"texture2DLod", "sampler2D", "vec2 c, float l", "textureLod(%s, c, l)", 0},
++    {"texture2DProjLod", "sampler2D", "vec3 c, float l", "textureProjLod(%s, c, l)", 0},
++    {"texture2DProjLod", "sampler2D", "vec4 c, float l", "textureProjLod(%s, c, l)", 0},
++    {"texture2DGrad", "sampler2D", "vec2 c, vec2 x, vec2 y", "textureGrad(%s, c, x, y)", 0},
++    {"texture2DProjGrad", "sampler2D", "vec3 c, vec2 x, vec2 y", "textureProjGrad(%s, c, x, y)", 0},
++    {"texture2DProjGrad", "sampler2D", "vec4 c, vec2 x, vec2 y", "textureProjGrad(%s, c, x, y)", 0},
++    {"textureCube", "samplerCube", "vec3 c", "texture(%s, c)", 1},
++    {"textureCubeLod", "samplerCube", "vec3 c, float l", "textureLod(%s, c, l)", 0},
++    {"textureCubeGrad", "samplerCube", "vec3 c, vec3 x, vec3 y", "textureGrad(%s, c, x, y)", 0},
++    {"texture1D", "sampler2D", "float c", "texture(%s, vec2(c, 0.5))", 1},
++    {"texture1DProj", "sampler2D", "vec2 c", "texture(%s, vec2(c.x / c.y, 0.5))", 1},
++    {"texture1DProj", "sampler2D", "vec4 c", "texture(%s, vec2(c.x / c.w, 0.5))", 1},
++    {"texture1DLod", "sampler2D", "float c, float l", "textureLod(%s, vec2(c, 0.5), l)", 0},
++    {"texture3D", "sampler3D", "vec3 c", "texture(%s, c)", 1},
++    {"texture3DProj", "sampler3D", "vec4 c", "textureProj(%s, c)", 1},
++    {"texture3DLod", "sampler3D", "vec3 c, float l", "textureLod(%s, c, l)", 0},
++    {"shadow2D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, c)), 1.0)", 1},
++    {"shadow2DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(textureProj(%s, c)), 1.0)", 1},
++    {"shadow1D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, vec3(c.x, 0.5, c.z))), 1.0)", 1},
++    {"shadow1DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(texture(%s, vec3(c.x / c.w, 0.5, c.z / c.w))), 1.0)", 1},
++    {"texture2DRect", "sampler2D", "vec2 c", "texture(%s, c / vec2(textureSize(%s, 0)))", 0},
++    {"texture2DRectProj", "sampler2D", "vec3 c", "texture(%s, c.xy / c.z / vec2(textureSize(%s, 0)))", 0},
++    {"texture2DRectProj", "sampler2D", "vec4 c", "texture(%s, c.xy / c.w / vec2(textureSize(%s, 0)))", 0},
++};
++#define NSAMPLES ((int)(sizeof samples / sizeof *samples))
++
++// The sampling function a word names, its EXT and ARB spellings being the same one: -1 for none.
++static int sampled(tok_t t) {
++    if (t.n > 3 && (!memcmp(t.s + t.n - 3, "EXT", 3) || !memcmp(t.s + t.n - 3, "ARB", 3))) t.n -= 3;
++    for (int i = 0; i < NSAMPLES; ++i)
++        if (eq(t, samples[i].name)) return i;
++    return -1;
++}
++
++static void helper(glsl_buf_t *out, const sample_t *f, const char *name, const char *array, int count, int bias) {
++    char line[256];
++    snprintf(line, sizeof line, "vec4 gl4es_%s%s%s(%s%s%s%s%s) {\n", f->name, array ? "_at_" : "", array ? array : "",
++             array ? "int i" : f->sampler, array ? "" : " s", ", ", f->params, bias ? ", float b" : "");
++    add(out, line);
++    for (int e = 0; e < (array ? count : 1); ++e) {
++        char sampler[96];
++        if (array) snprintf(sampler, sizeof sampler, "%s[%d]", array, e); else snprintf(sampler, sizeof sampler, "s");
++        if (array && e < count - 1) { snprintf(line, sizeof line, " if (i <= %d) return ", e); add(out, line); }
++        else add(out, " return ");
++        for (const char *b = f->body; *b;) {
++            if (b[0] == '%' && b[1] == 's') { add(out, sampler); b += 2; }
++            else if (bias && !strcmp(b, ")")) { add(out, ", b)"); ++b; }
++            else glsl_put(out, b++, 1);
++        }
++        add(out, ";\n");
++    }
++    add(out, "}\n");
++    (void)name;
++}
++
++static tok_t next(const char **at) {
++    const char *s = *at;
++    const char *e = s;
++    if (isdigit((unsigned char)*s)) while (glsl_idchar((unsigned char)*e) || *e == '.') ++e;
++    else if (glsl_idchar((unsigned char)*s)) while (glsl_idchar((unsigned char)*e)) ++e;
++    else if (*s) ++e;
++    *at = e;
++    return (tok_t){s, (size_t)(e - s)};
++}
++static const char *past_space(const char *s) { while (isspace((unsigned char)*s)) ++s; return s; }
++
++typedef struct { char name[64]; int count; const char *after; unsigned used[NSAMPLES]; } array_t;
++
++char *glsl_essl300(const char *source, int vertex) {
++    if (strncmp(source, "#version 100", 12)) return NULL;
++    unsigned char used[NSAMPLES] = {0};
++    array_t arrays[8];
++    int narrays = 0, noise = 0, fragcolor = 0, fragdata = 0;
++    char own[24][32];
++    int nown = 0;
++    // What the shader has: its own functions of an ES name, its arrays of samplers.
++    tok_t last = {"", 0};
++    for (const char *at = source; *at;) {
++        at = past_space(at);
++        if (!*at) break;
++        tok_t t = next(&at);
++        if (in(last, "void float int bool vec2 vec3 vec4 mat2 mat3 mat4 ivec2 ivec3 ivec4") && in(t, builtins) && *past_space(at) == '(' && nown < 24 && t.n < 32) {
++            memcpy(own[nown], t.s, t.n);
++            own[nown++][t.n] = 0;
++        }
++        if (in(last, "sampler1D sampler2D samplerCube sampler2DShadow") && t.n < 64 && *past_space(at) == '[' && narrays < 8) {
++            const char *p = past_space(past_space(at) + 1);
++            int count = atoi(p);
++            const char *end = strchr(p, ';');
++            if (count > 0 && end) {
++                array_t *a = &arrays[narrays++];
++                memset(a, 0, sizeof *a);
++                memcpy(a->name, t.s, t.n);
++                a->count = count;
++                a->after = end + 1;
++            }
++        }
++        last = t;
++    }
++    glsl_buf_t body = {0};
++    const char *at = source + 12;
++    while (*at && *at != '\n') ++at;
++    int line_start = 1;
++    while (*at) {
++        if (*at == '#' && line_start && !strncmp(at, "#extension", 10)) {
++            const char *name = past_space(at + 10);
++            if (!strncmp(name, "GL_OES_standard_derivatives", 27) || !strncmp(name, "GL_EXT_", 7) || !strncmp(name, "GL_ARB_", 7)) {
++                while (*at && *at != '\n') ++at;
++                continue;
++            }
++        }
++        if (at[0] == '/' && (at[1] == '/' || at[1] == '*')) {
++            const char *e = at[1] == '/' ? strchr(at, '\n') : strstr(at + 2, "*/");
++            size_t n = e ? (size_t)(e - at) + (at[1] == '*' ? 2 : 0) : strlen(at);
++            glsl_put(&body, at, n);
++            at += n;
++            continue;
++        }
++        if (!glsl_idchar((unsigned char)*at)) {
++            if (*at == '\n') line_start = 1; else if (!isspace((unsigned char)*at)) line_start = 0;
++            glsl_put(&body, at++, 1);
++            continue;
++        }
++        line_start = 0;
++        tok_t t = next(&at);
++        int called = *past_space(at) == '(', s, mine = 0;
++        for (int i = 0; i < nown; ++i) mine |= eq(t, own[i]);
++        if (mine && called) { add(&body, "gl4es_own_"); glsl_put(&body, t.s, t.n); }
++        else if (eq(t, "attribute")) add(&body, "in");
++        else if (eq(t, "varying")) add(&body, vertex ? "out" : "in");
++        else if (eq(t, "gl_FragColor")) { add(&body, "gl4es_FragColor"); fragcolor = 1; }
++        else if (eq(t, "gl_FragData")) {
++            add(&body, "gl4es_FragData");
++            const char *p = past_space(at);
++            int index = 3;
++            if (*p == '[' && isdigit((unsigned char)*past_space(p + 1))) index = atoi(past_space(p + 1));
++            if (index + 1 > fragdata) fragdata = index + 1;
++        }
++        else if (eq(t, "gl_FragDepthEXT")) add(&body, "gl_FragDepth");
++        else if (eq(t, "gl_MaxVertexUniformComponents")) add(&body, "(gl_MaxVertexUniformVectors * 4)");
++        else if (eq(t, "gl_MaxFragmentUniformComponents")) add(&body, "(gl_MaxFragmentUniformVectors * 4)");
++        else if (eq(t, "gl_MaxVaryingFloats")) add(&body, "(gl_MaxVertexOutputVectors * 4)");
++        else if (eq(t, "sampler1D") || eq(t, "sampler2DRect")) add(&body, "sampler2D");
++        else if (eq(t, "sampler1DShadow") || eq(t, "sampler2DRectShadow")) add(&body, "sampler2DShadow");
++        else if (called && (s = sampled(t)) >= 0) {
++            // A sampler of an array, at an index ES 3 does not take: a function that chooses among them.
++            const char *p = past_space(past_space(at) + 1), *e = p;
++            while (glsl_idchar((unsigned char)*e)) ++e;
++            array_t *a = NULL;
++            for (int i = 0; i < narrays; ++i)
++                if (strlen(arrays[i].name) == (size_t)(e - p) && !memcmp(arrays[i].name, p, e - p)) a = &arrays[i];
++            const char *open = past_space(e), *index = NULL, *close = NULL;
++            if (a && *open == '[') {
++                index = past_space(open + 1);
++                int level = 0;
++                for (close = index; *close && (level || *close != ']'); ++close) level += *close == '[' ? 1 : *close == ']' ? -1 : 0;
++                const char *digits = index;
++                while (isdigit((unsigned char)*digits)) ++digits;
++                if (!*close || past_space(digits) == close) index = NULL;
++            }
++            char name[128];
++            if (index) {
++                snprintf(name, sizeof name, "gl4es_%s_at_%s(", samples[s].name, a->name);
++                add(&body, name);
++                glsl_put(&body, index, close - index);
++                at = close + 1;
++                for (int i = 0; i < NSAMPLES; ++i) if (!strcmp(samples[i].name, samples[s].name)) a->used[i] = 1;
++            } else {
++                snprintf(name, sizeof name, "gl4es_%s", samples[s].name);
++                add(&body, name);
++                for (int i = 0; i < NSAMPLES; ++i) if (!strcmp(samples[i].name, samples[s].name)) used[i] = 1;
++            }
++        }
++        else {
++            if (t.n == 6 && !memcmp(t.s, "noise", 5) && t.s[5] >= '1' && t.s[5] <= '4') noise |= 1 << (t.s[5] - '1');
++            if (in(t, reserved)) add(&body, "gl4es_w_");
++            glsl_put(&body, t.s, t.n);
++        }
++    }
++
++    // The head: version, precisions of what has none by default, the outputs and the functions used.
++    glsl_buf_t head = {0};
++    add(&head, "precision highp sampler2DShadow;\nprecision highp samplerCubeShadow;\nprecision highp sampler3D;\n");
++    char line[128];
++    if (!vertex && fragdata) { snprintf(line, sizeof line, "layout(location = 0) out vec4 gl4es_FragData[%d];\n", fragdata); add(&head, line); }
++    else if (!vertex && fragcolor) add(&head, "out vec4 gl4es_FragColor;\n");
++    for (int i = 0; i < NSAMPLES; ++i) {
++        if (!used[i]) continue;
++        helper(&head, &samples[i], samples[i].name, NULL, 0, 0);
++        if (samples[i].bias && !vertex) helper(&head, &samples[i], samples[i].name, NULL, 0, 1);
++    }
++    static const char *types[] = {"float", "vec2", "vec3", "vec4"};
++    for (int n = 0; n < 4; ++n)
++        if (noise & (1 << n))
++            for (int a = 0; a < 4; ++a) {
++                snprintf(line, sizeof line, "%s noise%d(%s x) { return %s(0.0); }\n", types[n], n + 1, types[a], types[n]);
++                add(&head, line);
++            }
++
++    // The functions of an array of samplers go after its declaration.
++    for (int i = 0; i < narrays; ++i) {
++        array_t *a = &arrays[i];
++        glsl_buf_t fns = {0};
++        for (int k = 0; k < NSAMPLES; ++k)
++            if (a->used[k]) helper(&fns, &samples[k], samples[k].name, a->name, a->count, 0);
++        if (!fns.len) continue;
++        char decl[80];
++        snprintf(decl, sizeof decl, "%s[", a->name);
++        const char *found = strstr(body.s, decl);
++        const char *end = found ? strchr(found, ';') : NULL;
++        if (end) {
++            glsl_buf_t with = {0};
++            glsl_put(&with, body.s, end + 1 - body.s);
++            add(&with, "\n");
++            add(&with, fns.s);
++            add(&with, end + 1);
++            free(body.s);
++            body = with;
++        }
++        free(fns.s);
++    }
++
++    // After the precisions the conversion wrote.
++    const char *after = body.s ? body.s : "";
++    for (const char *p = after; p && (p = strstr(p, "precision ")) && p - body.s < 600;) {
++        const char *e = strchr(p, '\n');
++        if (!e) break;
++        after = e + 1;
++        p = strncmp(after, "precision ", 10) ? NULL : after;
++    }
++    glsl_buf_t out = {0};
++    add(&out, "#version 300 es\n");
++    if (body.s) glsl_put(&out, body.s, after - body.s);
++    add(&out, head.s);
++    if (body.s) add(&out, after);
++    free(head.s);
++    free(body.s);
++    return out.s;
++}
+diff --git a/src/gl/program.c b/src/gl/program.c
+index 68eff04..ca2278b 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -1,3 +1,10 @@
++#include "glsl_front.h"
++#ifndef GL_SAMPLER_3D
++#define GL_SAMPLER_3D 0x8B5F
++#endif
++#ifndef GL_SAMPLER_2D_SHADOW
++#define GL_SAMPLER_2D_SHADOW 0x8B62
++#endif
+ #include "program.h"
+ 
+ #include <stdlib.h>
+@@ -81,7 +88,8 @@ void APIENTRY_GL4ES gl4es_glBindAttribLocation(GLuint program, GLuint index, con
+     // send to hardware
+     LOAD_GLES2(glBindAttribLocation);
+     if(gles_glBindAttribLocation) {
+-        gles_glBindAttribLocation(glprogram->id, index, attribloc->name);
++        char renamed[128];
++        gles_glBindAttribLocation(glprogram->id, index, glsl_es_name(attribloc->name, renamed, sizeof renamed));
+         errorGL();
+     } else
+         noerrorShim();
+@@ -566,6 +574,7 @@ static void fill_program(program_t *glprogram)
+             // remove any ending "[]" that could be present
+             if(name[strlen(name)-1]==']' && strrchr(name, '[')) (*strrchr(name, '['))='\0';
+             GLint id = gles_glGetUniformLocation(glprogram->id, name);
++            glsl_own_name(name);
+             if(id!=-1) {
+                 for (int j = 0; j<size; j++) {
+                     k = kh_put(uniformlist, uniforms, id, &ret);
+@@ -589,7 +598,7 @@ static void fill_program(program_t *glprogram)
+                         glprogram->texunits[tu_idx].type=TU_CUBE;
+                         glprogram->texunits[tu_idx].req_tu = glprogram->texunits[tu_idx].act_tu = 0;
+                         ++tu_idx;
+-                    } else if (type==GL_SAMPLER_2D) {
++                    } else if (type==GL_SAMPLER_2D || type==GL_SAMPLER_2D_SHADOW || type==GL_SAMPLER_3D) {
+                         glprogram->texunits[tu_idx].id = id;
+                         glprogram->texunits[tu_idx].type=TU_TEX2D;
+                         glprogram->texunits[tu_idx].req_tu = glprogram->texunits[tu_idx].act_tu = 0;
+@@ -616,7 +625,7 @@ static void fill_program(program_t *glprogram)
+         uniform_t *m;
+         khint_t k;
+         kh_foreach(glprogram->uniform, k, m,
+-            if(m->type == GL_SAMPLER_2D || m->type == GL_SAMPLER_CUBE)
++            if(m->type == GL_SAMPLER_2D || m->type == GL_SAMPLER_CUBE || m->type == GL_SAMPLER_2D_SHADOW || m->type == GL_SAMPLER_3D)
+                 memset((char*)glprogram->cache.cache+m->cache_offs, 0xff, m->cache_size);
+         )
+     }
+@@ -631,6 +640,7 @@ static void fill_program(program_t *glprogram)
+         {
+             gles_glGetActiveAttrib(glprogram->id, i, maxsize, NULL, &size, &type, name);
+             GLint id = gles_glGetAttribLocation(glprogram->id, name);
++            glsl_own_name(name);
+             if(id!=-1) {
+                 attribloc_t *glattribloc = NULL;
+                 k = kh_put(attribloclist, glprogram->attribloc, id, &ret);
+diff --git a/src/gl/shaderconv.c b/src/gl/shaderconv.c
+index 064ed2d..e263692 100644
+--- a/src/gl/shaderconv.c
++++ b/src/gl/shaderconv.c
+@@ -9,6 +9,7 @@
+ #include "string_utils.h"
+ #include "shader_hacks.h"
+ #include "logs.h"
++#include "glsl_front.h"
+ 
+ typedef struct {
+     const char* glname;
+@@ -469,6 +470,16 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     pBuffer = preproc(pHacked, comments, globals4es.shadernogles, &exts, &versionString);
+     if(pHacked!=pEntry && pHacked!=pBuffer)
+       free(pHacked);
++    // GLSL ES 3 has what GLSL 1.20 has: there, the source is preprocessed and its conversions written out.
++    if(hardext.glsl300es) {
++      char* plain = glsl_preprocess(pBuffer, (versionString && atoi(versionString)>=110)?atoi(versionString):110);
++      if(plain) {
++        char* typed = glsl_convert(plain);
++        if(typed) { free(plain); plain = typed; }
++        if(pBuffer!=pEntry) free(pBuffer);
++        pBuffer = plain;
++      }
++    }
+     // now comment all line starting with precision...
+     if(strstr(pBuffer, "\nprecision")) {
+       int sz = strlen(pBuffer);
+@@ -541,7 +552,8 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     ++headline;
+   }
+   // check if gl_FragDepth is used
+-  int fragdepth = (strstr(pBuffer, "gl_FragDepth"))?1:0;
++  int es3 = hardext.glsl300es;
++  int fragdepth = (!es3 && strstr(pBuffer, "gl_FragDepth"))?1:0;
+   const char* GLESUseFragDepth = "#extension GL_EXT_frag_depth : enable\n";
+   const char* GLESFakeFragDepth = "mediump float fakeFragDepth = 0.0;\n";
+   if (fragdepth) {
+@@ -572,7 +584,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, 1), useEXTDrawBuffers, Tmp, &tmpsize);
+   }
+   // if some functions are used, add some int/float alternative
+-  if(!fpeShader && !globals4es.nointovlhack) {
++  if(!es3 && !fpeShader && !globals4es.nointovlhack) {
+     if(strstr(Tmp, "pow(") || strstr(Tmp, "pow (")) {
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), HackAltPow, Tmp, &tmpsize);
+     }
+@@ -589,7 +601,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), HackAltMod, Tmp, &tmpsize);
+     }
+   }
+-  if(!isVertex && hardext.shaderlod && 
++  if(!es3 && !isVertex && hardext.shaderlod && 
+     (gl4es_find_string(Tmp, "texture2DLod") || gl4es_find_string(Tmp, "texture2DProjLod") 
+   || gl4es_find_string(Tmp, "textureCubeLod") 
+   || gl4es_find_string(Tmp, "texture2DGradARB") || gl4es_find_string(Tmp, "texture2DProjGradARB")|| gl4es_find_string(Tmp, "textureCubeGradARB") 
+@@ -597,7 +609,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+       const char* GLESUseShaderLod = "#extension GL_EXT_shader_texture_lod : enable\n";
+       Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, 1), GLESUseShaderLod, Tmp, &tmpsize);
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "texture2DLod"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "texture2DLod"))) {
+       if(hardext.shaderlod) {
+         Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "texture2DLod", "texture2DLodEXT");
+       } else {
+@@ -605,7 +617,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), texture2DLodAlt, Tmp, &tmpsize);
+       }
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "texture2DProjLod"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "texture2DProjLod"))) {
+       if(hardext.shaderlod) {
+         Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "texture2DProjLod", "texture2DProjLodEXT");
+       } else {
+@@ -613,7 +625,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), texture2DProjLodAlt, Tmp, &tmpsize);
+       }
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "textureCubeLod"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "textureCubeLod"))) {
+       if(hardext.shaderlod) {
+         if(!hardext.cubelod)
+           Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "textureCubeLod", "textureCubeLodEXT");
+@@ -622,7 +634,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), textureCubeLodAlt, Tmp, &tmpsize);
+       }
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "texture2DGradARB"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "texture2DGradARB"))) {
+       if(hardext.shaderlod) {
+         Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "texture2DGradARB", "texture2DGradEXT");
+       } else {
+@@ -630,7 +642,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), texture2DGradAlt, Tmp, &tmpsize);
+       }
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "texture2DProjGradARB"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "texture2DProjGradARB"))) {
+       if(hardext.shaderlod) {
+         Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "texture2DProjGradARB", "texture2DProjGradEXT");
+       } else {
+@@ -638,7 +650,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), texture2DProjGradAlt, Tmp, &tmpsize);
+       }
+   }
+-  if(!isVertex && (gl4es_find_string(Tmp, "textureCubeGradARB"))) {
++  if(!es3 && !isVertex && (gl4es_find_string(Tmp, "textureCubeGradARB"))) {
+       if(hardext.shaderlod) {
+         if(!hardext.cubelod)
+           Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "textureCubeGradARB", "textureCubeGradEXT");
+@@ -712,7 +724,8 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     }
+     newptr++;
+   }
+-  Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "gl_FragDepth", (hardext.fragdepth)?"gl_FragDepthEXT":"fakeFragDepth");
++  if(!es3)
++    Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "gl_FragDepth", (hardext.fragdepth)?"gl_FragDepthEXT":"fakeFragDepth");
+   // builtin attribs
+   if(isVertex) {
+       // check for ftransform function
+@@ -851,7 +864,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+ 
+   // builtin matrices work
+   {
+-    if(strstr(Tmp, "transpose(") || strstr(Tmp, "transpose ") || strstr(Tmp, "transpose\t")) {
++    if((!es3 && strstr(Tmp, "transpose(")) || (!es3 && (strstr(Tmp, "transpose ") || strstr(Tmp, "transpose\t")))) {
+       Tmp = gl4es_inplace_insert(gl4es_getline(Tmp, headline), gl4es_transpose, Tmp, &tmpsize);
+       gl4es_inplace_replace(Tmp, &tmpsize, "transpose", "gl4es_transpose");
+       // don't increment headline count, as all variying and attributes should be created before
+@@ -1252,6 +1265,10 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     Tmp = gl4es_inplace_replace(Tmp, &tmpsize, "mat3x3", "mat3");
+   }
+   
++  if(es3) {
++    char* moved = glsl_essl300(Tmp, isVertex);
++    if(moved) { free(Tmp); Tmp = moved; }
++  }
+   // finish
+   if((globals4es.dbgshaderconv&maskafter)==maskafter) {
+     printf("New Shader source:\n%s\n", Tmp);
+diff --git a/src/glx/hardext.c b/src/glx/hardext.c
+index 46e35bb..bcb56c4 100644
+--- a/src/glx/hardext.c
++++ b/src/glx/hardext.c
+@@ -85,6 +85,24 @@ static int testTextureCubeLod() {
+     return compiled;
+ }
+ 
++// (testGLSL runs the version line into the next, which fails everywhere for "300 es".)
++static int compiles(const char* source) {
++    LOAD_GLES2(glCreateShader);
++    LOAD_GLES2(glShaderSource);
++    LOAD_GLES2(glCompileShader);
++    LOAD_GLES2(glGetShaderiv);
++    LOAD_GLES2(glDeleteShader);
++    LOAD_GLES(glGetError);
++    GLuint shad = gles_glCreateShader(GL_VERTEX_SHADER);
++    gles_glShaderSource(shad, 1, &source, NULL);
++    gles_glCompileShader(shad);
++    GLint compiled = 0;
++    gles_glGetShaderiv(shad, GL_COMPILE_STATUS, &compiled);
++    gles_glDeleteShader(shad);
++    gles_glGetError();
++    return compiled;
++}
++
+ EXPORT
+ void GetHardwareExtensions(int notest)
+ {
+@@ -427,7 +445,7 @@ void GetHardwareExtensions(int notest)
+     if(hardext.esversion>1) {
+         if(testGLSL("#version 120", 1))
+             hardext.glsl120 = 1;
+-        if(testGLSL("#version 300 es", 0))
++        if(compiles("#version 300 es\nvoid main() {}\n"))
+             hardext.glsl300es = 1;
+         if(testGLSL("#version 310 es", 1))
+             hardext.glsl310es = 1;

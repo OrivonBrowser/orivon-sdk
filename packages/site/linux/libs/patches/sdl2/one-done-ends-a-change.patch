@@ -1,0 +1,16 @@
+--- a/src/video/wayland/SDL_waylandvideo.c
++++ b/src/video/wayland/SDL_waylandvideo.c
+@@ -570,7 +570,13 @@
+      *
+      * All required events must be received before proceeding.
+      */
++#ifdef __orivon__
++    /* Once the display is made, a change ends with the one done the protocol asks for: waiting for a second one
++       would leave the display with no modes. */
++    const int event_await_count = 1 + (driverdata->xdg_output != NULL && driverdata->index == -1);
++#else
+     const int event_await_count = 1 + (driverdata->xdg_output != NULL);
++#endif
+ 
+     driverdata->wl_output_done_count = SDL_min(driverdata->wl_output_done_count + 1, event_await_count + 1);
+ 

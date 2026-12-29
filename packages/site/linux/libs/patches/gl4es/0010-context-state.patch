@@ -1,0 +1,100 @@
+diff -ru a/src/gl/gl4es.h b/src/gl/gl4es.h
+--- a/src/gl/gl4es.h	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/gl4es.h	2026-12-29 13:28:42.372455952 +0000
+@@ -91,7 +91,7 @@
+ 
+ int adjust_vertices(GLenum mode, int nb);
+ 
+-extern glstate_t *glstate;
++extern __thread glstate_t *glstate;
+ 
+ void fpe_Init(glstate_t *glstate);       // defined in fpe.c
+ void fpe_Dispose(glstate_t *glstate);    // defined in fpe.c
+diff -ru a/src/gl/glstate.c b/src/gl/glstate.c
+--- a/src/gl/glstate.c	2026-12-29 13:28:19.652283586 +0000
++++ b/src/gl/glstate.c	2026-12-29 13:28:42.371591408 +0000
+@@ -9,12 +9,11 @@
+ #include "loader.h"
+ #include "oldprogram.h"
+ 
+-GLuint gl4es_zero_cube = 0;   // what stands for cube map 0
+-
+-glstate_t *glstate = NULL;
+-
+ glstate_t default_glstate = {0};
+ 
++// each thread has the state of its own current context
++__thread glstate_t *glstate = &default_glstate;
++
+ #define DEFAULT_STATE (void*)(~(uintptr_t)0)
+ 
+ void init_matrix(glstate_t* glstate);
+@@ -81,7 +80,6 @@
+             (*copy_state->shared_cnt)++;
+         glstate->shared_cnt = copy_state->shared_cnt;
+         glstate->headlists = copy_state->headlists;
+-        glstate->actual_tex2d = copy_state->actual_tex2d;
+         glstate->texture.list = copy_state->texture.list;
+         glstate->glsl = copy_state->glsl;
+         //glstate->gleshard = copy_state->gleshard; // Not shared (at least not the VA)
+@@ -156,10 +154,8 @@
+ 		kh_del(gllisthead, list, k);
+     }
+     // actual_tex2d
+-    if(!shared_glstate)
+-    {
+-        glstate->actual_tex2d = (GLuint*)calloc(MAX_TEX, sizeof(GLuint));
+-    }
++    // what is bound is each context's own
++    glstate->actual_tex2d = (GLuint*)calloc(MAX_TEX, sizeof(GLuint));
+     // glsl
+     glstate->gleshard = (gleshard_t*)calloc(1, sizeof(gleshard_t)); // Not shared!
+     if(!shared_glstate)
+@@ -252,9 +248,8 @@
+         gles_glBindTexture(GL_TEXTURE_2D, tex->glname);
+         glstate->actual_tex2d[0] = tex->glname;
+         // a cube map cannot share a WebGL texture with the 2D one
+-        if(!gl4es_zero_cube)
+-            gles_glGenTextures(1, &gl4es_zero_cube);
+-        gles_glBindTexture(GL_TEXTURE_CUBE_MAP, gl4es_zero_cube);
++        gles_glGenTextures(1, &glstate->zero_cube);
++        gles_glBindTexture(GL_TEXTURE_CUBE_MAP, glstate->zero_cube);
+         // now bind that texture on all unit
+         for (int itarget=0; itarget<ENABLED_TEXTURE_LAST; ++itarget)
+             for (int i=0; i<MAX_TEX; ++i)
+@@ -487,8 +482,7 @@
+     if(glstate == state)
+         glstate = (oldstate==DEFAULT_STATE)?NULL:&default_glstate;
+ 
+-    if(!state->shared_cnt)
+-        free(state->actual_tex2d);
++    free(state->actual_tex2d);
+     
+     #define free_hashmap(T, N, K, F)        \
+     if(state->N)                            \
+diff -ru a/src/gl/glstate.h b/src/gl/glstate.h
+--- a/src/gl/glstate.h	2026-12-29 13:28:19.652947505 +0000
++++ b/src/gl/glstate.h	2026-12-29 13:28:42.372093134 +0000
+@@ -131,9 +131,7 @@
+     GLenum              blenddfactoralpha;
+     GLenum              blendeqrgb;
+     GLenum              blendeqalpha;
++    GLuint              zero_cube; // what stands for cube map 0, this context's own
+ } glstate_t;
+ 
+-
+-extern GLuint gl4es_zero_cube;   // what stands for cube map 0
+-
+ #endif // _GL4ES_GLSTATE_H_
+diff -ru a/src/gl/texture_params.c b/src/gl/texture_params.c
+--- a/src/gl/texture_params.c	2026-12-29 13:28:19.653133988 +0000
++++ b/src/gl/texture_params.c	2026-12-29 13:28:42.372332334 +0000
+@@ -206,7 +206,7 @@
+             case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+             case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+             case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+-                gles_glBindTexture(target, tex && tex!=glstate->texture.zero?tex->glname:gl4es_zero_cube);
++                gles_glBindTexture(target, tex && tex!=glstate->texture.zero?tex->glname:glstate->zero_cube);
+                 break;
+             case GL_TEXTURE_1D:
+             case GL_TEXTURE_2D:

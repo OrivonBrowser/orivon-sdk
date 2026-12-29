@@ -1,0 +1,4 @@
+[{ "type": "expect", "text": "ready", "limit": 120000 }, { "type": "sleep", "ms": 2000 }, { "type": "click", "x": 400, "y": 500 },
+ { "type": "shot", "name": "light" }, { "type": "scheme", "value": "dark" }, { "type": "expect", "text": "scheme dark" },
+ { "type": "key", "key": "c" }, { "type": "expect", "text": "checked", "limit": 30000 }, { "type": "key", "key": "o" },
+ { "type": "expect", "text": "qt-openurl" }, { "type": "sleep", "ms": 4000 }, { "type": "shot", "name": "dark" }]

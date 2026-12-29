@@ -1,0 +1,29 @@
+--- a/src/gl/wrap/gl4eswraps.c
++++ b/src/gl/wrap/gl4eswraps.c
+@@ -689,17 +689,18 @@
+ void APIENTRY_GL4ES gl4es_glVertexAttrib4dv (GLuint index, const GLdouble *v) { GLfloat f[4] = {0,0,0,1}; f[0] =v[0]; f[1]=v[1]; f[2]=v[2]; f[3]=v[3]; gl4es_glVertexAttrib4fv(index, f); };
+ AliasExport(void,glVertexAttrib4dv,, (GLuint index, const GLdouble *v));
+ 
+-#define THUNK(suffix, type, norm) \
++// a signed type spreads over [-1,1] as (2c+1)/(2^b-1)
++#define THUNK(suffix, type, two, one, norm) \
+ void APIENTRY_GL4ES gl4es_glVertexAttrib4##suffix##v (GLuint index, const type *v) { GLfloat f[4] = {0,0,0,1}; f[0] =v[0]; f[1]=v[1]; f[2]=v[2]; f[3]=v[3]; gl4es_glVertexAttrib4fv(index, f); }; \
+ AliasExport(void,glVertexAttrib4##suffix##v,, (GLuint index, const type *v)); \
+-void APIENTRY_GL4ES gl4es_glVertexAttrib4N##suffix##v (GLuint index, const type *v) { GLfloat f[4] = {0,0,0,1}; f[0] =v[0]/norm; f[1]=v[1]/norm; f[2]=v[2]/norm; f[3]=v[3]/norm; gl4es_glVertexAttrib4fv(index, f); }; \
++void APIENTRY_GL4ES gl4es_glVertexAttrib4N##suffix##v (GLuint index, const type *v) { GLfloat f[4] = {0,0,0,1}; for(int i=0; i<4; i++) f[i] =(float)((two*(double)v[i]+one)/norm); gl4es_glVertexAttrib4fv(index, f); }; \
+ AliasExport(void,glVertexAttrib4N##suffix##v,, (GLuint index, const type *v));
+-THUNK(b, GLbyte, 127.0f);
+-THUNK(ub, GLubyte, 255.0f);
+-THUNK(s, GLshort, 32767.0f);
+-THUNK(us, GLushort, 65535.0f);
+-THUNK(i, GLint, 2147483647.0f);
+-THUNK(ui, GLuint, 4294967295.0f);
++THUNK(b, GLbyte, 2, 1, 255.0);
++THUNK(ub, GLubyte, 1, 0, 255.0);
++THUNK(s, GLshort, 2, 1, 65535.0);
++THUNK(us, GLushort, 1, 0, 65535.0);
++THUNK(i, GLint, 2, 1, 4294967295.0);
++THUNK(ui, GLuint, 1, 0, 4294967295.0);
+ #undef THUNK
+ void APIENTRY_GL4ES gl4es_glVertexAttrib4Nub(GLuint index, GLubyte v0, GLubyte v1, GLubyte v2, GLubyte v3) {GLfloat f[4] = {0,0,0,1}; f[0] =v0/255.f; f[1]=v1/255.f; f[2]=v2/255.f; f[3]=v3/255.f; gl4es_glVertexAttrib4fv(index, f); };
+ AliasExport(void,glVertexAttrib4Nub,,(GLuint index, GLubyte v0, GLubyte v1, GLubyte v2, GLubyte v3));

@@ -1,0 +1,32 @@
+An eye plane is transformed by the inverse modelview's transpose (as a clip plane is), and the environment colour a shader reads is clamped.
+
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index 8c017e7..1697966 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -1452,7 +1452,11 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+     if(glprogram->has_builtin_texenv)
+     {
+         for (int i=0; i<hardext.maxtex; i++) {
+-            GoUniformfv(glprogram, glprogram->builtin_texenvcolor[i], 4, 1, glstate->texenv[i].env.color);
++            {
++                GLfloat color[4];
++                for (int c=0; c<4; c++) color[c] = glstate->texenv[i].env.color[c]<0.f?0.f:glstate->texenv[i].env.color[c]>1.f?1.f:glstate->texenv[i].env.color[c];
++                GoUniformfv(glprogram, glprogram->builtin_texenvcolor[i], 4, 1, color);
++            }
+             // specific FPE
+             GoUniformfv(glprogram, glprogram->builtin_texenvrgbscale[i], 1, 1, &glstate->texenv[i].env.rgb_scale);
+             GoUniformfv(glprogram, glprogram->builtin_texenvalphascale[i], 1, 1, &glstate->texenv[i].env.alpha_scale);
+diff --git a/src/gl/texgen.c b/src/gl/texgen.c
+index 104e945..973a7d8 100644
+--- a/src/gl/texgen.c
++++ b/src/gl/texgen.c
+@@ -94,7 +94,7 @@ void APIENTRY_GL4ES gl4es_glTexGenfv(GLenum coord, GLenum pname, const GLfloat *
+         case GL_EYE_PLANE: {
+             // need to transform here
+             GLfloat pe[4];
+-            vector_matrix(param, getInvMVMat(), pe);
++            matrix_vector(getInvMVMat(), param, pe); // as for a clip plane: the inverse's transpose
+             switch (coord) {
+                 case GL_S:
+                     memcpy(glstate->texgen[glstate->texture.active].S_E, pe, 4 * sizeof(GLfloat));

@@ -1,4 +1,5 @@
-A page has no /usr/share/alsa: with no configuration file, the default device and mixer are PulseAudio.
+A page has no /usr/share/alsa: with no configuration file, the default device and mixer are PulseAudio, and
+so is the device named "pulse".
 
 --- a/src/conf.c
 +++ b/src/conf.c
@@ -10,13 +11,17 @@ A page has no /usr/share/alsa: with no configuration file, the default device an
  			free(lf->name);
  			memmove(&local->finfo[k], &local->finfo[k+1], sizeof(struct finfo) * (local->count - k - 1));
  			k--;
-@@ -4644,6 +4643,16 @@
+@@ -4644,6 +4643,20 @@
  		}
  	}
   _skip:
 +	if (!local || local->count == 0) {
 +		snd_input_t *in;
-+		err = snd_input_buffer_open(&in, "pcm.!default { type pulse }\nctl.!default { type pulse }\n", -1);
++		/* What a desktop's 50-pulseaudio.conf says: "default" and "pulse", and both named when devices are listed. */
++		err = snd_input_buffer_open(&in,
++			"pcm.!default { type pulse hint { show on description \"Default sound device (PulseAudio)\" } }\n"
++			"pcm.pulse { type pulse hint { show on description \"PulseAudio Sound Server\" } }\n"
++			"ctl.!default { type pulse }\nctl.pulse { type pulse }\n", -1);
 +		if (err < 0)
 +			goto _end;
 +		err = snd_config_load(top, in);

@@ -37,24 +37,24 @@ export const SETS = {
       .concat(c('motif', 'LGPL-2.1-or-later'))
   },
   sdl3: {
-    about: 'SDL 3 with Wayland video, OpenGL ES and PulseAudio sound', kinds: ['fork'], needs: ['base', 'gl'], data: [],
+    about: 'SDL 3 with Wayland video, OpenGL ES (and desktop OpenGL with libgl) and PulseAudio sound', kinds: ['fork'], needs: ['base', 'gl'], data: [],
     components: [c('sdl3', 'Zlib'), c('pulse', 'LGPL-2.1-or-later (libpulse, alsa-lib and libsndfile)')]
   },
   gtk4: {
     about: 'GTK 4 with the Wayland backend, drawing with Cairo or OpenGL ES', kinds: ['fork'], needs: ['base', 'gl'],
     data: ['share/glib-2.0/schemas', 'share/icons', 'share/mime'],
-    components: [c('gtk4', lgpl)],
+    components: [c('gtk4', lgpl), c('librsvg', `${lgpl}; its Rust crates have licences of their own, among them MPL-2.0 (share/licenses/librsvg/)`)],
     // The .pc file GTK writes names no private requirement, and a static program needs them all on its link line.
-    privately: { 'gtk4.pc': ['Requires.private: wayland-client wayland-egl egl glesv2 epoxy xkbcommon libpng16 libtiff-4 libjpeg fontconfig freetype2 harfbuzz harfbuzz-subset pangoft2 cairo-script-interpreter gmodule-2.0', 'Libs.private: -lm'] }
+    privately: { 'gtk4.pc': ['Requires.private: pixbufloader-svg wayland-client wayland-egl egl glesv2 epoxy xkbcommon libpng16 libtiff-4 libjpeg fontconfig freetype2 harfbuzz harfbuzz-subset pangoft2 cairo-script-interpreter gmodule-2.0', 'Libs.private: -lm'] }
   },
   sdl2: {
-    about: 'SDL 2 with Wayland video, OpenGL ES and PulseAudio sound', kinds: ['fork'], needs: ['base', 'gl'], data: [],
-    components: [c('sdl2', 'Zlib'), c('sdl2-image', 'Zlib'), c('sdl2-ttf', 'Zlib'), c('sdl2-mixer', 'Zlib'), c('pulse', 'LGPL-2.1-or-later (libpulse, alsa-lib and libsndfile)')]
+    about: 'SDL 2 with Wayland video, OpenGL ES (and desktop OpenGL with libgl) and PulseAudio sound', kinds: ['fork'], needs: ['base', 'gl'], data: [],
+    components: [c('sdl2', 'Zlib'), c('sdl2-image', 'Zlib'), c('sdl2-ttf', 'Zlib'), c('sdl2-mixer', 'Zlib'), c('sdl2-net', 'Zlib'), c('pulse', 'LGPL-2.1-or-later (libpulse, alsa-lib and libsndfile)')]
   },
   gtk3: {
     about: 'GTK 3 with the Wayland backend', kinds: ['fork'], needs: ['base', 'gl'],
     data: ['share/glib-2.0/schemas', 'share/icons', 'share/mime'],
-    components: [c('gtk3', lgpl)]
+    components: [c('gtk3', lgpl), c('librsvg', `${lgpl}; its Rust crates have licences of their own, among them MPL-2.0 (share/licenses/librsvg/)`)]
   },
   qt6: {
     about: 'Qt 6 (Core, Gui, Widgets, Qt Quick, Controls, SQL with SQLite, SVG, Network with TLS and the Wayland platform), with the moc, rcc and uic of this computer (linux-x64)',
@@ -65,7 +65,7 @@ export const SETS = {
 
 /** By the name a build asks for, pkg-config's or CMake's, the set that holds it. */
 export const PROVIDES = {
-  'gtk4': 'gtk4', 'gtk+-3.0': 'gtk3', 'gtk+-wayland-3.0': 'gtk3', 'gdk-3.0': 'gtk3', 'gtk+-unix-print-3.0': 'gtk3', sdl2: 'sdl2', SDL2: 'sdl2', SDL2_image: 'sdl2', SDL2_ttf: 'sdl2', SDL2_mixer: 'sdl2', sdl3: 'sdl3', SDL3: 'sdl3', alsa: 'sdl3', libpulse: 'sdl3', 'libpulse-simple': 'sdl3',
+  'gtk4': 'gtk4', 'gtk+-3.0': 'gtk3', 'gtk+-wayland-3.0': 'gtk3', 'gdk-3.0': 'gtk3', 'gtk+-unix-print-3.0': 'gtk3', sdl2: 'sdl2', SDL2: 'sdl2', SDL2_image: 'sdl2', SDL2_ttf: 'sdl2', SDL2_mixer: 'sdl2', SDL2_net: 'sdl2', sdl3: 'sdl3', SDL3: 'sdl3', alsa: 'sdl3', libpulse: 'sdl3', 'libpulse-simple': 'sdl3',
   Qt6: 'qt6', Qt6Widgets: 'qt6', Qt6Core: 'qt6', Qt6Gui: 'qt6', Qt6Qml: 'qt6', Qt6Quick: 'qt6', Qt6Svg: 'qt6', egl: 'gl', glesv2: 'gl', 'wayland-egl': 'gl', OpenGL: 'libgl', gl: 'libgl', glut: 'libgl', GLUT: 'libgl', glu: 'libgl', GLU: 'libgl', vulkan: 'vulkan', Vulkan: 'vulkan', x11: 'x11', X11: 'x11', xcb: 'x11', xt: 'x11', xaw7: 'x11', xmu: 'x11', xext: 'x11', xpm: 'x11', xft: 'x11', xrender: 'x11', xrandr: 'x11', xi: 'x11', xinerama: 'x11', xcursor: 'x11', xfixes: 'x11', sm: 'x11', ice: 'x11', Xm: 'x11',
   'wayland-client': 'base', 'glib-2.0': 'base', 'gio-2.0': 'base', cairo: 'base', pango: 'base', pangocairo: 'base', 'dbus-1': 'base', zlib: 'base', libpng: 'base'
 }

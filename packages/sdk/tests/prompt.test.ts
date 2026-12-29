@@ -1,5 +1,5 @@
 import { PassThrough } from 'node:stream'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createPrompter } from '../src/prompt.ts'
 
 function streams (): { input: PassThrough, output: PassThrough, written: () => string } {
@@ -135,6 +135,23 @@ describe('createPrompter at a terminal', () => {
     expect(await prompter.ask('C: ')).toBe('three')
     expect(written()).toContain('B: two\n')
     expect(written()).toContain('C: three\n')
+    prompter.close()
+  })
+})
+
+describe('a pipe that stays open and says nothing', () => {
+  it('is shown its question after a while, so that the command is not silent', async () => {
+    vi.useFakeTimers()
+    const { input, output, written } = streams()
+    const prompter = createPrompter(input, output)
+    const answer = prompter.ask('Name: ')
+    expect(written()).toBe('')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(written()).toContain('Name: (waiting for an answer on standard input')
+    vi.useRealTimers()
+    input.write('Acme\n')
+    expect(await answer).toBe('Acme')
+    expect(written().split('Name: ').length).toBe(2)
     prompter.close()
   })
 })

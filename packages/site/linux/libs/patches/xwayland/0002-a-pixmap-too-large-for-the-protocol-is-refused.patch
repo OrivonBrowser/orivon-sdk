@@ -1,0 +1,21 @@
+On a 32-bit machine stride * height wraps: a window of 64536x50898 passed the test below, and the compositor then
+refused the buffer and ended the connection, which ends the server and every program of it.
+
+--- a/hw/xwayland/xwayland-shm.c
++++ b/hw/xwayland/xwayland-shm.c
+@@ -235,13 +235,13 @@
+         return fbCreatePixmap(screen, width, height, depth, hint);
+ 
+     stride = PixmapBytePad(width, depth);
+-    size = stride * height;
+     /* Size in the protocol is an integer, make sure we don't exceed
+      * INT32_MAX or else the Wayland compositor will raise an error and
+      * kill the Wayland connection!
+      */
+-    if (size > INT32_MAX)
++    if (height > 0 && stride > INT32_MAX / (size_t) height)
+         return NULL;
++    size = stride * height;
+ 
+     pixmap = fbCreatePixmap(screen, 0, 0, depth, hint);
+     if (!pixmap)

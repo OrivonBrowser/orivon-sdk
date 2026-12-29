@@ -6,6 +6,40 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+A site built with 0.6 or 0.7 keeps working as it is. A program linked before with the OpenGL, Vulkan or desktop
+OpenGL libraries must be built again with the libraries of this release: the page refuses a program of another
+version and says so.
+
+### Added
+
+- SDL 2 and SDL 3 offer a desktop OpenGL context and the `opengl` renderer where the program also links libGL.
+- A program that opens `libGL`, `libEGL`, `libGLESv2`, a Wayland client library or `libxkbcommon` by name (GLFW,
+  glad's loader) is answered with what is linked into it.
+- An X window and a Wayland window of one page are both shown.
+
+### Changed
+
+- A program that opens libraries by name while it runs is given the site's file storage, so its site asks for it.
+
+### Fixed
+
+- Vulkan: draws, dispatches, copies and queries that lost the device or were never freed; a buffer read and written in
+  one pass; a pipeline used with other colour formats; a shader whose storage block is only read. Memory past what one
+  program gets is refused with `VK_ERROR_OUT_OF_DEVICE_MEMORY` and the device goes on.
+- OpenGL: desktop OpenGL draws much more of what Mesa draws: texture formats and levels, combiners, the attribute
+  stack, display lists, polygon modes, point sprites, and GLSL 1.20 programs with shadow samplers, non-square matrices
+  and uniform arrays. `eglChooseConfig` matches the attributes asked for.
+- Windows and input: drag and drop into a window, a key held before a drag, subsurfaces, a lock that has ended, and a
+  hidden tab that is resized.
+- X11: named bitmaps are found, and two displays of one page no longer share an X display.
+- GTK: a GTK 3 `GtkGLArea` gets a context, a GTK 4 program links with libEGL, and SVG pictures are read.
+- SDL: the GPU API with read-only storage textures, and pictures and fonts of the add-on libraries.
+- Session: a refused notification runs no timer, and a page shown without the keyboard takes no focus.
+- The tool: `pkg-config` puts desktop OpenGL first, a CMake project that loads Vulkan through SDL gets the driver, a
+  copied build follows the developer's changes, and `init` says when a project asks for Qt 5 or GTK 2.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

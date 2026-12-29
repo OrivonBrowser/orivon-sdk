@@ -15,6 +15,8 @@ wasm_setup () {
   wasm_env_file
   { [ "$KIND" != eh ] || echo 'export WASIXCC_WASM_EXCEPTIONS=yes'
     # The C library's own libraries (libffi, which libwayland asks for): without them cmake leaves Wayland out and says nothing.
+    # The library keeps its protocol tables to itself: scanner/wayland-scanner says why.
+    echo "export ORIVON_LIB=$(basename "$0" .sh) PATH=\"$UILIBS/scanner:\$PATH\""
     echo "export PKG_CONFIG_LIBDIR='$DEPS/lib/pkgconfig:$STANDIN/lib/pkgconfig:$ROOT/build/sysroots/sysroot$([ "$KIND" != eh ] || echo -exnref-eh)/lib/wasm32-wasi/pkgconfig'"; } >> "$OUT/wasm-env.sh"
 }
 # build_tree <name> <folder of $OUT/src>: a fresh copy under $OUT/<name>, owned by the sandbox user.
@@ -57,3 +59,5 @@ alias_static () {
   local config; config=$(find "$2/lib/cmake" -iname "$1*Config.cmake" | head -1); [ -n "$config" ] || return 1
   grep -q 'orivon: plain name' "$config" || printf '\n# orivon: plain name\nif(NOT TARGET %s::%s)\n  add_library(%s::%s INTERFACE IMPORTED)\n  set_target_properties(%s::%s PROPERTIES INTERFACE_LINK_LIBRARIES %s::%s-static)\nendif()\n' "$1" "$1" "$1" "$1" "$1" "$1" "$1" "$1" >> "$config"
 }
+# patched <name> <tree>: the patches of libs/patches/<name>, for the sandbox build alone.
+patched () { local p; for p in "$UILIBS/patches/$1"/*.patch; do [ -f "$p" ] || continue; patch -s -p1 -d "$2" < "$p" || return 1; done; }

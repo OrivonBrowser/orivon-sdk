@@ -42,6 +42,13 @@ describe('init in a Linux program', () => {
     expect(ran.out.slice(-2)).toEqual(['Next:', '  npm start'])
   })
 
+  it('takes a program whose documentation is HTML in docs/ for a Linux program', async () => {
+    const root = made({ Makefile: 'app: main.c\n\t$(CC) main.c -o app\n', 'main.c': C, 'docs/index.html': '<!doctype html><title>Manual</title>\n' })
+    const ran = await run(root, {}, 'init')
+    expect(ran.code).toBe(0)
+    expect(json(root, 'orivon.json')).toMatchObject({ linux: { build: true } })
+  })
+
   it('takes the flags --libs, --program and --files', async () => {
     const root = made({ 'CMakeLists.txt': 'project(app C)\n', 'main.c': C, 'data/a.txt': 'x' })
     expect((await run(root, {}, 'init', '--libs', 'sdl3,gl', '--program', 'app', '--files', 'data', '--yes')).code).toBe(0)
@@ -122,5 +129,26 @@ describe('init in a Linux program', () => {
     expect((await run(root, {}, 'init', ...flags, '--yes')).code).toBe(0)
     expect('linux' in json(root, 'orivon.json')).toBe(true)
     expect(readFileSync(join(root, 'index.html'), 'utf8')).toBe(PAGE)
+  })
+})
+
+describe('init in a project for an older toolkit', () => {
+  it('says that no set holds Qt 5 or GTK 2, and leaves a comma off the sets it names', async () => {
+    const qt = await run(made({ 'CMakeLists.txt': 'find_package(Qt5 REQUIRED COMPONENTS Widgets)\n', 'main.cpp': C }), {}, 'init')
+    expect(qt.out.join('\n')).toContain('This project asks for Qt 5')
+    const gtk = await run(made({ Makefile: 'app: main.c\n\t$(CC) main.c `pkg-config --libs gtk+-2.0`\n', 'main.c': C }), {}, 'init')
+    expect(gtk.out.join('\n')).toContain('This project asks for GTK 2')
+    const comma = await run(made({ 'meson.build': "project('a', 'c')\n", 'main.c': C }), {}, 'init', '--libs', 'gtk4, sdl3,')
+    expect(comma.out[0]).toBe('Linux program found (Meson, GTK 4, SDL 3)')
+  })
+})
+
+describe('init beside C sources with no build file', () => {
+  it('says so, and writes no web project over them', async () => {
+    const root = made({ 'src/main.c': C, 'src/Makefile': 'all:\n' })
+    const ran = await run(root, {}, 'init')
+    expect(ran.code).toBe(1)
+    expect(ran.out.join('\n')).toContain('C or C++ sources')
+    expect(existsSync(join(root, 'index.html'))).toBe(false)
   })
 })

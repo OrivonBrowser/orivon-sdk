@@ -89,7 +89,8 @@ EOF
 
 # The environment of a build with the C library inside the sandbox: kind eh.
 cross_env () {
-  echo ". '$OUT/wasm-env.sh'; export WASIXCC_WASM_EXCEPTIONS=yes WASIXCC_PIC=no WASIXCC_RUN_WASM_OPT=no CCACHE_DIR='$CCACHE_DIR' HOSTRUN_ROOT='$1' SHIM='$SHIM' PKG_CONFIG_LIBDIR='$DEPS/eh/lib/pkgconfig:$DEPS/eh/share/pkgconfig:$LIBC_REPO/build/sysroots/sysroot-exnref-eh/lib/wasm32-wasi/pkgconfig'; unset CC CXX AR RANLIB NM CPPFLAGS LDFLAGS"
+  # The libraries keep their protocol tables to themselves: scanner/wayland-scanner says why.
+  echo ". '$OUT/wasm-env.sh'; export ORIVON_LIB=qt6 PATH='$RECIPES/scanner':\$PATH WASIXCC_WASM_EXCEPTIONS=yes WASIXCC_PIC=no WASIXCC_RUN_WASM_OPT=no CCACHE_DIR='$CCACHE_DIR' HOSTRUN_ROOT='$1' SHIM='$SHIM' PKG_CONFIG_LIBDIR='$DEPS/eh/lib/pkgconfig:$DEPS/eh/share/pkgconfig:$LIBC_REPO/build/sysroots/sysroot-exnref-eh/lib/wasm32-wasi/pkgconfig'; unset CC CXX AR RANLIB NM CPPFLAGS LDFLAGS"
 }
 
 # cross <module> <option>...: the same, with the C library, into $DEPS/eh.

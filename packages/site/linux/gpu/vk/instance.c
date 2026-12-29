@@ -46,9 +46,13 @@ OVK VkResult VKAPI_CALL vkCreateInstance(const VkInstanceCreateInfo *info, const
   for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
     uint32_t j = 0;
     while (j < COUNT(instance_extensions) && strcmp(info->ppEnabledExtensionNames[i], instance_extensions[j].extensionName)) j++;
-    if (j == COUNT(instance_extensions)) return VK_ERROR_EXTENSION_NOT_PRESENT;
+    if (j == COUNT(instance_extensions)) { fprintf(stderr, "orivon vulkan: not offered: %s (this is Vulkan 1.1 over WebGPU)\n", info->ppEnabledExtensionNames[i]); return VK_ERROR_EXTENSION_NOT_PRESENT; }
   }
   if (info->enabledLayerCount) return VK_ERROR_LAYER_NOT_PRESENT;
+  // A 1.1 driver takes any version asked for. A program that goes on to need a later one must find why in the console.
+  uint32_t asked = info->pApplicationInfo ? info->pApplicationInfo->apiVersion : 0;
+  if (VK_API_VERSION_MINOR(asked) > 1 || VK_API_VERSION_MAJOR(asked) > 1)
+    fprintf(stderr, "orivon vulkan: the program asks for Vulkan %u.%u; this is Vulkan 1.1 over WebGPU\n", VK_API_VERSION_MAJOR(asked), VK_API_VERSION_MINOR(asked));
   struct VkInstance_T *self = calloc(1, sizeof *self);
   if (!self) return VK_ERROR_OUT_OF_HOST_MEMORY;
   self->magic = OVK_MAGIC;
@@ -135,6 +139,8 @@ static void limits(const struct orivon_vk_hello *h, VkPhysicalDeviceLimits *l) {
   l->maxDescriptorSetUniformBuffersDynamic = least(h->max_uniform_buffers, 8);
   l->maxDescriptorSetStorageBuffersDynamic = least(h->max_storage_buffers, 4);
   l->maxPerStageResources = h->max_sampled + h->max_storage_buffers + h->max_uniform_buffers + h->max_storage_images;
+  /* Read as textures at the fragment's place (naga): the least 1.1 allows. */
+  l->maxPerStageDescriptorInputAttachments = l->maxDescriptorSetInputAttachments = 4;
   l->maxVertexInputAttributes = h->max_vertex_attributes;
   l->maxVertexInputBindings = least(h->max_vertex_buffers, OVK_MAX_VERTEX_BUFFERS);
   l->maxVertexInputAttributeOffset = h->max_vertex_stride - 1;
@@ -261,6 +267,35 @@ static void chain(void *next) {
     }
   }
 }
+/* Whether all a device asks for is offered, by pEnabledFeatures or by a structure of the pNext chain. */
+int ovk_features_offered(VkPhysicalDevice gpu, const VkDeviceCreateInfo *info) {
+  VkPhysicalDeviceFeatures can;
+  vkGetPhysicalDeviceFeatures(gpu, &can);
+  const VkPhysicalDeviceFeatures *asked = info->pEnabledFeatures;
+  for (const VkBaseInStructure *s = info->pNext; s; s = s->pNext) {
+    size_t n = 0;
+    switch ((int)s->sType) {
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2: asked = &((const VkPhysicalDeviceFeatures2 *)s)->features; break;
+      case 1000163000 /* portability subset features */: n = 15; break;
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES: n = 4; break;
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES: n = 3; break;
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES: n = 2; break;
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES:
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES:
+      case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROTECTED_MEMORY_FEATURES: n = 1; break;
+      default: break;
+    }
+    if (!n) continue;
+    struct { VkBaseOutStructure head; VkBool32 is[15]; } offered = { .head = { .sType = s->sType } };
+    chain(&offered);
+    const VkBool32 *want = (const VkBool32 *)(s + 1);
+    for (size_t i = 0; i < n; i++)
+      if (want[i] && !offered.is[i]) return 0;
+  }
+  for (size_t i = 0; asked && i < sizeof can / sizeof(VkBool32); i++)
+    if (((const VkBool32 *)asked)[i] && !((const VkBool32 *)&can)[i]) return 0;
+  return 1;
+}
 OVK void VKAPI_CALL vkGetPhysicalDeviceProperties2(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2 *p) {
   vkGetPhysicalDeviceProperties(gpu, &p->properties);
   chain(p->pNext);
@@ -310,6 +345,9 @@ OVK VkResult VKAPI_CALL vkGetPhysicalDeviceImageFormatProperties(VkPhysicalDevic
   VkFormatFeatureFlags can = linear ? ovk_linear_features(h->features, format) : ovk_format_features(h->features, format, 0);
   memset(p, 0, sizeof *p);
   if ((!linear && tiling != VK_IMAGE_TILING_OPTIMAL) || !can
+      /* WebGPU's depth textures are flat, and its block compressed ones 2D. */
+      || (type == VK_IMAGE_TYPE_3D && format >= VK_FORMAT_D16_UNORM && format <= VK_FORMAT_D32_SFLOAT_S8_UINT)
+      || (type != VK_IMAGE_TYPE_2D && format >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && format <= VK_FORMAT_BC7_SRGB_BLOCK)
       || (linear && (type != VK_IMAGE_TYPE_2D || flags || (usage & VK_IMAGE_USAGE_STORAGE_BIT))) || (flags & VK_IMAGE_CREATE_SPARSE_BINDING_BIT)
       || ((usage & VK_IMAGE_USAGE_STORAGE_BIT) && !(can & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT))
       || ((usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) && !(can & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT))

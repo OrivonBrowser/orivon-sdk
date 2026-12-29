@@ -55,7 +55,7 @@ export function parseMessage (bytes: Uint8Array): Message {
   reader.byte()
   const length = reader.uint32()
   const serial = reader.uint32()
-  if (type < 1 || type > 4) throw new WireError('unknown message type')
+  if (type === 0) throw new WireError('unknown message type')
   if (serial === 0) throw new WireError('serial is zero')
   const message: Message = { type, flags, serial, signature: '', files: 0, little, body: new Uint8Array(0) }
   const fields = reader.value(HEADER_ARRAY) as readonly (readonly Value[])[]

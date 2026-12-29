@@ -1,0 +1,78 @@
+Rows copied for GL_UNPACK_ROW_LENGTH or a skip stand at the program's alignment, which the next steps count by;
+glGetBooleanv has room for every compressed format; glCopyPixels copies the bitmaps drawn just before.
+
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 8c30526..bad0b6b 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -997,10 +997,11 @@ AliasExport(void,glGetFloatv,,(GLenum pname, GLfloat *params));
+ 
+ // what OpenGL ES has no booleans of (matrices, colours, the fixed pipeline) is asked as floats
+ void APIENTRY_GL4ES gl4es_glGetBooleanv(GLenum pname, GLboolean *params) {
+-    GLfloat values[16];
+-    for(int i=0; i<16; i++) values[i] = NAN;
++    // a card with ETC2 or ASTC answers more than 16 compressed formats
++    GLfloat values[64];
++    for(int i=0; i<64; i++) values[i] = NAN;
+     gl4es_glGetFloatv(pname, values);
+-    for(int i=0; i<16 && !isnan(values[i]); i++) params[i] = values[i]!=0.0f;
++    for(int i=0; i<64 && !isnan(values[i]); i++) params[i] = values[i]!=0.0f;
+ }
+ AliasExport(void,glGetBooleanv,,(GLenum pname, GLboolean *params));
+ 
+diff --git a/src/gl/raster.c b/src/gl/raster.c
+index 7e75197..c7ad603 100644
+--- a/src/gl/raster.c
++++ b/src/gl/raster.c
+@@ -833,6 +833,7 @@ void APIENTRY_GL4ES gl4es_glCopyPixels(GLint x, GLint y, GLsizei width, GLsizei
+         return;
+     }
+     FLUSH_BEGINEND;
++    if (glstate->raster.bm_drawing) bitmap_flush();    // text drawn just before is copied too
+     GLubyte* pixels = (GLubyte*)malloc((size_t)width*height*4);
+     LOAD_GLES(glReadPixels);
+     readfboBegin();
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index f171a0f..1e1f04b 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -1142,14 +1142,15 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+         || glstate->texture.unpack_skip_pixels || glstate->texture.unpack_skip_rows) {
+             int imgWidth, pixelSize, dstWidth;
+             pixelSize = pixel_sizeof(format, type);
+-            imgWidth = ((glstate->texture.unpack_row_length)? glstate->texture.unpack_row_length:width) * pixelSize;
+-            GLubyte *dst = (GLubyte *)malloc(width * height * pixelSize);
++            // rows stand at the program's alignment, in its memory and in the copy that the steps below read
++            imgWidth = widthalign(((glstate->texture.unpack_row_length)? glstate->texture.unpack_row_length:width) * pixelSize, glstate->texture.unpack_align);
++            GLubyte *dst = (GLubyte *)malloc(height * widthalign(width * pixelSize, glstate->texture.unpack_align));
+             pixels = (GLvoid *)dst;
+-            dstWidth = width * pixelSize;
++            dstWidth = widthalign(width * pixelSize, glstate->texture.unpack_align);
+             const GLubyte *src = (GLubyte *)datab;
+             src += glstate->texture.unpack_skip_pixels * pixelSize + glstate->texture.unpack_skip_rows * imgWidth;
+             for (int y = height; y; --y) {
+-                memcpy(dst, src, dstWidth);
++                memcpy(dst, src, width * pixelSize);
+                 src += imgWidth;
+                 dst += dstWidth;
+             }
+@@ -1621,14 +1622,15 @@ void APIENTRY_GL4ES gl4es_glTexSubImage2D(GLenum target, GLint level, GLint xoff
+     if ((glstate->texture.unpack_row_length && glstate->texture.unpack_row_length != width) || glstate->texture.unpack_skip_pixels || glstate->texture.unpack_skip_rows) {
+         int imgWidth, pixelSize, dstWidth;
+         pixelSize = pixel_sizeof(format, type);
+-        imgWidth = ((glstate->texture.unpack_row_length)? glstate->texture.unpack_row_length:width) * pixelSize;
+-        GLubyte *dst = (GLubyte *)malloc(width * height * pixelSize);
++        // rows stand at the program's alignment, in its memory and in the copy that the steps below read
++            imgWidth = widthalign(((glstate->texture.unpack_row_length)? glstate->texture.unpack_row_length:width) * pixelSize, glstate->texture.unpack_align);
++        GLubyte *dst = (GLubyte *)malloc(height * widthalign(width * pixelSize, glstate->texture.unpack_align));
+         pixels = (GLvoid *)dst;
+-        dstWidth = width * pixelSize;
++        dstWidth = widthalign(width * pixelSize, glstate->texture.unpack_align);
+         const GLubyte *src = (GLubyte *)datab;
+         src += glstate->texture.unpack_skip_pixels * pixelSize + glstate->texture.unpack_skip_rows * imgWidth;
+         for (int y = height; y; --y) {
+-            memcpy(dst, src, dstWidth);
++            memcpy(dst, src, width * pixelSize);
+             src += imgWidth;
+             dst += dstWidth;
+         }

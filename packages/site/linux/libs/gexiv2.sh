@@ -6,8 +6,7 @@ SUM=5a7ea82effa9c812ac1518a1b4a22a15035d721b0b30cd4b8303228fd5b38e3c
 fetch_step () { source_tree "$(tree_of)"; }
 OPTS="-Dintrospection=false -Dvapi=false -Dtools=false -Dpython3=false -Dtests=false"
 linux () { need linux exiv2 && meson_linux_build $OPTS -Ddefault_library=static; }
-# As exiv2: a throw ends the program.
-wasm () { need wasm glib exiv2 && meson_wasm_build $OPTS "'-Dcpp_args=-fcxx-exceptions -fignore-exceptions'"; }
+wasm () { need wasm glib exiv2 && meson_wasm_build $OPTS; }
 test_linux () { :; }
 test_host () { :; }
 run_recipe "$@"

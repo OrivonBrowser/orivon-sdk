@@ -1,0 +1,70 @@
+--- a/src/gl/wrap/gl4eswraps.c
++++ b/src/gl/wrap/gl4eswraps.c
+@@ -298,25 +298,25 @@
+ 
+ // basic thunking
+ 
+-#define THUNK(suffix, type, invmax)                            \
++#define THUNK(suffix, type, invmax, mul, add)                  \
+ /* colors */                                                \
+ void APIENTRY_GL4ES gl4es_glColor3##suffix(type r, type g, type b) {             \
+-    gl4es_glColor4f(r*invmax, g*invmax, b*invmax, 1.0f);                   \
++    gl4es_glColor4f(r*mul+add, g*mul+add, b*mul+add, 1.0f);                   \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glColor4##suffix(type r, type g, type b, type a) {     \
+-    gl4es_glColor4f(r*invmax, g*invmax, b*invmax, a*invmax);                  \
++    gl4es_glColor4f(r*mul+add, g*mul+add, b*mul+add, a*mul+add);                  \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glColor3##suffix##v(const type *v) {                   \
+-    gl4es_glColor4f(v[0]*invmax, v[1]*invmax, v[2]*invmax, 1.0f);          \
++    gl4es_glColor4f(v[0]*mul+add, v[1]*mul+add, v[2]*mul+add, 1.0f);          \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glColor4##suffix##v(const type *v) {                   \
+-    gl4es_glColor4f(v[0]*invmax, v[1]*invmax, v[2]*invmax, v[3]*invmax);      \
++    gl4es_glColor4f(v[0]*mul+add, v[1]*mul+add, v[2]*mul+add, v[3]*mul+add);      \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glSecondaryColor3##suffix(type r, type g, type b) {    \
+-    gl4es_glSecondaryColor3f(r*invmax, g*invmax, b*invmax);                \
++    gl4es_glSecondaryColor3f(r*mul+add, g*mul+add, b*mul+add);                \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glSecondaryColor3##suffix##v(const type *v) {          \
+-    gl4es_glSecondaryColor3f(v[0]*invmax, v[1]*invmax, v[2]*invmax);       \
++    gl4es_glSecondaryColor3f(v[0]*mul+add, v[1]*mul+add, v[2]*mul+add);       \
+ }                                                           \
+ /* index */                                                 \
+ void APIENTRY_GL4ES gl4es_glIndex##suffix(type c) {                              \
+@@ -327,10 +327,10 @@
+ }                                                           \
+ /* normal */                                                \
+ void APIENTRY_GL4ES gl4es_glNormal3##suffix(type x, type y, type z) {            \
+-    gl4es_glNormal3f(x, y, z);                                    \
++    gl4es_glNormal3f(x*mul+add, y*mul+add, z*mul+add);            \
+ }                                                           \
+ void APIENTRY_GL4ES gl4es_glNormal3##suffix##v(const type *v) {                  \
+-    gl4es_glNormal3f(v[0], v[1], v[2]);                           \
++    gl4es_glNormal3f(v[0]*mul+add, v[1]*mul+add, v[2]*mul+add);   \
+ }                                                           \
+ /* raster */                                                \
+ void APIENTRY_GL4ES gl4es_glRasterPos2##suffix(type x, type y) {                 \
+@@ -434,13 +434,14 @@
+ }
+ 
+ 
+-THUNK(b, GLbyte, (1.0f/(float)CHAR_MAX))
+-THUNK(d, GLdouble, 1.0f)
+-THUNK(i, GLint, (1.0f/(float)INT_MAX))
+-THUNK(s, GLshort, (1.0f/(float)SHRT_MAX))
+-THUNK(ub, GLubyte, (1.0f/(float)UCHAR_MAX))
+-THUNK(ui, GLuint, (1.0f/(float)UINT_MAX))
+-THUNK(us, GLushort, (1.0f/(float)USHRT_MAX))
++/* A signed integer component c of b bits is (2c + 1) / (2^b - 1), so that both ends of its range are reached. */
++THUNK(b, GLbyte, (1.0f/(float)CHAR_MAX), (2.0f/255.0f), (1.0f/255.0f))
++THUNK(d, GLdouble, 1.0f, 1.0f, 0.0f)
++THUNK(i, GLint, (1.0f/(float)INT_MAX), (2.0f/4294967295.0f), (1.0f/4294967295.0f))
++THUNK(s, GLshort, (1.0f/(float)SHRT_MAX), (2.0f/65535.0f), (1.0f/65535.0f))
++THUNK(ub, GLubyte, (1.0f/(float)UCHAR_MAX), (1.0f/(float)UCHAR_MAX), 0.0f)
++THUNK(ui, GLuint, (1.0f/(float)UINT_MAX), (1.0f/(float)UINT_MAX), 0.0f)
++THUNK(us, GLushort, (1.0f/(float)USHRT_MAX), (1.0f/(float)USHRT_MAX), 0.0f)
+ 
+ #undef THUNK
+ 

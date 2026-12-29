@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { coveragePlugin, RUNTIME } from '../../../build/coverage.js'
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 export const HERE = join(ROOT, 'tests/run')
@@ -31,10 +32,12 @@ export function workerModule (asked) {
   return WORKERS.map((place) => join(ROOT, place)).find((file) => existsSync(file) && /\bserveDisplay\(/.test(readFileSync(file, 'utf8')))
 }
 
-async function bundle (entry, alias, plugins) {
+async function bundle (entry, alias, plugins, format = 'esm') {
+  const counted = process.env.ORIVON_LINUX_COVERAGE === '1'
   const built = await esbuild().build({
-    entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'error',
-    absWorkingDir: ROOT, alias, define: { 'process.env.NODE_ENV': '"production"' }, plugins
+    entryPoints: [entry], bundle: true, format, platform: 'browser', target: 'es2022', write: false, logLevel: 'error',
+    absWorkingDir: ROOT, alias, define: { 'process.env.NODE_ENV': '"production"' }, plugins: counted ? [coveragePlugin(), ...plugins] : plugins,
+    ...(counted ? { banner: { js: RUNTIME } } : {})
   })
   return built.outputFiles[0].text
 }
@@ -55,7 +58,10 @@ export async function bundlePage (display, worker) {
     alias['orivon-shim/electron'] = join(shim, 'src/shim-electron')
     plugins.push((await import(join(shim, 'src/shim/bundler/index.js'))).orivonShimPlugin())
   }
-  const scripts = { 'page.js': await bundle(join(HERE, 'page/harness.ts'), alias, plugins) }
+  // Node's globals run before anything of the page's script: a module of it reads `process` as it loads, and imports run
+  // before the code that imports them. The library of a site has a chunk of its own for this (build/bundle.js).
+  const boot = real ? await bundle(join(HERE, 'page/globals.ts'), { '#shim-globals': alias['#shim-globals'] }, [], 'iife') : ''
+  const scripts = { 'page.js': boot + await bundle(join(HERE, 'page/harness.ts'), alias, plugins) }
   if (real) {
     const entry = workerModule(worker)
     if (entry === undefined) throw new Error('src/ has the page but no entry of the display Worker (one that calls serveDisplay): name it with --worker')

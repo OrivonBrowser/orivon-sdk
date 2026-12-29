@@ -4,7 +4,8 @@
 PROGRAM=vkquake
 . "$(dirname "$0")/common.sh"
 V=1.32.3.1 URL=https://codeload.github.com/Novum/vkQuake/tar.gz/refs/tags/$V SUM=10440837f98ce4aaeb215b95298a1197ce42d25fdc05d890669d5d71b211a591
-OPTS="-Duse_codec_mp3=disabled -Duse_codec_flac=disabled -Duse_codec_vorbis=disabled -Duse_codec_opus=disabled"
+# Saves go below the home folder (~/.vkquake): the game's own files are read-only in a site, as /usr/share is.
+OPTS="-Ddo_userdirs=enabled -Duse_codec_mp3=disabled -Duse_codec_flac=disabled -Duse_codec_vorbis=disabled -Duse_codec_opus=disabled"
 fetched () { fetch $URL $SUM vkquake-$V.tar.gz; }
 linux () {
   fetched && build_tree vkquake-linux vkQuake-$V || return 1

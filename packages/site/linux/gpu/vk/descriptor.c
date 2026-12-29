@@ -27,6 +27,8 @@ OVK VkResult VKAPI_CALL vkCreateDescriptorSetLayout(VkDevice d, const VkDescript
     if (b->descriptorCount > MAX_ELEMENTS || self->total + b->descriptorCount > MAX_ELEMENTS) return VK_ERROR_OUT_OF_HOST_MEMORY;
     self->first[k] = self->total;
     self->total += b->descriptorCount;
+    /* Read for sampler types alone: for another type the pointer may be anything. */
+    if (b->descriptorType != VK_DESCRIPTOR_TYPE_SAMPLER && b->descriptorType != VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER) b->pImmutableSamplers = 0;
     if (b->pImmutableSamplers) {
       VkSampler *keep = malloc((b->descriptorCount + 1) * sizeof *keep);
       if (!keep) return VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -97,6 +99,17 @@ OVK void VKAPI_CALL vkDestroyDescriptorPool(VkDevice d, VkDescriptorPool pool, c
   vkResetDescriptorPool(d, pool, 0);
   free(OVK_OBJECT(ovk_pool, pool));
 }
+static void write_one(struct ovk_set *s, uint32_t binding, uint32_t element, VkDescriptorType type,
+                      const VkDescriptorImageInfo *image, const VkDescriptorBufferInfo *buffer, const VkBufferView *texel);
+/* A sampler the layout holds is in the set from the start: a program writes no sampler there. */
+static void write_immutable(struct ovk_set *s) {
+  const struct ovk_set_layout *l = s->layout;
+  const VkDescriptorImageInfo none = { 0 };
+  for (uint32_t k = 0; k < l->n; k++)
+    if (l->bindings[k].descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER && l->bindings[k].pImmutableSamplers)
+      for (uint32_t j = 0; j < l->bindings[k].descriptorCount; j++)
+        write_one(s, l->bindings[k].binding, j, VK_DESCRIPTOR_TYPE_SAMPLER, &none, 0, 0);
+}
 OVK VkResult VKAPI_CALL vkAllocateDescriptorSets(VkDevice d, const VkDescriptorSetAllocateInfo *i, VkDescriptorSet *out) {
   (void)d;
   struct ovk_pool *p = OVK_OBJECT(ovk_pool, i->descriptorPool);
@@ -110,6 +123,7 @@ OVK VkResult VKAPI_CALL vkAllocateDescriptorSets(VkDevice d, const VkDescriptorS
     uint32_t w[2] = { self->id, self->layout->id };
     ovk_send(OP_SET, w, 2);
     ovk_add(&p->sets, self);
+    write_immutable(self);
     out[k] = OVK_HANDLE(VkDescriptorSet, self);
   }
   return VK_SUCCESS;

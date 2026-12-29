@@ -9,3 +9,8 @@ if(EXISTS "$ENV{ORIVON_PREFIX}/lib/libnodl.a")
 endif()
 set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_qt_last}")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "${_qt_last}")
+# The translation tools run on this computer and only the host tree has their package, which a project asks for by name.
+set(_qt_linguist "$ENV{ORIVON_PREFIX}/host/linux-x64/lib/cmake/Qt6LinguistTools")
+if(EXISTS "${_qt_linguist}")
+  set(Qt6LinguistTools_DIR "${_qt_linguist}" CACHE PATH "")
+endif()

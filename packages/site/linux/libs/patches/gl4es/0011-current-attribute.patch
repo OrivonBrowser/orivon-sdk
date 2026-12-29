@@ -1,0 +1,48 @@
+--- a/src/gl/vertexattrib.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/vertexattrib.c	2026-12-29 13:55:12.683557446 +0000
+@@ -1,5 +1,7 @@
+ #include "vertexattrib.h"
+ 
++#include <math.h>
++
+ #include "../glx/hardext.h"
+ #include "buffers.h"
+ #include "enum_info.h"
+@@ -120,7 +122,7 @@
+     memcpy(glstate->vavalue[index], v, 4*sizeof(GLfloat));
+ }
+ 
+-#define GetVertexAttrib(suffix, Type, factor) \
++#define GetVertexAttrib(suffix, Type, round) \
+ void APIENTRY_GL4ES gl4es_glGetVertexAttrib##suffix##v(GLuint index, GLenum pname, Type *params) { \
+     FLUSH_BEGINEND; \
+     if(index<0 || index>=hardext.maxvattrib) { \
+@@ -148,12 +150,8 @@
+             *params=glstate->vao->vertexattrib[index].normalized; \
+             return; \
+         case GL_CURRENT_VERTEX_ATTRIB: \
+-            if(glstate->vao->vertexattrib[index].normalized) \
+-                for (int i=0; i<4; i++) \
+-                    *params=glstate->vavalue[index][i]*factor; \
+-            else    \
+-                for (int i=0; i<4; i++) \
+-                    *params=glstate->vavalue[index][i]; \
++            for (int i=0; i<4; i++) \
++                params[i]=round(glstate->vavalue[index][i]); \
+             return; \
+         case GL_VERTEX_ATTRIB_ARRAY_DIVISOR: \
+             *params=glstate->vao->vertexattrib[index].divisor; \
+@@ -162,9 +160,10 @@
+     errorShim(GL_INVALID_ENUM); \
+ }
+ 
+-GetVertexAttrib(d, GLdouble, 1.0);
+-GetVertexAttrib(f, GLfloat, 1.0f);
+-GetVertexAttrib(i, GLint, 2147483647.0f);
++GetVertexAttrib(d, GLdouble, (GLdouble));
++GetVertexAttrib(f, GLfloat, (GLfloat));
++// an integer query of the current value rounds it
++GetVertexAttrib(i, GLint, (GLint)lroundf);
+ #undef GetVertexAttrib
+ 
+ void APIENTRY_GL4ES gl4es_glGetVertexAttribPointerv(GLuint index, GLenum pname, GLvoid **pointer) {

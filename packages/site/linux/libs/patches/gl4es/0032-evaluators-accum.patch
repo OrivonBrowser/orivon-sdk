@@ -1,0 +1,67 @@
+diff --git a/src/gl/eval.c b/src/gl/eval.c
+index e53c500..768def9 100644
+--- a/src/gl/eval.c
++++ b/src/gl/eval.c
+@@ -198,6 +198,7 @@ void APIENTRY_GL4ES gl4es_glMapGrid1f(GLint un, GLfloat u1, GLfloat u2) {
+    glstate->map_grid[0].n = un;
+    glstate->map_grid[0]._1 = u1;
+    glstate->map_grid[0]._2 = u2;
++   glstate->map_grid[0].d = (u2-u1)/un;
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glMapGrid2f(GLint un, GLfloat u1, GLfloat u2,
+@@ -225,9 +226,6 @@ void APIENTRY_GL4ES gl4es_glMapGrid2f(GLint un, GLfloat u1, GLfloat u2,
+ }
+ 
+ static inline GLenum eval_mesh_prep(GLenum mode) {
+-    if ((!glstate->map2.vertex4) && (!glstate->map2.vertex3)) {
+-        return 0;
+-    }
+ 
+     switch (mode) {
+         case GL_POINT: return GL_POINTS;
+@@ -266,6 +264,8 @@ void APIENTRY_GL4ES gl4es_glEvalMesh2(GLenum mode, GLint i1, GLint i2, GLint j1,
+         return;
+     }
+     
++    if(!glstate->map2.vertex4 && !glstate->map2.vertex3)    // without a vertex map nothing is drawn
++        return;
+     noerrorShim();
+     GLfloat u, du, u1, v, dv, v1;
+     du = glstate->map_grid[0].d;
+@@ -318,15 +318,9 @@ void APIENTRY_GL4ES gl4es_glGetMap##t##v(GLenum target, GLenum query, type *v) {
+         switch (query) {                                           \
+             case GL_COEFF: {                                       \
+                 const GLfloat *points = map->points;               \
+-                for (int i = 0; i < map->u.order; i++) {           \
+-                    if (map->dims == 2) {                          \
+-                        for (int j = 0; j < map->v.order; j++) {   \
+-                            *v++ = *points++;                      \
+-                        }                                          \
+-                    } else {                                       \
+-                        *v++ = *points++;                          \
+-                    }                                              \
+-                }                                                  \
++                const int n = map->width * map->u.order * (map->dims == 2 ? map->v.order : 1); \
++                for (int i = 0; i < n; i++)                        \
++                    *v++ = *points++;                              \
+                 return;                                            \
+             }                                                      \
+             case GL_ORDER:                                         \
+diff --git a/src/gl/wrap/glstub.c b/src/gl/wrap/glstub.c
+index cb94e84..ade39a8 100644
+--- a/src/gl/wrap/glstub.c
++++ b/src/gl/wrap/glstub.c
+@@ -43,7 +43,11 @@ STUB(void,glReadBuffer,(GLenum mode));
+ //STUB(void glSecondaryColor3f(GLfloat r, GLfloat g, GLfloat b));
+ STUB(void,glColorTable,(GLenum target, GLenum internalformat, GLsizei width, GLenum format, GLenum type, const GLvoid *table));
+ 
+-STUB(void,glAccum,(GLenum op, GLfloat value));
++void APIENTRY_GL4ES gl4es_glAccum(GLenum op, GLfloat value) {
++    // no visual of this display has an accumulation buffer
++    errorShim(GL_INVALID_OPERATION);
++}
++AliasExport(void,glAccum,,(GLenum op, GLfloat value));
+ STUB(void,glPrioritizeTextures,(GLsizei n, const GLuint *textures, const GLclampf *priorities));
+ //STUB(void,glPixelMapfv,(GLenum map, GLsizei mapsize, const GLfloat *values));
+ //STUB(void,glPixelMapuiv,(GLenum map,GLsizei mapsize, const GLuint *values));

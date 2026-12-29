@@ -18,19 +18,27 @@ export const MAX_ARRAY = 1 << 26
 const MAX_VARIANT_DEPTH = 64
 /** Elements of arrays that become a value each, in one message: an object costs far more than its bytes. */
 export const MAX_ELEMENTS = 1 << 18
+/** Values looked at in one message that is checked: a large one of small values would hold the page for seconds. */
+export const MAX_CHECKED = 4 * MAX_ELEMENTS
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const encoder = new TextEncoder()
+
+const FIXED: Partial<Record<string, number>> = { y: 1, n: 2, q: 2, i: 4, u: 4, h: 4, x: 8, t: 8, d: 8 }
 
 export class Reader {
   at: number
   private elements = 0
+  private checked = 0
   private readonly view: DataView
   private readonly bytes: Uint8Array
   private readonly little: boolean
-  constructor (bytes: Uint8Array, little: boolean, at = 0) {
+  /** The bytes are only checked: no array is built, and no count of elements is kept. */
+  private readonly checking: boolean
+  constructor (bytes: Uint8Array, little: boolean, at = 0, checking = false) {
     this.bytes = bytes
     this.little = little
     this.at = at
+    this.checking = checking
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   }
 
@@ -61,6 +69,7 @@ export class Reader {
   signature (): string { return this.string(this.byte()) }
 
   value (type: Type, depth = 0): Value {
+    if (this.checking && ++this.checked > MAX_CHECKED) throw new WireError('too many values in one message')
     const code = type.code
     switch (code) {
       case 'y': return this.byte()
@@ -109,9 +118,17 @@ export class Reader {
     this.align(alignment(item.code))
     const end = this.at + length
     if (end > this.bytes.length) throw new WireError('array past the end')
-    if (item.code === 'y') return this.bytes.slice(this.take(length), end)
+    if (item.code === 'y' && !this.checking) return this.bytes.slice(this.take(length), end)
+    // Numbers of one size need no look at each: any bytes are a value.
+    const size = FIXED[item.code]
+    if (this.checking && size !== undefined) {
+      if (length % size !== 0) throw new WireError('array length does not match its elements')
+      this.take(length)
+      return []
+    }
     const out: Value[] = []
     while (this.at < end) {
+      if (this.checking) { this.value(item, depth); continue }
       if (++this.elements > MAX_ELEMENTS) throw new WireError('too many elements in one message')
       out.push(this.value(item, depth))
     }
@@ -215,6 +232,22 @@ export function unmarshal (signature: string, bytes: Uint8Array, little: boolean
   const values = parseSignature(signature).map((type) => reader.value(type))
   if (reader.at !== bytes.length) throw new WireError('body is longer than its signature')
   return values
+}
+
+/** Throws `WireError` unless the bytes are what the signature says, building nothing. */
+export function validate (signature: string, bytes: Uint8Array, little: boolean): void {
+  const reader = new Reader(bytes, little, 0, true)
+  for (const type of parseSignature(signature)) reader.value(type)
+  if (reader.at !== bytes.length) throw new WireError('body is longer than its signature')
+}
+
+/** The arguments a match rule can name: each of the first 64 that is a string or a path, however large the rest is. */
+export function stringArgs (signature: string, bytes: Uint8Array, little: boolean): (string | undefined)[] {
+  const reader = new Reader(bytes, little, 0, true)
+  return parseSignature(signature).slice(0, 64).map((type) => {
+    const value = reader.value(type)
+    return type.code === 's' || type.code === 'o' ? value as string : undefined
+  })
 }
 
 export const vs = (value: string): Variant => new Variant('s', value)

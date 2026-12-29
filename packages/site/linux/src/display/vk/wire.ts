@@ -10,7 +10,7 @@ export const CMD = {
   beginRendering: 1, endRendering: 2, bindPipeline: 3, bindSets: 4, bindVertex: 5, bindIndex: 6, viewport: 7, scissor: 8,
   blendConstant: 9, stencilRef: 10, push: 11, draw: 12, drawIndexed: 13, drawIndirect: 14, dispatch: 15, dispatchIndirect: 16,
   copyBuffer: 17, bufferToImage: 18, imageToBuffer: 19, copyImage: 20, blit: 21, clearColor: 22, clearDepth: 23, fill: 24, update: 25,
-  clearAttachments: 26, depthBias: 27, stencilMask: 28, resolve: 29, beginQuery: 30, endQuery: 31, copyQueries: 32,
+  clearAttachments: 26, depthBias: 27, stencilMask: 28, resolve: 29, beginQuery: 30, endQuery: 31, copyQueries: 32, resetQueries: 33,
 } as const
 
 /** Words the program waits on, from the ring's base: ORIVON_VK_STATUS_* of gpu/vk/wire.h. */
@@ -23,7 +23,7 @@ export const RING = {
   ready: 1, dead: 2, direct: 1, sync: 1,
 } as const
 
-export const VK = { success: 0, initFailed: -3 } as const
+export const VK = { success: 0, outOfDeviceMemory: -2, initFailed: -3 } as const
 
 export const PUSH_BINDING = 999
 export const PUSH_BYTES = 128

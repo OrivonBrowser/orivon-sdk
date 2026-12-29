@@ -1,0 +1,21 @@
+--- a/src/gl/gl4es.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/gl4es.c	2026-12-29 14:06:37.247826909 +0000
+@@ -1140,6 +1140,8 @@
+ 
+ void APIENTRY_GL4ES gl4es_glClear(GLbitfield mask) {
+     PUSH_IF_COMPILING(glClear);
++    // bitmaps drawn so far are under what is cleared
++    if (glstate->raster.bm_drawing) bitmap_flush();
+ 
+     mask &= GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+     LOAD_GLES(glClear);
+--- a/src/gl/texture_read.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/texture_read.c	2026-12-29 14:06:37.251853500 +0000
+@@ -179,6 +179,7 @@
+         errorShim(GL_INVALID_OPERATION);
+         return;	// never in list
+     }
++    if (glstate->raster.bm_drawing) bitmap_flush();
+     LOAD_GLES(glReadPixels);
+     errorGL();
+     GLvoid* dst = data;

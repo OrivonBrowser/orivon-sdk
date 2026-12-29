@@ -5,7 +5,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
-import { browser, closeElectronApp, colours, delay, open, picture, previewSite, profileDirOf, siteBuilt, viewAt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, colours, delay, open, reloadTab, picture, previewSite, profileDirOf, siteBuilt, viewAt, waitFor, type Browser } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -62,10 +62,12 @@ describe.skipIf(!siteBuilt('scummvm'))('ScummVM', () => {
       await delay(1500)
       await key(page, 'ArrowDown')
       await key(page, 'ArrowDown')
+      // Enter opens the slot's name for typing.
+      await key(page, 'Enter')
       await page.keyboard.type('one', { delay: 80 })
       await key(page, 'Enter')
       expect(await waitFor(() => saves(on).some((path) => statSync(join(profileDirOf(on.app), path)).size > 1000), 30_000), on.lines.slice(-30).join('\n')).toBe(true)
-      await page.reload()
+      await reloadTab(on, site.url)
       const again = await viewAt(on, `${site.url}/`)
       await started(on, again)
       const list = await loadList(again, 'orivon-scummvm-list-next-visit')

@@ -8,9 +8,9 @@ import { createGpuServer } from '../../src/display/gl/server.ts'
 import { lasting } from '../../src/display/vk/naga.ts'
 import { Objects } from '../../src/display/vk/objects.ts'
 import type { ToHost } from '../../src/seams.ts'
-import { Random } from './random.ts'
+import { Random, seeds } from './random.ts'
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 8)
+const SEEDS = seeds(8)
 
 /** Answers every property with itself: an object, a function, a promise of the same. */
 const anything = (values: Record<string, unknown> = {}): never => {
@@ -86,7 +86,7 @@ async function ready (): Promise<Program> {
 
 describe('random records', () => {
   it('end connections, and never the Worker', { timeout: 600000 }, async () => {
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    for (const seed of SEEDS) {
       const random = new Random(seed)
       let program = await ready()
       for (let round = 0; round < 1500; round++) {

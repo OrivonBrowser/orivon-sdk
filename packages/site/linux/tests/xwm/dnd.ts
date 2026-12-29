@@ -15,8 +15,8 @@ function check (ok: boolean, what: string): void {
 }
 const quiet = (): void => {}
 const shell: XwmShell = {
-  canvas: () => ({ width: 800, height: 600 }), show: quiet, hide: quiet,
-  activate: quiet, fullscreen: quiet, grab: quiet, report: text => { console.log(`report: ${text}`) }, clipboard: undefined,
+  canvas: () => ({ width: 800, height: 600 }), show: quiet, hide: quiet, iconify: quiet, retitle: quiet,
+  activate: quiet, raise: quiet, fullscreen: quiet, grab: quiet, report: text => { console.log(`report: ${text}`) }, clipboard: undefined,
 }
 
 async function until (find: () => boolean): Promise<void> {

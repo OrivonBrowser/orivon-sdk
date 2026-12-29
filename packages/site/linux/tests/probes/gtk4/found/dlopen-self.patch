@@ -1,0 +1,58 @@
+--- a/packages/site/linux/gpu/opened.c
++++ b/packages/site/linux/gpu/opened.c
+@@ -6,6 +6,8 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <string.h>
++#include <wasi/api.h>
++#include <wasi/api_wasix.h>
+ #include "opened-names.h"
+ 
+ void __dl_seterr(const char *format, ...);
+@@ -66,9 +68,27 @@
+   return NULL;
+ }
+ 
++/* The program itself (GtkBuilder finds its types and handlers by name) is the host's to open, as the C library's
++ * dlopen asks it: a handle below 65537, which dlsym hands back to the host. */
++static void *itself(int mode) {
++  uint8_t why[256] = "";
++  __wasi_dl_handle_t handle = 0;
++  if (!__wasi_dlopen(NULL, mode, why, sizeof why, "", &handle)) return (void *)(uintptr_t)handle;
++  __dl_seterr("dlopen failed with error %s", why);
++  return NULL;
++}
++static void *symbol_of(void *handle, const char *name) {
++  uint8_t why[256] = "";
++  __wasi_size_t at = 0;
++  if ((uintptr_t)handle > 65536) return __orivon_dlsym_next(handle, name);
++  if (!__wasi_dlsym((__wasi_dl_handle_t)(uintptr_t)handle, name, why, sizeof why, &at)) return (void *)(uintptr_t)at;
++  __dl_seterr("dlsym failed with error %s", why);
++  return NULL;
++}
++
+ void *dlopen(const char *path, int mode) {
+-  (void)mode;
+-  const struct library *library = path ? named(path) : NULL;
++  if (!path) return itself(mode);
++  const struct library *library = named(path);
+   if (library) return (void *)library;
+   __dl_seterr("this program is linked statically: it loads no shared library");
+   return NULL;
+@@ -81,13 +101,14 @@
+   else if (handle == RTLD_DEFAULT)
+     for (size_t i = 0; i < COUNT && !found; i++) found = find(&libraries[i], name);
+   if (found) return (void *)found;
+-  if (!ours(handle) && (uintptr_t)handle <= 65536) return __orivon_dlsym_next(handle, name);
++  if (!ours(handle)) return symbol_of(handle, name);
+   __dl_seterr("undefined symbol: %s", name);
+   return NULL;
+ }
+ 
+ int dlclose(void *handle) {
+-  if (ours(handle)) return 0;
++  /* A handle of the host's is the program itself: there is nothing to unload. */
++  if (ours(handle) || (handle && (uintptr_t)handle <= 65536)) return 0;
+   __dl_seterr("this program is linked statically: it loads no shared library");
+   return 1;
+ }

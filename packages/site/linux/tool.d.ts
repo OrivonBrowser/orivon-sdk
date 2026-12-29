@@ -18,6 +18,8 @@ export declare class LinuxError extends Error {
 export declare function systemOf (dir: string): BuildSystem | undefined
 /** The sets of libraries the build files of `dir` ask for; `['base']` where they name none. */
 export declare function setsOf (dir: string): string[]
+/** "Qt 5" or "GTK 2" where the project asks for it and names nothing newer. */
+export declare function olderOf (dir: string): string | undefined
 /** The kind of build the sets need: 'eh' for C++ with exceptions (Qt), 'fork' else. */
 export declare function kindFor (sets: readonly string[]): Kind
 

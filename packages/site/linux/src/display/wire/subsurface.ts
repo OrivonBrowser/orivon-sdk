@@ -26,10 +26,14 @@ export class Subsurface {
     if (this.gone) return
     this.gone = true
     const parent = this.parent
-    parent.below = parent.below.filter(s => s !== this)
-    parent.above = parent.above.filter(s => s !== this)
+    for (const stack of [parent, parent.restacked]) {
+      if (stack === undefined) continue
+      stack.below = stack.below.filter(s => s !== this)
+      stack.above = stack.above.filter(s => s !== this)
+    }
     this.surface.sub = undefined
     this.surface.role = undefined
+    if (this.cached?.held === true) this.cached.buffer?.unused()
     this.cached = undefined
     parent.publish([])
   }
@@ -41,14 +45,16 @@ export class Subsurface {
     if (other !== parent && (sibling === undefined || sibling.parent !== parent || sibling === this)) {
       throw resource.error(wlSubsurfaceError.badSurface, 'not a sibling or the parent')
     }
-    parent.below = parent.below.filter(s => s !== this)
-    parent.above = parent.above.filter(s => s !== this)
+    // The order is the parent's state: it shows when that is applied.
+    const stack = parent.restacked ??= { below: [...parent.below], above: [...parent.above] }
+    stack.below = stack.below.filter(s => s !== this)
+    stack.above = stack.above.filter(s => s !== this)
     if (other === parent) {
-      if (above) parent.above.unshift(this)
-      else parent.below.push(this)
+      if (above) stack.above.unshift(this)
+      else stack.below.push(this)
       return
     }
-    const list = parent.below.includes(sibling as Subsurface) ? parent.below : parent.above
+    const list = stack.below.includes(sibling as Subsurface) ? stack.below : stack.above
     list.splice(list.indexOf(sibling as Subsurface) + (above ? 1 : 0), 0, this)
   }
 
@@ -86,7 +92,7 @@ export function subcompositor (resource: Resource): void {
       const parent = dataOf(over, Surface)
       let depth = height(surface)
       for (let p: Surface | undefined = parent; p !== undefined; p = p.sub?.parent) {
-        if (p === surface) throw resource.error(wlSubcompositorError.badSurface, 'a surface cannot be its own ancestor')
+        if (p === surface) throw resource.error(wlSubcompositorError.badParent, 'a surface cannot be its own ancestor')
         depth++
       }
       // The tree is walked by recursion, and its children at every commit.
@@ -99,6 +105,7 @@ export function subcompositor (resource: Resource): void {
       }, () => resource.error(wlSubcompositorError.badSurface, 'the surface has a role'))
       surface.sub = sub
       parent.above.push(sub)
+      parent.restacked?.above.push(sub)
       sub.implement(id)
     },
   })

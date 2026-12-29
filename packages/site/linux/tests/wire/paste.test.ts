@@ -64,3 +64,27 @@ describe('a paste from outside', () => {
     vi.useRealTimers()
   })
 })
+
+describe('a copy read for the browser', () => {
+  it('is not cut while the program goes on writing, however long it takes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let read: ((type: string) => Promise<Uint8Array>) | undefined
+    const data = new Data({ report: () => {} } as never, { offered: (_types: string[], from: typeof read) => { read = from }, outside: undefined } as never)
+    let writer: MessagePort | undefined
+    data.clipboard.set({ types: ['text/plain'], send: (_type, to) => { writer = to }, cancel: () => {} }, true)
+    const got = (read as NonNullable<typeof read>)('text/plain')
+    const port = writer as MessagePort
+    const pieces = async (piece: Uint8Array | null): Promise<void> => {
+      port.postMessage(piece)
+      // A message between ports arrives on the real loop.
+      await new Promise((resolve) => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
+    }
+    for (let i = 0; i < 4; i++) { await pieces(new Uint8Array(3)); await vi.advanceTimersByTimeAsync(8000) }
+    await pieces(null)
+    expect((await got).byteLength).toBe(12)
+    port.close()
+    vi.useRealTimers()
+  })
+})

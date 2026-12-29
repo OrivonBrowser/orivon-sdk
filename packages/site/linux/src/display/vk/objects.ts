@@ -4,14 +4,15 @@ import { FORMATS, type Format } from './formats.ts'
 import { fail, must, type Reader } from './wire.ts'
 
 export interface Buffer { gpu: GPUBuffer, size: number }
-export interface Image { gpu: GPUTexture, format: Format, layers: number, mips: number, dim: '1d' | '2d' | '3d', width: number, height: number, depth: number, samples: number }
-export interface View { image: Image, desc: GPUTextureViewDescriptor, swizzle: number, attach?: GPUTextureView, sampled?: GPUTextureView }
+export interface Image { gpu: GPUTexture, format: Format, layers: number, mips: number, dim: '2d' | '3d', width: number, height: number, depth: number, samples: number }
+export interface View { image: Image, desc: GPUTextureViewDescriptor, swizzle: number, attach?: GPUTextureView, sampled?: GPUTextureView, stored?: GPUTextureView }
 export interface BufferView { buffer: Buffer, format: Format, offset: number, range: number, texture?: GPUTexture, view?: GPUTextureView }
-export interface Sampler { gpu: GPUSampler, descriptor: GPUSamplerDescriptor, nearest?: GPUSampler }
+export interface Sampler { gpu: GPUSampler, descriptor: GPUSamplerDescriptor, nearest?: GPUSampler, byTexels?: boolean }
 export interface LayoutBinding { binding: number, type: number, count: number, stages: number }
 export interface Write { view: View | undefined, texels: BufferView | undefined, buffer: Buffer | undefined, sampler: Sampler | undefined, offset: number, size: number }
 export interface Set { layout: LayoutBinding[], writes: Map<number, Write>, groups: Map<string, GPUBindGroup> }
-export interface QueryPool { set: GPUQuerySet, count: number, results: number }
+/** `ended`: the queries ended since they were reset, whose results are there to copy. */
+export interface QueryPool { set: GPUQuerySet, count: number, results: number, ended: globalThis.Set<number> }
 
 /** A swizzle that changes nothing: red from red, and so on. */
 export const IDENTITY = 0 | 1 << 3 | 2 << 6 | 3 << 9
@@ -69,6 +70,8 @@ export class Objects {
   private readonly device: () => GPUDevice
   private readonly costs = new Map<number, number>()
   private bytes = 0
+  /** Gives up what is only kept for the program (alias.ts), where its own objects want the room. */
+  spare: (() => void) | undefined
 
   constructor (device: () => GPUDevice) {
     this.device = device
@@ -77,18 +80,29 @@ export class Objects {
   /** Counts `bytes` for a new object `id`. One of that id before it goes, and gives back what it held. */
   charge (id: number, bytes: number): void {
     if (this.costs.has(id)) this.destroy(id)
+    if (this.bytes + bytes > MAX_BYTES) this.spare?.()
     const total = this.bytes + bytes
     if (!(total <= MAX_BYTES)) fail('more than 2 GiB of buffers, images and shaders')
     this.bytes = total
     this.costs.set(id, bytes)
   }
 
+  /** Counts memory that is none of the program's objects; false where there is no room for it. */
+  hold (bytes: number): boolean {
+    if (!(this.bytes + bytes <= MAX_BYTES)) return false
+    this.bytes += bytes
+    return true
+  }
+
+  release (bytes: number): void { this.bytes -= bytes }
+
   buffer (r: Reader): void {
     const id = r.u32()
     const size = r.u64()
     const vk = r.u32()
     let usage = GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
-    const map: [number, number][] = [[0x10, GPUBufferUsage.UNIFORM], [0x20, GPUBufferUsage.STORAGE], [0x40, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE],
+    // The translator makes a uniform block whose layout WGSL has not for one into a storage binding.
+    const map: [number, number][] = [[0x10, GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE], [0x20, GPUBufferUsage.STORAGE], [0x40, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE],
       [0x80, GPUBufferUsage.VERTEX], [0x100, GPUBufferUsage.INDIRECT]]
     for (const [bit, gpu] of map) if ((vk & bit) !== 0) usage |= gpu
     this.charge(id, size)
@@ -101,11 +115,10 @@ export class Objects {
     // WebGPU refuses more, but copies and clears are walked by these numbers, refused or not.
     if (width > 16384 || height > 16384 || depth > 2048 || layers > 2048 || mips > 15 || samples > 16) fail('an image larger than there is')
     this.charge(id, Math.ceil(width * height * Math.max(depth, layers) * samples * format.bytes / (format.block * format.block) * (mips > 1 ? 4 / 3 : 1)))
-    const attach = (use & (0x10 | 0x20 | 0x80)) !== 0
-    // A 1d texture can be neither drawn to nor have levels.
-    const dim = type === 2 ? '3d' : type === 0 && mips === 1 && !attach ? '1d' : '2d'
+    // A 1D image is a 2D one of one row: the translator reads every 1D image so.
+    const dim = type === 2 ? '3d' : '2d'
     let usage = GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING
-    const renderable = format.block === 1 && !format.gpu.endsWith('snorm') && format.gpu !== 'rgb9e5ufloat' && dim !== '1d' && format.gpu !== 'rg11b10ufloat'
+    const renderable = format.block === 1 && !format.gpu.endsWith('snorm') && format.gpu !== 'rgb9e5ufloat' && format.gpu !== 'rg11b10ufloat'
     if ((use & (0x10 | 0x20)) !== 0 || samples > 1 || (renderable && (use & 0x2) !== 0)) usage |= GPUTextureUsage.RENDER_ATTACHMENT
     if ((use & 0x8) !== 0) usage |= GPUTextureUsage.STORAGE_BINDING
     const gpu = this.device().createTexture({
@@ -128,7 +141,7 @@ export class Objects {
     const format = must(FORMATS.get(vk), `format ${vk}`)
     const dims: GPUTextureViewDimension[] = ['1d', '2d', '3d', 'cube', '2d-array', '2d-array', 'cube-array']
     let dimension = must(dims[type], 'view type')
-    if (dimension === '1d' && image.dim !== '1d') dimension = '2d'
+    if (dimension === '1d') dimension = '2d'
     this.views.add(id, {
       image,
       swizzle,
@@ -146,10 +159,19 @@ export class Objects {
 
   /** The view as an attachment (all its aspects) or as a shader reads it (one). */
   textureView (view: View, sampled: boolean): GPUTextureView {
-    if (!sampled) return (view.attach ??= view.image.gpu.createView({ ...view.desc, aspect: 'all' }))
+    // An attachment of WebGPU is one layer: of a view of several, the first is drawn into.
+    if (!sampled) return (view.attach ??= view.image.gpu.createView({ ...view.desc, ...(view.image.dim === '2d' ? { dimension: '2d' as const, arrayLayerCount: 1 } : {}), aspect: 'all' }))
     const { depth, stencil } = view.image.format
     const aspect = view.desc.aspect === 'all' && (depth === true || stencil === true) ? depth === true ? 'depth-only' : 'stencil-only' : view.desc.aspect ?? 'all'
-    return (view.sampled ??= view.image.gpu.createView({ ...view.desc, aspect }))
+    // One aspect of a depth and stencil texture is viewed by that aspect's own format: none named says so.
+    const { format, ...desc } = view.desc
+    return (view.sampled ??= view.image.gpu.createView({ ...desc, ...(aspect === 'all' && format !== undefined ? { format } : {}), aspect }))
+  }
+
+  /** The view as a storage image. A view of several levels reads and writes its first; WebGPU takes one level. */
+  storageView (view: View): GPUTextureView {
+    if ((view.desc.mipLevelCount ?? 1) === 1) return this.textureView(view, true)
+    return (view.stored ??= view.image.gpu.createView({ ...view.desc, mipLevelCount: 1, aspect: 'all' }))
   }
 
   bufferView (r: Reader): void {
@@ -169,6 +191,7 @@ export class Objects {
     const minLod = r.f32()
     const maxLod = r.f32()
     const anisotropy = r.u32()
+    const byTexels = r.u32() !== 0
     const mode = (n: number): GPUAddressMode => n === 0 ? 'repeat' : n === 1 ? 'mirror-repeat' : 'clamp-to-edge'
     const filter = (n: number): GPUFilterMode => n === 1 ? 'linear' : 'nearest'
     const linear = mag === 1 && min === 1 && mip === 1
@@ -185,7 +208,7 @@ export class Objects {
       maxAnisotropy: linear ? Math.max(1, Math.min(16, anisotropy)) : 1,
       ...(compareOn !== 0 ? { compare: must(functions[compare], 'compare') } : {}),
     }
-    this.samplers.add(id, { gpu: this.device().createSampler(descriptor), descriptor })
+    this.samplers.add(id, { gpu: this.device().createSampler(descriptor), descriptor, byTexels })
   }
 
   /** The sampler as one that filters nothing, for a texture that cannot be filtered. */
@@ -235,7 +258,7 @@ export class Objects {
     const [id, count, results] = r.list(3) as [number, number, number]
     if (count < 1 || count > 4096) fail('a query pool of a wrong size')
     this.charge(id, count * 16)
-    this.queryPools.add(id, { set: this.device().createQuerySet({ type: 'occlusion', count }), count, results })
+    this.queryPools.add(id, { set: this.device().createQuerySet({ type: 'occlusion', count }), count, results, ended: new globalThis.Set() })
   }
 
   destroy (id: number): void {

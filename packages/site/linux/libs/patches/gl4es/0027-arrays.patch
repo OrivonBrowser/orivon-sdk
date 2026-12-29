@@ -1,0 +1,73 @@
+diff --git a/src/gl/buffers.c b/src/gl/buffers.c
+index 4ea062c..2044d91 100644
+--- a/src/gl/buffers.c
++++ b/src/gl/buffers.c
+@@ -384,7 +384,8 @@ GLboolean APIENTRY_GL4ES gl4es_glIsBuffer(GLuint buffer) {
+ 	noerrorShim();
+     if (list) {
+ 		k = kh_get(buff, list, buffer);
+-		if (k != kh_end(list)) {
++		// a name is a buffer once it has been bound
++		if (k != kh_end(list) && kh_value(list, k)->type) {
+ 			return GL_TRUE;
+ 		}
+ 	}
+diff --git a/src/gl/drawing.c b/src/gl/drawing.c
+index 487f2fd..881979a 100644
+--- a/src/gl/drawing.c
++++ b/src/gl/drawing.c
+@@ -949,14 +949,14 @@ void APIENTRY_GL4ES gl4es_glMultiDrawElements( GLenum mode, GLsizei *counts, GLe
+             (!compiling && !intercept && type==GL_UNSIGNED_INT && hardext.elementuint)
+             );
+         if(need_free) {
+-            sindices = copy_gl_array((glstate->vao->elements)?(void*)((char*)glstate->vao->elements->data + (uintptr_t)indices):indices,
++            sindices = copy_gl_array((glstate->vao->elements)?(void*)((char*)glstate->vao->elements->data + (uintptr_t)indices[i]):indices[i],
+                 type, 1, 0, GL_UNSIGNED_SHORT, 1, 0, count, NULL);
+             old_index = wantBufferIndex(0);
+         } else {
+             if(type==GL_UNSIGNED_INT)
+-                iindices = (glstate->vao->elements)?((void*)((char*)glstate->vao->elements->data + (uintptr_t)indices)):(GLvoid*)indices;
++                iindices = (glstate->vao->elements)?((void*)((char*)glstate->vao->elements->data + (uintptr_t)indices[i])):(GLvoid*)indices[i];
+             else
+-                sindices = (glstate->vao->elements)?((void*)((char*)glstate->vao->elements->data + (uintptr_t)indices)):(GLvoid*)indices;
++                sindices = (glstate->vao->elements)?((void*)((char*)glstate->vao->elements->data + (uintptr_t)indices[i])):(GLvoid*)indices[i];
+         }
+ 
+         if (compiling) {
+diff --git a/src/gl/gl4es.c b/src/gl/gl4es.c
+index 0c1e12b..28aefee 100644
+--- a/src/gl/gl4es.c
++++ b/src/gl/gl4es.c
+@@ -165,7 +165,7 @@ void APIENTRY_GL4ES gl4es_glInterleavedArrays(GLenum format, GLsizei stride, con
+             break;
+         case GL_C3F_V3F:
+             color = 3;
+-            vert = 4;
++            vert = 3;
+             break;
+         case GL_N3F_V3F:
+             normal = 3;
+@@ -224,17 +224,20 @@ void APIENTRY_GL4ES gl4es_glInterleavedArrays(GLenum format, GLsizei stride, con
+ 		gl4es_glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+         gl4es_glTexCoordPointer(tex, tf, stride, (GLvoid *)ptr);
+         ptr += tex * gl_sizeof(tf);
+-    }
++    } else
++        gl4es_glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+     if (color) {
+ 		gl4es_glEnableClientState(GL_COLOR_ARRAY);
+         gl4es_glColorPointer(color, cf, stride, (GLvoid *)ptr);
+         ptr += color * gl_sizeof(cf);
+-    }
++    } else
++        gl4es_glDisableClientState(GL_COLOR_ARRAY);
+     if (normal) {
+ 		gl4es_glEnableClientState(GL_NORMAL_ARRAY);
+         gl4es_glNormalPointer(nf, stride, (GLvoid *)ptr);
+         ptr += normal * gl_sizeof(nf);
+-    }
++    } else
++        gl4es_glDisableClientState(GL_NORMAL_ARRAY);
+     if (vert) {
+ 		gl4es_glEnableClientState(GL_VERTEX_ARRAY);
+         gl4es_glVertexPointer(vert, vf, stride, (GLvoid *)ptr);

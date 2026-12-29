@@ -1,6 +1,7 @@
 /* Displays, and what EGL says of itself. */
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 #include "egl.h"
 
 __thread EGLint orivon_egl_error = EGL_SUCCESS;
@@ -22,6 +23,26 @@ struct orivon_display *orivon_egl_check (EGLDisplay dpy) {
   if (d < displays || d >= displays + used) { orivon_egl_fail (EGL_BAD_DISPLAY); return NULL; }
   if (!d->initialized) { orivon_egl_fail (EGL_NOT_INITIALIZED); return NULL; }
   return d;
+}
+
+static pthread_mutex_t handles = PTHREAD_MUTEX_INITIALIZER;
+void orivon_egl_add (struct orivon_handles *list, struct orivon_handle *h, const void *object) {
+  pthread_mutex_lock (&handles);
+  h->object = object, h->next = list->first, list->first = h;
+  pthread_mutex_unlock (&handles);
+}
+void orivon_egl_remove (struct orivon_handles *list, struct orivon_handle *h) {
+  pthread_mutex_lock (&handles);
+  for (struct orivon_handle **p = &list->first; *p; p = &(*p)->next)
+    if (*p == h) { *p = h->next; break; }
+  pthread_mutex_unlock (&handles);
+}
+int orivon_egl_known (struct orivon_handles *list, const void *object) {
+  pthread_mutex_lock (&handles);
+  struct orivon_handle *h = list->first;
+  while (h && h->object != object) h = h->next;
+  pthread_mutex_unlock (&handles);
+  return h != NULL;
 }
 
 static EGLDisplay display_for (const void *native, int surfaceless) {
@@ -61,13 +82,14 @@ EGLAPI EGLBoolean EGLAPIENTRY eglInitialize (EGLDisplay dpy, EGLint *major, EGLi
 EGLAPI EGLBoolean EGLAPIENTRY eglTerminate (EGLDisplay dpy) {
   struct orivon_display *d = dpy;
   if (d < displays || d >= displays + used) return orivon_egl_fail (EGL_BAD_DISPLAY);
+  orivon_egl_let_windows_go (d);
   orivon_wayland_close (d);
-  d->initialized = 0;
+  d->initialized = 0, d->terminated++;
   orivon_egl_error = EGL_SUCCESS;
   return EGL_TRUE;
 }
 
-#define CLIENT_EXTENSIONS "EGL_EXT_client_extensions EGL_EXT_platform_base EGL_KHR_platform_wayland EGL_EXT_platform_wayland EGL_MESA_platform_surfaceless EGL_KHR_client_get_all_proc_addresses"
+#define CLIENT_EXTENSIONS "EGL_EXT_client_extensions EGL_EXT_platform_base EGL_KHR_platform_wayland EGL_EXT_platform_wayland EGL_MESA_platform_surfaceless EGL_KHR_client_get_all_proc_addresses EGL_EXT_device_query"
 EGLAPI const char *EGLAPIENTRY eglQueryString (EGLDisplay dpy, EGLint name) {
   if (dpy == EGL_NO_DISPLAY) {
     orivon_egl_error = EGL_SUCCESS;

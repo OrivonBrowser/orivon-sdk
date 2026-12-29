@@ -36,10 +36,15 @@ const sumOf = (path) => {
 // What a set holds is what `after` has that `before` had not, or had otherwise; the content is the prefix's own.
 const after = values.after ? readList(values.after) : undefined
 const changed = after === undefined ? list(values.prefix).filter((path) => before.get(path) !== sumOf(path)) : [...after.keys()].filter((path) => before.get(path) !== after.get(path))
-/** A program for the web (a library's tools and tests, which no developer runs), or a link that leads nowhere. */
+/** A program for the web (a library's tools and tests, which no developer runs), or a link that leads nowhere in the set. */
 function useless (path) {
   const at = join(values.prefix, path)
-  if (lstatSync(at).isSymbolicLink()) return !existsSync(at)
+  if (lstatSync(at).isSymbolicLink()) {
+    if (!existsSync(at)) return true
+    // A name of a file the set leaves out (paplay of pacat) would lead nowhere where the set is unpacked.
+    const to = readlinkSync(at)
+    return !to.startsWith('/') && useless(join(dirname(path), to))
+  }
   // Qt's specs for other boards (their placeholders look like a person's folder) and OpenSSL's script over a folder of certificates.
   if (/(^|\/)mkspecs\/devices\/|^bin\/c_rehash$/.test(path)) return true
   // Python's cache holds the time it was written at.

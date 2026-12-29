@@ -1,0 +1,18 @@
+A bitmap named at run time (xbiff's flagup, a widget's pixmap resource) is looked for where the X runtime serves
+xbitmaps: a site has no /usr/include.
+
+--- a/src/LocBitmap.c
++++ b/src/LocBitmap.c
+@@ -96,9 +96,9 @@
+ 			    int *widthp, int *heightp, int *xhotp, int *yhotp)
+ {
+ 
+-#ifndef BITMAPDIR
+-#define BITMAPDIR "/usr/include/X11/bitmaps"
+-#endif
++/* A site holds no /usr/include: the xbitmaps of the X runtime are served here, whatever the Makefile says. */
++#undef BITMAPDIR
++#define BITMAPDIR "/orivon/app/x11/share/X11/bitmaps"
+ 
+     Display *dpy = DisplayOfScreen (screen);
+     Window root = RootWindowOfScreen (screen);

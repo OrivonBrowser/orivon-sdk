@@ -1,0 +1,51 @@
+--- a/src/gl/enable.c
++++ b/src/gl/enable.c
+@@ -11,6 +11,8 @@
+ #define DBG(a)
+ #endif
+ 
++void gl4es_colormaterial_keep(void);
++
+ static void gl_changetex(int n)
+ {
+     if(glstate->bound_changed < n+1)
+@@ -139,7 +141,7 @@
+         proxy_GOFPE(GL_LIGHTING, lighting, glstate->fpe_state->lighting=enable);
+         proxy_GOFPE(GL_NORMALIZE, normalize, glstate->fpe_state->normalize=enable);
+         proxy_GOFPE(GL_RESCALE_NORMAL, normal_rescale, glstate->fpe_state->rescaling=enable);
+-        proxy_GOFPE(GL_COLOR_MATERIAL, color_material, glstate->fpe_state->color_material=enable);
++        proxy_GOFPE(GL_COLOR_MATERIAL, color_material, if(!enable) gl4es_colormaterial_keep(); glstate->fpe_state->color_material=enable);
+ 
+         // point sprite
+         proxy_GOFPE(GL_POINT_SPRITE, pointsprite, glstate->fpe_state->pointsprite=enable); // TODO: plugin fpe stuffs
+--- a/src/gl/light.c
++++ b/src/gl/light.c
+@@ -391,6 +391,19 @@
+     errorGL();
+ }
+ 
++/* While a material follows glColor, the value lives in the vertex shader alone. When it stops following, or another
++ * property is chosen, the material keeps the last colour. */
++void gl4es_colormaterial_keep(void) {
++    for (int i = 0; i < 2; i++) {
++        material_t *m = i ? &glstate->material.back : &glstate->material.front;
++        GLenum mode = m->colormat;
++        if(mode==GL_EMISSION) memcpy(m->emission, glstate->color, 4*sizeof(GLfloat));
++        if(mode==GL_AMBIENT || mode==GL_AMBIENT_AND_DIFFUSE) memcpy(m->ambient, glstate->color, 4*sizeof(GLfloat));
++        if(mode==GL_DIFFUSE || mode==GL_AMBIENT_AND_DIFFUSE) memcpy(m->diffuse, glstate->color, 4*sizeof(GLfloat));
++        if(mode==GL_SPECULAR) memcpy(m->specular, glstate->color, 4*sizeof(GLfloat));
++    }
++}
++
+ void APIENTRY_GL4ES gl4es_glColorMaterial(GLenum face, GLenum mode) {
+     ERROR_IN_BEGIN
+     if(glstate->list.active)
+@@ -410,6 +423,8 @@
+         errorShim(GL_INVALID_ENUM);
+         return;
+     }
++    if(glstate->enable.color_material)
++        gl4es_colormaterial_keep();
+     if(face==GL_FRONT_AND_BACK || face==GL_FRONT)
+         glstate->material.front.colormat = mode;
+     if(face==GL_FRONT_AND_BACK || face==GL_BACK)

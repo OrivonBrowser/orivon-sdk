@@ -1,4 +1,6 @@
 /* EGL images, fences, and the addresses of functions. */
+#include <pthread.h>
+#include <stdlib.h>
 #include <stdlib.h>
 #include <string.h>
 #define GL_GLEXT_PROTOTYPES
@@ -9,8 +11,14 @@ static uint32_t images = 1;
 
 static EGLImage image (EGLDisplay dpy, EGLContext context, EGLenum target, EGLClientBuffer buffer) {
   if (!orivon_egl_check (dpy)) return EGL_NO_IMAGE;
-  struct orivon_context *c = context;
-  if (target != EGL_GL_TEXTURE_2D || !c) { orivon_egl_fail (EGL_BAD_PARAMETER); return EGL_NO_IMAGE; }
+  if (target != EGL_GL_TEXTURE_2D || !context) {
+    static int said;
+    if (target != EGL_GL_TEXTURE_2D) orivon_gl_say_once (&said, "eglCreateImage takes a 2D texture alone: cube map faces, renderbuffers and buffers of another program are not supported");
+    orivon_egl_fail (EGL_BAD_PARAMETER);
+    return EGL_NO_IMAGE;
+  }
+  struct orivon_context *c = orivon_egl_context (context);
+  if (!c) return EGL_NO_IMAGE;
   uint32_t id = __atomic_fetch_add (&images, 1, __ATOMIC_RELAXED);
   uint32_t *w = orivon_gl_record_plain (OP_ImageCreate, 0, 12);
   if (!w) return EGL_NO_IMAGE;
@@ -31,8 +39,32 @@ GL_APICALL void GL_APIENTRY glEGLImageTargetTexture2DOES (GLenum target, GLeglIm
   uint32_t *w = orivon_gl_record (OP_ImageTarget, 8);
   if (w) w[0] = target, w[1] = (uint32_t) (uintptr_t) img, orivon_gl_end ();
 }
+/* An image here is a 2D texture, which no renderbuffer can be made of: the extension says INVALID_OPERATION. */
+GL_APICALL void GL_APIENTRY glEGLImageTargetRenderbufferStorageOES (GLenum target, GLeglImageOES img) {
+  (void) img;
+  orivon_gl_error (target == GL_RENDERBUFFER ? GL_INVALID_OPERATION : GL_INVALID_ENUM);
+}
 
 /* Fences are OpenGL's own. */
+static struct made { struct made *next; GLsync sync; } *made;
+static pthread_mutex_t syncs = PTHREAD_MUTEX_INITIALIZER;
+static void remember (GLsync sync) {
+  struct made *m = malloc (sizeof *m);
+  if (!m) return;
+  pthread_mutex_lock (&syncs);
+  m->sync = sync, m->next = made, made = m;
+  pthread_mutex_unlock (&syncs);
+}
+static int forget (GLsync sync) {
+  pthread_mutex_lock (&syncs);
+  struct made **at = &made, *m;
+  while (*at && (*at)->sync != sync) at = &(*at)->next;
+  if ((m = *at)) *at = m->next;
+  pthread_mutex_unlock (&syncs);
+  free (m);
+  return m != NULL;
+}
+
 EGLAPI EGLSync EGLAPIENTRY eglCreateSync (EGLDisplay dpy, EGLenum type, const EGLAttrib *a) {
   (void) a;
   if (!orivon_egl_check (dpy)) return EGL_NO_SYNC;
@@ -40,11 +72,14 @@ EGLAPI EGLSync EGLAPIENTRY eglCreateSync (EGLDisplay dpy, EGLenum type, const EG
   GLsync s = glFenceSync (GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!s) { orivon_egl_fail (EGL_BAD_MATCH); return EGL_NO_SYNC; }
   glFlush ();
+  remember (s);
   return (EGLSync) s;
 }
 EGLAPI EGLSyncKHR EGLAPIENTRY eglCreateSyncKHR (EGLDisplay dpy, EGLenum type, const EGLint *a) { (void) a; return eglCreateSync (dpy, type, NULL); }
 EGLAPI EGLBoolean EGLAPIENTRY eglDestroySync (EGLDisplay dpy, EGLSync s) {
   if (!orivon_egl_check (dpy)) return EGL_FALSE;
+  /* Known here, so that a thread with no context current can destroy one, and with no question to the card. */
+  if (!forget ((GLsync) s)) return orivon_egl_fail (EGL_BAD_PARAMETER);
   glDeleteSync ((GLsync) s);
   return EGL_TRUE;
 }
@@ -78,28 +113,55 @@ EGLAPI EGLBoolean EGLAPIENTRY eglGetSyncAttrib (EGLDisplay dpy, EGLSync s, EGLin
 }
 EGLAPI EGLBoolean EGLAPIENTRY eglGetSyncAttribKHR (EGLDisplay dpy, EGLSyncKHR s, EGLint name, EGLint *value) { return sync_attrib (dpy, s, name, value) ? EGL_TRUE : EGL_FALSE; }
 
+/* One device with no name in the system (EGL_EXT_device_query): GTK asks for it while it writes its debug lines, and
+ * epoxy ends a program that asks where the extension is not offered. It has no render node file. */
+static const char device;
+#define THE_DEVICE ((EGLDeviceEXT) (uintptr_t) &device)
+EGLAPI EGLBoolean EGLAPIENTRY eglQueryDisplayAttribEXT (EGLDisplay dpy, EGLint attribute, EGLAttrib *value) {
+  if (!orivon_egl_check (dpy)) return EGL_FALSE;
+  if (attribute != EGL_DEVICE_EXT || !value) return (EGLBoolean) orivon_egl_fail (value ? EGL_BAD_ATTRIBUTE : EGL_BAD_PARAMETER);
+  *value = (EGLAttrib) THE_DEVICE;
+  orivon_egl_error = EGL_SUCCESS;
+  return EGL_TRUE;
+}
+EGLAPI EGLBoolean EGLAPIENTRY eglQueryDisplayAttribKHR (EGLDisplay dpy, EGLint name, EGLAttrib *value) { return eglQueryDisplayAttribEXT (dpy, name, value); }
+EGLAPI const char *EGLAPIENTRY eglQueryDeviceStringEXT (EGLDeviceEXT asked, EGLint name) {
+  if (asked != THE_DEVICE) { orivon_egl_fail (EGL_BAD_DEVICE_EXT); return NULL; }
+  if (name != EGL_EXTENSIONS) { orivon_egl_fail (EGL_BAD_PARAMETER); return NULL; }
+  orivon_egl_error = EGL_SUCCESS;
+  return "";
+}
+EGLAPI EGLBoolean EGLAPIENTRY eglQueryDeviceAttribEXT (EGLDeviceEXT asked, EGLint attribute, EGLAttrib *value) {
+  (void) attribute, (void) value;
+  return (EGLBoolean) orivon_egl_fail (asked != THE_DEVICE ? EGL_BAD_DEVICE_EXT : EGL_BAD_ATTRIBUTE);
+}
+
 struct proc { const char *name; void (*address) (void); };
 #define PROC(n) { #n, (void (*) (void)) n },
 #define EXT(n, f) { n, (void (*) (void)) f },
 static const struct proc procs[] = {
 #include "gen/procs.h"
-  PROC (glEGLImageTargetTexture2DOES)
+  PROC (glEGLImageTargetTexture2DOES) PROC (glEGLImageTargetRenderbufferStorageOES)
   EXT ("glGenVertexArraysOES", glGenVertexArrays) EXT ("glBindVertexArrayOES", glBindVertexArray)
   EXT ("glDeleteVertexArraysOES", glDeleteVertexArrays) EXT ("glIsVertexArrayOES", glIsVertexArray)
   EXT ("glDrawBuffersEXT", glDrawBuffers) EXT ("glDrawArraysInstancedEXT", glDrawArraysInstanced) EXT ("glDrawElementsInstancedEXT", glDrawElementsInstanced)
   EXT ("glVertexAttribDivisorEXT", glVertexAttribDivisor) EXT ("glDrawArraysInstancedANGLE", glDrawArraysInstanced)
   EXT ("glDrawElementsInstancedANGLE", glDrawElementsInstanced) EXT ("glVertexAttribDivisorANGLE", glVertexAttribDivisor)
+  EXT ("glGetBufferPointervOES", glGetBufferPointerv)
+#ifndef ORIVON_DESKTOP_GL
+  PROC (glMapBufferOES)
+#endif
   EXT ("glMapBufferRangeEXT", glMapBufferRange) EXT ("glUnmapBufferOES", glUnmapBuffer) EXT ("glFlushMappedBufferRangeEXT", glFlushMappedBufferRange)
   EXT ("glBlitFramebufferANGLE", glBlitFramebuffer) EXT ("glRenderbufferStorageMultisampleEXT", glRenderbufferStorageMultisample)
   EXT ("glDiscardFramebufferEXT", glInvalidateFramebuffer)
   PROC (eglBindAPI) PROC (eglBindTexImage) PROC (eglChooseConfig) PROC (eglClientWaitSync) PROC (eglClientWaitSyncKHR) PROC (eglCopyBuffers)
   PROC (eglCreateContext) PROC (eglCreateImage) PROC (eglCreateImageKHR) PROC (eglCreatePbufferFromClientBuffer) PROC (eglCreatePbufferSurface)
-  PROC (eglCreatePixmapSurface) PROC (eglCreatePlatformPixmapSurface) PROC (eglCreatePlatformWindowSurface) PROC (eglCreatePlatformWindowSurfaceEXT)
+  PROC (eglCreatePixmapSurface) PROC (eglCreatePlatformPixmapSurface) PROC (eglCreatePlatformPixmapSurfaceEXT) PROC (eglCreatePlatformWindowSurface) PROC (eglCreatePlatformWindowSurfaceEXT)
   PROC (eglCreateSync) PROC (eglCreateSyncKHR) PROC (eglCreateWindowSurface) PROC (eglDestroyContext) PROC (eglDestroyImage) PROC (eglDestroyImageKHR)
   PROC (eglDestroySurface) PROC (eglDestroySync) PROC (eglDestroySyncKHR) PROC (eglGetConfigAttrib) PROC (eglGetConfigs) PROC (eglGetCurrentContext)
   PROC (eglGetCurrentDisplay) PROC (eglGetCurrentSurface) PROC (eglGetDisplay) PROC (eglGetError) PROC (eglGetPlatformDisplay)
   PROC (eglGetPlatformDisplayEXT) PROC (eglGetProcAddress) PROC (eglGetSyncAttrib) PROC (eglGetSyncAttribKHR) PROC (eglInitialize)
-  PROC (eglMakeCurrent) PROC (eglQueryAPI) PROC (eglQueryContext) PROC (eglQueryString) PROC (eglQuerySurface) PROC (eglReleaseTexImage)
+  PROC (eglMakeCurrent) PROC (eglQueryAPI) PROC (eglQueryContext) PROC (eglQueryDeviceAttribEXT) PROC (eglQueryDeviceStringEXT) PROC (eglQueryDisplayAttribEXT) PROC (eglQueryDisplayAttribKHR) PROC (eglQueryString) PROC (eglQuerySurface) PROC (eglReleaseTexImage)
   PROC (eglReleaseThread) PROC (eglSurfaceAttrib) PROC (eglSwapBuffers) PROC (eglSwapBuffersWithDamageEXT) PROC (eglSwapBuffersWithDamageKHR)
   PROC (eglSwapInterval) PROC (eglTerminate) PROC (eglWaitClient) PROC (eglWaitGL) PROC (eglWaitNative) PROC (eglWaitSync) PROC (eglWaitSyncKHR)
 };

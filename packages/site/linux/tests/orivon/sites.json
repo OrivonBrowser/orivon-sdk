@@ -1,4 +1,10 @@
 {
+  "life": {
+    "program": "life.wasm",
+    "args": [
+      "tick"
+    ]
+  },
   "input": {
     "program": "input.wasm"
   },
@@ -41,6 +47,9 @@
       "--raw",
       "/dev/null"
     ]
+  },
+  "portal": {
+    "program": "portal.wasm"
   },
   "chooser": {
     "program": "chooser.wasm",
@@ -126,6 +135,9 @@
       "-c",
       "wq"
     ]
+  },
+  "notify": {
+    "program": "notify.wasm"
   },
   "hello3": {
     "program": "hello3.wasm"

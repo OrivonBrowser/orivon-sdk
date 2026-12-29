@@ -49,7 +49,7 @@ describe('a tree that was built', () => {
     rmSync(join(root, 'build/favicon.svg'))
     projectFile(root, { id: 'other' })
     expect(await run(root, ENV, 'check')).toEqual(refused(words.buildChanged([words.buildManifestSource, words.buildOutputFolder('build')])))
-    expect(words.buildChanged([words.buildManifestSource, words.buildOutputFolder('build')])).toBe('the manifest from orivon.json and package.json and the build output build changed since orivon-sdk build made the out folder: run orivon-sdk build again')
+    expect(words.buildChanged([words.buildManifestSource, words.buildOutputFolder('build')])).toBe('the manifest from orivon.json, package.json and the plugins (another version of orivon-sdk changes it too) and the build output build changed since orivon-sdk build made the out folder: run orivon-sdk build again')
   })
 
   it.each(COMMANDS)('passes %s once the output folder is gone, as when a job kept only dist/ and .orivon/', async (...argv) => {

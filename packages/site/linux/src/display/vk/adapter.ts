@@ -1,6 +1,6 @@
 // The browser's adapter, as the answer to the driver's hello (struct orivon_vk_hello).
 
-const FEATURES: GPUFeatureName[] = ['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'float32-filterable', 'bgra8unorm-storage', 'clip-distances']
+const FEATURES: GPUFeatureName[] = ['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'float32-filterable', 'float32-blendable', 'bgra8unorm-storage', 'clip-distances']
 
 /** The browser's WebGPU, none, or a promise of either where somebody has yet to say whether it may be used. */
 export type Source = GPU | undefined | Promise<GPU | undefined>

@@ -1,0 +1,5 @@
+[{"type":"expect","text":"# ready","limit":60000},{"type":"sleep","ms":2500},{"type":"click","x":400,"y":300},
+{"type":"key","key":"c"},{"type":"sleep","ms":2500},{"type":"copy"},
+{"type":"paste","text":"from-the-page h\u00e9llo"},{"type":"sleep","ms":3000},
+{"type":"key","key":"b"},{"type":"sleep","ms":8000},{"type":"copy"},
+{"type":"paste","text":"PAGEBIG"},{"type":"sleep","ms":3000}]

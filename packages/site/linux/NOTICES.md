@@ -4,6 +4,7 @@
 |---|---|---|
 | `src/display/wire/gen/` (tables generated from the protocol XML) | wayland 1.24.0, (C) 2008-2012 Kristian Hogsberg and others | MIT |
 | `src/display/wire/gen/` (the same) | wayland-protocols 1.45, the copyright holders named in each XML file | MIT |
+| The X server's core fonts, in the downloaded runtime as `x11/share/fonts/`: Ubuntu's xfonts-base and xfonts-75dpi (`libs/xfonts.sh`) | X.Org and their authors (misc-fixed, Adobe, Bitstream and others) | Public domain and permissive notices, `x11/share/fonts/X11/licenses/` |
 | xkeyboard-config's keyboard data, in the downloaded runtime as `xkb/` | The system's `xkb-data` (freedesktop.org) | MIT and X11 licences, `xkb/LICENSE.xkeyboard-config.txt` |
 | X11's Compose tables, in the downloaded runtime as `locale/` | The system's `libx11-data` (X.Org) | MIT |
 | DejaVu Sans and Sans Mono, in the downloaded runtime as `fonts/` | The system's `fonts-dejavu-core` (dejavu-fonts.github.io) | Bitstream Vera and DejaVu, `LICENSE.dejavu.txt` |
@@ -97,7 +98,7 @@ GIMP and what it is built over (`programs/gimp.sh`):
 | GIMP 3.0.4 (`programs/gimp.sh`); `libs/patches/gimp`: built to test, not distributed | gimp.org, Ubuntu's archive of the release | GPL-3.0-or-later |
 | babl 0.1.114 and GEGL 0.4.62 (`libs/babl.sh`, `libs/gegl.sh`; `libs/patches/gegl`) | github.com/GNOME | LGPL-3.0-or-later; GEGL's `common-gpl3+` operations GPL-3.0-or-later |
 | libmypaint 1.6.1; mypaint-brushes 1.3.1 (data) | github.com/mypaint | ISC; CC0-1.0 |
-| Exiv2 0.28.5, gexiv2 0.14.3 (`libs/patches/gexiv2`) | github.com/Exiv2/exiv2, github.com/GNOME/gexiv2 | GPL-2.0-or-later |
+| Exiv2 0.28.5, gexiv2 0.14.3 | github.com/Exiv2/exiv2, github.com/GNOME/gexiv2 | GPL-2.0-or-later |
 | appstream-glib 0.8.3 | github.com/hughsie/appstream-glib | LGPL-2.1-or-later |
 | json-glib 1.10.6 | github.com/GNOME/json-glib | LGPL-2.1-or-later |
 | json-c 0.17 | github.com/json-c/json-c | MIT |

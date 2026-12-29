@@ -23,13 +23,12 @@ struct orivon_buffer *orivon_gl_buffer (GLuint id, int make) {
   struct orivon_context *c = orivon_gl_ctx;
   if (!c || !id) return NULL;
   struct orivon_buffer **at = &c->share->buffers[id % 64];
-  for (struct orivon_buffer *b = *at; b; b = b->next)
-    if (b->id == id) return b;
-  if (!make) return NULL;
-  struct orivon_buffer *b = calloc (1, sizeof *b);
-  if (!b) return NULL;
-  b->id = id, b->usage = GL_STATIC_DRAW, b->next = *at;
-  return *at = b;
+  struct orivon_buffer *b;
+  pthread_mutex_lock (&orivon_gl_names);
+  for (b = *at; b && b->id != id; b = b->next) ;
+  if (!b && make && (b = calloc (1, sizeof *b))) b->id = id, b->usage = GL_STATIC_DRAW, b->next = *at, *at = b;
+  pthread_mutex_unlock (&orivon_gl_names);
+  return b;
 }
 
 void orivon_gl_track_BindBuffer (GLenum target, GLuint buffer) {
@@ -93,12 +92,14 @@ void orivon_gl_track_DisableVertexAttribArray (GLuint index) {
 void orivon_gl_forget_locations (GLuint program) {
   struct orivon_context *c = orivon_gl_ctx;
   if (!c) return;
+  pthread_mutex_lock (&orivon_gl_names);
   for (int i = 0; i < 64; i++)
     for (struct orivon_location **at = &c->share->locations[i]; *at;) {
       struct orivon_location *l = *at;
       if (l->program == program) *at = l->next, free (l);
       else at = &l->next;
     }
+  pthread_mutex_unlock (&orivon_gl_names);
 }
 void orivon_gl_track_LinkProgram (GLuint program) {
   struct orivon_name *n = orivon_gl_named (program, 0);

@@ -4,10 +4,6 @@
 // The `linux` block: "program", "args", "files", "env", "alone", "microphone" (true asks for the microphone) and "build"
 // (true, false, or { "libs", "kind", "program", "configure" }). The manifest gets `media.microphone` only where the
 // program records or "microphone" is true.
-//
-// The `linux` block: "program", "args", "files", "env", "alone", "microphone" (true asks for the microphone) and "build"
-// (true, false, or { "libs", "kind", "program", "configure" }). The site's manifest gets `media.microphone` only where the
-// program records or "microphone" is true.
 /** The part of the SDK's plugin interface (`orivon-sdk/plugin`) that this one answers: the same shape. */
 export interface LinuxPlugin {
   readonly api: 1

@@ -1,0 +1,47 @@
+--- a/gdk/wayland/cursor/os-compatibility.h
++++ b/gdk/wayland/cursor/os-compatibility.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ #include <sys/types.h>
+--- a/gdk/wayland/cursor/private-names.h
++++ b/gdk/wayland/cursor/private-names.h
+@@ -0,0 +1,11 @@
++/* GTK's own copy of libwayland-cursor. A shared libgtk keeps these names to itself; in a static one they would meet the
++ * real library's, which a program links too, so here they carry names of their own. */
++#pragma once
++
++#define wl_cursor_theme_create gdk_wl_cursor_theme_create
++#define wl_cursor_theme_destroy gdk_wl_cursor_theme_destroy
++#define wl_cursor_theme_get_cursor gdk_wl_cursor_theme_get_cursor
++#define wl_cursor_image_get_buffer gdk_wl_cursor_image_get_buffer
++#define xcursor_load_images gdk_xcursor_load_images
++#define xcursor_images_destroy gdk_xcursor_images_destroy
++#define os_create_anonymous_file gdk_os_create_anonymous_file
+--- a/gdk/wayland/cursor/wayland-cursor.h
++++ b/gdk/wayland/cursor/wayland-cursor.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ #include <stdint.h>
+--- a/gdk/wayland/cursor/xcursor.h
++++ b/gdk/wayland/cursor/xcursor.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ typedef int		XcursorBool;

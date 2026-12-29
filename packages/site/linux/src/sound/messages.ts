@@ -19,7 +19,7 @@ export type PageToServer =
   | { type: 'context', rate: number, latency: number, state: ContextState }
   | { type: 'connect', port: MessagePort, program?: number, early?: readonly FromKernel[] }
   | { type: 'ended', program: number }
-  | { type: 'microphone', granted: boolean, latency: number }
+  | { type: 'microphone', granted: boolean, latency: number, missing?: boolean }
 
 export type ServerToPage =
   | { type: 'busy', busy: boolean }

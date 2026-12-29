@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
 import { pressCommand } from '../support/e2e-helpers.js'
 import { peers } from './peers.js'
-import { browser, closeElectronApp, delay, open, picture, previewSite, profileDirOf, siteBuilt, SITES, waitFor } from './support.js'
+import { browser, closeElectronApp, delay, open, picture, previewSite, profileDirOf, siteBuilt, SITES, waitFor, closeTab } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -54,7 +54,7 @@ describe.skipIf(!siteBuilt('torrent-seed') || !siteBuilt('torrent-fetch'))('a to
       expect(whole, `${said()}\nbefore: ${[...before].join(' ')}\nnow: ${copies().join(' ')}`).toBe(true)
       // The program starts again in the same tab, on what was granted: nothing is asked.
       const again: { question?: string } = {}
-      await pressCommand(on.app, fetch.url, 'tab.close')
+      await closeTab(on, fetch.url)
       await delay(1500)
       // In a tab of its own, as the first time: the seeding tab is another site's.
       await pressCommand(on.app, seed.url, 'tab.new')

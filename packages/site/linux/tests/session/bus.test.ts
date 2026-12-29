@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PassedFile } from '../../src/seams.js'
 import { Bus } from '../../src/session/bus/bus.js'
 import { parseRule } from '../../src/session/bus/match.js'
-import { METHOD_CALL } from '../../src/session/wire/message.js'
+import { body, METHOD_CALL, serialize } from '../../src/session/wire/message.js'
 import { Client } from './client.js'
 
 const DBUS = 'org.freedesktop.DBus'
@@ -28,6 +28,70 @@ describe('names', () => {
     await expect(driver(a, 'RequestName', 'su', [':1.5', 0])).rejects.toThrow('InvalidArgs')
     await expect(driver(a, 'RequestName', 'su', [DBUS, 0])).rejects.toThrow('InvalidArgs')
     await expect(driver(a, 'Hello')).rejects.toThrow('Failed')
+  })
+})
+
+describe('the daemon\'s other methods', () => {
+  it('answers them as the daemon of a machine without them does', async () => {
+    const a = await new Client(bus()).hello()
+    expect(await driver(a, 'ReloadConfig')).toEqual([])
+    await expect(driver(a, 'GetConnectionAppArmorSecurityContext', 's', [a.unique])).rejects.toThrow('AppArmorSecurityContextUnknown')
+  })
+})
+
+describe('match rules on arguments', () => {
+  it('compare strings only, and paths too where the rule says path', async () => {
+    const b = bus()
+    const [a, c] = [await new Client(b).hello(), await new Client(b).hello()]
+    await driver(c, 'AddMatch', 's', ["type='signal',member='E',arg0='/x/y'"])
+    await driver(c, 'AddMatch', 's', ["type='signal',member='P',arg0path='/x/'"])
+    a.send({ type: 4, path: '/o', interface: 'x.y', member: 'E' }, 'o', ['/x/y'])
+    a.send({ type: 4, path: '/o', interface: 'x.y', member: 'P' }, 'o', ['/x/y'])
+    expect(await c.signal('P')).toEqual(['/x/y'])
+    expect(c.received.some((m) => m.member === 'E')).toBe(false)
+  })
+})
+
+describe('monitoring', () => {
+  it('tells a monitor of no descriptor, since it gets none', async () => {
+    const b = bus()
+    const [a, c, m] = [await new Client(b).hello(), await new Client(b).hello(), await new Client(b).hello()]
+    await m.call(DBUS, PATH, `${DBUS}.Monitoring`, 'BecomeMonitor', 'asu', [[], 0])
+    const pipe = { file: 1, kind: 'pipe' as const, end: 'write' as const, port: new MessageChannel().port1 }
+    a.send({ type: METHOD_CALL, destination: c.unique, path: '/o', member: 'Fd' }, 'h', [0], [pipe])
+    const seen = await m.until(() => m.received.find((r) => r.member === 'Fd'))
+    expect(seen.files).toBe(0)
+    pipe.port.close()
+  })
+})
+
+describe('broken bodies', () => {
+  it('cost the sender its connection, and the receiver is told nothing', async () => {
+    const b = bus()
+    const [a, c] = [await new Client(b).hello(), await new Client(b).hello()]
+    const whole = serialize({ type: METHOD_CALL, flags: 1, serial: 9, destination: c.unique, path: '/o', member: 'M', files: 0, ...body('b', [true]) }).slice()
+    whole[whole.length - 4] = 2
+    a.write(whole)
+    await a.until(() => a.closed || undefined)
+    await driver(c, 'GetId')
+    expect(c.received.some((m) => m.member === 'M')).toBe(false)
+  })
+
+  it('are not what a message of an unknown kind is, which is passed over', async () => {
+    const a = await new Client(bus()).hello()
+    const whole = serialize({ type: 9, flags: 0, serial: 9, files: 0, ...body('', []) }).slice()
+    a.write(whole)
+    expect((await driver(a, 'GetId'))[0]).toHaveLength(32)
+    expect(a.closed).toBe(false)
+  })
+
+  it('are not arrays too long to be read, which a signal with a rule on its argument may carry', async () => {
+    const b = bus()
+    const [a, c] = [await new Client(b).hello(), await new Client(b).hello()]
+    await driver(c, 'AddMatch', 's', ["type='signal',member='S',arg1='end'"])
+    a.send({ type: 4, path: '/o', interface: 'x.y', member: 'S' }, 'aus', [new Array<number>(300_000).fill(7), 'end'])
+    await c.until(() => c.received.find((m) => m.member === 'S'))
+    expect(a.closed).toBe(false)
   })
 })
 

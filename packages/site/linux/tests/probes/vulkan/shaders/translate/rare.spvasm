@@ -1,0 +1,104 @@
+OpCapability Shader
+%glsl = OpExtInstImport "GLSL.std.450"
+OpMemoryModel Logical GLSL450
+OpEntryPoint GLCompute %main "main"
+OpExecutionMode %main LocalSize 1 1 1
+%file = OpString "a.comp"
+OpSource GLSL 450
+OpSourceContinued "x"
+OpModuleProcessed "made by hand"
+OpDecorate %deco Aliased
+%deco = OpDecorationGroup
+OpDecorate %arr ArrayStride 4
+OpDecorate %block BufferBlock
+OpMemberDecorate %block 0 Offset 0
+OpDecorate %in DescriptorSet 0
+OpDecorate %in Binding 0
+OpDecorate %out DescriptorSet 0
+OpDecorate %out Binding 1
+OpGroupDecorate %deco %in %out
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%uint = OpTypeInt 32 0
+%int = OpTypeInt 32 1
+%float = OpTypeFloat 32
+%arr = OpTypeRuntimeArray %uint
+%block = OpTypeStruct %arr
+%pblock = OpTypePointer Uniform %block
+%puint = OpTypePointer Uniform %uint
+%fpu = OpTypePointer Function %uint
+%in = OpVariable %pblock Uniform
+%out = OpVariable %pblock Uniform
+%z = OpConstant %int 0
+%dev = OpConstant %uint 1
+%none = OpConstant %uint 0
+%k0 = OpConstant %int 0
+%k9u = OpConstant %uint 9
+%k1000u = OpConstant %uint 1000
+%fbig = OpConstant %float 1e9
+%fthird = OpConstant %float 0.333333333
+%ftiny = OpConstant %float 1e-9
+%k1 = OpConstant %int 1
+%k2 = OpConstant %int 2
+%k3 = OpConstant %int 3
+%k4 = OpConstant %int 4
+%k5 = OpConstant %int 5
+%k6 = OpConstant %int 6
+%k7 = OpConstant %int 7
+%k8 = OpConstant %int 8
+%k9 = OpConstant %int 9
+%k10 = OpConstant %int 10
+%k11 = OpConstant %int 11
+%k12 = OpConstant %int 12
+%k13 = OpConstant %int 13
+%k14 = OpConstant %int 14
+%k15 = OpConstant %int 15
+%main = OpFunction %void None %fn
+%entry = OpLabel
+%v = OpVariable %fpu Function
+%w = OpVariable %fpu Function
+OpNop
+OpLine %file 3 1
+%p20 = OpAccessChain %puint %in %z %k8
+%x = OpLoad %uint %p20
+OpNoLine
+OpStore %v %x
+OpCopyMemory %w %v
+%y = OpLoad %uint %w
+%o0 = OpAccessChain %puint %out %z %k0
+OpStore %o0 %y
+%o1 = OpAccessChain %puint %out %z %k1
+%p1 = OpAccessChain %puint %in %z %k8
+OpCopyMemory %o1 %p1
+%o2 = OpAccessChain %puint %out %z %k2
+OpStore %o2 %k9u
+%a = OpAtomicIIncrement %uint %o2 %dev %none
+%b = OpAtomicIDecrement %uint %o2 %dev %none
+%c = OpAtomicISub %uint %o2 %dev %none %dev
+%d = OpAtomicIIncrement %uint %o2 %dev %none
+%f1 = OpLoad %uint %o2
+%s1 = OpIMul %uint %a %k1000u
+%s2 = OpIAdd %uint %s1 %b
+%s3 = OpIMul %uint %s2 %k1000u
+%s4 = OpIAdd %uint %s3 %c
+%s5 = OpIMul %uint %s4 %k1000u
+%s6 = OpIAdd %uint %s5 %d
+%o3 = OpAccessChain %puint %out %z %k3
+OpStore %o3 %s6
+%o4 = OpAccessChain %puint %out %z %k4
+OpStore %o4 %f1
+%fx = OpConvertUToF %float %x
+%q = OpQuantizeToF16 %float %fbig
+%qb = OpBitcast %uint %q
+%o5 = OpAccessChain %puint %out %z %k5
+OpStore %o5 %qb
+%q2 = OpQuantizeToF16 %float %fthird
+%qb2 = OpBitcast %uint %q2
+%o6 = OpAccessChain %puint %out %z %k6
+OpStore %o6 %qb2
+%q3 = OpQuantizeToF16 %float %ftiny
+%qb3 = OpBitcast %uint %q3
+%o7 = OpAccessChain %puint %out %z %k7
+OpStore %o7 %qb3
+OpReturn
+OpFunctionEnd

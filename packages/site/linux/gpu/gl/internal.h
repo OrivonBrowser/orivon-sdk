@@ -1,6 +1,7 @@
 /* What the OpenGL ES and EGL libraries know of themselves: everything here answers without asking the Worker. */
 #ifndef ORIVON_GL_INTERNAL_H
 #define ORIVON_GL_INTERNAL_H
+#include <pthread.h>
 #include <GLES3/gl3.h>
 #include <stdint.h>
 #include "../ring_client.h"
@@ -52,6 +53,8 @@ struct orivon_share {
   struct orivon_name *names[64]; /* what kept.c knows of a name */
   uint32_t fb_generation;        /* moved on by every call that can change a framebuffer's completeness */
 };
+/* Held for each walk of a share group's lists: threads with contexts of one group add to them and free from them. */
+extern pthread_mutex_t orivon_gl_names;
 /* A name the program bound or linked: a texture's target, or that a program is linked. */
 struct orivon_name {
   GLuint id;
@@ -123,6 +126,8 @@ void orivon_gl_forget_locations (GLuint program);
 void orivon_gl_kept_start (struct orivon_context *c);
 /* The kept values of a pname: their count, or -1 where the display is to be asked. */
 int orivon_gl_kept_get (GLenum pname, double *v);
+extern void (*orivon_gl_first_draw) (void);
+int orivon_gl_kept_is_cap (GLenum pname);
 /* What the display answered for a pname that only calls of kept.c change. */
 void orivon_gl_kept_learn (GLenum pname, const double *v, int n);
 void orivon_gl_kept_deleted (uint32_t kind, GLuint name);

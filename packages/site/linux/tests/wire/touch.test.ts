@@ -9,7 +9,7 @@ import { window } from './scene.js'
 /** The window of 64x64 sits in the middle of the canvas of 800x600. */
 const corner = { x: 368, y: 268 }
 type Fed = Parameters<ReturnType<typeof start>['server']['input']>[0]
-const finger = (kind: 'down' | 'move' | 'up', x: number, y: number, id = 1, time = 1): Fed => ({ type: 'touch', kind, id, x: corner.x + x, y: corner.y + y, time })
+const finger = (kind: 'down' | 'move' | 'up' | 'cancel', x: number, y: number, id = 1, time = 1): Fed => ({ type: 'touch', kind, id, x: corner.x + x, y: corner.y + y, time })
 const mouse = (kind: 'move' | 'down' | 'up' | 'leave', x: number, y: number): Fed => ({ type: 'pointer', kind, x, y, button: kind === 'move' || kind === 'leave' ? 0 : 0x110, time: 1 })
 
 async function scene (more: readonly string[] = []): Promise<{ server: ReturnType<typeof start>['server'], program: Program, made: Awaited<ReturnType<typeof window>>, pointer: number }> {
@@ -138,5 +138,62 @@ describe('a minimized window', () => {
     expect(renderer.list).toHaveLength(1)
     expect(program.of('enter')).toHaveLength(2)
     expect(rows.at(-1)).toEqual([])
+  })
+})
+
+describe('the seat of a computer with no touch screen', () => {
+  it('says it has touch only once the page has one, or a finger comes', async () => {
+    for (const event of [{ type: 'touchscreen' }, { type: 'touch', kind: 'down', id: 1, x: 5, y: 5, time: 1 }] as const) {
+      const { server } = start()
+      const program = new Program(server)
+      await window(program)
+      expect(program.of('capabilities').map((e) => e.args[0])).toEqual([3])
+      server.input(event)
+      await program.settle()
+      expect(program.of('capabilities').map((e) => e.args[0])).toEqual([3, 7])
+    }
+  })
+})
+
+describe('fingers on a program that takes touch', () => {
+  async function touching (): Promise<Awaited<ReturnType<typeof scene>>> {
+    const s = await scene()
+    s.program.request(s.made.seat, 'get_touch', { new: core.wlTouch })
+    await s.program.settle()
+    return s
+  }
+
+  it('are numbered from nothing, and a number comes back once its finger left', async () => {
+    const { server, program } = await touching()
+    for (const id of [57, 58]) server.input(finger('down', 5, 5, id))
+    server.input(finger('up', 5, 5, 57))
+    server.input(finger('down', 6, 6, 59))
+    server.input(finger('down', 7, 7, 60))
+    await program.settle()
+    expect(program.of('down').map((e) => e.args[3])).toEqual([0, 1, 0, 2])
+  })
+
+  it('are all over once one is cancelled, as wl_touch.cancel says', async () => {
+    const { server, program } = await touching()
+    for (const id of [3, 4]) server.input(finger('down', 5, 5, id))
+    server.input(finger('cancel', 5, 5, 3))
+    server.input(finger('move', 9, 9, 4))
+    server.input(finger('up', 9, 9, 4))
+    await program.settle()
+    expect(program.of('cancel')).toHaveLength(1)
+    expect(program.of('motion').filter((e) => e.args.length === 4)).toEqual([])
+    expect(program.of('up')).toEqual([])
+  })
+})
+
+describe('a finger drag the page loses', () => {
+  it('is cancelled, not dropped where it was', async () => {
+    const { server, program } = await scene()
+    server.input(finger('down', 10, 20))
+    server.input(finger('move', 40, 30))
+    const dropped = vi.spyOn(server.data, 'cancelDrag')
+    server.input(finger('cancel', 40, 30))
+    await program.settle()
+    expect(dropped).toHaveBeenCalled()
   })
 })

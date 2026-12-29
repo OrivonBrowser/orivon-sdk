@@ -10,16 +10,19 @@ set -eu
 : "${ORIVON_B:?a checkout of the C library}" "${SHIM:?a checkout of orivon-shim}"
 ui=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:?build.sh <out> [set...]}; shift
-[ $# != 0 ] || set -- kit base gl sdl3 sdl2 libgl vulkan x11 gtk3 gtk4 qt6 runtime sources
+[ $# != 0 ] || set -- kit base gl libgl sdl3 sdl2 vulkan x11 gtk3 gtk4 qt6 runtime sources
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 export W=${ORIVON_LIBS_BUILD:-/tmp/orivon-libs-build}
 mkdir -p "$W/lists" "$W/log" "$W/tmp"
 export TMPDIR=$W/tmp
-for tool in gcc meson ninja cmake pkg-config wayland-scanner glib-compile-schemas xkbcli gperf xz gdk-pixbuf-pixdata gtk4-encode-symbolic-svg; do command -v $tool > /dev/null || { echo "build.sh: $tool is not installed" >&2; exit 1; }; done
+# What one set alone needs is asked of a run that builds it, so that it does not stop hours in.
+more=; [ $# != 0 ] || more='cargo rustc dpkg-deb mkfontdir rsync bison'
+for set; do case $set in gtk3 | gtk4) more="$more cargo rustc" ;; x11) more="$more dpkg-deb mkfontdir rsync bison" ;; esac; done
+for tool in gcc meson ninja cmake pkg-config wayland-scanner glib-compile-schemas xkbcli gperf xz gdk-pixbuf-pixdata gtk4-encode-symbolic-svg sassc $more; do command -v $tool > /dev/null || { echo "build.sh: $tool is not installed" >&2; exit 1; }; done
 # shared-mime-info makes its database with a program of this computer, which reads XML.
 pkg-config --exists libxml-2.0 || { echo "build.sh: libxml2-dev is not installed" >&2; exit 1; }
 
-# librsvg needs a Rust toolchain and is in no set.
+# librsvg, gdk-pixbuf's SVG loader, is in no set but the GTK ones, which build it (it needs cargo on this computer).
 export ORIVON_SKIP=librsvg GTK_DEMOS=false ORIVON_NO_TESTS=1 ORIVON_ONLY_MISSING=1
 export BW_ROOT=$ORIVON_B BW_TOOLS=${BW_TOOLS:-$W/tools} ORIVON_DEPS=$W/deps JOBS=${JOBS:-2}
 [ -x "$BW_TOOLS/bin/wasixcc" ] || bash "$BW_ROOT/scripts/toolchain.sh" > "$W/log/toolchain.log" 2>&1
@@ -41,19 +44,40 @@ step () { # step <name> <command>...
   # Only the trees of this kind: the other one may still be building in its own.
   [ -n "${ORIVON_LIBS_KEEP:-}" ] || find ${trees:?}  -mindepth 1 -maxdepth 2 -type d \( -name '*-wasm' -o -name '*-linux' -o -name ccache \) -prune -exec rm -rf {} + 2> /dev/null || true
 }
-# A set packed over a prefix that already holds later sets (a run that goes on where one stopped) leaves their files out.
-without_others () { # without_others <set> <kind> <after list>
-  local other
+# A set packed over a prefix that already holds sets it does not build on leaves their files out: a list from before a set
+# is kept across runs (first), so whatever another set installed or changed since then would count as this one's. What a
+# set shares with another of its own kind (pulse for SDL, librsvg for GTK) is named in <keep list> and stays.
+without_others () { # without_others <set> <kind> <after list> [keep list]
+  local other needs=base
+  case $1 in libgl | sdl2 | sdl3 | gtk3 | gtk4 | qt6) needs='base gl' ;; esac
   for other in "$out"/orivon-linux-libs-*-"$2".tar.xz; do
-    case $other in *-"$1"-"$2".tar.xz | *-base-"$2".tar.xz) continue ;; esac
-    [ ! -f "$other" ] || tar -tf "$other" | sed 's|^\./||' | grep -v '/$\|^licenses/\|^set-'
-  done | awk 'FILENAME == "-" { theirs[$0]=1; next } { p=substr($0, 67); sub(/^\.\//, "", p); if (!(p in theirs)) print }' - "$W/lists/$3" > "$W/lists/$3.own"
+    [ -f "$other" ] || continue
+    case " $needs $1 " in *" $(basename "$other" "-$2.tar.xz" | sed 's/^orivon-linux-libs-//') "*) continue ;; esac
+    tar -tf "$other" | sed 's|^\./||' | grep -v '/$\|^licenses/\|^set-'
+  done | awk -v keep="${4:+$W/lists/$4}" '
+    BEGIN { while (keep != "" && (getline line < keep) > 0) { p=substr(line, 67); sub(/^\.\//, "", p); kept[p]=1 } }
+    FILENAME == "-" { theirs[$0]=1; next }
+    { p=substr($0, 67); sub(/^\.\//, "", p); if (!(p in theirs) || p in kept) print }' - "$W/lists/$3" > "$W/lists/$3.own"
   mv "$W/lists/$3.own" "$W/lists/$3"
 }
 snap () { mkdir -p "$W/deps/$1"; sh "$ui/libs/pack/sums.sh" "$W/deps/$1" > "$W/lists/$2"; }
+# A set's list from before it, for a run over a work folder that already holds some of it. Where a part stopped, the list
+# of the run that began the set is kept: one taken now would hold what that part installed, and the archive would lack it.
+# Where the set was packed already, the list is taken again without the files of its archive: the old one would give it
+# every set built since.
+first () { # first <kind> <list> [set]
+  local archive=$out/orivon-linux-libs-${3:-none}-$1.tar.xz
+  if [ ! -f "$W/lists/$2" ]; then snap "$1" "$2"
+  elif [ -f "$archive" ]; then
+    snap "$1" "$2"
+    tar -tf "$archive" | sed 's|^\./||' | awk 'FILENAME == "-" { own[$0]=1; next } { p=substr($0, 67); sub(/^\.\//, "", p); if (!(p in own)) print }' - "$W/lists/$2" > "$W/lists/$2.own"
+    mv "$W/lists/$2.own" "$W/lists/$2"
+  fi
+}
 pack () { # pack <set> <kind> <before list> <after list>
   # Both kinds add to the same SHA256SUMS.
-  flock "$out/.sums" node "$ui/libs/pack/pack.mjs" "$1" "$2" --prefix "$W/deps/$2" ${3:+--before "$W/lists/$3"} --after "$W/lists/$4" --out "$out" --sources "$W/build/$2/dl"
+  # The Rust a set holds (librsvg) names the folders its standard library was compiled in, on the release's own computer.
+  flock "$out/.sums" node "$ui/libs/pack/pack.mjs" "$1" "$2" --prefix "$W/deps/$2" ${3:+--before "$W/lists/$3"} --after "$W/lists/$4" --out "$out" --sources "$W/build/$2/dl" --root /home/runner
 }
 # One step a call: some recipes take only the first step they are given.
 recipe () { local kind=$1 name=$2 one; shift 2; [ $# != 0 ] || set -- wasm; for one; do KIND=$kind bash "$ui/libs/$name.sh" "$one" || return 1; done; }
@@ -104,7 +128,7 @@ qmake_of_set () { # qmake_of_set <eh>
   [ ! -f "$spec" ] || echo 'QMAKE_LFLAGS -= -ccc-gcc-name g++' >> "$spec"
 }
 qt () {
-  recipe eh openssl fetch wasm && recipe eh qtbase fetch linux wasm && recipe eh qtshadertools fetch linux && recipe eh qtsvg fetch linux wasm \
+  recipe eh openssl fetch wasm && recipe eh qtbase fetch linux wasm && recipe eh qtshadertools fetch linux wasm && recipe eh qtsvg fetch linux wasm \
     && recipe eh qtdeclarative fetch linux wasm && recipe eh qtwayland fetch linux wasm && recipe eh qttools fetch linux || return 1
   # moc, rcc and uic of this computer go with the libraries they belong to.
   local host=$W/deps/eh/host/linux-x64; mkdir -p "$host/lib"
@@ -123,24 +147,37 @@ one () { # one <set> <kind>
   local set=$1 kind=$2
   case $set in
     base) step base-$kind base $kind; snap $kind base-$kind; without_others base $kind base-$kind; step pack-base-$kind pack base $kind '' base-$kind ;;
-    gl | libgl) snap $kind before-$set-$kind; step $set-$kind $set $kind; snap $kind $set-$kind; step pack-$set-$kind pack $set $kind before-$set-$kind $set-$kind ;;
+    gl | libgl) first $kind before-$set-$kind $set; step $set-$kind $set $kind; snap $kind $set-$kind; without_others $set $kind $set-$kind; step pack-$set-$kind pack $set $kind before-$set-$kind $set-$kind ;;
     vulkan)
-      snap $kind before-vulkan-$kind
+      first $kind before-vulkan-$kind vulkan
       step vulkan-headers-$kind env W="$W" ORIVON_KINDS=$kind ORIVON_LIBS_DL="$W/build/$kind/dl" bash "$ui/libs/vulkan-headers.sh"
-      step vulkan-$kind vulkan $kind; snap $kind vulkan-$kind; step pack-vulkan-$kind pack vulkan $kind before-vulkan-$kind vulkan-$kind ;;
-    x11) snap fork before-x11; step x11 x11; step x11-server x11_server; snap fork x11; step pack-x11 pack x11 fork before-x11 x11 ;;
+      step vulkan-$kind vulkan $kind; snap $kind vulkan-$kind; without_others vulkan $kind vulkan-$kind; step pack-vulkan-$kind pack vulkan $kind before-vulkan-$kind vulkan-$kind ;;
+    x11) first fork before-x11 x11; step x11 x11; step x11-server x11_server; snap fork x11; without_others x11 fork x11; step pack-x11 pack x11 fork before-x11 x11 ;;
     sdl3 | sdl2)
-      [ -f "$W/lists/pulse" ] || { snap fork before-pulse; step pulse recipe fork pulse wasm; snap fork pulse; }
-      snap fork before-$set; step $set recipe fork $set wasm
+      [ -f "$W/lists/pulse" ] || { first fork before-pulse; step pulse recipe fork pulse wasm; snap fork pulse; }
+      first fork before-$set $set; step $set recipe fork $set wasm
       # The libraries a game asks for beside SDL 2: images, fonts and mixing.
-      [ $set != sdl2 ] || for add in sdl2-image sdl2-ttf sdl2-mixer; do step $add recipe fork $add wasm; done
+      [ $set != sdl2 ] || for add in sdl2-image sdl2-ttf sdl2-mixer sdl2-net; do step $add recipe fork $add wasm; done
       snap fork after-$set
       # Sound is in both SDL sets: what pulse.sh wrote counts as new in each.
       comm -23 <(sort "$W/lists/before-$set") <(comm -23 <(sort "$W/lists/pulse") <(sort "$W/lists/before-pulse")) > "$W/lists/own-$set"
+      comm -23 <(sort "$W/lists/pulse") <(sort "$W/lists/before-pulse") > "$W/lists/shared-$set"
+      without_others $set fork after-$set shared-$set
+      step links-$set bash "$ui/libs/pack/links.sh" $set "$W/deps/fork"
       step pack-$set pack $set fork own-$set after-$set ;;
-    gtk3 | gtk4) snap fork before-$set; step $set recipe fork $set fetch wasm; snap fork after-$set; step pack-$set pack $set fork before-$set after-$set ;;
+    gtk3 | gtk4)
+      # GTK 4 reads libdrm's headers while it is built: a library installed before the list is taken is not its set's.
+      [ $set != gtk4 ] || step libdrm recipe fork libdrm fetch wasm
+      [ -f "$W/lists/rsvg" ] || { first fork before-rsvg; step librsvg recipe fork librsvg fetch wasm; snap fork rsvg; }
+      first fork before-$set $set; step $set recipe fork $set fetch wasm; snap fork after-$set
+      # The SVG loader is in both GTK sets: what librsvg.sh wrote counts as new in each.
+      comm -23 <(sort "$W/lists/before-$set") <(comm -23 <(sort "$W/lists/rsvg") <(sort "$W/lists/before-rsvg")) > "$W/lists/own-$set"
+      comm -23 <(sort "$W/lists/rsvg") <(sort "$W/lists/before-rsvg") > "$W/lists/shared-$set"
+      without_others $set fork after-$set shared-$set
+      step links-$set bash "$ui/libs/pack/links.sh" $set "$W/deps/fork"
+      step pack-$set pack $set fork own-$set after-$set ;;
     runtime) step runtime bash "$ui/libs/pack/runtime.sh" "$out" ;;
-    qt6) snap eh before-qt6; step qt6 qt; snap eh after-qt6; step pack-qt6 pack qt6 eh before-qt6 after-qt6 ;;
+    qt6) first eh before-qt6 qt6; step qt6 qt; snap eh after-qt6; without_others qt6 eh after-qt6; step pack-qt6 pack qt6 eh before-qt6 after-qt6 ;;
   esac
 }
 
@@ -192,7 +229,7 @@ fi
 # Nothing of this computer may be in an archive: a run whose archives name one fails.
 start=$(date +%s); failed=0
 archives=("$out"/orivon-linux-libs-*.tar.xz)
-[ ! -f "$out/orivon-linux-runtime.tar.xz" ] || archives+=("$out/orivon-linux-runtime.tar.xz")
+for one in "$out"/orivon-linux-runtime*.tar.xz; do [ ! -f "$one" ] || archives+=("$one"); done
 node "$ui/libs/pack/check-paths.mjs" "${archives[@]}" --root "$W" --root "$BW_ROOT" --root "$BW_TOOLS" --root "$ui" --root "$HOME" > "$out/paths.txt" || failed=1
 printf 'check %s s\n' $(($(date +%s) - start)) >> "$out/times.txt"
 ls -l "$out"; cat "$out/times.txt"

@@ -1,0 +1,32 @@
+--- a/src/gui/platform/unix/qgenericunixservices.cpp	2026-12-29 11:05:42.009674863 +0000
++++ b/src/gui/platform/unix/qgenericunixservices.cpp	2026-12-29 11:05:42.027925564 +0000
+@@ -172,6 +172,10 @@
+ #if QT_CONFIG(dbus)
+ static inline bool checkNeedPortalSupport()
+ {
++#ifdef __orivon__
++    // A tab has no program to hand an address to: the session's portal opens it in the browser.
++    return true;
++#endif
+     return QFileInfo::exists("/.flatpak-info"_L1) || qEnvironmentVariableIsSet("SNAP");
+ }
+ 
+@@ -474,7 +478,7 @@
+ {
+     auto openUrlInternal = [this](const QUrl &url, const QString &xdgActivationToken) {
+         if (url.scheme() == "mailto"_L1) {
+-#  if QT_CONFIG(dbus)
++#  if QT_CONFIG(dbus) && !defined(__orivon__)
+             if (checkNeedPortalSupport()) {
+                 const QString parentWindow = QGuiApplication::focusWindow()
+                         ? portalWindowIdentifier(QGuiApplication::focusWindow())
+@@ -486,7 +490,9 @@
+                 // service not running, fall back
+             }
+ #  endif
++#ifndef __orivon__
+             return openDocument(url);
++#endif
+         }
+ 
+ #  if QT_CONFIG(dbus)

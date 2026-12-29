@@ -18,6 +18,10 @@ export class Seat {
   readonly touch: Touch
   readonly popups = new Grabs()
 
+  /** Pointer and keyboard are always there; touch where the page says so, or once a finger has come. */
+  private touchscreen = false
+  private readonly bound: Resource[] = []
+
   constructor (server: Server) {
     this.server = server
     this.pointer = new Pointer(server)
@@ -32,12 +36,20 @@ export class Seat {
       getTouch: id => { this.touch.add(id) },
       release: () => {},
     }, this)
-    // Pointer, keyboard and touch: the page gives all three.
-    wlSeatSend.capabilities(resource, 7)
+    this.bound.push(resource)
+    resource.onDestroy(() => { this.bound.splice(this.bound.indexOf(resource), 1) })
+    wlSeatSend.capabilities(resource, this.touchscreen ? 7 : 3)
     wlSeatSend.name(resource, 'seat0')
   }
 
+  private hasTouch (): void {
+    if (this.touchscreen) return
+    this.touchscreen = true
+    for (const seat of this.bound) wlSeatSend.capabilities(seat, 7)
+  }
+
   input (event: InputEvent): void {
+    if (event.type === 'touch' || event.type === 'touchscreen') this.hasTouch()
     if (event.type === 'pointer') this.pointer.event(event)
     else if (event.type === 'wheel') this.pointer.wheel(event)
     else if (event.type === 'touch') this.touch.event(event)
@@ -45,12 +57,22 @@ export class Seat {
     else if (event.type === 'modifiers') this.keyboard.modifiers(event)
     else if (event.type === 'keymap') this.keyboard.keymap(event.text)
     else if (event.type === 'focus') this.keyboard.pageFocus(event.on)
+    else if (event.type === 'unlocked') this.server.constraints.lost()
   }
+
+  /** The window that asked for the keyboard while its own program's menu had it. */
+  private asked: Window | undefined
 
   /** The keyboard goes to this window, and it is the active one. */
   focus (window: Window | undefined): void {
     if (window !== undefined) window.waiting = false
-    this.keyboard.focus(window)
+    // "The top most grabbing popup will always have keyboard focus" (xdg_popup.grab): a press on its program's other
+    // windows does not take it.
+    const menu = this.popups.top?.xdg.window
+    const held = menu !== undefined && window !== undefined && this.keyboard.window === menu && window.surface.resource.client === menu.surface.resource.client
+    // What the menu kept the keyboard from gets it when the menu closes.
+    if (window !== menu || window === undefined) this.asked = held ? window : undefined
+    this.keyboard.focus(held ? menu : window)
   }
 
   /**
@@ -58,6 +80,12 @@ export class Seat {
    * has it, or with `token`, the program whose live activation token it named. Else it waits, so that no key goes astray.
    */
   opened (window: Window, token?: number): void {
+    // A dialog of a window that is put away is not drawn: it waits in the row, and no key goes to what is not seen.
+    if (this.server.windows.hidden(window)) {
+      window.waiting = true
+      this.server.windows.changed()
+      return
+    }
     const held = this.keyboard.window
     const owner = held === undefined ? undefined : this.server.programOf(held.surface.resource.client)
     if (owner === undefined || owner === this.server.programOf(window.surface.resource.client) || owner === token) this.focus(window)
@@ -86,6 +114,12 @@ export class Seat {
     if (this.keyboard.window !== window) return
     const all = this.keyboard.server.windows
     const windows = [...all.all].reverse().filter(w => !all.hidden(w))
+    const asked = this.asked
+    if (asked !== undefined && asked !== window && this.popups.holder === undefined && windows.includes(asked)) {
+      this.asked = undefined
+      this.keyboard.focus(asked)
+      return
+    }
     this.keyboard.focus(window.parent !== undefined && windows.includes(window.parent) ? window.parent : windows.find(w => w.role === 'toplevel'))
   }
 

@@ -39,6 +39,27 @@ describe('a paste into an X program', () => {
   })
 })
 
+describe('the clipboard the manager owns', () => {
+  it('answers TIMESTAMP with the time it was acquired, and lists each kind once', async () => {
+    const written: Array<readonly number[]> = []
+    const x = {
+      sendEvent: () => {}, setSelectionOwner: () => {},
+      atom: async (name: string) => name === 'UTF8_STRING' ? atoms.UTF8_STRING : 50,
+      changeProperty: (_w: number, _p: number, _t: number, _f: number, data: readonly number[]) => { written.push(data) },
+    } as unknown as Requests
+    const shell = { clipboard: { offered: () => {}, outside: { types: ['text/plain', 'UTF8_STRING'], read: async () => new Uint8Array(0) } } } as unknown as XwmShell
+    const selections = new Selections(x, atoms, shell, OURS)
+    selections.firstEvent = 90
+    selections.outsideChanged()
+    selections.event(...event(90, { 8: OURS, 12: atoms.CLIPBOARD, 16: 5000, 20: 4321 }))
+    selections.event(...event(30, { 4: 1, 8: OURS, 12: 200, 16: atoms.CLIPBOARD, 20: atoms.TIMESTAMP, 24: 9 }))
+    selections.event(...event(30, { 4: 1, 8: OURS, 12: 200, 16: atoms.CLIPBOARD, 20: atoms.TARGETS, 24: 9 }))
+    await vi.waitFor(() => expect(written).toHaveLength(2))
+    expect(written[0]).toEqual([4321])
+    expect(written[1]).toHaveLength(new Set(written[1]).size)
+  })
+})
+
 describe('an X program that lists thousands of kinds', () => {
   it('is asked for the names of the first 256', async () => {
     let names = 0
@@ -57,5 +78,38 @@ describe('an X program that lists thousands of kinds', () => {
     await vi.waitFor(() => expect(offered).toHaveLength(1))
     expect(names).toBe(256)
     expect(offered[0]).toHaveLength(256)
+  })
+})
+
+describe('an X program that copies as STRING alone', () => {
+  it('gives its Latin-1 letters as UTF-8', async () => {
+    let target = 0
+    let read: ((type: string) => Promise<Uint8Array>) | undefined
+    let selections: Selections
+    const x = {
+      convertSelection: (_w: number, _s: number, asked: number) => { target = asked; queueMicrotask(() => { selections.event(...event(31, { 8: OURS, 20: 6 })) }) },
+      property: async () => target === atoms.TARGETS
+        ? { type: 4, format: 32, data: new Uint8Array(Uint32Array.from([31]).buffer) }
+        : { type: 31, format: 8, data: Uint8Array.from([0x63, 0x61, 0x66, 0xe9]) },
+      atomName: async () => 'STRING',
+    } as unknown as Requests
+    const shell = { clipboard: { offered: (_types: string[], give: (type: string) => Promise<Uint8Array>) => { read = give } } } as unknown as XwmShell
+    selections = new Selections(x, atoms, shell, OURS)
+    selections.firstEvent = 90
+    selections.event(...event(90, { 8: 200, 12: atoms.CLIPBOARD }))
+    await vi.waitFor(() => expect(read).toBeDefined())
+    expect(new TextDecoder().decode(await read?.('text/plain'))).toBe('café')
+  })
+})
+
+describe('an X program that pastes STRING', () => {
+  it('is given Latin-1, not UTF-8', async () => {
+    const written: Uint8Array[] = []
+    const x = { sendEvent: () => {}, atom: async () => 50, changeProperty: (_w: number, _p: number, _t: number, _f: number, data: Uint8Array) => { written.push(data) } } as unknown as Requests
+    const shell = { clipboard: { offered: () => {}, outside: { types: ['text/plain'], read: async () => new TextEncoder().encode('café') } } } as unknown as XwmShell
+    const selections = new Selections(x, atoms, shell, OURS)
+    selections.event(...event(30, { 4: 1, 8: OURS, 12: 200, 16: atoms.CLIPBOARD, 20: 31, 24: 9 }))
+    await vi.waitFor(() => expect(written).toHaveLength(1))
+    expect([...written[0] as Uint8Array]).toEqual([99, 97, 102, 233])
   })
 })

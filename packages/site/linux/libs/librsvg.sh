@@ -16,13 +16,8 @@ fetch_step () {
   fi
   mkdir -p "$WORK/rustbin" "$HOMES"; [ -x "$CARGO" ] || cp "$(rustc --print sysroot)/bin/cargo" "$CARGO" || return 1
   source_tree "$(tree_of)" || return 1
-  # The lock holds an older libc, to which the patch would not apply: it is moved to the fork's version first, while libc is
-  # still the registry's, and patched afterwards.
-  if ! grep -q wasix-org/libc "$(tree_of)/Cargo.toml"; then
-    (cd "$(tree_of)" && CARGO_HOME=$HOMES "$CARGO" update -p libc --precise 0.2.186) || return 1
-    printf '\n[patch.crates-io]\nlibc = { git = "https://github.com/wasix-org/libc", branch = "wasix-0.2.186" }\n' >> "$(tree_of)/Cargo.toml"
-  fi
-  (cd "$(tree_of)" && CARGO_HOME=$HOMES "$CARGO" fetch --target wasm32-wasip1 && CARGO_HOME=$HOMES "$CARGO" fetch --target x86_64-unknown-linux-gnu)
+  # libs/patches/librsvg names the WASIX fork of libc at one commit, in Cargo.toml and in the lock.
+  (cd "$(tree_of)" && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target wasm32-wasip1 && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target x86_64-unknown-linux-gnu)
 }
 pc_file () { # pc_file <prefix line> <file>
   cat > "$2" <<END
@@ -58,6 +53,9 @@ wasm () {
   lib=$BW_ROOT/build/sysroots/$([ $KIND = eh ] && echo sysroot-exnref-eh || echo sysroot)/lib/wasm32-wasi
   in_wasm "$dir" "export CC_wasm32_wasmer_wasi=wasixcc AR_wasm32_wasmer_wasi=llvm-ar CRATE_CC_NO_DEFAULTS=1; $(cargo_line "$dir" wasm32-wasmer-wasi "-Clink-self-contained=no -L native=$lib")" || { grep -m12 -E '^error' "$dir/make.log"; return 1; }
   cp "$HOMES/target-rsvg-$KIND/wasm32-wasmer-wasi/release/liblibrsvg_c.a" "$DEPS/lib/librsvg-2.a"; headers "$dir/src" "$DEPS"; pc_file '${pcfiledir}/../..' "$DEPS/lib/pkgconfig/librsvg-2.0.pc"
+  # Rust's std is compiled already and names the folder of its own builder, in as many bytes as this.
+  LC_ALL=C sed -i 's|/home/runner/\.cargo|/usr/src/rust/cargo|g' "$DEPS/lib/librsvg-2.a" || return 1
+  CARGO=$CARGO CARGO_HOME=$HOMES RUSTC=$TC/bin/rustc TARGET=wasm32-wasmer-wasi python3 -I "$LIBS/crate-licences.py" "$dir/src" librsvg-c "$DEPS/share/licenses/librsvg/crates.txt" || return 1
   loader "$dir" && own "$DEPS" && built
 }
 # The loader as gdk-pixbuf takes a built-in one: the two entry points under its names, pulled in by the flags of the .pc file.

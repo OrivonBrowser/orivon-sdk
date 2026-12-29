@@ -26,6 +26,7 @@ function descendants (root) {
 
 /** Milliseconds of processor time the descendants of `root` have had. */
 export function processorTime (root = process.pid) {
+  if (process.platform !== 'linux') return null
   let sum = 0
   for (const { ticks } of descendants(root).values()) sum += ticks
   return sum * TICK_MS
@@ -33,6 +34,7 @@ export function processorTime (root = process.pid) {
 
 /** Megabytes of memory of its own that the descendants of `root` hold, shared pages divided among their holders. */
 export function memory (root = process.pid) {
+  if (process.platform !== 'linux') return null
   let kb = 0
   for (const pid of descendants(root).keys()) {
     try { kb += Number(/^Pss:\s+(\d+) kB/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))?.[1] ?? 0) } catch {}

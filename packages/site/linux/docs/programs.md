@@ -95,8 +95,8 @@ layer, opens a filter, types text, copies to and pastes from the page, saves XCF
 | GIMP, `gimp.wasm` 61 MB (15 MB), plug-ins 42 MB (10 MB), data 20 MB (13 MB gzipped with its settings) | 38 MB | 10 s cold, 6 s warm, from a server on the same machine | 1.4 % of a core, no frames | 22 ms median, 29 ms worst of 20 | renderer 1.8 GB |
 
 What differs from Linux: the window opens at its own size, not the whole output; no emoji font; the splash picture is empty;
-no plug-ins but the PNG, JPEG, TIFF and WebP readers and writers; no PDF, help, Python or Script-Fu; a file with metadata that
-Exiv2 cannot read ends its plug-in (C++ cannot unwind in a program that forks); babl and GEGL run without SIMD paths.
+no plug-ins but the PNG, JPEG, TIFF and WebP readers and writers; no PDF, help, Python or Script-Fu; babl and GEGL run without SIMD
+paths.
 
 In Orivon (`tests/orivon/e2e-gimp.test.ts`) a PNG picked from the computer is painted
 on, saved over with File > Overwrite and found so at the next visit, with `pluginrc` kept in the site's files. The page is the
@@ -113,3 +113,9 @@ the signal before it makes the history view.
 `qt.sh` builds the Qt programs of `tests/qt/` (widgets gallery, Qt Quick scene, FeatherPad) and `qbittorrent.sh`
 qBittorrent, against the Qt of `libs/`. Both leave the program as built: rewritten for the host, qBittorrent passes the
 64 MiB a file a browser takes. A site's build rewrites it (`wasix-runnable.mjs` of `orivon-shim`) where it may.
+
+## Damaged picture metadata
+
+A `fork` build has C++ exceptions, so a library that reports a bad file by one (Exiv2 under gexiv2) reports it as on Linux.
+Built with `-fignore-exceptions` it ends the program instead: GIMP's PNG plug-in was lost on a broken XMP or Exif block.
+`tests/probes/programs/desk/metadata.sh` reads such files through gexiv2 here and on Linux and compares.

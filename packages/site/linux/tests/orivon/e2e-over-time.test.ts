@@ -1,5 +1,6 @@
 // What a program's site does over time: opened and left twenty times in one tab, then in twenty tabs at once and closed,
 // processes and memory go back; a WebGL program still draws the twentieth time; two programs stand side by side.
+import { answerQuestion } from '../support/question-support.js'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
@@ -85,7 +86,7 @@ describe.skipIf(!siteBuilt('es2gears'))('a WebGL program in twenty tabs', () => 
       expect(lost(on)).toEqual([])
       // Which tab is closed next is the browser's choice (the one used last comes forward): all but one go, and the one
       // left is taken to the other site.
-      for (let i = 0; i < 30 && await on.chrome.locator('.tab').count() > 1; i++) { await runCommand(on.chrome, 'tab.close'); await delay(400) }
+      for (let i = 0; i < 30 && await on.chrome.locator('.tab').count() > 1; i++) { await runCommand(on.chrome, 'tab.close'); await answerQuestion(on.app, 'Leave', 1_000).catch(() => {}); await delay(400) }
       expect(await on.chrome.locator('.tab').count()).toBe(1)
       await clickAddressBarRetrying(on.chrome, other.url)
       expect(await waitFor(() => on.app.context().pages().every((page) => !page.url().startsWith(site.url)), 30_000), 'a program stayed').toBe(true)

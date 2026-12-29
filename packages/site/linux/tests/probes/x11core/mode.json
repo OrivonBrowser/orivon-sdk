@@ -1,0 +1,1 @@
+[{"type":"expect","text":"# ready","limit":90000},{"type":"sleep","ms":2000},{"type":"shot","name":"mode"},{"type":"click","x":770,"y":570},{"type":"expect","text":"# failed","limit":60000}]

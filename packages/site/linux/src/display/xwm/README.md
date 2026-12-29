@@ -6,7 +6,7 @@ in the display Worker and is an X client over the connection Xwayland is given w
 | File | What it is |
 |---|---|
 | `port.ts` | The service `$ORIVON_XWM`: one manager for each connection |
-| `manager.ts`, `window.ts`, `props.ts`, `atoms.ts` | Map, place, focus, close; dialogs, menus, titles, `_NET_WM_*` |
+| `manager.ts`, `ewmh.ts`, `window.ts`, `props.ts`, `atoms.ts` | Map, place, focus, close; dialogs, menus, titles, `_NET_WM_*` |
 | `dnd.ts` | What is dropped from outside the page on an X window, as its XDND source (`tests/xwm/dnd.sh`) |
 | `selection.ts` | The clipboard, joined with the display's (`ClipboardLink`), large ones by INCR |
 | `surfaces.ts` | Joins what the manager knows of a window with the surface the Wayland server saw |
@@ -14,7 +14,11 @@ in the display Worker and is an X client over the connection Xwayland is given w
 | `serve.ts`, `clipboard.ts` | The managers of one display Worker, and the clipboard the Wayland programs, the X programs and the page share |
 | `x11/` | The X protocol it needs |
 
-The first normal window fills the canvas; others float under a title bar, a dialog over the middle of its parent; menus and
+A program that puts a window away (`XIconifyWindow`) gets the row of titles the Wayland programs have: the window is
+unmapped and marked `_NET_WM_STATE_HIDDEN`, its row follows its title, and the person's click, `XMapWindow`, `XRaiseWindow` or `_NET_ACTIVE_WINDOW`
+brings it back. A title bar a program draws itself is dragged by `_NET_WM_MOVERESIZE` while the button is down.
+
+The first normal window that can be as large as the canvas fills it; others float under a title bar, a dialog over the middle of its parent; menus and
 tooltips are popups where the program puts them.
 
 ## Starting Xwayland
@@ -35,7 +39,7 @@ compiled at run time.
 `libs/x11-runtime.sh` gathers the server, `xsession`, `xkbcomp` and their data, and `libs/prepare-wasm.mjs` takes the
 debug sections out of the programs and lets the host give a program shared memory at its first mapping instead of from the
 start (MIT-SHM needs it; a program that never attaches a segment is not rewritten for it). The site serves this only
-for a program that speaks X11 and no Wayland.
+for a program that speaks X11 and no Wayland, and for one that can start programs and has such a program among its files.
 
 ## Fonts
 
@@ -44,7 +48,9 @@ Xwayland has `fixed` and `cursor` built in. A program that asks for another core
 
 ## What is not there
 
-Minimizing; a program moving its own window (`_NET_WM_MOVERESIZE`).
+A window that asks to start put away (`IconicState` in `WM_HINTS`) starts shown: there is no surface to put away before
+it is mapped. Window icons, struts, several desktops, `_NET_MOVERESIZE_WINDOW`, `_NET_WM_PING` and keyboard moves and
+resizes. `_NET_SUPPORTED` names what works.
 
 ## Tests
 

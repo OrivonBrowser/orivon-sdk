@@ -1,6 +1,10 @@
 # Vulkan
 
-`gpu/vk/` is the library a program is linked with (`libvulkan.a`), `src/display/vk/` carries it out on the browser's WebGPU in the program's decoder Worker, and `gpu/vk/naga/` turns SPIR-V into WGSL. It is Vulkan 1.1 as far as WebGPU carries it: what WebGPU cannot do is not offered. A site with no adapter gets no physical device and one line that says why. Where the host asks a person first, the display is handed a promise of the answer (`gpuSockets`), and a program's first call waits for it, two minutes at most.
+`gpu/vk/` is the library a program is linked with (`libvulkan.a`), `src/display/vk/` carries it out on the browser's WebGPU in the program's decoder Worker, and `gpu/vk/naga/` turns SPIR-V into WGSL. It is Vulkan 1.1 as far as WebGPU carries it: what WebGPU cannot do is not offered. A program that asks for a later version is let in, as any 1.1 driver lets it, and the console says which version it asked for. A site with no adapter gets no physical device and one line that says why. Where the host asks a person first, the display is handed a promise of the answer (`gpuSockets`), and a program's first call waits for it, two minutes at most.
+
+## Loading it
+
+The driver is linked into the program; there is no `libvulkan.so.1` to load. A program that opens it at run time, as SDL, GLFW, volk and `vulkan.hpp` do, is answered with the linked driver when it is linked with the flags `pkg-config --libs vulkan` gives (`-lvulkan` and three `--wrap` flags, `gpu/vk/opened.c`). A build that names the library alone, as CMake's `find_package(Vulkan)` does, has to add them: `-Wl,--wrap=dlopen,--wrap=dlsym,--wrap=dlclose,-u,dlclose`. An extension asked for and not offered is named on the console.
 
 ## Which card
 
@@ -52,10 +56,19 @@ Measured with `tests/vk/big.c` (a mapped buffer of 64 MiB, 4 KiB changed a frame
 | Buffer copies from or to offsets that are not multiples of 4 | A compute shader moves the bytes, up to 16 MiB a region |
 | `OpSpecConstantOp` on integers and booleans; a barrier under an `if` | Worked out before the shader is translated; the condition goes through `workgroupUniformLoad` |
 | Push constants (128 bytes), specialization constants, block member offsets | |
-| Triangle fans | Through an index buffer. Not indirect, and primitive restart is not honoured in a fan |
-| Occlusion queries | 0 or not 0 (`occlusionQueryPrecise` is off). One pool a render pass, begun and ended in one subpass |
+| Triangle fans | Through an index buffer. Not indirect |
+| One buffer written as storage and read through another binding by the same dispatch or draw | The bytes read are copied just before it; a draw ends its render pass for the copy and goes on in another. A draw that writes a buffer read earlier in its pass, or reads one written, goes into a pass of its own too. A storage buffer no shader writes is bound read-only, `readonly` or not. An indirect draw whose shaders write its arguments reads a copy. Left out and said once, because WebGPU refuses them: two writable bindings over the same bytes or image level; a draw or a dispatch that reads an image level it writes; a draw that reads or stores into an attachment its pass writes, writes a buffer it fetches vertices or indices from, or meets such a conflict inside an occlusion query; an image view of another shape than the shader reads. More than 16 MiB copied this way is said once, as slow |
+| A shader block longer than what is left of its buffer | The dispatch or draw runs on a copy with zeros past the bytes bound, and what it wrote inside the buffer is copied back; a draw ends its render pass for that |
+| `vkCmdSetEvent`, `vkCmdResetEvent` | The program reads the event so once the submit is done. `vkCmdWaitEvents` waiting for the host to set one is not carried |
+| A depth attachment read while it is tested against (the read-only layout); a slice of a 3D image as an attachment | A read-only attachment of the pass; the depth slice of a 3D view |
+| Shaders: matrices row by row, std140 and std430 blocks, `switch` that falls through, `isnan`, carries, `modf`, `frexp`, `texture()` of an integer texture (the first level, or a level given as a number, which is held to the edge whatever the address mode says), a texture and a sampler at one binding (HLSL), optimised SPIR-V, relaxed block layout, mixed signed and unsigned integer instructions, coherent buffers, shared memory used atomically | Rewritten for naga (`gpu/vk/naga/src`); `tests/probes/vkshader` compares them with Linux |
+| `gl_PointSize`, `gl_PointCoord` | A WebGPU point is one pixel: the size is dropped, the coordinate is the middle |
+| A framebuffer of several layers, or an attachment view of several | The first layer alone is cleared and drawn: there is no geometry shader to choose another |
+| A resolve attachment of an integer or 32-bit float format | Not written, and said once: WebGPU resolves float samples alone |
+| A vertex stride that is no multiple of 4 | The pipeline is refused and said: WebGPU has none |
+| Occlusion queries | 0 or not 0 (`occlusionQueryPrecise` is off). One pool a render pass. One begun outside a render pass answers for the last pass it spans alone, and says so once |
 | `vkCmdResolveImage`, `vkCmdBlitImage`, copies, fills, clears | A resolve of part of an image: float formats only |
-| Image view swizzles | Written into the shader; not through a function's parameter, not with a gather |
+| Image view swizzles | Written into the shader; not through a function's parameter; a gather takes the swizzle |
 | Sampling a depth image without comparison | The view is bound as unfilterable and its sampler as nearest |
 | Depth bias, its clamp and stencil masks set by commands | A pipeline variant each. One stencil mask for both faces |
 | Uniform texel buffers | A texture 4096 texels wide, filled from the buffer in each submit that binds it: what the same submit writes to the buffer is not seen. `textureSize` on one is refused |
@@ -74,12 +87,33 @@ Measured with `tests/vk/big.c` (a mapped buffer of 64 MiB, 4 KiB changed a frame
 | What | Why |
 |---|---|
 | `VK_KHR_dynamic_rendering` | It depends on `VK_KHR_depth_stencil_resolve`, which must resolve stencil, and WebGPU cannot |
-| Geometry and tessellation shaders, multiview, `vkCmdSetEvent` on the card | Not in WebGPU |
+| Geometry and tessellation shaders, multiview | Not in WebGPU |
 | Timestamp and pipeline statistics queries | Not written |
 | Storage texel buffers, YCbCr, sparse memory, linear images with levels, layers, depth or compression | Not written or not in WebGPU |
+| Aliased memory: two buffers or images bound to the same bytes | Each is a resource of its own on the card, so neither sees what is written to the other. Said once: `memory aliasing` |
 | Line and point fill modes, wide lines, depth bounds, logic operations, cull distances | Not in WebGPU |
+| `unnormalizedCoordinates` | WebGPU has no sampler by texels. The sampler is made, for `texelFetch` reads through none; a draw or dispatch that samples through it is left out and said |
+| `CLAMP_TO_BORDER`, `mipLodBias` | Not in WebGPU: the edge texel is read where the border would be, and the bias is left out. Each is said once |
+| Dual source blending (`VK_BLEND_FACTOR_SRC1_*`) | Not written; a pipeline that asks for it is refused |
+| A stencil reference or mask of its own for each face, where both faces read it | WebGPU has one of each. Where one face alone reads a value, that face's is used |
 | Arrays of buffers indexed by a variable | WebGPU has no binding arrays |
+| `gl_BaseVertex` and `gl_BaseInstance` (Direct3D's `SV_VertexID` and `SV_InstanceID` compile to them) | Read as 0. A direct draw that starts past the first vertex or instance with such a shader is left out; an indirect one is drawn and said |
+| In a shader: atomics on a storage image or on one component of a vector, `textureQueryLod`, `gl_HelperInvocation`, the `component` qualifier | WGSL has no word for them; the pipeline is refused by that name |
+| A `default` case that falls through into a later case | The translator cannot write it (put `default` last): refused by name |
+| `textureLod` or `textureGrad` of a shadow sampler | WebGPU compares at the first level only: that level is read, said once on the console |
+| 8-, 16- and 64-bit numbers in a shader, Direct3D block packing (`-fvk-use-dx-layout`), `gl_ViewIndex` | The pipeline is refused by that name |
 | 24-bit depth, where the card has 32-bit float depth with stencil | Its bytes cannot be read back |
+| A pipeline drawn in a render pass it was not made for, where more than the colour formats differ | WebGPU asks for the very attachments: the draw is left out and said. Where the colour formats alone differ the pipeline is made again for them, as Linux's drivers draw it |
+| A fragment output of another signedness than its attachment (`ivec4` into an unsigned format) | WebGPU refuses it: the pipeline is not made |
+| A storage image read and written in one shader, of another format than the 32-bit ones | Not in WebGPU: the pipeline is refused. One used one way only is bound that way, whatever it declares |
+
+WebGPU also gives less than 1.1's smallest value of some limits, and the limit reports what there is: 8 vertex bindings, no
+sampler LOD bias, one framebuffer layer, and as many descriptors a set as a stage has (with 42 resources a stage on
+SwiftShader). Subgroup operations are not offered (`supportedStages` is 0).
+
+The display holds 2 GiB of buffers, images and shaders and 16384 pipelines: past that a creation answers
+`VK_ERROR_OUT_OF_DEVICE_MEMORY`. A browser that lost its graphics process several times in a few minutes gives no WebGL2
+until it is started again; the page says so.
 
 Each says so once on the console, by the name a developer knows it by.
 
@@ -94,9 +128,12 @@ Each says so once on the console, by the name a developer knows it by.
 | vkcube (Vulkan-Tools v1.3.250), source unchanged | Draws and spins in a tab, through the program host's socket and the Wayland server: 14 frames a second at 500 by 500 on SwiftShader with a load of 10 |
 | Sascha Willems' samples, source unchanged, built as C++ with exceptions: `triangle`, `pipelines`, `descriptorsets`, `dynamicuniformbuffer`, `pushconstants`, `specializationconstants`, `texture`, `texturearray`, `texturecubemap` | All nine draw in a tab the scene Linux draws under Weston. `triangle` is the same picture; the still parts of the others differ by under 0.04% of pixels, the cube map by 1.2% along its faces' edges; four animate from random values and were compared by eye |
 | `pipelines` | Two of its three views: `fillModeNonSolid` is not offered, and the sample says so |
-| `trianglevulkan13` | Not run: it asks for Vulkan 1.3 |
-| vkQuake 1.32.3.1 (`programs/vkquake.sh`), source unchanged, with LibreQuake | `+map start` in a tab draws the level, weapon and status bar as Linux does under Weston. On SwiftShader at 800 by 600: 9 frames a second with a load of about 8, and 3 with a load of 18, when a frame took 39 ms of wall time in the display Worker (Linux on lavapipe at 640 by 480 draws about 30 a second on the same machine) |
+| Sascha Willems' other samples that ask for Vulkan 1.0 or 1.1 and core features | 53 do in a tab what they do on Linux, two of them without a window (WebGPU points are one pixel: `particlesystem`, `computenbody` and `computeparticles` are dimmer). `computeshader`, `debugutils` and `texturemipmapgen` draw as well. On SwiftShader `indirectdraw` draws a frame in many seconds, and `computecullandlod` (262144 indirect draws, one at a time) can lose the graphics process. Those that need geometry or tessellation shaders, ray tracing or later extensions say so and end |
+| `trianglevulkan13` | Ends by itself and says why: it asks for a Vulkan 1.3 device, this is 1.1 (`Selected GPU does not support Vulkan 1.3`) |
+| vkQuake 1.32.3.1 (`programs/vkquake.sh`), source unchanged, with LibreQuake | `+map start` in a tab draws the level, weapon and status bar as Linux does under Weston. On SwiftShader at 800 by 600: 9 frames a second with a load of about 8, and 3 with a load of 18, when a frame took 39 ms of wall time in the display Worker (Linux on lavapipe at 640 by 480 draws about 30 a second on the same machine). Saved games are kept from visit to visit |
+| GLFW 3.4's `triangle-vulkan`, unmodified | Draws in a tab. GLFW opens the Wayland libraries by name, which `libEGL` answers: it is linked with `-lEGL` as well as `-lvulkan` |
 | SDL 3.2.24's `testgpu_simple_clear` and `testgpu_spinning_cube` (`libs/sdl3.sh`), source unchanged | Both run in a tab; the cube draws and spins as on Linux |
+| SDL 3.2.24's render suite (`testautomation --filter Render`), `vulkan` and `gpu` renderers | 13 of 13 pass in a tab with each |
 | GTK 4.16.12's Vulkan renderer (`GTK_VULKAN=enabled libs/gtk4.sh wasm`, `GSK_RENDERER=vulkan`) | gtk4-demo draws and takes clicks in a tab, through SwiftShader |
 
 ## Conformance

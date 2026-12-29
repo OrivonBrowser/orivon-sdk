@@ -9,12 +9,13 @@ import type { XWindowState, XwmControls } from '../../src/display/xwm/shell.js'
 import { Program, start } from '../wire/program.js'
 import { window } from '../wire/scene.js'
 
-const controls = (over: Partial<XwmControls> = {}): XwmControls => ({ focus: () => {}, close: () => {}, move: () => {}, resize: () => {}, maximize: () => {}, fullscreen: () => {}, canvasResized: () => {}, outsideChanged: () => {}, ...over })
+const controls = (over: Partial<XwmControls> = {}): XwmControls => ({ focus: () => {}, close: () => {}, move: () => {}, resize: () => {}, maximize: () => {}, fullscreen: () => {}, restore: () => {}, canvasResized: () => {}, outsideChanged: () => {}, ...over })
 const state = (id: number, over: Partial<XWindowState> = {}): XWindowState =>
   ({ id, surface: { serial: BigInt(id) }, role: 'toplevel', parent: undefined, rect: { x: 50, y: 60, width: 64, height: 64 }, title: `x${id}`, appId: '', decorated: true, maximized: false, fullscreen: false, ...over })
 
 /** Xwayland surfaces with these serials, with content. */
-async function surfaces (program: Program, serials: readonly number[]): Promise<void> {
+async function surfaces (program: Program, serials: readonly number[]): Promise<number[]> {
+  const made: number[] = []
   const scene = await window(program, ['xwayland_shell_v1'])
   for (const serial of serials) {
     const surface = program.request(scene.compositor, 'create_surface', { new: core.wlSurface })
@@ -22,8 +23,10 @@ async function surfaces (program: Program, serials: readonly number[]): Promise<
     program.request(x, 'set_serial', serial, 0)
     program.request(surface, 'attach', scene.buffer, 0, 0)
     program.request(surface, 'commit')
+    made.push(surface)
   }
   await program.settle()
+  return made
 }
 
 describe('a window manager whose X server has not answered yet', () => {
@@ -109,6 +112,45 @@ describe('X windows', () => {
     x.show(state(1, { fullscreen: true }))
     server.fullscreen(false)
     expect(heard).toEqual([[1, false]])
+  })
+
+  it('that their program puts away stay in the row when the surface goes, and are brought back from it', async () => {
+    const rows: string[][] = []
+    const { server } = start({ shell: { minimized: windows => { rows.push(windows.map(w => w.title)) } } })
+    const program = new Program(server, 3)
+    const [surface] = await surfaces(program, [1])
+    const restored: number[] = []
+    const x = server.xwayland.shell(3, () => controls({ restore: id => { restored.push(id) } }))
+    x.show(state(1))
+    server.windows.publish()
+    const window = server.windows.all.find(w => w.title === 'x1')
+    x.iconify(1, 'x1', '')
+    program.request(surface as number, 'destroy')
+    await program.settle()
+    server.windows.publish()
+    expect(rows.at(-1)).toEqual(['x1'])
+    server.restore(window?.id as number)
+    expect(restored).toEqual([1])
+    x.hide(1)
+    server.windows.publish()
+    expect(rows.at(-1)).toEqual([])
+  })
+
+  it('that the person brings back take the keyboard, though another program has it', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server, 3)
+    await surfaces(program, [1])
+    const x = server.xwayland.shell(3, () => controls())
+    x.show(state(1))
+    server.windows.publish()
+    const window_ = server.windows.all.find(w => w.title === 'x1')
+    x.iconify(1, 'x1', '')
+    await window(new Program(server, 9))
+    server.restore(window_?.id as number)
+    x.activate(1)
+    x.show(state(1))
+    server.windows.publish()
+    expect(renderer.list.find(w => w.title === 'x1')?.active).toBe(true)
   })
 
   it('hear where a smaller canvas put them', async () => {

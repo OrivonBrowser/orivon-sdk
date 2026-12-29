@@ -190,8 +190,15 @@ export class Server {
     for (const surface of this.surfaces.values()) if (this.windows.windowOf(surface) !== undefined) surface.shown()
     for (const window of this.windows.toplevels) {
       const toplevel = window.surface.toplevel
-      if (toplevel?.filling === true) toplevel.configure()
-      else {
+      if (toplevel?.filling === true) {
+        // It stays where it is until the program draws its new size, unless that is off the canvas altogether: there it
+        // would be unseen, get no frame callback, and a program waiting for one would never draw again. One as large as
+        // the canvas belongs in its corner, as on Linux, whether or not the program draws again.
+        const outside = window.x >= this.output.width || window.y >= this.output.height
+        const covers = window.geometry.width >= this.output.width && window.geometry.height >= this.output.height
+        if (outside || covers) toplevel.center(window)
+        toplevel.configure()
+      } else {
         const x = Math.min(window.x, Math.max(0, this.output.width - 40)), y = Math.min(window.y, Math.max(0, this.output.height - 40))
         if (x === window.x && y === window.y) continue
         this.windows.move(window, x, y)
@@ -215,6 +222,8 @@ export class Server {
   fullscreen (on: boolean): void {
     if (on) return
     for (const window of this.windows.toplevels) {
+      // One that is put away keeps its state: the browser left full screen because of it, and goes back with it.
+      if (this.windows.hidden(window)) continue
       const toplevel = this.toplevelOf(window)
       if (toplevel?.fullscreen === true) toplevel.setState(toplevel.maximized, false)
     }
@@ -226,7 +235,7 @@ export class Server {
     const window = hit?.part === 'client' ? this.windows.all.find(w => w.id === hit.window) : undefined
     if (window?.foreign?.drop !== undefined) { window.foreign.drop(offers, x, y); return }
     this.data.dropOutside(offers, { hit, surface: hit === undefined ? undefined : this.surfaces.get(hit.surface) },
-      () => { this.input({ type: 'pointer', kind: 'move', x, y, button: 0, time: performance.now() }) })
+      () => { this.input({ type: 'pointer', kind: 'move', x, y, button: 0, time: (performance.timeOrigin + performance.now()) >>> 0 }) })
   }
 
   close (): void {
@@ -261,8 +270,8 @@ export class Server {
 
   /** A press outside the popups that grab ends them, and is not given to anybody; while none is shown yet, it ends nothing. */
   dismissOutside (surface: Surface | undefined): boolean {
-    const top = this.seat.popups.top
-    if (top === undefined || !this.seat.popups.shown || surface?.resource.client === top.resource.client) return false
+    const menu = this.seat.popups.holder
+    if (menu === undefined || surface?.resource.client === menu.resource.client) return false
     this.seat.popups.dismissAll()
     return true
   }
@@ -270,18 +279,29 @@ export class Server {
   minimize (window: Window): void {
     if (window.minimized) return
     window.minimized = true
+    this.screen(false)
     this.seat.popups.dismissAll()
     this.seat.windowHidden()
     this.windows.changed()
     this.unseen.changed()
   }
 
+  /** A put-away window takes the browser out of full screen, as it would show the desktop; brought back it fills the screen again. */
+  private screen (back: boolean): void {
+    const full = this.windows.toplevels.filter(w => this.toplevelOf(w)?.fullscreen === true)
+    if (full.length > 0 && full.some(w => !this.windows.hidden(w)) === back) this.shell.fullscreen?.(back)
+  }
+
   /** The person chose the title in the row. */
   restore (id: number): void {
+    if (this.xwayland.restoreBare(id)) return
     const window = this.windows.all.find(w => w.id === id)
-    if (window === undefined || !(window.minimized || window.waiting)) return
-    window.minimized = false
+    if (window === undefined || !(window.minimized || window.waiting) || window.foreign?.restore?.() === true) return
+    for (let at: Window | undefined = window; at !== undefined; at = at.parent) at.minimized = false
     this.unseen.changed()
+    this.screen(true)
+    // A dialog that waited because this one was put away is on the screen again, and is no news.
+    for (const other of this.windows.all) for (let at = other.parent; at !== undefined; at = at.parent) if (at === window) other.waiting = false
     this.windows.raise(window)
     this.seat.focus(window)
     this.windows.redraw()
@@ -291,8 +311,13 @@ export class Server {
   activateByClick (window: Window): void {
     if (window.role !== 'toplevel') return
     this.restore(window.id)
-    if (!window.maximized) this.windows.raise(window)
+    if (this.primary?.window !== window && !(window.maximized && window.foreign !== undefined)) this.windows.raise(window)
     this.seat.focus(window)
+  }
+
+  popupOf (window: Window): Popup | undefined {
+    for (const popup of this.popups) if (popup.xdg.window === window) return popup
+    return undefined
   }
 
   toplevelOf (window: Window): Framed | undefined { return window.foreign ?? window.surface.toplevel }

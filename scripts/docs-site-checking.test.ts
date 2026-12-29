@@ -99,7 +99,7 @@ describe('site-checking.md, the lines it prints', () => {
       ['folder', /^warning about\/index\.html: line 5: this page loads "\.\/assets\/app\.js", which is "about\/assets\/app\.js"/],
       ['visitor', /^hint index\.html: has no visitor page/],
       ['missingRecord', /^problem \.orivon\/build\.json: is missing/],
-      ['changed', /^problem \.orivon\/build\.json: the manifest from orivon\.json and package\.json changed/],
+      ['changed', /^problem \.orivon\/build\.json: the manifest from orivon\.json, package\.json and the plugins .* changed/],
       ['unfinished', /^problem \.orivon\/build\.json: says the last orivon-sdk build/]
     ]
     for (const [name, pattern] of kinds) expect(text, String(pattern)).toContain(lineOf(name, pattern))

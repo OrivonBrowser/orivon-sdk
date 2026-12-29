@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClipboardLink } from '../../src/seams.js'
 import * as core from '../../src/display/wire/gen/core.js'
+import * as input from '../../src/display/wire/gen/input.js'
 import * as shell from '../../src/display/wire/gen/shell.js'
 import { Program, start } from './program.js'
 import { window } from './scene.js'
@@ -154,5 +155,69 @@ describe('the clipboard', () => {
     program.request(offer, 'receive', 'UTF8_STRING', { file: { file: 9, kind: 'pipe', end: 'write', port: channel.port1 } })
     await program.settle()
     expect(await text).toBe('pasted')
+  })
+})
+
+describe('a press without movement', () => {
+  it('says no motion', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    await seated(program)
+    server.input(at('move', corner.x + 10, corner.y + 10))
+    server.input(at('move', corner.x + 11, corner.y + 10))
+    server.input(at('move', corner.x + 11, corner.y + 10))
+    server.input(at('down', corner.x + 11, corner.y + 10))
+    server.input(at('move', corner.x + 11, corner.y + 10))
+    await program.settle()
+    expect(program.of('motion')).toHaveLength(1)
+  })
+})
+
+describe('a locked pointer', () => {
+  async function locked (): Promise<{ server: ReturnType<typeof start>['server'], program: Program, held: number }> {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await seated(program, ['zwp_pointer_constraints_v1', 'zwp_relative_pointer_manager_v1'])
+    server.input(at('move', corner.x + 10, corner.y + 10))
+    program.request(scene.globals.zwp_relative_pointer_manager_v1 as number, 'get_relative_pointer', { new: input.zwpRelativePointerV1 }, scene.pointer)
+    const held = program.request(scene.globals.zwp_pointer_constraints_v1 as number, 'lock_pointer', { new: input.zwpLockedPointerV1 }, scene.surface, scene.pointer, null, 2)
+    await program.settle()
+    program.events.length = 0
+    return { server, program, held }
+  }
+
+  it('stays on its window however far the hand goes, and ends each movement with a frame', async () => {
+    const { server, program } = await locked()
+    server.input(at('move', corner.x + 30, corner.y + 10))
+    server.input(at('move', corner.x + 900, corner.y + 10))
+    server.input({ type: 'wheel', x: corner.x + 900, y: corner.y + 10, dx: 0, dy: 1, steps: true, time: 2 })
+    await program.settle()
+    expect(program.events.map((e) => e.name).filter((n) => !n.startsWith('axis'))).toEqual(['relative_motion', 'frame', 'relative_motion', 'frame', 'frame'])
+  })
+
+  it('says no leap when the lock is let go', async () => {
+    const { server, program, held } = await locked()
+    server.input(at('move', corner.x + 500, corner.y + 10))
+    program.request(held, 'destroy')
+    await program.settle()
+    program.events.length = 0
+    server.input(at('move', corner.x + 20, corner.y + 10))
+    server.input(at('move', corner.x + 25, corner.y + 10))
+    await program.settle()
+    expect(program.of('relative_motion').map((e) => e.args[2])).toEqual([5])
+  })
+})
+
+describe('a wheel event that moved neither axis', () => {
+  it('says nothing: axis_source never comes on its own', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    await seated(program)
+    server.input(at('move', corner.x + 1, corner.y + 1))
+    await program.settle()
+    program.events.length = 0
+    server.input({ type: 'wheel', x: corner.x + 1, y: corner.y + 1, dx: 0, dy: 0, steps: false, time: 2 })
+    await program.settle()
+    expect(program.events).toEqual([])
   })
 })

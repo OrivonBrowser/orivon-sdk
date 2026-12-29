@@ -90,8 +90,12 @@ Counts are of the `fork` build; `eh` gave the same for libxkbcommon, fontconfig,
 - GLib calls callbacks through pointers of other types: `ORIVON_CALL_CASTS=1` allows it, and the host says so once otherwise.
 - libepoxy has no `dlopen`: every function comes from the EGL library's `eglGetProcAddress`, which has to answer core EGL and
   GLES functions too (`EGL_KHR_get_all_proc_addresses`). Link `-lEGL -lGLESv2` after `-lepoxy`.
-- gdk-pixbuf has its loaders built in. SVG's is librsvg's, linked only into a program that holds SVG (`pixbufloader-svg.pc`,
-  `svg_link` of `programs/gtk-app.sh`): it adds 16 MB to the program, 4 MB gzipped.
+- gdk-pixbuf has its loaders built in. SVG's is librsvg's, linked into a program that asks for it (`pixbufloader-svg.pc`):
+  the `.pc` files of GTK 3 and GTK 4 do, so every GTK program reads SVG, and a program of gdk-pixbuf alone does not. It adds
+  about 17 MB to a program, 4 MB gzipped. The two GTK sets each carry it with the licences of the crates in it
+  (`share/licenses/librsvg/crates.txt`).
+- A GTK program's OpenGL is OpenGL ES. A `GtkGLArea` whose `allowed-apis` is desktop OpenGL alone (gtk4-demo's
+  Shadertoy) says "Unable to create a GL context", as on a Linux that offers GTK no desktop OpenGL (`GDK_DISABLE=gl-api`).
 - A program that names `shm_open`, `sem_open` or `shmat` and starts threads is published with the memory its family shares
   (`wasix-runnable.mjs`), which more than doubles its code. A GTK program names none: OpenSSL's wait for random, which would,
   is patched out (`patches/openssl-fork`).

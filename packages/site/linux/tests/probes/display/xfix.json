@@ -1,0 +1,1 @@
+[{"type":"expect","text":"# done","limit":90000},{"type":"sleep","ms":1000},{"type":"shot","name":"row"},{"type":"click","x":45,"y":582},{"type":"expect","text":"row-brings-back","limit":60000},{"type":"sleep","ms":1000},{"type":"shot","name":"back"}]

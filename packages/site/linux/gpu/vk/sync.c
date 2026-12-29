@@ -101,6 +101,7 @@ static VkResult send_submit(VkDevice d, uint32_t ncmd, VkCommandBuffer const *cm
   for (uint32_t k = 0; k < ncmd; k++) {
     o = list(o, &cmd[k]->stream);
     queries(cmd[k], serial);
+    for (uint32_t j = 0; j < cmd[k]->nevents; j++) cmd[k]->events[j].event->pending = cmd[k]->events[j].set, cmd[k]->events[j].event->serial = serial;
   }
   for (uint32_t k = 0; k < images.n; k++) {
     struct ovk_image *i = images.items[k];
@@ -218,7 +219,6 @@ OVK VkResult VKAPI_CALL vkCreateSemaphore(VkDevice d, const VkSemaphoreCreateInf
 }
 OVK void VKAPI_CALL vkDestroySemaphore(VkDevice d, VkSemaphore s, const VkAllocationCallbacks *a) { (void)d; (void)a; free(OVK_OBJECT(ovk_semaphore, s)); }
 
-struct ovk_event { int set; };
 OVK VkResult VKAPI_CALL vkCreateEvent(VkDevice d, const VkEventCreateInfo *i, const VkAllocationCallbacks *a, VkEvent *out) {
   (void)d; (void)i; (void)a;
   NEW(ovk_event);
@@ -226,11 +226,34 @@ OVK VkResult VKAPI_CALL vkCreateEvent(VkDevice d, const VkEventCreateInfo *i, co
   return VK_SUCCESS;
 }
 OVK void VKAPI_CALL vkDestroyEvent(VkDevice d, VkEvent e, const VkAllocationCallbacks *a) { (void)d; (void)a; free(OVK_OBJECT(ovk_event, e)); }
-OVK VkResult VKAPI_CALL vkGetEventStatus(VkDevice d, VkEvent e) { (void)d; return OVK_OBJECT(ovk_event, e)->set ? VK_EVENT_SET : VK_EVENT_RESET; }
-OVK VkResult VKAPI_CALL vkSetEvent(VkDevice d, VkEvent e) { (void)d; OVK_OBJECT(ovk_event, e)->set = 1; return VK_SUCCESS; }
-OVK VkResult VKAPI_CALL vkResetEvent(VkDevice d, VkEvent e) { (void)d; OVK_OBJECT(ovk_event, e)->set = 0; return VK_SUCCESS; }
-OVK void VKAPI_CALL vkCmdSetEvent(VkCommandBuffer c, VkEvent e, VkPipelineStageFlags s) { (void)c; (void)e; (void)s; OVK_UNSUPPORTED("events set by a command buffer"); }
-OVK void VKAPI_CALL vkCmdResetEvent(VkCommandBuffer c, VkEvent e, VkPipelineStageFlags s) { (void)c; (void)e; (void)s; }
+OVK VkResult VKAPI_CALL vkGetEventStatus(VkDevice d, VkEvent e) {
+  (void)d;
+  struct ovk_event *event = OVK_OBJECT(ovk_event, e);
+  /* A program polls this: an event of a submit that failed would be polled for ever. */
+  if (ovk_lost()) return VK_ERROR_DEVICE_LOST;
+  if (event->serial && ovk_completed(event->serial)) event->set = event->pending, event->serial = 0;
+  return event->set ? VK_EVENT_SET : VK_EVENT_RESET;
+}
+static void set_now(VkEvent e, int set) {
+  struct ovk_event *event = OVK_OBJECT(ovk_event, e);
+  event->serial = 0;
+  event->set = set;
+}
+OVK VkResult VKAPI_CALL vkSetEvent(VkDevice d, VkEvent e) { (void)d; set_now(e, 1); return VK_SUCCESS; }
+OVK VkResult VKAPI_CALL vkResetEvent(VkDevice d, VkEvent e) { (void)d; set_now(e, 0); return VK_SUCCESS; }
+void ovk_event_note(VkCommandBuffer c, struct ovk_event *event, int set) {
+  if (c->nevents == c->event_room) {
+    uint32_t more = c->event_room ? c->event_room * 2 : 8;
+    struct ovk_event_op *ops = more <= 1u << 16 ? realloc(c->events, more * sizeof *ops) : 0;
+    if (!ops) { c->stream.failed = 1; return; }
+    c->events = ops;
+    c->event_room = more;
+  }
+  c->events[c->nevents++] = (struct ovk_event_op){ event, set };
+}
+OVK void VKAPI_CALL vkCmdSetEvent(VkCommandBuffer c, VkEvent e, VkPipelineStageFlags s) { (void)s; ovk_event_note(c, OVK_OBJECT(ovk_event, e), 1); }
+OVK void VKAPI_CALL vkCmdResetEvent(VkCommandBuffer c, VkEvent e, VkPipelineStageFlags s) { (void)s; ovk_event_note(c, OVK_OBJECT(ovk_event, e), 0); }
+/* One queue runs in order, so a wait in it has nothing to do; one for the host to set the event is not carried. */
 OVK void VKAPI_CALL vkCmdWaitEvents(VkCommandBuffer c, uint32_t n, const VkEvent *e, VkPipelineStageFlags a, VkPipelineStageFlags b,
     uint32_t m, const VkMemoryBarrier *mb, uint32_t nb, const VkBufferMemoryBarrier *bb, uint32_t ni, const VkImageMemoryBarrier *ib) {
   (void)c; (void)n; (void)e; (void)a; (void)b; (void)m; (void)mb; (void)nb; (void)bb; (void)ni; (void)ib;

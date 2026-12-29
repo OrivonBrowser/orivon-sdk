@@ -1,0 +1,398 @@
+A deleted object that another context of the share group, a vertex array object or the client attribute stack
+still points at keeps its memory and its name underneath until none does: it was freed, and read again.
+
+diff --git a/src/gl/buffers.c b/src/gl/buffers.c
+index 2044d91..19f929c 100644
+--- a/src/gl/buffers.c
++++ b/src/gl/buffers.c
+@@ -335,6 +335,7 @@ void APIENTRY_GL4ES gl4es_glDeleteBuffers(GLsizei n, const GLuint * buffers) {
+     FLUSH_BEGINEND;
+     
+     VaoSharedClear(glstate->vao);
++    gl4es_sweep_held();
+ 	khash_t(buff) *list = glstate->buffers;
+     if (list) {
+         khint_t k;
+@@ -346,11 +347,6 @@ void APIENTRY_GL4ES gl4es_glDeleteBuffers(GLsizei n, const GLuint * buffers) {
+                 k = kh_get(buff, list, t);
+                 if (k != kh_end(list)) {
+                     buff = kh_value(list, k);
+-                    if(buff->real_buffer) {
+-                        rebind_real_buff_arrays(buff->real_buffer, 0);  // unbind
+-                        LOAD_GLES(glDeleteBuffers);
+-                        deleteSingleBuffer(buff->real_buffer);
+-                    }
+                     if (glstate->vao->vertex == buff)
+                         glstate->vao->vertex = NULL;
+                     if (glstate->vao->elements == buff)
+@@ -365,10 +361,18 @@ void APIENTRY_GL4ES gl4es_glDeleteBuffers(GLsizei n, const GLuint * buffers) {
+                             glstate->vao->vertexattrib[j].real_buffer = 0;
+                             glstate->vao->vertexattrib[j].real_pointer = 0;
+                         }
+-                    DBG(printf("\t buff->data = %p\n", buff->data);)
+-                    if (buff->data) free(buff->data);
+                     kh_del(buff, list, k);
+-                    free(buff);
++                    if(buff->real_buffer)
++                        rebind_real_buff_arrays(buff->real_buffer, 0);  // unbind
++                    // a vertex array object, or another context of the share group, may still read from it
++                    if (gl4es_held(HELD_BUFFER, buff)) {
++                        gl4es_hold(HELD_BUFFER, buff);
++                    } else {
++                        if(buff->real_buffer)
++                            deleteSingleBuffer(buff->real_buffer);
++                        if (buff->data) free(buff->data);
++                        free(buff);
++                    }
+                 }
+             }
+         }
+diff --git a/src/gl/buffers.h b/src/gl/buffers.h
+index f23d288..d4debda 100644
+--- a/src/gl/buffers.h
++++ b/src/gl/buffers.h
+@@ -71,6 +71,7 @@ void APIENTRY_GL4ES glGetBufferPointervARB(GLenum target, GLenum pname, GLvoid *
+ void bindBuffer(GLenum target, GLuint buffer);
+ // delete a single buffer (and erase it from the cache)
+ void deleteSingleBuffer(GLuint buffer);
++void rebind_real_buff_arrays(int old_buffer, int new_buffer);
+ // unbound all buffer
+ void unboundBuffers();
+ // update wanted Index Buffer
+diff --git a/src/gl/framebuffers.c b/src/gl/framebuffers.c
+index 12a5c72..cea6e19 100644
+--- a/src/gl/framebuffers.c
++++ b/src/gl/framebuffers.c
+@@ -114,8 +114,17 @@ void APIENTRY_GL4ES gl4es_glGenFramebuffers(GLsizei n, GLuint *ids) {
+     }
+ }
+ 
++// a copy of the program's names, where one that is still in use is struck out before the delete underneath
++static GLuint *names_of(GLsizei n, const GLuint *from) {
++    GLuint *names = (n>0)?(GLuint*)malloc(n*sizeof(GLuint)):NULL;
++    if(names) memcpy(names, from, n*sizeof(GLuint));
++    return names;
++}
++
+ void APIENTRY_GL4ES gl4es_glDeleteFramebuffers(GLsizei n, GLuint *framebuffers) {
+     DBG(printf("glDeleteFramebuffers(%i, %p), framebuffers[0]=%u\n", n, framebuffers, framebuffers[0]);)
++    gl4es_sweep_held();
++    GLuint *names = names_of(n, framebuffers);
+     // delete tracking
+     if (glstate->fbo.framebufferlist)
+         for (int i=0; i<n; i++) {
+@@ -154,15 +163,20 @@ void APIENTRY_GL4ES gl4es_glDeleteFramebuffers(GLsizei n, GLuint *framebuffers)
+                             }
+                         }
+                         if (glstate->fbo.current_fb == fb) {
+-                            glstate->fbo.current_fb = 0;
++                            glstate->fbo.current_fb = glstate->fbo.fbo_0;
+                         }
+                         if (glstate->fbo.fbo_read == fb) {
+-                            glstate->fbo.fbo_read = 0;
++                            glstate->fbo.fbo_read = glstate->fbo.fbo_0;
+                         }
+                         if (glstate->fbo.fbo_draw == fb) {
+-                            glstate->fbo.fbo_draw = 0;
++                            glstate->fbo.fbo_draw = glstate->fbo.fbo_0;
+                         }
+-                        free(fb);
++                        if (gl4es_held(HELD_FRAMEBUFFER, fb)) {
++                            // another context draws to it still: its name underneath stays
++                            gl4es_hold(HELD_FRAMEBUFFER, fb);
++                            if(names) names[i] = 0;
++                        } else
++                            free(fb);
+                         kh_del(framebufferlist_t, glstate->fbo.framebufferlist, k);                        
+                     }
+                 }
+@@ -185,8 +199,9 @@ void APIENTRY_GL4ES gl4es_glDeleteFramebuffers(GLsizei n, GLuint *framebuffers)
+     } else {
+         LOAD_GLES2_OR_OES(glDeleteFramebuffers);
+         errorGL();
+-        gles_glDeleteFramebuffers(n, framebuffers);
++        gles_glDeleteFramebuffers(n, names?names:framebuffers);
+     }
++    free(names);
+ }
+ 
+ GLboolean APIENTRY_GL4ES gl4es_glIsFramebuffer(GLuint framebuffer) {
+@@ -936,6 +951,8 @@ void APIENTRY_GL4ES gl4es_glFramebufferRenderbuffer(GLenum target, GLenum attach
+ void APIENTRY_GL4ES gl4es_glDeleteRenderbuffers(GLsizei n, GLuint *renderbuffers) {
+     DBG(printf("glDeleteRenderbuffer(%d, %p)\n", n, renderbuffers);)
+     LOAD_GLES2_OR_OES(glDeleteRenderbuffers);
++    gl4es_sweep_held();
++    GLuint *names = names_of(n, renderbuffers);
+     
+     // check if we delete a depthstencil
+     if (glstate->fbo.renderbufferlist)
+@@ -950,6 +967,12 @@ void APIENTRY_GL4ES gl4es_glDeleteRenderbuffers(GLsizei n, GLuint *renderbuffers
+                         rend = kh_value(glstate->fbo.renderbufferlist, k);
+                         if(glstate->fbo.current_rb == rend)
+                             glstate->fbo.current_rb = glstate->fbo.default_rb;
++                        if (gl4es_held(HELD_RENDERBUFFER, rend)) {
++                            gl4es_hold(HELD_RENDERBUFFER, rend);
++                            if(names) names[i] = 0;
++                            kh_del(renderbufferlist_t, glstate->fbo.renderbufferlist, k);
++                            continue;
++                        }
+                         if(rend->secondarybuffer)
+                             gles_glDeleteRenderbuffers(1, &rend->secondarybuffer);
+                         if(rend->secondarytexture)
+@@ -962,7 +985,8 @@ void APIENTRY_GL4ES gl4es_glDeleteRenderbuffers(GLsizei n, GLuint *renderbuffers
+         }
+ 
+     errorGL();
+-    gles_glDeleteRenderbuffers(n, renderbuffers);
++    gles_glDeleteRenderbuffers(n, names?names:renderbuffers);
++    free(names);
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height) {
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index dd3addc..1b499ff 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -1,6 +1,7 @@
+ #include "glstate.h"
+ 
+ #include "../glx/hardext.h"
++#include "buffers.h"
+ #include "fpe.h"
+ #include "framebuffers.h"
+ #include "gl4es.h"
+@@ -62,6 +63,106 @@ void CopyGLEShard(void* dst, const void* src)
+     memcpy(((glstate_t*)dst)->gleshard, ((const glstate_t*)src)->gleshard, sizeof(gleshard_t));
+ }
+ 
++typedef struct held_s { struct held_s *next; int kind; void *object; } held_t;
++
++// an attribute keeps the buffer underneath, and not always the object
++static int attribs_point_at(const vertexattrib_t *attribs, const glbuffer_t *buff) {
++    for(int i=0; i<MAX_VATTRIB; ++i)
++        if(attribs[i].buffer==buff || (buff->real_buffer && attribs[i].real_buffer==buff->real_buffer)) return 1;
++    return 0;
++}
++
++static int vao_points_at(const glvao_t *vao, const glbuffer_t *buff) {
++    if(vao->vertex==buff || vao->elements==buff || vao->pack==buff || vao->unpack==buff) return 1;
++    return attribs_point_at(vao->vertexattrib, buff);
++}
++
++static int state_points_at(const glstate_t *s, int kind, const void *object) {
++    switch(kind) {
++    case HELD_TEXTURE:
++        for(int i=0; i<MAX_TEX; ++i)
++            for(int j=0; j<ENABLED_TEXTURE_LAST; ++j)
++                if(s->texture.bound[i][j]==object) return 1;
++        break;
++    case HELD_BUFFER: {
++        glvao_t *vao;
++        kh_foreach_value(s->vaos, vao, if(vao_points_at(vao, object)) return 1;)
++        for(unsigned int n=0; s->clientStack && n<s->clientStack->len; ++n)
++            if((s->clientStack[n].mask & GL_CLIENT_VERTEX_ARRAY_BIT) && attribs_point_at(s->clientStack[n].vertexattrib, object))
++                return 1;
++        break;
++    }
++    case HELD_FRAMEBUFFER:
++        return s->fbo.current_fb==object || s->fbo.fbo_read==object || s->fbo.fbo_draw==object;
++    case HELD_RENDERBUFFER:
++        return s->fbo.current_rb==object;
++    case HELD_SAMPLER:
++        for(int i=0; i<MAX_TEX; ++i)
++            if(s->samplers.sampler[i]==object) return 1;
++        break;
++    }
++    return 0;
++}
++
++int gl4es_held(int kind, const void *object) {
++    const glstate_t *s = glstate;
++    do {
++        if(state_points_at(s, kind, object)) return 1;
++        s = s->peer;
++    } while(s!=glstate);
++    return 0;
++}
++
++void gl4es_hold(int kind, void *object) {
++    held_t *h = (held_t*)malloc(sizeof(held_t));
++    if(!h) return;  // kept for good: a leak is better than memory used after it is freed
++    h->kind = kind;
++    h->object = object;
++    h->next = *glstate->held;
++    *glstate->held = h;
++}
++
++static void release(held_t *h) {
++    switch(h->kind) {
++    case HELD_TEXTURE:
++        free_texture((gltexture_t*)h->object);
++        break;
++    case HELD_BUFFER: {
++        glbuffer_t *buff = (glbuffer_t*)h->object;
++        if(buff->real_buffer)
++            deleteSingleBuffer(buff->real_buffer);
++        free(buff->data);
++        free(buff);
++        break;
++    }
++    case HELD_FRAMEBUFFER:
++        free_framebuffer((glframebuffer_t*)h->object);
++        break;
++    case HELD_RENDERBUFFER:
++        free_renderbuffer((glrenderbuffer_t*)h->object);
++        break;
++    default:
++        free(h->object);
++    }
++}
++
++static void sweep(int all) {
++    held_t **at = glstate->held;
++    while(*at) {
++        held_t *h = *at;
++        if(all || !gl4es_held(h->kind, h->object)) {
++            *at = h->next;
++            release(h);
++            free(h);
++        } else
++            at = &h->next;
++    }
++}
++
++void gl4es_sweep_held(void) {
++    sweep(0);
++}
++
+ void* NewGLState(void* shared_glstate, int es2only) {
+     glstate_t *glstate = (shared_glstate!=DEFAULT_STATE)?((glstate_t*)calloc(1, sizeof(glstate_t))):&default_glstate;
+ #if defined(AMIGAOS4) || defined(__EMSCRIPTEN__)
+@@ -79,6 +180,9 @@ void* NewGLState(void* shared_glstate, int es2only) {
+         } else
+             (*copy_state->shared_cnt)++;
+         glstate->shared_cnt = copy_state->shared_cnt;
++        glstate->held = copy_state->held;
++        glstate->peer = copy_state->peer;
++        copy_state->peer = glstate;
+         glstate->headlists = copy_state->headlists;
+         glstate->texture.list = copy_state->texture.list;
+         glstate->glsl = copy_state->glsl;
+@@ -95,6 +199,10 @@ void* NewGLState(void* shared_glstate, int es2only) {
+ 
+         glstate->defaultvbo = copy_state->defaultvbo;
+     }
++    if(!shared_glstate) {
++        glstate->peer = glstate;
++        glstate->held = (held_t**)calloc(1, sizeof(held_t*));
++    }
+     // set all VAValue to default
+     GLfloat vadefault[] = {0.0f, 0.0f, 0.0f, 1.0f};
+     for (int i=0; i<MAX_VATTRIB; ++i)
+@@ -485,6 +593,18 @@ void DeleteGLState(void* oldstate) {
+     if(globals4es.noclean)
+         return;
+         
++    // out of the ring; the last of the group takes what was held with it
++    if(state->peer==state) {
++        glstate_t *current = glstate;
++        glstate = state;
++        sweep(1);
++        glstate = current;
++        free(state->held);
++    } else {
++        glstate_t *before = state->peer;
++        while(before->peer!=state) before = before->peer;
++        before->peer = state->peer;
++    }
+     if(glstate == state)
+         glstate = (oldstate==DEFAULT_STATE)?NULL:&default_glstate;
+ 
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 3e98852..6f1cce9 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -63,6 +63,8 @@ typedef struct glstate_s {
+     int                 emulatedPixmap;
+     int                 emulatedWin;
+     int                 *shared_cnt;
++    struct glstate_s    *peer;      // the states of its share group, a ring
++    struct held_s       **held;     // deleted objects that one of them still has bound
+     light_state_t       light;
+     fog_t               fog;
+     material_state_t    material;
+@@ -137,4 +139,11 @@ typedef struct glstate_s {
+     GLuint              zero_cube; // what stands for cube map 0, this context's own
+ } glstate_t;
+ 
++// A deleted object loses its name at once, and lives while a context of its share group (or a vertex array object,
++// or the client attribute stack) still points at it, as OpenGL says of objects in use.
++enum { HELD_TEXTURE, HELD_BUFFER, HELD_FRAMEBUFFER, HELD_RENDERBUFFER, HELD_SAMPLER };
++int gl4es_held(int kind, const void *object);
++void gl4es_hold(int kind, void *object);
++void gl4es_sweep_held(void);
++
+ #endif // _GL4ES_GLSTATE_H_
+diff --git a/src/gl/samplers.c b/src/gl/samplers.c
+index f868645..586d82c 100644
+--- a/src/gl/samplers.c
++++ b/src/gl/samplers.c
+@@ -54,7 +54,10 @@ void del_sampler(GLuint sampler) {
+         for (int i=0; i<MAX_TEX; ++i)
+             if(glstate->samplers.sampler[i]==s)
+                 glstate->samplers.sampler[i] = NULL;
+-        free(s);
++        if (gl4es_held(HELD_SAMPLER, s))
++            gl4es_hold(HELD_SAMPLER, s);
++        else
++            free(s);
+     }
+ }
+ 
+@@ -130,6 +133,7 @@ void gl4es_glDeleteSamplers(GLsizei n, const GLuint* samplers)
+     noerrorShim();
+     if(!n)
+         return;
++    gl4es_sweep_held();
+     for(int i=0; i<n; ++i)
+         del_sampler(samplers[i]);
+ }
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index b50db63..e33217b 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -393,6 +393,7 @@ void APIENTRY_GL4ES gl4es_glDeleteTextures(GLsizei n, const GLuint *textures) {
+     
+     noerrorShim();
+     LOAD_GLES(glDeleteTextures);
++    gl4es_sweep_held();
+     khash_t(tex) *list = glstate->texture.list;
+     if (list) {
+         khint_t k;
+@@ -418,7 +419,10 @@ void APIENTRY_GL4ES gl4es_glDeleteTextures(GLsizei n, const GLuint *textures) {
+                     if(found)
+                         glstate->bound_changed = a+1;
+                 }
+-                gles_glDeleteTextures(1, &tex->glname);
++                // another context of the share group may have it bound still
++                int held = gl4es_held(HELD_TEXTURE, tex);
++                if(!held)
++                    gles_glDeleteTextures(1, &tex->glname);
+                 // check if renderbuffer where associeted
+                 if(tex->binded_fbo) {
+                     if(tex->renderdepth)
+@@ -433,8 +437,12 @@ void APIENTRY_GL4ES gl4es_glDeleteTextures(GLsizei n, const GLuint *textures) {
+ #endif
+                 #if 1
+                 kh_del(tex, list, k);
+-                if (tex->data) free(tex->data);
+-                free(tex);
++                if (held) {
++                    gl4es_hold(HELD_TEXTURE, tex);
++                } else {
++                    if (tex->data) free(tex->data);
++                    free(tex);
++                }
+                 #else
+                 tex->glname = tex->texture;
+                 tex->streamed = false;

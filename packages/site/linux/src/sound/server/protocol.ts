@@ -16,7 +16,7 @@ export const CMD = {
   moveSourceOutput: 68, sinkInputMute: 69, suspendSink: 70, suspendSource: 71, playbackAttr: 72, recordAttr: 73,
   playbackRate: 74, recordRate: 75, updateRecordProplist: 80, updatePlaybackProplist: 81, updateClientProplist: 82,
   removeRecordProplist: 83, removePlaybackProplist: 84, removeClientProplist: 85, started: 86, extension: 87, cardInfo: 88,
-  cardInfoList: 89, cardProfile: 90, sinkPort: 96, sourcePort: 97, sourceOutputVolume: 98, sourceOutputMute: 99,
+  cardInfoList: 89, cardProfile: 90, sinkPort: 96, sourcePort: 97, sourceOutputVolume: 98, sourceOutputMute: 99, portLatencyOffset: 100,
   objectMessage: 104,
 } as const
 

@@ -28,16 +28,18 @@ more. Everything here bounds this library as it is built today.
 ## Limits
 | Held for a program | At most |
 |---|---|
+| Programs, threads and shared memory of one started program and its children (the browser's own, raised by the manifest's `resources`) | 64, 512, 256 MiB |
 | Wayland connections, objects | 64, 65536 (fewer of the costly kinds: `src/display/wire/limits.ts`) |
 | Pixels its surfaces show | 128 million |
 | Subsurfaces | 32 deep, 256 on one surface |
+| Surfaces: rectangles a `wl_region` is made of; frame callbacks, or feedbacks, asked for and not yet committed | 256; 64 |
 | Bus connections, match rules, bytes of messages still arriving | 64, 2048, 64 MiB |
 | A bus message handed to another program | 8 MiB |
-| OpenGL: WebGL contexts of one program (a browser keeps four in a Worker); of a page | 4; 16 |
-| Programs of a page that draw with OpenGL or Vulkan at once, each in a Worker of its own | 16 |
+| OpenGL: WebGL contexts of one program, all its processes together (a browser keeps four in a Worker); of a page | 4; 16 |
+| Processes that draw with OpenGL or Vulkan at once, each in a Worker of its own: of one program; of a page | 4; 16 |
 | OpenGL: images and buffers on the card, of one program; of a page | 2 GiB; 4 GiB |
 | Frames drawn that no commit has taken: pixels of one graphics connection; of all | 64 million; 192 million |
-| Vulkan: connections, memory of buffers, images and shaders (each connection) | 8, 2 GiB |
+| Vulkan: connections of one program; memory of buffers, images and shaders (each connection) | 8; 2 GiB |
 | Vulkan: rows, layers and KiB one submit may have copied or cleared piece by piece | 1048576 |
 | A pipe: bytes a writer posts before the reader says it took them | 1 MiB |
 | Sound, one program: connections, streams (32 a connection), bytes of rings | 32, 64, 64 MiB |
@@ -51,12 +53,21 @@ A record stream that a program does not read keeps the newest samples and loses 
 the server asks the host what the program has read (`report` on its messages, answered by `drained`).
 
 ## Not bounded here
-- A window that opens takes the keyboard, whoever opened it, as under Weston's desktop shell.
+- A window wider or taller than the card's largest texture (8192 to 16384 pixels) is not drawn: the console says so. The
+  program, and the X server, go on.
+- A window that opens takes the keyboard only where nothing has it, or from its own program, or with a live activation
+  token of the program that has it. Else it waits, named `[new]` in the row, until the person chooses it: stricter than
+  Weston.
+- A reset of the graphics process: the windows come back whole, read again from the programs' memory. A browser that
+  lost the context several times in a short while gives the site none until the browser is started again: no window is
+  drawn, and the page says so and what to do.
 - Time on the graphics card: a shader or a draw can take as long as the browser lets it.
 - The bus and the event streams have no flow control towards a program. One that does not read is closed by the
   host at 8 MiB unread, so a program that floods another with signals it subscribed to can end that
   connection, as on a Linux bus whose receiver is too slow.
 
 ## Proving it
-`npx vitest run tests/hostile` sends each server random requests made from its own protocol, and the cases
-above. `FUZZ_SEEDS=600` runs longer. A seed repeats a run exactly.
+`npm run test:linux -- hostile` sends each server random requests made from its own protocol, and the cases
+above. `FUZZ_SEEDS=600` runs longer, and `FUZZ_FIRST` starts at another seed, so that a long run can be cut into parts. A seed
+repeats a run exactly. `tests/probes/hostile/` runs the floods, and programs that are killed or fork without end, in a tab
+beside programs whose windows and input must go on.

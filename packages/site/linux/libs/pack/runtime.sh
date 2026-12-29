@@ -1,5 +1,5 @@
 #!/bin/bash
-# runtime.sh <out>: orivon-linux-runtime.tar.xz, the files a site or a build is given that are too large for npm: fonts with
+# runtime.sh <out>: orivon-linux-runtime.tar.xz and orivon-linux-runtime-x11.tar.xz (x11/), the files a site or a build is given that are too large for npm: fonts with
 # their fontconfig cache, the data GTK programs read, the keyboard and Compose tables, the X server with what it starts from,
 # the shader translator, and every licence text. Run after base, gtk3, gtk4 and x11 were built into $W/deps/fork (build.sh
 # runtime). Takes this computer's DejaVu fonts, xkb-data, libx11-data and cargo.
@@ -44,9 +44,16 @@ sh "$ui/gpu/vk/naga/build.sh" "$tree/naga.wasm"
 
 node "$here/runtime-licences.mjs" "$tree" "$W/build/dl"
 
+# The X server is most of the weight and only a program that speaks X11 is given it: an archive of its own.
+xtree=$W/build/runtime-x11; rm -rf "$xtree"; mkdir -p "$xtree/licenses"
+mv "$tree/x11" "$xtree/x11"; mv "$tree/licenses/x11" "$xtree/licenses/x11"; cp "$tree/licenses/COMPONENTS.md" "$xtree/licenses/"
+
 # The same files make the same archive: sorted, at one time, owned by nobody.
-chmod -R u+rwX,go=rX "$tree"
-archive=orivon-linux-runtime.tar.xz
-tar -C "$tree" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -I 'xz -T2 -6' -cf "$out/$archive" .
-(cd "$out" && touch SHA256SUMS && flock .sums sh -c "sed -i '/  $archive\$/d' SHA256SUMS; sha256sum $archive >> SHA256SUMS; sort -k2 -o SHA256SUMS SHA256SUMS")
-echo "$archive: $(du -k "$out/$archive" | cut -f1) KiB"
+pack () { # pack <tree> <archive>
+  chmod -R u+rwX,go=rX "$1"
+  tar -C "$1" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -I 'xz -T2 -6' -cf "$out/$2" .
+  (cd "$out" && touch SHA256SUMS && flock .sums sh -c "sed -i '/  $2\$/d' SHA256SUMS; sha256sum $2 >> SHA256SUMS; sort -k2 -o SHA256SUMS SHA256SUMS")
+  echo "$2: $(du -k "$out/$2" | cut -f1) KiB"
+}
+pack "$tree" orivon-linux-runtime.tar.xz
+pack "$xtree" orivon-linux-runtime-x11.tar.xz

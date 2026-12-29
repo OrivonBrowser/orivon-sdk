@@ -1,0 +1,48 @@
+GTK's copy of the Wayland cursor reader keeps its names to itself: a program that links libwayland-cursor, or libEGL, which
+holds it, has functions of the same names that take other arguments, and did not link.
+
+--- a/gdk/wayland/cursor/os-compatibility.h
++++ b/gdk/wayland/cursor/os-compatibility.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ #include <sys/types.h>
+--- a/gdk/wayland/cursor/private-names.h
++++ b/gdk/wayland/cursor/private-names.h
+@@ -0,0 +1,9 @@
++/* GTK's cursor reader has functions under libwayland-cursor's names that take other arguments. A shared libgtk hides them;
++   in a static one they would meet libwayland-cursor's, so they have names of their own. */
++#define wl_cursor_theme_create orivon_gtk4_wl_cursor_theme_create
++#define wl_cursor_theme_destroy orivon_gtk4_wl_cursor_theme_destroy
++#define wl_cursor_theme_get_cursor orivon_gtk4_wl_cursor_theme_get_cursor
++#define wl_cursor_image_get_buffer orivon_gtk4_wl_cursor_image_get_buffer
++#define xcursor_images_destroy orivon_gtk4_xcursor_images_destroy
++#define xcursor_load_images orivon_gtk4_xcursor_load_images
++#define os_create_anonymous_file orivon_gtk4_os_create_anonymous_file
+--- a/gdk/wayland/cursor/wayland-cursor.h
++++ b/gdk/wayland/cursor/wayland-cursor.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ #include <stdint.h>
+--- a/gdk/wayland/cursor/xcursor.h
++++ b/gdk/wayland/cursor/xcursor.h
+@@ -23,6 +23,8 @@
+  * SOFTWARE.
+  */
+ 
++#include "private-names.h"
++
+ #pragma once
+ 
+ typedef int		XcursorBool;

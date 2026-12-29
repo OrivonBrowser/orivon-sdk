@@ -35,13 +35,15 @@ reduced motion.
 | `org.freedesktop.DBus` | The bus: names, match rules, properties, introspection, monitoring, descriptors (memory files and pipes) |
 | `org.freedesktop.portal.FileChooser` | The browser's own pickers. Filters narrow the save picker only; the open picker offers every file |
 | `org.freedesktop.portal.OpenURI` | `http`, `https` and `mailto` addresses in a new tab. A file is not handed to another application |
+| `org.freedesktop.portal.NetworkMonitor` | Whether the browser is online. Never metered |
+| `org.freedesktop.portal.Email` | A new letter in the person's mail program, as a `mailto:` address. No attachments |
 | `org.freedesktop.portal.Settings` | Light or dark, accent, contrast, reduced motion, fonts; changes are told |
 | `org.freedesktop.portal.Notification`, `org.freedesktop.Notifications` | The browser's notifications, behind the site's permission. A click is the default action; buttons are not shown |
 | `org.freedesktop.portal.Inhibit` | Idle inhibition keeps the screen awake while the tab is visible. The other kinds are taken and do nothing |
 | `org.freedesktop.portal.Screenshot` | Refused |
 | `org.freedesktop.portal.ProxyResolver` | Every address is reached directly: a page has no proxy to tell of |
 
-`org.a11y.Bus` and every other name answer `ServiceUnknown` at once. There is no dconf: GSettings keeps its file
+There is no system bus: connecting to it fails at once. `org.a11y.Bus` and every other name answer `ServiceUnknown` at once. There is no dconf: GSettings keeps its file
 (`GSETTINGS_BACKEND=keyfile`).
 
 The browser opens a picker or a tab only just after a click or a key press. A program that asks at another time gets a
@@ -52,7 +54,8 @@ files.
 
 ## Limits
 
-A message of at most 32 MiB; 16 descriptors in one; 256 connections; 512 match rules and 64 names a connection; 1024
+A message of at most 32 MiB to the bus and its services, and just under 8 MiB to another program or connection (refused
+with `LimitsExceeded`: the host drops a program with more unread); 16 descriptors in one; 256 connections; 512 match rules and 64 names a connection; 1024
 calls waiting for their reply; 32 open portal requests a program. A broken message ends its connection; D-Bus has no
 error for it. A signal with descriptors and no destination is dropped. A descriptor that is neither a memory file nor a
 pipe cannot be passed on: the call is answered `NotSupported`. A memory file that is passed on arrives as a copy of what the program mapped: one filled by `write()` and

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Directories no guard reads: dependencies, VCS data and tool output. */
-export const DEFAULT_SKIP = /^(?:node_modules|\.git|out|dist|\.cache|coverage)$/
+export const DEFAULT_SKIP = /^(?:node_modules|\.git|out|dist|dist-coverage|\.cache|coverage)$/
 
 export interface Problem {
   file: string

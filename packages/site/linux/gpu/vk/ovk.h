@@ -33,6 +33,7 @@ struct VkDevice_T {
   uint32_t serial;            /* of its last submit */
   VkPhysicalDevice gpu;
   uint32_t id;
+  uint8_t swapchain, maintenance1; /* the extensions it was made with */
 };
 
 struct ovk_memory { uint8_t *map; VkDeviceSize size; uint32_t type; int mapped; };
@@ -91,7 +92,7 @@ struct ovk_pipeline {
 /* A storage buffer bound at a set: it is written once a pipeline that writes it draws or dispatches. */
 struct ovk_bound_store { uint32_t place; int noted; struct ovk_buffer *buffer; uint64_t start, end; };
 struct ovk_shader { uint32_t id; };
-struct ovk_pass_sub { uint32_t ncolor; uint32_t color[8], resolve[8], depth, depth_resolve, ninput, input[8]; };
+struct ovk_pass_sub { uint32_t ncolor; uint32_t color[8], resolve[8], depth, depth_resolve, ninput, input[8]; int depth_read_only /* 1: the depth, 2: the stencil */; };
 struct ovk_pass {
   uint32_t nattach, nsub;
   VkAttachmentDescription *attach;
@@ -114,6 +115,11 @@ struct ovk_access {
 };
 struct ovk_accesses { struct ovk_access *items; size_t n, room; int failed; };
 
+/* An event a command buffer sets or resets: the program reads it so once the submit is done. `pending` is the
+ * value a submit of serial `serial` leaves. */
+struct ovk_event { int set, pending; uint32_t serial; };
+struct ovk_event_op { struct ovk_event *event; int set; };
+
 struct VkCommandBuffer_T {
   uintptr_t magic;
   struct VkDevice_T *device;
@@ -121,6 +127,8 @@ struct VkCommandBuffer_T {
   struct ovk_accesses accesses;
   struct ovk_query_op *queries; /* resets and ends, applied at submit */
   uint32_t nqueries, query_room;
+  struct ovk_event_op *events;
+  uint32_t nevents, event_room;
   /* Bound state, for what a draw reads. */
   const struct ovk_pipeline *graphics, *compute;
   struct ovk_bound_store stored[2][OVK_BOUND_STORES];
@@ -138,6 +146,7 @@ struct VkCommandBuffer_T {
   struct ovk_list linear, linear_written; /* linear images the commands reach, and those they write */
 };
 struct ovk_pool_cmd { struct ovk_list buffers; };
+void ovk_event_note(struct VkCommandBuffer_T *c, struct ovk_event *event, int set);
 
 /* sync.c: held around a submit or a present. The ring is one for all devices, and so are the counts of both. */
 extern pthread_mutex_t ovk_order;
@@ -148,6 +157,7 @@ void ovk_once(int *said, const char *what);
 #define OVK_UNSUPPORTED(what) do { static int said; ovk_once(&said, what); } while (0)
 int ovk_ring_open(void); /* 0 once the display answered; safe to call again */
 void ovk_throttle(uint64_t timeout_ns); /* slows a swapchain nobody sees, to one image a second */
+int ovk_features_offered(VkPhysicalDevice gpu, const VkDeviceCreateInfo *info);
 uint32_t ovk_new_id(void);
 uint32_t ovk_conn(void); /* the high half of this program's frame tokens */
 /* Waits until the display has done every record: before what would end the program's say in them. */
@@ -168,6 +178,8 @@ void ovk_access_indexed(struct ovk_accesses *a, const struct ovk_access *draw);
 void ovk_buffer_free(struct ovk_buffer *b);
 
 /* linear.c */
+void ovk_bound(const void *owner, const struct ovk_memory *memory, VkDeviceSize offset, VkDeviceSize size);
+void ovk_unbound(const void *what);
 void ovk_linear_bind(struct ovk_image *image, struct ovk_memory *memory, VkDeviceSize offset);
 void ovk_linear_free(struct ovk_image *image);
 void ovk_linear_touch(VkCommandBuffer c, struct ovk_image *image, int writes);
@@ -191,6 +203,7 @@ static inline const struct orivon_vk_hello *ovk_of(VkPhysicalDevice gpu) { retur
 
 /* loader.c */
 PFN_vkVoidFunction ovk_proc(const char *name);
+PFN_vkVoidFunction ovk_export(const char *name);
 
 static inline void ovk_u64(uint32_t *words, uint64_t v) { words[0] = (uint32_t)v; words[1] = (uint32_t)(v >> 32); }
 static inline uint32_t ovk_addr(const void *p) { return (uint32_t)(uintptr_t)p; }

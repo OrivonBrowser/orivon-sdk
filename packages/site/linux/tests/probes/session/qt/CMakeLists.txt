@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.19)
+project(qtsession LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets DBus)
+set(CMAKE_AUTOMOC ON)
+add_executable(qtsession qtsession.cpp)
+target_link_libraries(qtsession PRIVATE Qt6::Widgets Qt6::DBus)

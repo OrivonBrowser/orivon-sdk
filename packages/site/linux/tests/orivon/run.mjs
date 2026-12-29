@@ -21,7 +21,7 @@ try {
   for (const shared of ['support.ts', 'peers.ts']) cpSync(join(here, shared), join(to, shared))
   for (const spec of specs) cpSync(join(here, spec), join(to, spec))
   for (const spec of specs) {
-    const ran = spawnSync(process.execPath, ['scripts/run/run-headless.mjs', 'npx', 'vitest', 'run', '--config', 'test/vitest.e2e.config.ts', `test/orivon-linux/${spec}`], { cwd: resolve(checkout), stdio: 'inherit', env: { ...process.env, ORIVON_LINUX_SDK: join(import.meta.dirname, '../../../../sdk/bin/orivon-sdk.js') } })
+    const ran = spawnSync(process.execPath, ['scripts/run/run-headless.mjs', 'npx', 'vitest', 'run', '--config', 'test/vitest.e2e.config.ts', `test/orivon-linux/${spec}`], { cwd: resolve(checkout), stdio: 'inherit', env: { ...process.env, ORIVON_LINUX_SDK: process.env['ORIVON_LINUX_SDK'] ?? join(import.meta.dirname, '../../../../sdk/bin/orivon-sdk.js') } })
     status ||= ran.status ?? 1
   }
 } finally {

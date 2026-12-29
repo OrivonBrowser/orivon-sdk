@@ -32,7 +32,11 @@ export function pageHost<H, D, W> (window: Window & typeof globalThis, runtime: 
         if (over || window.document.visibilityState !== 'visible') return
         window.navigator.wakeLock?.request('screen').then((sentinel) => {
           if (over) void sentinel.release()
-          else lock = sentinel
+          else {
+            // Seen, hidden and seen again before the first answer: one lock is enough.
+            void lock?.release()
+            lock = sentinel
+          }
         }, () => {})
       }
       window.document.addEventListener('visibilitychange', take)
@@ -42,6 +46,10 @@ export function pageHost<H, D, W> (window: Window & typeof globalThis, runtime: 
         window.document.removeEventListener('visibilitychange', take)
         void lock?.release()
       }
+    },
+    network: {
+      online: () => window.navigator.onLine,
+      onChange: (listener) => { for (const event of ['online', 'offline']) window.addEventListener(event, listener) }
     },
     settings: read,
     onSettings: listen

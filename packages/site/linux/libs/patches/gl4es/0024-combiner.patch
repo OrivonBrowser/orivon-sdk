@@ -1,0 +1,74 @@
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index 019e047..0dff3b4 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -1059,7 +1059,6 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+                                 sprintf(buff, "fColor.a *= texColor%d.a;\n", i);
+                                 ShadAppend(buff);
+                         }
+-                        ShadAppend(buff);
+                         break;
+                     case FPE_REPLACE:
+                         if(texformat==FPE_TEX_RGB || texformat==FPE_TEX_LUM) {
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index 51e11f5..dd3addc 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -336,6 +336,7 @@ void* NewGLState(void* shared_glstate, int es2only) {
+     // TexEnv
+     for (int i=0; i<hardext.maxtex; i++) {
+         glstate->texenv[i].env.mode = GL_MODULATE;
++        glstate->texenv[i].env.combine_rgb = glstate->texenv[i].env.combine_alpha = GL_MODULATE;
+         glstate->texenv[i].env.rgb_scale = 1.0f;
+         glstate->texenv[i].env.alpha_scale = 1.0f;
+         glstate->texenv[i].env.src0_rgb = glstate->texenv[i].env.src0_alpha = GL_TEXTURE;
+@@ -374,6 +375,9 @@ void* NewGLState(void* shared_glstate, int es2only) {
+             glstate->fpe_state->texenv[i].texsrcalpha2 = FPE_SRC_CONSTANT;
+             glstate->fpe_state->texenv[i].texoprgb0 = FPE_OP_SRCCOLOR;
+             glstate->fpe_state->texenv[i].texoprgb1 = FPE_OP_SRCCOLOR;
++            // The combiner of GL_COMBINE modulates until the program says otherwise.
++            if(i<sizeof(glstate->fpe_state->texcombine))
++                glstate->fpe_state->texcombine[i] = FPE_CR_MODULATE | (FPE_CR_MODULATE<<4);
+         }
+         if(globals4es.shaderblend) {
+             glstate->fpe_state->blendsrcrgb = FPE_BLEND_ONE;
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 80cbd79..7735ca1 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -1849,8 +1849,8 @@ GLboolean APIENTRY_GL4ES gl4es_glIsTexture(GLuint texture) {
+         DBG(printf("GL_FALSE\n");)
+         return GL_FALSE;
+     }
+-    DBG(printf("GL_TRUE\n");)
+-    return GL_TRUE;
++    tex = kh_value(list, k);
++    return (tex && tex->was_bound)?GL_TRUE:GL_FALSE;
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glTexStorage1D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width)
+diff --git a/src/gl/texture.h b/src/gl/texture.h
+index 4930bdd..f471944 100644
+--- a/src/gl/texture.h
++++ b/src/gl/texture.h
+@@ -143,6 +143,7 @@ typedef struct {
+ 	int	streamingID;
+     int fpe_format; // tracking simplified internal format for FPE
+     int srgb;       // the program asked for an sRGB format
++    int was_bound;  // a name is a texture once it has been bound
+     int npot;
+     int adjust; // flag if width/height has to be adjusted
+     float adjustxy[2];  // adjust factor
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 01cfc52..aaee959 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -189,6 +189,8 @@ void APIENTRY_GL4ES gl4es_glBindTexture(GLenum target, GLuint texture) {
+         const GLuint itarget = what_target(target);
+ 
+         tex = gl4es_getTexture(target, texture);
++        if (tex)
++            tex->was_bound = 1;
+         if (glstate->texture.bound[glstate->texture.active][itarget] == tex)
+             return;
+         

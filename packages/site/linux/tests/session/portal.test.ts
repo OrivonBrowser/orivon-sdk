@@ -1,3 +1,4 @@
+import { bodyOf } from '../../src/session/wire/message.js'
 import { describe, expect, it, vi } from 'vitest'
 import type { NoticeEvent, SessionHost, Settings } from '../../src/session/host.js'
 import { createSession, PORTAL, sessionEnvironment } from '../../src/session/session.js'
@@ -38,7 +39,6 @@ const start = async () => {
 /** The request's answer, on the path the call gave. */
 async function response (c: Client, handle: Value): Promise<[number, Map<string, Variant>]> {
   const message = await c.until(() => c.received.find((m) => m.member === 'Response' && m.path === handle))
-  const { bodyOf } = await import('../../src/session/wire/message.js')
   return bodyOf(message) as [number, Map<string, Variant>]
 }
 
@@ -57,10 +57,31 @@ describe('FileChooser', () => {
   it('says cancelled, and failed, rather than nothing', async () => {
     const { c, host } = await start()
     const [first] = await portal(c, 'FileChooser', 'SaveFile', 'ssa{sv}', ['', 'Save', new Map([['current_name', vs('n.txt')]])])
-    expect((await response(c, first as Value))[0]).toBe(1)
+    // GTK reads `uris` whatever the code, and ends with SIGSEGV where it is not there: xdg-desktop-portal always sends it.
+    const [code, results] = await response(c, first as Value)
+    expect([code, results.get('uris')?.value]).toEqual([1, []])
     host.openFiles.mockRejectedValueOnce(new Error('no fs'))
     const [second] = await portal(c, 'FileChooser', 'OpenFile', 'ssa{sv}', ['', 'Open', new Map()])
-    expect((await response(c, second as Value))[0]).toBe(2)
+    const [failed, none] = await response(c, second as Value)
+    expect([failed, none.get('uris')?.value]).toEqual([2, []])
+  })
+
+  it('gives the save picker the filters and the file named, and answers the filter used', async () => {
+    const { c, host } = await start()
+    host.saveFile.mockResolvedValueOnce('/orivon/picked/ab/report.txt')
+    const text = ['Text', [[0, '*.txt'], [0, '*.md']]] as const
+    const any = ['Any', [[0, '*']]] as const
+    const [handle] = await portal(c, 'FileChooser', 'SaveFile', 'ssa{sv}', ['', 'Save', new Map<string, Variant>([
+      ['filters', new Variant('a(sa(us))', [any, text] as unknown as Value)],
+      ['current_filter', new Variant('(sa(us))', text as unknown as Value)],
+      ['current_file', new Variant('ay', new TextEncoder().encode('/tmp/dir/report.txt\0'))]])])
+    const [code, results] = await response(c, handle as Value)
+    expect(code).toBe(0)
+    expect(results.get('current_filter')?.value).toEqual(['Text', [[0, '*.txt'], [0, '*.md']]])
+    // The one chosen comes first, so that the picker starts on it.
+    expect((host.saveFile.mock.calls[0] as unknown[])[0]).toMatchObject({
+      name: 'report.txt', filters: [{ name: 'Text', extensions: ['txt', 'md'] }, { name: 'Any', extensions: [] }]
+    })
   })
 
   it('saves several files into the chosen folder', async () => {
@@ -69,6 +90,15 @@ describe('FileChooser', () => {
     const [handle] = await portal(c, 'FileChooser', 'SaveFiles', 'ssa{sv}', ['', 'Save', new Map([['files', new Variant('aay', names)]])])
     expect((await response(c, handle as Value))[1].get('uris')?.value).toEqual(['file:///orivon/picked/d/a', 'file:///orivon/picked/d/b'])
     await expect(portal(c, 'FileChooser', 'SaveFiles', 'ssa{sv}', ['', 'Save', new Map([['files', new Variant('aay', [new TextEncoder().encode('../x\0')])]])])).rejects.toThrow('InvalidArgs')
+    await expect(portal(c, 'FileChooser', 'SaveFiles', 'ssa{sv}', ['', 'Save', new Map([['files', new Variant('aay', [new TextEncoder().encode('..\0')])]])])).rejects.toThrow('InvalidArgs')
+  })
+
+  it('answers a program\'s choices with their defaults, the picker showing none', async () => {
+    const { c } = await start()
+    const choices = [['enc', 'Encoding', [['utf8', 'UTF-8'], ['latin1', 'Latin 1']], 'latin1'], ['bom', 'Mark', [], ''], ['eol', 'Ends', [['lf', 'LF']], '']]
+    const [handle] = await portal(c, 'FileChooser', 'OpenFile', 'ssa{sv}', ['', 'Open', new Map([['choices', new Variant('a(ssa(ss)s)', choices)]])])
+    const [, results] = await response(c, handle as Value) as [number, Map<Value, Variant>]
+    expect(results.get('choices')?.value).toEqual([['enc', 'latin1'], ['bom', 'false'], ['eol', 'lf']])
   })
 
   it('shows one picker at a time and answers nothing once closed', async () => {
@@ -152,9 +182,31 @@ describe('notifications and inhibit', () => {
     await c.call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications', 'CloseNotification', 'u', [id])
     expect(await c.signal('NotificationClosed')).toEqual([id, 3])
     expect(host.closeNotification).toHaveBeenCalledWith(notices[0]?.id)
-    await portal(c, 'Notification', 'AddNotification', 'sa{sv}', ['x', new Map([['title', vs('T')], ['default-action', vs('app.open')]])])
+    await portal(c, 'Notification', 'AddNotification', 'sa{sv}', ['x', new Map([['title', vs('T')], ['default-action', vs('open')]])])
     notices[1]?.told({ type: 'clicked' })
-    expect(await c.signal('ActionInvoked')).toEqual(['x', 'app.open', []])
+    expect(await c.signal('ActionInvoked')).toEqual(['x', 'open', []])
+  })
+
+  it('runs an app. action on the program\'s own object, with its target', async () => {
+    const { c, notices } = await start()
+    await c.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName', 'su', ['org.probe.my-app', 0])
+    await portal(c, 'Notification', 'AddNotification', 'sa{sv}', ['x', new Map([['title', vs('T')], ['default-action', vs('app.open')], ['default-action-target', new Variant('v', vs('t'))]])])
+    notices[0]?.told({ type: 'clicked' })
+    const call = await c.until(() => c.received.find((m) => m.member === 'ActivateAction'))
+    expect([call.path, call.interface, call.signature]).toEqual(['/org/probe/my_app', 'org.freedesktop.Application', 'sava{sv}'])
+    expect((bodyOf(call)[0])).toBe('open')
+  })
+
+  it('takes no button for a click, and ends one whose time is over', async () => {
+    const { c, notices, host } = await start()
+    const notify = async (actions: string[], timeout: number) => (await c.call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications', 'Notify', 'susssasa{sv}i',
+      ['app', 0, '', 'S', 'B', actions, new Map(), timeout]))[0] as number
+    await notify(['delete', 'Delete'], -1)
+    notices[0]?.told({ type: 'clicked' })
+    const timed = await notify([], 20)
+    expect(await c.signal('NotificationClosed')).toEqual([timed, 1])
+    expect(host.closeNotification).toHaveBeenCalledWith(notices[1]?.id)
+    expect(c.received.some((m) => m.member === 'ActionInvoked')).toBe(false)
   })
 
   it('keeps the screen awake until the request is closed or the program is gone', async () => {
@@ -195,5 +247,28 @@ describe('many notifications of one program', () => {
     for (let i = 0; i < 70; i++) await note(c, `n${i}`)
     expect(host.closeNotification).toHaveBeenCalled()
     expect(host.closeNotification).not.toHaveBeenCalledWith(notices[0]?.id)
+  })
+})
+
+describe('Email', () => {
+  it('opens a letter as a mailto address', async () => {
+    const { c, host } = await start()
+    const [handle] = await portal(c, 'Email', 'ComposeEmail', 'sa{sv}', ['', new Map([['address', vs('a@b.org')], ['subject', vs('one two')], ['body', vs('x&y')]])])
+    expect((await response(c, handle as Value))[0]).toBe(0)
+    expect(host.openUri).toHaveBeenCalledWith('mailto:a@b.org?subject=one%20two&body=x%26y', expect.anything(), 0)
+  })
+
+  it('tells Qt to ask the portal for addresses', () => {
+    expect(sessionEnvironment()).toHaveProperty('SNAP', '')
+    expect(sessionEnvironment(false)).not.toHaveProperty('SNAP')
+  })
+})
+
+describe('NetworkMonitor', () => {
+  it('says there is a network, which a missing portal would deny', async () => {
+    const { c } = await start()
+    const [status] = await portal(c, 'NetworkMonitor', 'GetStatus')
+    const map = status as Map<string, Variant>
+    expect([map.get('available')?.value, map.get('connectivity')?.value]).toEqual([true, 4])
   })
 })

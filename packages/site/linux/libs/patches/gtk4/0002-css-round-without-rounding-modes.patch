@@ -1,0 +1,40 @@
+WebAssembly has one rounding mode: CSS round(up|down|to-zero) took nearest.
+--- a/gtk/gtkcssnumbervalue.c	2026-12-29 15:21:08.306788265 +0000
++++ b/gtk/gtkcssnumbervalue.c	2026-12-29 15:21:08.321398936 +0000
+@@ -1880,6 +1880,27 @@
+         }
+     }
+ 
++#ifdef __orivon__
++  /* WebAssembly rounds to nearest alone: fesetround() changes nothing. */
++  switch (mode)
++    {
++    case ROUND_UP:
++      result = ceil (a/b) * b;
++      break;
++    case ROUND_DOWN:
++      result = floor (a/b) * b;
++      break;
++    case ROUND_TO_ZERO:
++      result = trunc (a/b) * b;
++      break;
++    case ROUND_NEAREST:
++    default:
++      result = nearbyint (a/b) * b;
++      break;
++    }
++  (void) old_mode;
++  (void) modes;
++#else
+   old_mode = fegetround ();
+   fesetround (modes[mode]);
+ 
+@@ -1887,6 +1908,8 @@
+ 
+   fesetround (old_mode);
+ 
++#endif
++
+   return result;
+ }
+ 

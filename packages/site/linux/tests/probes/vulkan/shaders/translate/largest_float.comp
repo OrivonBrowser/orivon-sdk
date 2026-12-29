@@ -1,0 +1,10 @@
+#version 450
+// The largest float and its negative as constants: their shortest decimals round past it, which WGSL refuses.
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, std430) buffer B { float v[]; };
+void main() {
+  float m = -3.402823466e+38;
+  [[unroll]] for (int i = 0; i < 2; i++) m = max(m, v[i]);
+  v[2] = min(m, 3.402823466e+38);
+}

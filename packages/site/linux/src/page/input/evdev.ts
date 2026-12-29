@@ -16,10 +16,19 @@ const TABLE: ReadonlyMap<string, number> = new Map([
   ['Pause', 119], ['NumpadComma', 121], ['Lang1', 122], ['Lang2', 123], ['IntlYen', 124], ['MetaLeft', 125], ['MetaRight', 126], ['ContextMenu', 127],
   ['OSLeft', 125], ['OSRight', 126], ['BrowserBack', 158], ['BrowserForward', 159],
   ['MediaTrackNext', 163], ['MediaPlayPause', 164], ['MediaTrackPrevious', 165], ['MediaStop', 166],
-  ...row(183, 'F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24')
+  ...row(183, 'F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24'),
+  // Keys of laptops and office keyboards. Those past 247 (Fn, LaunchAssistant) have no room in an XKB keymap of 255 codes.
+  ['ShowAllWindows', 120], ['Lang3', 90], ['Lang4', 91], ['Lang5', 85], ['BrowserStop', 128], ['Again', 129], ['Undo', 131], ['Select', 132],
+  ['Copy', 133], ['Open', 134], ['Paste', 135], ['Find', 136], ['Cut', 137], ['Help', 138], ['LaunchApp2', 140], ['Sleep', 142], ['WakeUp', 143],
+  ['LaunchApp1', 144], ['LaunchMail', 155], ['BrowserFavorites', 156], ['Eject', 161], ['MediaRecord', 167], ['MediaRewind', 168],
+  ['MediaSelect', 171], ['BrowserHome', 172], ['BrowserRefresh', 173], ['NumpadParenLeft', 179], ['NumpadParenRight', 180], ['MediaPause', 201],
+  ['MediaPlay', 207], ['MediaFastForward', 208], ['BrowserSearch', 217], ['BrightnessDown', 224], ['BrightnessUp', 225],
+  ['DisplayToggleIntExt', 227], ['MailSend', 231], ['MailReply', 232], ['MailForward', 233]
 ])
 
 export const evdevCode = (code: string): number | undefined => TABLE.get(code)
+/** Every evdev code some KeyboardEvent.code stands for. */
+export const EVDEV_CODES: ReadonlySet<number> = new Set(TABLE.values())
 
 /** DOM mouse button (0 left, 1 middle, 2 right, 3 back, 4 forward) to BTN_*. */
 export const evdevButton = (button: number): number | undefined => [0x110, 0x112, 0x111, 0x113, 0x114][button]

@@ -43,6 +43,10 @@ export function programCalls (t: Table, contexts: () => Iterable<Ctx>, say: Say)
     if (!attached(c, shader)) c.group.objects.shader.delete(a.u(0))
   })
   const gone = (c: Ctx, name: number, program: WebGLProgram): void => {
+    // A deleted shader that only this program held goes with it.
+    const mine = held.get(program) ?? new Set<WebGLShader>()
+    held.delete(program)
+    for (const shader of mine) if (doomed.has(shader) && !attached(c, shader)) for (const [n, object] of c.group.objects.shader) if (object === shader) c.group.objects.shader.delete(n)
     c.group.objects.program.delete(name); c.group.programLocations.delete(program); going.delete(name)
   }
   set(OP.glDeleteProgram, 1, (c, a) => {

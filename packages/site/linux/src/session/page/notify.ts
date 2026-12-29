@@ -7,6 +7,8 @@ export interface Notifier { notify: (notice: Notice, told: (event: NoticeEvent) 
 export function notifier (window: Window & typeof globalThis): Notifier {
   const shown = new Map<string, Notification>()
   const wanted = new Set<string>()
+  // One question however many notifications wait for it: a second one asked meanwhile is answered no.
+  let asking: Promise<NotificationPermission> | undefined
   return {
     notify (notice, told) {
       const Note = window.Notification as typeof Notification | undefined
@@ -19,11 +21,15 @@ export function notifier (window: Window & typeof globalThis): Notifier {
         if (permission !== 'granted') { told({ type: 'refused' }); return }
         const note = new Note(notice.title, { body: notice.body })
         shown.set(notice.id, note)
-        note.onclick = () => { window.focus(); told({ type: 'clicked' }) }
+        // Clicked, it is done with, as a notification server does it.
+        note.onclick = () => { window.focus(); told({ type: 'clicked' }); note.close() }
         note.onclose = () => { shown.delete(notice.id); told({ type: 'closed' }) }
         note.onerror = () => { shown.delete(notice.id); told({ type: 'refused' }) }
       }
-      if (Note.permission === 'default') Note.requestPermission().then(show, refuse)
+      if (Note.permission === 'default') {
+        asking ??= Note.requestPermission().finally(() => { asking = undefined })
+        asking.then(show, refuse)
+      }
       else show(Note.permission)
     },
     close (id) {

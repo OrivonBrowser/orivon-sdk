@@ -1,6 +1,6 @@
 {
   "name": "orivon-sdk-workspace",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Tools, types and templates for writing Orivon integrations",
@@ -23,7 +23,7 @@
     "verify:packed": "node scripts/verify-packed.ts",
     "test": "vitest run",
     "test:linux": "vitest run --config packages/site/linux/vitest.config.ts",
-    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:version && npm run check:licence-files && npm run check:orivon-sdk && npm run check:templates && npm run check:synced && npm run check:pure && npm run check:ambient && npm run check:docs-links && npm run check:lock",
+    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:version && npm run check:licence-files && npm run check:orivon-sdk && npm run check:templates && npm run check:synced && npm run check:pure && npm run check:ambient && npm run check:docs-links && npm run check:linux-sizes && npm run check:lock",
     "check:size": "node scripts/check-size.ts",
     "check:comments": "node scripts/check-comments.ts",
     "check:no-secrets": "node scripts/check-no-secrets.ts",
@@ -36,7 +36,8 @@
     "check:pure": "node scripts/check-pure.ts",
     "check:ambient": "node scripts/check-ambient.ts",
     "check:docs-links": "node scripts/check-docs-links.ts",
-    "check:lock": "node scripts/check-lock.ts"
+    "check:lock": "node scripts/check-lock.ts",
+    "check:linux-sizes": "node scripts/check-linux-sizes.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

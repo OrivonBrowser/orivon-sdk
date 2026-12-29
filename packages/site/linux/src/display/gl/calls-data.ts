@@ -4,6 +4,7 @@ import type { Ctx } from './group.ts'
 import { BadRecord, type Args, type Table } from './wire.ts'
 import { NULL_DATA } from './layout.ts'
 import { BOUND, roomFor } from './blocks.ts'
+import { integerPointer, pointer } from './pointer.ts'
 
 /** Bytes as 32-bit values, copied only where they do not lie on a multiple of 4. */
 function words<T extends Float32Array | Int32Array | Uint32Array> (make: new (b: ArrayBufferLike, o: number, n: number) => T, bytes: Uint8Array): T {
@@ -30,8 +31,8 @@ export function dataCalls (t: Table): void {
   // What MapBufferRange reads back, written into the program's memory while it waits.
   set(OP.glMapBufferRange, 4, (c, a) => { c.gl.getBufferSubData(a.u(0), a.u(1), a.far(a.u(3), a.u(2))) })
 
-  set(OP.glVertexAttribPointer, 6, (c, a) => { c.gl.vertexAttribPointer(a.u(0), a.i(1), a.u(2), a.u(3) !== 0, a.i(4), a.u(5)) })
-  set(OP.glVertexAttribIPointer, 5, (c, a) => { c.gl.vertexAttribIPointer(a.u(0), a.i(1), a.u(2), a.i(3), a.u(4)) })
+  set(OP.glVertexAttribPointer, 6, (c, a) => { pointer(c.gl, a.u(0), a.i(1), a.u(2), a.u(3) !== 0, a.i(4), a.u(5)) })
+  set(OP.glVertexAttribIPointer, 5, (c, a) => { integerPointer(c.gl, a.u(0), a.i(1), a.u(2), a.i(3), a.u(4)) })
   set(OP.glDrawArrays, 3, (c, a) => { c.gl.drawArrays(a.u(0), a.i(1), a.i(2)) })
   set(OP.glDrawArraysInstanced, 4, (c, a) => { c.gl.drawArraysInstanced(a.u(0), a.i(1), a.i(2), a.i(3)) })
   set(OP.glDrawElements, 4, (c, a) => { c.gl.drawElements(a.u(0), a.i(1), a.u(2), a.u(3)) })

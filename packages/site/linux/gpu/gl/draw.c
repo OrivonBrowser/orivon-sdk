@@ -113,6 +113,8 @@ static void upload_arrays (size_t vertices, size_t instances) {
 
 static void draw_arrays (GLenum mode, GLint first, GLsizei count, GLsizei instances, int instanced) {
   if (!orivon_gl_ctx) return;
+  /* WebGL says INVALID_OPERATION of a negative count where no program is current. */
+  if (count < 0 || (instanced && instances < 0)) { orivon_gl_error (GL_INVALID_VALUE); return; }
   if (first >= 0 && count > 0 && client_arrays ()) upload_arrays ((size_t) first + (size_t) count, instances > 0 ? (size_t) instances : 0);
   uint32_t *w = orivon_gl_record (instanced ? OP_glDrawArraysInstanced : OP_glDrawArrays, instanced ? 16 : 12);
   if (!w) return;
@@ -138,6 +140,7 @@ static void draw_elements (GLenum mode, GLsizei count, GLenum type, const void *
   struct orivon_context *c = orivon_gl_ctx;
   if (!c) return;
   if (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT && type != GL_UNSIGNED_INT) { orivon_gl_error (GL_INVALID_ENUM); return; }
+  if (count < 0 || (instanced && instances < 0)) { orivon_gl_error (GL_INVALID_VALUE); return; }
   GLuint element = c->vao->element;
   uintptr_t offset = (uintptr_t) indices;
   /* Nothing to draw from the program's memory: WebGL would take its address for an offset into no buffer. */

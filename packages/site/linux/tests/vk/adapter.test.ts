@@ -1,7 +1,7 @@
 /// <reference types="@webgpu/types" />
 // The decoder starts before it is known whether it may use the graphics card.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ASK_MS, allowedGpu } from '../../src/display/vk/adapter.ts'
+import { ASK_MS, allowedGpu, requestDevice } from '../../src/display/vk/adapter.ts'
 
 const gpu = {} as GPU
 
@@ -24,5 +24,15 @@ describe('the browser\'s WebGPU', () => {
     const asked = allowedGpu(new Promise<GPU>(() => {}))
     await vi.advanceTimersByTimeAsync(ASK_MS)
     expect(await asked).toBeUndefined()
+  })
+})
+
+describe('the device asked of the card', () => {
+  // A program blends into 32-bit float colour (Sascha Willems' hdr), which WebGPU allows only with this feature.
+  it('asks for float32-blendable where the card has it, and for nothing the card lacks', async () => {
+    let asked: GPUDeviceDescriptor | undefined
+    const adapter = { limits: {}, features: new Set(['float32-blendable']), requestDevice: async (d: GPUDeviceDescriptor) => { asked = d; return {} as GPUDevice } }
+    await requestDevice(adapter as unknown as GPUAdapter)
+    expect([...asked?.requiredFeatures ?? []]).toEqual(['float32-blendable'])
   })
 })

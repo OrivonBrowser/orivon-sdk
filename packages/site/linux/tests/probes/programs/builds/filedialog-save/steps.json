@@ -1,0 +1,1 @@
+[{ "type": "sleep", "ms": 4000 }, { "type": "click", "x": 400, "y": 300 }, { "type": "sleep", "ms": 8000 }, { "type": "shot", "name": "after" }]

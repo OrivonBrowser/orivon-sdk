@@ -1,0 +1,1 @@
+[{"type":"expect","text":"waiting-change","limit":40000},{"type":"scheme","value":"dark"},{"type":"expect","text":"done ","limit":90000},{"type":"shot","name":"end"}]

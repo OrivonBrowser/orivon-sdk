@@ -12,6 +12,9 @@ import type { Toplevel } from './toplevel.js'
 import type { XdgSurface } from './xdg.js'
 import { checkViewport } from './viewport.js'
 
+/** Committed frame callbacks a surface may have unanswered; past it the oldest are answered, as a slow frame. */
+const MAX_FRAMES = 256
+
 export interface Size { width: number, height: number }
 
 export interface Pending {
@@ -28,6 +31,8 @@ export interface Pending {
   source?: Rect | null
   destination?: Size | null
   offset: { x: number, y: number }
+  /** `buffer` waits in a synchronized child's cache, which holds it. */
+  held?: boolean
 }
 
 export const emptyPending = (): Pending => ({ attached: false, buffer: null, damage: [], bufferDamage: [], frames: [], feedbacks: [], offset: { x: 0, y: 0 } })
@@ -36,7 +41,11 @@ export const emptyPending = (): Pending => ({ attached: false, buffer: null, dam
 export function merge (into: Pending, later: Pending): Pending {
   const out: Pending = { ...into, ...later }
   if (!later.attached) { out.attached = into.attached; out.buffer = into.buffer }
-  else if (into.attached && into.buffer !== later.buffer && into.buffer !== null) into.buffer.release()
+  else if (into.attached) {
+    if (into.buffer !== later.buffer && into.buffer?.destroyed === false) into.buffer.release()
+    if (into.held === true) into.buffer?.unused()
+    out.held = later.held === true
+  }
   // A child that commits while its parent never does adds to this without end.
   out.damage = [...into.damage]
   out.bufferDamage = [...into.bufferDamage]
@@ -82,6 +91,8 @@ export class Surface {
   serverDecorated = false
   below: Subsurface[] = []
   above: Subsurface[] = []
+  /** The order asked for, until this surface's state is applied. */
+  restacked: { below: Subsurface[], above: Subsurface[] } | undefined
   frames: Resource[] = []
   feedbacks: Resource[] = []
   /** The window units per buffer pixel the program was last told to draw for. */
@@ -149,7 +160,14 @@ export class Surface {
     const pending = this.pending
     this.pending = emptyPending()
     this.role?.check?.(pending)
+    // Destroyed before this commit: no content, as Weston does. Its memory may be something else by now.
+    if (pending.buffer?.destroyed === true) pending.buffer = null
     if (this.sub?.synchronized() === true) {
+      // Destroyed after it, before the parent's commit, the picture is still shown: the cache holds the buffer until then.
+      if (pending.buffer !== null) {
+        pending.buffer.busy()
+        pending.held = true
+      }
       this.sub.cached = this.sub.cached === undefined ? pending : merge(this.sub.cached, pending)
       return
     }
@@ -170,6 +188,7 @@ export class Surface {
         this.drawnBy = state.buffer?.drawnBy
       }
       uploading = state.buffer
+      if (state.held === true) state.buffer?.unused()
     }
     this.scale = state.scale ?? this.scale
     this.transform = state.transform ?? this.transform
@@ -177,19 +196,35 @@ export class Surface {
     if (state.destination !== undefined) this.destination = state.destination
     if (state.opaque !== undefined) this.opaque = state.opaque
     if (state.input !== undefined) this.input = state.input
+    this.checkScale(state)
     checkViewport(this)
     const before = this.size
     this.size = this.buffer === null ? { width: 0, height: 0 } : contentSize(this.buffer, this)
     const resized = before.width !== this.size.width || before.height !== this.size.height
     this.frames.push(...state.frames)
+    // A program that draws by a timer adds one a commit while nothing is shown, and would run out of objects.
+    if (this.frames.length > MAX_FRAMES) this.done(this.frames.splice(0, this.frames.length - MAX_FRAMES), performance.now())
     for (const old of this.feedbacks.splice(0)) wpPresentationFeedbackSend.discarded(old)
     this.feedbacks.push(...state.feedbacks)
     this.role?.committed(state)
+    if (state.attached && this.buffer === null) this.left()
     this.applyChildren()
     this.publish(resized ? [this.whole()] : this.damageOf(state), uploading)
   }
 
+  /** wl_surface 6: the buffer is a whole multiple of its scale. A cursor theme's odd sizes are let through, as desktops do. */
+  private checkScale (state: Pending): void {
+    const { buffer, scale, resource } = this
+    // Not asked of a surface that has no role yet (it may become the cursor) or takes a part of its buffer, as on wlroots.
+    if (resource.version < 6 || buffer === null || (!state.attached && state.scale === undefined) || this.is('cursor') || this.roleName === undefined || this.source !== null) return
+    if (buffer.width % scale !== 0 || buffer.height % scale !== 0) throw resource.error(wlSurfaceError.invalidSize, `a buffer of ${buffer.width}x${buffer.height} at scale ${scale}`)
+  }
+
   private applyChildren (): void {
+    if (this.restacked !== undefined) {
+      ({ below: this.below, above: this.above } = this.restacked)
+      this.restacked = undefined
+    }
     for (const sub of [...this.below, ...this.above]) sub.position = sub.pendingPosition
     for (const sub of [...this.below, ...this.above]) {
       const cached = sub.cached
@@ -208,7 +243,8 @@ export class Surface {
   private whole (): Rect { return { x: 0, y: 0, width: this.buffer?.width ?? 0, height: this.buffer?.height ?? 0 } }
 
   private damageOf (state: Pending): Rect[] {
-    if (this.buffer === null) return []
+    // A destroyed buffer keeps what was read of it: damage must not read its memory again.
+    if (this.buffer === null || this.buffer.destroyed) return []
     return bufferDamage(state.damage, state.bufferDamage, this.buffer, this)
   }
 
@@ -242,10 +278,21 @@ export class Surface {
     this.server.fractional.tell(this)
   }
 
+  /** wl_surface.leave: the surface is shown on no output any more. */
+  private left (): void {
+    for (const output of this.entered.splice(0)) wlSurfaceSend.leave(this.resource, output)
+  }
+
   /** A frame was drawn with this surface in it. */
   frame (time: number): void {
-    for (const callback of this.frames.splice(0)) wlCallbackSend.done(callback, time >>> 0)
+    this.done(this.frames.splice(0), time)
     for (const feedback of this.feedbacks.splice(0)) this.server.output.presented(feedback, time)
+  }
+
+  private done (callbacks: readonly Resource[], time: number): void {
+    // Milliseconds on the program's monotonic clock, as a desktop compositor counts them.
+    const stamp = (performance.timeOrigin + time) >>> 0
+    for (const callback of callbacks) wlCallbackSend.done(callback, stamp)
   }
 
   private destroy (): void {
@@ -253,13 +300,20 @@ export class Surface {
     this.buffer?.unused()
     this.buffer = null
     this.count(0)
+    // What was asked and never answered goes with the surface, committed or not.
+    for (const state of [this.pending, this.sub?.cached]) {
+      this.frames.push(...state?.frames.splice(0) ?? [])
+      this.feedbacks.push(...state?.feedbacks.splice(0) ?? [])
+    }
+    for (const callback of this.frames.splice(0)) callback.destroy()
+    for (const feedback of this.feedbacks.splice(0)) wpPresentationFeedbackSend.discarded(feedback)
     this.sub?.orphan()
     for (const sub of [...this.below, ...this.above]) sub.orphan()
-    for (const callback of this.frames.splice(0)) callback.destroy()
     this.server.surfaces.delete(this.id)
     this.server.seat.surfaceGone(this)
     const window = this.server.windows.windowOf(this)
-    if (window !== undefined && window.surface === this) {
+    // A window put away by its program outlives its surface, which the program's server takes down with the unmap.
+    if (window !== undefined && window.surface === this && window.foreign?.restore === undefined) {
       this.server.windows.remove(window)
       this.server.seat.windowGone(window)
     }

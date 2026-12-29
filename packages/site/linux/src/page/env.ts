@@ -18,13 +18,16 @@ export const PROGRAM_ENV: Readonly<Record<string, string>> = {
   PULSE_SERVER: `unix:${PATHS.pulse}`,
   DBUS_SESSION_BUS_ADDRESS: `unix:path=${PATHS.bus}`,
   ORIVON_MEMFD_OWN: '1',
-  // libpulse writes a cookie where the program can write.
-  PULSE_COOKIE: '/tmp/pulse-cookie',
+  // libpulse reads a cookie, or writes a new one, and says so when it can do neither: a site with no files has nowhere to
+  // write. /dev/zero is a cookie that is always there, and nobody checks it.
+  PULSE_COOKIE: '/dev/zero',
   // A Linux program expects a home. This one lasts as long as the page; a site's app.json names one that is kept where a site has files.
   HOME: '/tmp',
   // libxkbcommon gives no context without one folder of its data, and reads none: the keymap the display sends is whole.
   XKB_CONFIG_ROOT: '/tmp',
   GDK_BACKEND: 'wayland',
+  // GTK 3 asks for desktop OpenGL, which no context of the tab is: asked for OpenGL ES, a GtkGLArea gets one. GTK 4 does not read it.
+  GDK_GL: 'gles',
   QT_QPA_PLATFORM: 'wayland',
   SDL_VIDEODRIVER: 'wayland',
   XDG_SESSION_TYPE: 'wayland'

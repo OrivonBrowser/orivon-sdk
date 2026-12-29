@@ -9,8 +9,8 @@ import { extname, join, normalize } from 'node:path'
 import type { ElectronApplication, Page } from 'playwright'
 import { launchElectron, profileDirOf } from '../support/launch-electron.mjs'
 import { delay, findChrome, findViewShowing, HERMETIC_RESOLVER, waitFor } from '../support/smoke-helpers.mjs'
-import { clickAddressBarRetrying, closeElectronApp, shellWindowCount, waitForAddressBarStable, waitForTcpReady } from '../support/e2e-helpers.js'
-import { answerAccepting } from '../support/question-support.js'
+import { clickAddressBarRetrying, closeElectronApp, pressCommand, shellWindowCount, waitForAddressBarStable, waitForTcpReady } from '../support/e2e-helpers.js'
+import { answerQuestion, waitQuestion } from '../support/question-support.js'
 import { popoverShown } from '../support/smoke-helpers.mjs'
 
 export { closeElectronApp, delay, profileDirOf, waitFor }
@@ -65,6 +65,20 @@ async function freePort (): Promise<number> {
 /** What a server says to isolate its pages, as `orivon-sdk preview` does. */
 export const ISOLATING = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless' }
 
+/** Closes the tab at `url` as the person does. One they pressed into, whose program still runs, asks first and is left. */
+export async function closeTab (on: Browser, url: string): Promise<void> {
+  await pressCommand(on.app, url, 'tab.close')
+  await answerQuestion(on.app, 'Leave', 5_000).catch(() => {})
+}
+
+/** Reloads the tab as the person does. One they pressed into, whose program still runs, asks first and is left. */
+export async function reloadTab (on: Browser, url: string): Promise<void> {
+  await pressCommand(on.app, url, 'nav.reload')
+  await answerQuestion(on.app, 'Leave', 5_000).catch(() => {})
+  // The old page is gone before anything is read of the new one.
+  await delay(1000)
+}
+
 /** `lines` is all a tab's console said; `errors` only what it said as an error, with the pages' uncaught ones. */
 export interface Browser { app: ElectronApplication, chrome: ReturnType<typeof findChrome>, lines: string[], errors: string[] }
 
@@ -76,6 +90,9 @@ export async function browser (args: string[] = [], profile?: string, seedProfil
   const errors: string[] = []
   await waitFor(async () => await shellWindowCount(app) === 2)
   const chrome = findChrome(app)
+  // The leave question is Orivon's to ask and a spec's to answer: Playwright would answer the dialog behind it itself,
+  // and fail the run when Orivon had already closed it.
+  app.context().on('dialog', () => {})
   // From the context, not a page: a tab's view is replaced when a site's question is answered.
   app.context().on('console', (message) => {
     lines.push(message.text())
@@ -94,11 +111,18 @@ export async function viewAt (on: Browser, url: string, timeoutMs = 20_000): Pro
   return findViewShowing(on.app, on.chrome, url) as unknown as Page
 }
 
-/** Types the address, and answers the question the site's manifest raises, if one is asked. */
-export async function open (on: Browser, url: string, asked: { question?: string } = {}): Promise<Page> {
+/** Types the address, and answers the question the site's manifest raises, if one is asked: with `press`, else by granting. */
+export async function open (on: Browser, url: string, asked: { question?: string } = {}, press?: string): Promise<Page> {
   await waitForAddressBarStable(on.chrome)
   await clickAddressBarRetrying(on.chrome, url)
-  const answer = await answerAccepting(on.app, 6_000).then((text) => `${text.origin} | ${text.buttons.join(', ')}`, () => undefined)
+  const answer = await waitQuestion(on.app, 6_000).then(async (panel) => {
+    const said = (await panel.locator('.q').innerText()).replaceAll('\n', ' | ')
+    const buttons = await panel.locator('.q .btn-row .btn').allInnerTexts()
+    await panel.waitForSelector('.q:not(.arming)')
+    // The first button is the one that accepts, in every question of consent.
+    await panel.click(press === undefined ? '.q .btn-row .btn[data-button="0"]' : `.q .btn-row .btn:text-is("${press}")`)
+    return `${said} [${buttons.join(', ')}]`
+  }, () => undefined)
   if (answer !== undefined) asked.question = answer
   // A granted site's tab is rebuilt with what it was granted: the view is read anew until it has its isolation.
   if (answer !== undefined) await delay(3000)

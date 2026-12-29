@@ -18,7 +18,7 @@ struct ovk_surface {
 };
 struct shown { struct wl_list link; struct wl_buffer *buffer; };
 struct ovk_swapchain {
-  uint32_t id, n, next, width, height;
+  uint32_t id, n, next, width, height, held; /* a bit an image the program has and has not presented */
   struct ovk_surface *surface;
   VkPresentModeKHR mode;
   struct ovk_image *images[MAX_IMAGES];
@@ -125,6 +125,28 @@ OVK VkResult VKAPI_CALL vkGetPhysicalDeviceSurfacePresentModesKHR(VkPhysicalDevi
   return r;
 }
 
+/* One card a group: its own images are all it shows, and a surface has one rectangle. */
+OVK VkResult VKAPI_CALL vkGetDeviceGroupPresentCapabilitiesKHR(VkDevice d, VkDeviceGroupPresentCapabilitiesKHR *c) {
+  (void)d;
+  memset(c->presentMask, 0, sizeof c->presentMask);
+  c->presentMask[0] = 1;
+  c->modes = VK_DEVICE_GROUP_PRESENT_MODE_LOCAL_BIT_KHR;
+  return VK_SUCCESS;
+}
+OVK VkResult VKAPI_CALL vkGetDeviceGroupSurfacePresentModesKHR(VkDevice d, VkSurfaceKHR s, VkDeviceGroupPresentModeFlagsKHR *modes) {
+  (void)d; (void)s;
+  *modes = VK_DEVICE_GROUP_PRESENT_MODE_LOCAL_BIT_KHR;
+  return VK_SUCCESS;
+}
+OVK VkResult VKAPI_CALL vkGetPhysicalDevicePresentRectanglesKHR(VkPhysicalDevice gpu, VkSurfaceKHR s, uint32_t *count, VkRect2D *out) {
+  (void)gpu; (void)s;
+  if (!out) { *count = 1; return VK_SUCCESS; }
+  if (!*count) return VK_INCOMPLETE;
+  out[0] = (VkRect2D){ { 0, 0 }, { 0xffffffffu, 0xffffffffu } };
+  *count = 1;
+  return VK_SUCCESS;
+}
+
 static void drop_images(struct ovk_swapchain *c) {
   for (uint32_t k = 0; k < c->n; k++)
     if (c->images[k]) { uint32_t w = c->images[k]->id; ovk_send(OP_DESTROY, &w, 1); free(c->images[k]); }
@@ -172,24 +194,40 @@ OVK VkResult VKAPI_CALL vkGetSwapchainImagesKHR(VkDevice device, VkSwapchainKHR 
   for (uint32_t k = 0; k < *count; k++) out[k] = OVK_HANDLE(VkImage, c->images[k]);
   return r;
 }
-/* Every image is free: a present copies it before it returns. The card orders the rest, so there is
- * nothing for the semaphore to wait for; a fence is signaled at once. */
-static VkResult acquire(struct ovk_swapchain *c, VkFence fence, uint32_t *index) {
-  *index = c->next;
-  c->next = (c->next + 1) % c->n;
-  struct ovk_fence *f = OVK_OBJECT(ovk_fence, fence);
-  if (f) f->state = OVK_SIGNALED;
-  return VK_SUCCESS;
+/* An image is free once it is presented: a present copies it before it returns. The card orders the rest, so there
+ * is nothing for the semaphore to wait for; a fence is signaled at once. A program that holds them all waits for a
+ * thread of its own to present one. */
+static VkResult acquire(struct ovk_swapchain *c, uint64_t timeout, VkFence fence, uint32_t *index) {
+  for (uint64_t waited = 0;; waited += 1000000) {
+    /* A lost device presents nothing more: a program that holds every image would wait for ever. */
+    if (ovk_lost()) return VK_ERROR_DEVICE_LOST;
+    pthread_mutex_lock(&ovk_order);
+    for (uint32_t k = 0; k < c->n; k++) {
+      uint32_t at = (c->next + k) % c->n;
+      if (c->held >> at & 1) continue;
+      c->held |= 1u << at;
+      c->next = (at + 1) % c->n;
+      pthread_mutex_unlock(&ovk_order);
+      struct ovk_fence *f = OVK_OBJECT(ovk_fence, fence);
+      if (f) f->state = OVK_SIGNALED;
+      *index = at;
+      return VK_SUCCESS;
+    }
+    pthread_mutex_unlock(&ovk_order);
+    if (!timeout) return VK_NOT_READY;
+    if (waited >= timeout) return VK_TIMEOUT;
+    ovk_pause(1000000);
+  }
 }
 OVK VkResult VKAPI_CALL vkAcquireNextImageKHR(VkDevice d, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore s, VkFence fence, uint32_t *index) {
   (void)d; (void)s;
   ovk_throttle(timeout);
-  return acquire(OVK_OBJECT(ovk_swapchain, swapchain), fence, index);
+  return acquire(OVK_OBJECT(ovk_swapchain, swapchain), timeout, fence, index);
 }
 OVK VkResult VKAPI_CALL vkAcquireNextImage2KHR(VkDevice d, const VkAcquireNextImageInfoKHR *i, uint32_t *index) {
   (void)d;
   ovk_throttle(i->timeout);
-  return acquire(OVK_OBJECT(ovk_swapchain, i->swapchain), i->fence, index);
+  return acquire(OVK_OBJECT(ovk_swapchain, i->swapchain), i->timeout, i->fence, index);
 }
 
 static void frame_done(void *data, struct wl_callback *callback, uint32_t time) {
@@ -215,17 +253,25 @@ static int dispatch(struct ovk_surface *s, int ms) {
 }
 static const struct wl_buffer_listener buffer_listener = { buffer_release };
 
+/* An image a present could not show is the program's no longer, as Vulkan has it. */
+static VkResult refused(struct ovk_swapchain *c, uint32_t image, VkResult why) {
+  pthread_mutex_lock(&ovk_order);
+  c->held &= ~(1u << image);
+  pthread_mutex_unlock(&ovk_order);
+  return why;
+}
+
 static VkResult present(struct VkDevice_T *device, struct ovk_swapchain *c, uint32_t image) {
   struct ovk_surface *s = c->surface;
   /* The display shows what it is handed only between its other work, so what is not yet shown is bounded: one
    * frame with FIFO, two otherwise. A tab that shows nothing is waited for a second a present. */
   while (s->frame[c->mode == VK_PRESENT_MODE_FIFO_KHR ? 0 : 1]) {
     int got = dispatch(s, 1000);
-    if (got < 0) return VK_ERROR_SURFACE_LOST_KHR;
+    if (got < 0) return refused(c, image, VK_ERROR_SURFACE_LOST_KHR);
     if (got == 0) wl_callback_destroy(s->frame[0]), s->frame[0] = s->frame[1], s->frame[1] = 0;
   }
   struct shown *shown = malloc(sizeof *shown);
-  if (!shown) return VK_ERROR_OUT_OF_HOST_MEMORY;
+  if (!shown) return refused(c, image, VK_ERROR_OUT_OF_HOST_MEMORY);
   /* Not answered: the frame's number is the program's, and the Wayland server waits for the frame of a token. */
   static uint32_t frames;
   (void)device;
@@ -233,6 +279,7 @@ static VkResult present(struct VkDevice_T *device, struct ovk_swapchain *c, uint
   uint32_t frame = ++frames;
   uint32_t w[3] = { c->id, image, frame };
   ovk_send(OP_PRESENT, w, 3);
+  c->held &= ~(1u << image);
   pthread_mutex_unlock(&ovk_order);
   if (ovk_lost()) { free(shown); return VK_ERROR_DEVICE_LOST; }
   struct orivon_frames_v1 *wrapper = wl_proxy_create_wrapper(s->frames);

@@ -1,0 +1,1 @@
+[{"type":"sleep","ms":2000},{"type":"key","key":"a"},{"type":"sleep","ms":500},{"type":"resize","width":500,"height":400},{"type":"sleep","ms":2000},{"type":"key","key":"a"},{"type":"sleep","ms":500},{"type":"resize","width":1000,"height":700},{"type":"sleep","ms":2000},{"type":"key","key":"a"},{"type":"sleep","ms":500}]

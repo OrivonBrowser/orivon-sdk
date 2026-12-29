@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
 import { pressCommand } from '../support/e2e-helpers.js'
-import { browser, closeElectronApp, colours, delay, open, previewSite, siteBuilt, waitFor } from './support.js'
+import { browser, closeElectronApp, colours, delay, open, previewSite, siteBuilt, waitFor, closeTab } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -35,6 +35,8 @@ for (const name of (process.env['ORIVON_LINUX_TEMPLATES'] ?? 'wayland,opengl,sdl
         // The entry of the toolkit templates holds the keyboard from the start.
         await page.keyboard.type('Ada')
         await delay(500)
+        // A pointer's first position in a window is "enter"; what moves with it moves from the next one.
+        await page.mouse.move(100, 100)
         await page.mouse.click(...answer.click)
         await delay(1500)
         if (process.env['ORIVON_LINUX_PICTURES']) await page.screenshot({ path: `${process.env['ORIVON_LINUX_PICTURES']}/${name}.png` })
@@ -48,7 +50,7 @@ for (const name of (process.env['ORIVON_LINUX_TEMPLATES'] ?? 'wayland,opengl,sdl
         await delay(1000)
         await pressCommand(on.app, 'orivon', 'tab.previous')
         await delay(500)
-        await pressCommand(on.app, site.url, 'tab.close')
+        await closeTab(on, site.url)
         expect(await waitFor(() => page.isClosed(), 20_000), 'the tab stayed').toBe(true)
         expect(on.errors.filter((one) => !one.startsWith('https://'))).toEqual([])
       } finally {

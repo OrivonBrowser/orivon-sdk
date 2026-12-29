@@ -10,7 +10,7 @@ with Chromium's accessibility tree on the page with a display that draws nothing
 | The windows (a `<canvas>`) | An unnamed canvas with nothing under it: no window, no control, no text of the program |
 | The keyboard | A text box named "Program input", which holds the focus. It is empty: keys go to the program and leave no echo |
 | The tab's title | The focused window's title, where the program sets one |
-| The row of minimized windows | A toolbar "Minimized windows" of buttons named by the windows' titles |
+| The row of minimized windows | A toolbar "Windows put away or waiting" of buttons named by the windows' titles |
 | Lines the page says (a program ended, a link) | A `status` region, read as it changes |
 
 So a person hears that a page has one edit field, and nothing of what the program shows. Zoom, a screen magnifier and
@@ -32,8 +32,10 @@ AT-SPI, which is D-Bus, and the page serves the program's session bus itself. Th
 
 What it asks and what stays open:
 
-- The toolkits must be built with their bridges: at-spi2-core's ATK bridge for GTK 3; GTK 4 and Qt carry their own.
-  None of the recipes here builds them yet.
+- The toolkits are only part of the way there. The `base` set holds at-spi2-core (ATK, its bridge and the AT-SPI
+  library), but no program publishes a tree with what the sets hold: GTK 3 built for Wayland alone never starts the ATK
+  bridge, the Qt set is built without Qt's, and GTK 4 carries its own, which the session's environment turns off
+  (`GTK_A11Y=none`, `NO_AT_BRIDGE=1`) since nothing answers `org.a11y.Bus`. GTK 4 would be the first to show a tree.
 - A page cannot know that a screen reader runs. The mirror needs a switch a screen reader finds: one visually hidden
   button, "Read this program's controls", ahead of the canvas. Until it is pressed `IsEnabled` answers no, and a program
   does no work for it.

@@ -2,6 +2,7 @@
 // with a swizzled texture; then it is linked again with each sample of a sampler passed through its swizzle, its
 // uniform values and the numbers the program knows them by kept.
 import { OP } from './gen/ops.ts'
+import { headEnd, toEssl3 } from './derivatives.ts'
 import type { Ctx, Say } from './group.ts'
 import type { Table } from './wire.ts'
 
@@ -34,6 +35,9 @@ function past (text: string, open: number): number {
   return -1
 }
 
+/** Whether a function of the source takes a sampler. */
+export const handsOn = (source: string): boolean => /[(,]\s*(?:(?:const|in|lowp|mediump|highp)\s+)*sampler(?:2D|3D|Cube|2DArray)\s+\w+\s*[,)]/.test(source)
+
 /** Each sample of a float sampler uniform goes through its swizzle. A sampler handed to a function keeps its own order. */
 export function swizzled (source: string): string {
   const names: string[] = []
@@ -43,7 +47,7 @@ export function swizzled (source: string): string {
     for (const name of (m[1] as string).split(',')) if (/^\s*\w+\s*$/.test(name)) names.push(name.trim())
   let text = source
   for (const name of names) {
-    const call = new RegExp(`\\b(?:texture(?:2D|3D|Cube)?(?:Proj)?(?:Lod|Grad)?(?:Offset)?(?:EXT)?|texelFetch(?:Offset)?)\\s*\\(\\s*${name}\\b`, 'g')
+    const call = new RegExp(`\\b(?:(?:orivon_)?texture(?:2D|3D|Cube)?(?:Proj)?(?:Lod|Grad)?(?:Offset)?(?:EXT)?|texelFetch(?:Offset)?)\\s*\\(\\s*${name}\\b`, 'g')
     for (const m of [...text.matchAll(call)].reverse()) {
       const open = text.indexOf('(', m.index), end = past(text, open)
       if (end > 0) text = `${text.slice(0, m.index)}orivon_swizzle(${text.slice(m.index, end)}, orivon_swz_${name})${text.slice(end)}`
@@ -53,11 +57,8 @@ export function swizzled (source: string): string {
   const pick = (c: string): string => `s.${c} == 0 ? v.r : s.${c} == 1 ? v.g : s.${c} == 2 ? v.b : s.${c} == 3 ? v.a : float(s.${c} == 5)`
   const head = [...names.map(n => `uniform highp ivec4 orivon_swz_${n};`),
     `mediump vec4 orivon_swizzle (mediump vec4 v, highp ivec4 s) { return vec4(${['x', 'y', 'z', 'w'].map(pick).join(', ')}); }`]
-  // After the lines that must come first.
   const lines = text.split('\n')
-  let at = 0
-  lines.forEach((line, i) => { if (/^\s*#\s*(version|extension)\b/.test(line)) at = i + 1 })
-  lines.splice(at, 0, ...head)
+  lines.splice(headEnd(lines), 0, ...head)
   return lines.join('\n')
 }
 
@@ -72,6 +73,13 @@ function put (gl: WebGL2RenderingContext, type: number, l: WebGLUniformLocation,
   const floats = type === 0x1406 || (type >= 0x8b50 && type <= 0x8b52), unsigned = type === 0x1405 || (type >= 0x8dc6 && type <= 0x8dc8)
   const name = `uniform${size}${floats ? 'f' : unsigned ? 'ui' : 'i'}v`
   ;(gl as unknown as Record<string, (l: WebGLUniformLocation, v: number[]) => void>)[name]?.call(gl, l, list)
+}
+
+/** The sources that were linked: beside a shader carried over to ESSL 3.00 the other stage was carried over too. */
+export function asLinked (list: Array<[number, string]>, fragment: number): Array<[number, string]> {
+  const third = (source: string): boolean => /^[ \t]*#[ \t]*version[ \t]+3/m.test(source)
+  if (!list.some(([, source]) => third(source))) return list
+  return list.map(([type, source]) => [type, third(source) ? source : toEssl3(source, type === fragment)])
 }
 
 /** Links `program`, which is in use, again from the swizzling sources. */
@@ -96,6 +104,8 @@ function upgrade (c: Ctx, program: WebGLProgram): void {
     if (info !== null && !info.name.startsWith('gl_')) gl.bindAttribLocation(program, gl.getAttribLocation(program, info.name), info.name)
   }
   const before = gl.getAttachedShaders(program) ?? []
+  // Those the program has deleted end when they are detached, and are not put back.
+  const alive = before.filter(shader => gl.getShaderParameter(shader, gl.DELETE_STATUS) !== true)
   for (const shader of before) gl.detachShader(program, shader)
   const made = mine.map(([type, source]) => {
     const shader = gl.createShader(type) as WebGLShader
@@ -106,8 +116,12 @@ function upgrade (c: Ctx, program: WebGLProgram): void {
   })
   gl.linkProgram(program)
   for (const shader of made) { gl.detachShader(program, shader); gl.deleteShader(shader) }
-  for (const shader of before) gl.attachShader(program, shader)
-  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return
+  for (const shader of alive) gl.attachShader(program, shader)
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) {
+    // As it was before: a program in use whose uniforms stop is worse than a swizzle not made.
+    console.warn('orivon-gl: GL_TEXTURE_SWIZZLE could not be written into this program')
+    gl.linkProgram(program)
+  }
   gl.useProgram(program)
   for (const [name, type, value] of kept) { const at = gl.getUniformLocation(program, name); if (at !== null) put(gl, type, at, value) }
   for (const [name, binding] of blocks) gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, name), binding)
@@ -141,6 +155,7 @@ function beforeDraw (c: Ctx, say: Say): void {
   if (!upgraded.has(program)) {
     if (!any) return
     say('glTexParameter(GL_TEXTURE_SWIZZLE_*): WebGL has no swizzle: the program is linked again with it in the shader')
+    if (sources.get(program)?.some(([, source]) => handsOn(source)) === true) say('glTexParameter(GL_TEXTURE_SWIZZLE_*): a sampler handed to a function of the shader keeps its own order')
     upgrade(c, program)
   }
   for (const [name, s] of found) {
@@ -171,7 +186,7 @@ export function swizzleCalls (t: Table, say: Say): void {
     void call()
     if (program === undefined) return
     upgraded.delete(program); units.delete(program)
-    sources.set(program, (c.gl.getAttachedShaders(program) ?? []).map(s => [c.gl.getShaderParameter(s, c.gl.SHADER_TYPE) as number, c.gl.getShaderSource(s) ?? '']))
+    sources.set(program, asLinked((c.gl.getAttachedShaders(program) ?? []).map(s => [c.gl.getShaderParameter(s, c.gl.SHADER_TYPE) as number, c.gl.getShaderSource(s) ?? '']), c.gl.FRAGMENT_SHADER))
   })
   for (const op of [OP.glUniform1i, OP.glUniform1iv])
     wrap(op, (c, _, call) => { if (used.has(c.gl)) units.delete(c.gl.getParameter(c.gl.CURRENT_PROGRAM) as WebGLProgram); return call() })

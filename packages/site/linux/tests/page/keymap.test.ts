@@ -5,8 +5,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { evdevCode } from '../../src/page/input/evdev.js'
-import { keymapText, SPARE_FIRST } from '../../src/page/input/keymap.js'
+import { EVDEV_CODES, evdevCode } from '../../src/page/input/evdev.js'
+import { keymapText, SPARE_CODES } from '../../src/page/input/keymap.js'
 import { Layout, US } from '../../src/page/input/layout.js'
 
 const program = join(mkdtempSync(join(tmpdir(), 'keys-')), 'keys')
@@ -23,11 +23,14 @@ beforeAll(() => {
   execFileSync('gcc', ['-O1', '-o', program, join(import.meta.dirname, 'keys.c'), '-lxkbcommon'])
 })
 
+const [FIRST, SECOND] = SPARE_CODES as [number, number]
+
 describe('the keymap', () => {
   it('types what the US layout of Linux types', () => {
     const linux = rows(['us'])
     const ours = made(new Layout())
-    const codes = [...US.keys(), 'Escape', 'Backspace', 'Tab', 'Enter', 'Space', 'ControlLeft', 'ShiftLeft', 'AltLeft', 'CapsLock', 'F1', 'F12', 'Home', 'ArrowUp', 'PageDown', 'Insert', 'Delete', 'MetaLeft', 'ContextMenu', 'NumpadEnter', 'NumpadAdd', 'Numpad5', 'Numpad0', 'NumpadDecimal', 'ControlRight', 'NumLock']
+    // IntlRo and IntlYen are on no US board, and Linux's US layout gives them nothing.
+    const codes = [...[...US.keys()].filter((code) => !code.startsWith('IntlRo') && code !== 'IntlYen'), 'Escape', 'Backspace', 'Tab', 'Enter', 'Space', 'ControlLeft', 'ShiftLeft', 'AltLeft', 'CapsLock', 'F1', 'F12', 'Home', 'ArrowUp', 'PageDown', 'Insert', 'Delete', 'MetaLeft', 'ContextMenu', 'NumpadEnter', 'NumpadAdd', 'Numpad5', 'Numpad0', 'NumpadDecimal', 'ControlRight', 'NumLock']
     // F13 and up are left out: Linux names them after media keys, and a program is told they are F13 and up.
     const wrong = codes.filter((code) => of(linux, code).join(' ') !== of(ours, code).join(' '))
     expect(Object.fromEntries(wrong.map((code) => [code, { linux: of(linux, code), ours: of(ours, code) }]))).toEqual({})
@@ -52,8 +55,38 @@ describe('the keymap', () => {
     const layout = new Layout()
     layout.setMap([['KeyS', 'ы'], ['KeyC', 'с']])
     expect(keymapText(layout)).toContain('type[Group2]')
-    const ours = made(layout, new Map([[SPARE_FIRST, '中'], [SPARE_FIRST + 1, '😀']]))
-    expect(ours.get(String(SPARE_FIRST))?.split(' ')[0]).toBe('U4E2D')
-    expect(ours.get(String(SPARE_FIRST + 1))?.split(' ')[0]).toBe('U0001F600')
+    const ours = made(layout, new Map([[FIRST, '中'], [SECOND, '😀']]))
+    expect(ours.get(String(FIRST))?.split(' ')[0]).toBe('U4E2D')
+    expect(ours.get(String(SECOND))?.split(' ')[0]).toBe('U0001F600')
+  })
+})
+
+describe('the keys a keyboard can have', () => {
+  it('have a symbol each, and no spare key stands on one', () => {
+    const map = keymapText(new Layout())
+    for (const code of ['Lang3', 'Lang4', 'Help', 'Find', 'MediaPlay', 'BrowserRefresh', 'NumpadParenLeft', 'BrightnessUp']) {
+      expect(map).toContain(`key <K${(evdevCode(code) as number) + 8}>`)
+    }
+    expect(SPARE_CODES).toHaveLength(48)
+    expect(SPARE_CODES.filter((code) => EVDEV_CODES.has(code))).toEqual([])
+    expect(Math.max(...SPARE_CODES) + 8).toBeLessThanOrEqual(255)
+  })
+})
+
+describe('the keys of a Japanese board', () => {
+  it('learn what the person types on them', () => {
+    const layout = new Layout()
+    expect(layout.learn('IntlRo', '_', true, false, false)).toBe(false)
+    expect(layout.setMap([['IntlYen', '¥']])).toBe(true)
+    expect(layout.levels('IntlYen')[0]).toBe('¥')
+    expect(layout.learn('IntlRo', 'ろ', false, false, false)).toBe(true)
+  })
+})
+
+describe('a key the browser cannot name', () => {
+  it('teaches nothing', () => {
+    const layout = new Layout()
+    expect(layout.learn('Digit5', '\u0000', true, true, false)).toBe(false)
+    expect(layout.altGr).toBe(false)
   })
 })
