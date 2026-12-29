@@ -11,7 +11,9 @@ export const electronHandlers = (count: number): string => counted(count, 'ipcMa
 /** What the preload puts on the page's `window`, by the names it gives `contextBridge.exposeInMainWorld`. */
 export const electronExposed = (names: readonly string[]): string => names.map((name) => `window.${name}`).join(', ')
 export const electronOutBeside = 'dist/ belongs to the desktop build'
-export const electronWrote = `Wrote ${PROJECT_FILE}`
+export const electronWrote = (files: readonly string[]): string => `Wrote ${files.join(' and ')}`
+/** Said of a start init made: package.json has no script that serves the page without starting Electron. */
+export const electronStartMade = 'made by init, as no script serves the page alone'
 /** What `initChoiceNotNew` names for a folder that holds an Electron app. */
 export const initElectronApp = 'an Electron app'
 /** Said of the package.json at the root of a workspace that is no project init knows, one of whose packages (`folder`) is an Electron app. */
@@ -30,6 +32,12 @@ export const electronMainByHand = (named: string): string =>
 export const electronPreloadByHand = (file: string, line: number): string => byHand('preload', `init cannot tell the source of the file ${file}:${String(line)} sets as webPreferences.preload`)
 export const electronPageByHand =
   `${byHand('page', 'main loads no page init can read, and no config says which page it writes')}, as the path of the HTML file main's window loads, where electron.build writes it, from the folder that holds ${PROJECT_FILE}`
+export const electronPageRemote =
+  `${byHand('page', 'main loads an address of the web, and no page of the app')}, if the app has a page of its own`
+/** Said of a page that was found, by what tells it. */
+export const electronPageScheme = (scheme: string): string => `the file ${scheme}:// answers with`
+export const electronPageOnlyFile = 'the one page of the source: check that it is the one main\'s window loads'
+export const electronPageUnseen = 'main loads it, but it is not here yet and no config init reads writes it: check it once electron.build has run'
 /** `page` is the file the handler of `scheme` names, where it names one. */
 export const electronPageOwnScheme = (scheme: string, page: string | undefined): string =>
   `${byHand('page', `main loads its page over ${scheme}://, a scheme it serves itself, which a tab does not serve`)}, as the file ${scheme}:// answers with${page === undefined ? '' : ` (its handler names ${page})`}`

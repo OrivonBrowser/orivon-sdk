@@ -148,6 +148,9 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     const run = await start(project.dir, [], {}, { env: { ...ENV, ORIVON_SHIM_ROOT: SHIM } })
     expect(await run.done).toBe(1)
     expect(run.out).toContain(words.findingLine({ level: 'problem', file: 'orivon.json', what: words.electronStartEnded('node -e "process.exit(3)"', 3) }))
+    const tried = words.startOwnCommand('app-no-build')
+    expect(run.out.filter((line) => line === tried[0]), 'said as the command is run, and again below why it ended').toHaveLength(2)
+    expect(run.out.slice(-2)).toEqual(tried)
   })
 
   it('names the page the dev server does not answer', async () => {

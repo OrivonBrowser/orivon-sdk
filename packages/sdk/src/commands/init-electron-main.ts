@@ -4,18 +4,19 @@
 // with the page each handler names; and the preload with its imports, for the names it gives the page's window.
 // Both give the calls that read a file by its path (`electron/file-reads.ts`). The crawl keeps to the app's own files, so no
 // package they import is read, and each file is read and parsed once.
-import { basename, isAbsolute, relative, sep } from 'node:path'
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { crawl } from '../detect/crawl.ts'
-import { folded, keyOf } from '../detect/fold.ts'
+import { keyOf } from '../detect/fold.ts'
 import { projectResolver } from '../detect/resolve.ts'
-import { scopesOf } from '../detect/scope.ts'
 import type { Use } from '../detect/types.ts'
 import { readSites } from '../electron/file-reads.ts'
 import type { ReadSite } from '../electron/file-reads.ts'
 import { inProject } from './init-electron-configs.ts'
-import { pathsOf } from './init-electron-paths.ts'
-import type { PathContext } from './init-electron-paths.ts'
+import { HOLE, Reader } from './init-electron-eval.ts'
+import type { Module } from './init-electron-eval.ts'
+import { programOf } from './init-electron-files.ts'
+import { boundModule } from './init-electron-paths.ts'
 
 export interface MainRead {
   /** How many handlers main and its files give ipcMain. */
@@ -27,7 +28,11 @@ export interface MainRead {
   /** Each call that reads a file by its path. */
   reads: ReadSite[]
   /** Each scheme main serves itself, lowercased, with the page of the project its handler names, where it names one. */
-  served: { scheme: string, page?: string }[]
+  served: { scheme: string, page?: string, folder?: string }[]
+  /** Whether a window loads an address of the web. */
+  remote: boolean
+  /** Whether main or a file it imports uses `electron`. */
+  electron: boolean
 }
 
 const HANDLERS = new Set(['ipcMain.handle', 'ipcMain.handleOnce', 'ipcMain.on', 'ipcMain.once', 'ipcMain.addListener'])
@@ -64,54 +69,72 @@ function servesScheme (call: ts.CallExpression): boolean {
  * The page of the project the handler `handler` names: the first HTML file a path in its code stands for, else the `index.html`
  * of the first folder one stands for. Only a path the code writes out from the app's folder counts, never one made of the request.
  */
-function pageOfHandler (handler: ts.Node, ctx: PathContext): string | undefined {
+function pageOfHandler (handler: ts.Node, mod: Module, reader: Reader, root: string): { page?: string, folder?: string } {
   const pages: string[] = []
   const folders: string[] = []
   const visit = (node: ts.Node): void => {
-    if (ts.isTemplateExpression(node) || ts.isCallExpression(node) || (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
-      const values = pathsOf(node, ctx).filter((value) => isAbsolute(value))
-      const found = values.length === 1 && values[0] !== undefined ? inProject(ctx.root, values[0]) : undefined
-      if (found !== undefined) {
-        if (/\.html?$/i.test(found)) pages.push(found)
+    if (ts.isTemplateExpression(node) || ts.isCallExpression(node) || ts.isIdentifier(node) || (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
+      const values = reader.texts(node, mod).map((value) => value.replace(/^file:\/\//, '')).filter((value) => isAbsolute(value))
+      for (const value of values) {
+        const hole = value.indexOf(HOLE)
+        const found = inProject(root, hole === -1 ? value : value.slice(0, hole).replace(/[^/\\]*$/, ''))
+        if (found === undefined) continue
+        if (hole === -1 && /\.html?$/i.test(found)) pages.push(found)
         else if (!basename(found).includes('.')) folders.push(found)
-        return
       }
+      if (values.length > 0) return
     }
     ts.forEachChild(node, visit)
   }
   visit(handler)
-  return pages[0] ?? (folders[0] === undefined ? undefined : `${folders[0]}/index.html`)
+  // The folder main runs in, joined with the request, is where every file of the app is: it says of no page.
+  const named = folders.find((folder) => resolve(root, folder) !== mod.dirname)
+  const page = pages[0] ?? (named === undefined ? undefined : `${named}/index.html`)
+  return { ...(page === undefined ? {} : { page }), ...(folders[0] === undefined ? {} : { folder: folders[0] }) }
 }
+
+/** The package whose function serves the folder it is told over a scheme, `app` unless it names another. */
+const SERVE_PACKAGE = 'electron-serve'
 
 /**
  * What main, at `main` (absolute), and the project's files it imports show: `dirnameOf` is the folder `__dirname` stands for
- * in a file of them when the app runs, which is the built file's folder when a bundler or tsc writes main elsewhere.
+ * in a file of them when the app runs, which is the built file's folder when a bundler or tsc writes main elsewhere; `globals`
+ * holds what the names a build tool puts in main stand for, and `appPath` is what `app.getAppPath()` answers.
  */
-export function readMain (root: string, main: string, dirnameOf: (file: string) => string): MainRead {
+export function readMain (root: string, main: string, dirnameOf: (file: string) => string, globals: ReadonlyMap<string, string> = new Map(), appPath = root): MainRead {
   const { trees, uses, reads } = crawled(root, main, 'main')
+  const program = { ...programOf(root, globals, dirnameOf, new Map(trees)), appPath }
+  const reader = new Reader(program)
   const loads: MainRead['loads'] = []
   const preloads: MainRead['preloads'] = []
   const served: MainRead['served'] = []
-  for (const [file, tree] of trees) {
-    const ctx = { dirname: dirnameOf(file), root, scopes: scopesOf() }
+  for (const [file] of trees) {
+    const mod = program.open(file)
+    if (mod === undefined) continue
+    const { tree } = mod
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && Object.hasOwn(LOADS, node.expression.name.text) && node.arguments[0] !== undefined) {
-        loads.push({ kind: LOADS[node.expression.name.text] as 'file' | 'url', values: pathsOf(node.arguments[0], ctx) })
+        loads.push({ kind: LOADS[node.expression.name.text] as 'file' | 'url', values: reader.texts(node.arguments[0], mod) })
       } else if (ts.isCallExpression(node) && servesScheme(node) && node.arguments[0] !== undefined) {
-        const scheme = folded(node.arguments[0], { scopes: ctx.scopes })
         const handler = node.arguments[1]
-        const page = handler === undefined ? undefined : pageOfHandler(handler, ctx)
-        if (typeof scheme === 'string') served.push({ scheme: scheme.toLowerCase(), ...(page === undefined ? {} : { page }) })
+        const names = handler === undefined ? {} : pageOfHandler(handler, mod, reader, root)
+        for (const scheme of reader.texts(node.arguments[0], mod)) if (!scheme.includes(HOLE)) served.push({ scheme: scheme.toLowerCase(), ...names })
+      } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && boundModule(node.expression, mod.scopes)?.specifier === SERVE_PACKAGE && node.arguments[0] !== undefined) {
+        const options = reader.objects(node.arguments[0], mod)
+        const folder = options.flatMap((one) => reader.textsAt(one.object, one.mod, 'directory')).flatMap((path) => inProject(root, path) ?? []).at(0)
+        const scheme = options.flatMap((one) => reader.textsAt(one.object, one.mod, 'scheme')).at(0) ?? 'app'
+        if (folder !== undefined) served.push({ scheme, page: `${folder}/index.html`, folder })
       } else if (isPreloadSetting(node)) {
         const value = ts.isPropertyAssignment(node) ? node.initializer : node.name
         const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
-        preloads.push({ file: relative(root, file).split(sep).join('/'), line, values: pathsOf(value, ctx) })
+        preloads.push({ file: relative(root, file).split(sep).join('/'), line, values: reader.texts(value, mod).filter((text) => !text.includes(HOLE)) })
       }
       ts.forEachChild(node, visit)
     }
     visit(tree)
   }
-  return { handlers: uses.filter((use) => use.module === 'electron' && use.member !== null && HANDLERS.has(use.member)).length, loads, preloads, reads, served }
+  const remote = loads.some((load) => load.values.some((value) => /^https:\/\/(?!localhost|127\.)/i.test(value)))
+  return { handlers: uses.filter((use) => use.module === 'electron' && use.member !== null && HANDLERS.has(use.member)).length, loads, preloads, reads, served, remote, electron: uses.some((use) => use.module === 'electron') }
 }
 
 /**

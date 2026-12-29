@@ -171,7 +171,7 @@ describe('first-run.md, what each command prints', () => {
 
   it('quotes the lines of dev: the command, where it answers and the address to open, with the dev server between', () => {
     const quoted = blockUnder(page, '4. `orivon-sdk dev`, while you edit')
-    expect(quoted).toEqual([words.devStarting(projectFile().start.command), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.startReady('http://127.0.0.1:4780'), words.devStops(true)])
+    expect(quoted).toEqual([words.devStarting(projectFile().start.command), ...words.startOwnCommand('site'), "  (the dev server's own lines)", words.devAnswersAt('http://localhost:5173'), words.startReady('http://127.0.0.1:4780'), words.devStops(true)])
     expect(words.devStops(false)).toContain('leaves your dev server running')
     expect(page).toContain('`orivon-sdk dev --no-run` expects it at `start.url` and starts nothing')
   })

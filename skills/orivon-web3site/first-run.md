@@ -33,6 +33,8 @@ For a project whose `orivon.json` holds `framework` alone, it starts the project
 
 ```
 Starting your dev server: npm run dev
+If that crashes, try removing 'start' from orivon.json and keeping only 'build': it might just be that the start script is not compatible with orivon-sdk.
+Alternatively, create or use a 'start' script compatible with Orivon: one that only serves the site.
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
 Web3site ready: open http://127.0.0.1:4780 in Orivon

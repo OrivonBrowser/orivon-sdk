@@ -19,7 +19,7 @@ For a developer whose site is made by a framework's own tool (Vite, Next.js, Nux
 
 ## 1. init
 
-In the folder of your project, which holds its `package.json`:
+In your project's folder:
 
 ```
 npx orivon-sdk init
@@ -70,6 +70,8 @@ For a project whose file holds `framework` alone, the SDK starts the project's o
 
 ```
 Starting your dev server: npm run dev
+If that crashes, try removing 'start' from orivon.json and keeping only 'build': it might just be that the start script is not compatible with orivon-sdk.
+Alternatively, create or use a 'start' script compatible with Orivon: one that only serves the site.
   (the dev server's own lines)
 Your dev server answers at http://localhost:5173
 Web3site ready: open http://127.0.0.1:4780 in Orivon
@@ -80,7 +82,7 @@ Open the address of the ready line in Orivon, not the dev server's own: the prox
 
 ### What `dev` showed
 
-Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon: the page ran as a registered site's, and a source change reached it in place in about a second, with the document kept. Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page after the question was answered, with no refusal: in place for Vue, Angular and Nuxt, by Fast Refresh for Next, by a whole reload for Astro. A dev server opened at its own address, with no proxy, is not fitted: Vue ran and React's page stayed blank, since the React plugin writes an inline script; the pages of the others carry inline scripts too, from reading them, not from a run.
+Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Orivon: the page ran as a registered site's, and a source change reached it in place in about a second, with the document kept. Behind a proxy of the same kind that passes the hot-reload socket through, five more dev servers rendered their page after the question was answered: in place for Vue, Angular and Nuxt, by Fast Refresh for Next, by a whole reload for Astro. A dev server opened at its own address, with no proxy, is not fitted: Vue ran and React's page stayed blank, since the React plugin writes an inline script; the pages of the others carry inline scripts too, from reading them, not from a run.
 
 ## 3. build
 
@@ -88,7 +90,7 @@ Through `orivon-sdk dev`, a Vite React and a SvelteKit project were opened in Or
 npx orivon-sdk build
 ```
 
-For a project whose file holds `framework` alone, `build` runs the project's own Vite or Next.js, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is a project built by its commands.
+For a project whose file holds `framework` alone, `build` runs the project's own Vite or Next.js, with no command of yours ([site-start.md](site-start.md#a-project-started-through-its-framework)). What follows is one built by its commands.
 
 ```
 > npm run build
@@ -98,7 +100,7 @@ Visitor page on 1 page (mode page): a browser that is not Orivon is told what th
 Bundle sha256:<64 hex> · 22 files · 243113 bytes
 ```
 
-It runs your build command, moves its output to `.orivon/raw` and writes the site to `dist`, moves each inline script into a file (Orivon runs no inline script once a site is accepted), writes the link to the manifest, places [the visitor page](visitor-page.md) and prints the bundle hash. The rest, and what it refuses, is in [cli-site.md](cli-site.md#build).
+It runs your build command, moves its output to `.orivon/raw` and writes the site to `dist`, moves each inline script into a file (Orivon runs no inline script once a site is accepted), writes the link to the manifest, places [the visitor page](visitor-page.md) and prints the bundle hash. The rest is in [cli-site.md](cli-site.md#build).
 
 ## 4. preview
 
@@ -113,7 +115,7 @@ It answers paths and nothing more: it does not pin a copy of the site, run an up
 GET /  200  index.html (the entry)
 ```
 
-Open the address in Orivon: it answers each path as an installed site is answered, from the folder you will publish. It reads the folder once, so start it again after a build. The table of answers is in [site-routing.md](site-routing.md).
+It answers from the folder you will publish, each path as an installed site's. It reads the folder once, so start it again after a build. The answers are in [site-routing.md](site-routing.md).
 
 ## 5. check
 

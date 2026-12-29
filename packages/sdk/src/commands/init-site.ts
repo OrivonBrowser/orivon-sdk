@@ -33,6 +33,7 @@ import type { Plan } from '../site-project.ts'
 import * as words from '../words.ts'
 import type { OwnScript } from '../words.ts'
 import { initLinux } from './init-linux.ts'
+import { electronMainOf } from './init-electron-files.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
 import { initPlugin } from './init-plugin.ts'
 import { initServer } from './init-server.ts'
@@ -178,7 +179,8 @@ const frameworkName = (row: Framework, pkg: Fields): string => (row.id === 'vite
  * read from the app's own files, so a flag that chooses a new project or answers a question of a site is refused by name.
  */
 function electronApp (parsed: Parsed, root: string, pkg: Fields, files: readonly string[], io: Io): Promise<number> | number | undefined {
-  if (!isElectronApp(pkg)) return undefined
+  // The packages of a workspace come first: `initInPlace` names the ones that are Electron apps.
+  if (!isElectronApp(pkg) && (electronMainOf(root, pkg) === undefined || electronPackagesOf(root, pkg).length > 0)) return undefined
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, words.initElectronApp))
   const asked = SITE_FLAGS.find((one) => parsed.values[one] !== undefined)

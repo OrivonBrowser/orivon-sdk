@@ -61,8 +61,8 @@ describe('dev in a project with a build, whose orivon.json holds characters a te
     const started = await start(siteProject({ command: `${fakeCommand(port, '--exit-code', '3')} # ${ESCAPES}`, url: `http://localhost:${String(port)}` }))
     expect(await started.done).toBe(3)
     printable(started.out)
-    expect(started.out.at(-1)).toContain('<U+009B>')
-    expect(started.out.at(-1)).toContain('exited with 3 before anything answered')
+    expect(started.out.at(-3)).toContain('<U+009B>')
+    expect(started.out.at(-3)).toContain('exited with 3 before anything answered')
   })
 })
 

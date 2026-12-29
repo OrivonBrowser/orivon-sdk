@@ -9,6 +9,8 @@ You use the same commands as for a [new Web3site](./web3sites), and change only 
 
 This page ports FreeTube, a private YouTube client. Any other Electron app goes the same way.
 
+A program written for Linux with GTK, Qt, SDL, X11 or Wayland is not an Electron app: see [Linux programs with windows](./linux-programs).
+
 ## Add orivon-sdk
 
 Clone the app, install it as its README says, then add orivon-sdk:
@@ -39,7 +41,8 @@ Electron app found
 Wrote orivon.json
 ```
 
-`init` writes `orivon.json` and changes nothing else, so the app still builds as a desktop app.
+`init` writes `orivon.json` and changes no file of the app, so the app still builds as a desktop app.  
+Where it makes the `start` command itself, that may be a small script beside it, `orivon.start.mjs`
 
 `main` and `preload` are read from the app itself  
 `page`, `build` and `start` are a best guess: check them in `orivon.json`  
@@ -61,9 +64,9 @@ Where `init` finds no `main` or `page`, its row reads `none found` and says what
 |---|---|
 | `main` | The file the main process starts from, in the source. A file the app's own build writes may be named instead: `build` and `start` run that build before they look for it |
 | `preload` | The preload of the app's window, in the source. An app without one leaves it out |
-| `page` | The page that window loads, where `build` writes it. An app that serves its page over a scheme of its own (`app://`) names it here by hand: `init` says so, with the file the scheme's handler names |
+| `page` | The page that window loads, where `build` writes it. For an app that serves its page over a scheme of its own (`app://`), `init` takes the file the scheme's handler names |
 | `build` | The command that builds the desktop app without packaging it or starting Electron, not a web version of it. In a repository of several packages, it builds the packages the app loads as well |
-| `start` | A command that serves the page alone, with live reload and without opening Electron. Optional: some apps have none |
+| `start` | A command that serves the page alone, with live reload and without opening Electron. Where no script of the app does, `init` makes one, only when the app's Vite, electron-vite or webpack config says for certain how. Optional: some apps have none. If it crashes, remove it and keep `build` |
 
 Paths start at the folder that holds `orivon.json`, so they can sit in different packages of one repository
 
@@ -223,7 +226,7 @@ No permission in `orivon.json` changes it, `*.googlevideo.com:443` and `www.goog
 
 A tab cannot do everything a desktop program does:
 
-- **Native addons / programs without a WebAssembly build.**
+- **Native addons / programs without a WebAssembly build.** A Linux program whose source you have can be [built into a Web3site](./linux-programs).
 - **A window outside the tab that no click or key press made.** It is painted in the tab.
 - **Running while Orivon is closed**, or starting at login.
 - **A server on a port below 1024.**

@@ -48,7 +48,7 @@ describe('init in an Electron app, with a flag', () => {
     expect(await cli(root, ['init', '--dry-run'])).toMatchObject({ code: 2, err: [words.usageError(words.initDryRunAlone)] })
     const ran = await cli(root, ['init', '--yes'])
     expect(ran.code, ran.out.join('\n')).toBe(0)
-    expect(ran.out.slice(-2)).toEqual([words.electronWrote, INVITE_LINE])
+    expect(ran.out.slice(-2)).toEqual([words.electronWrote(['orivon.json']), INVITE_LINE])
   })
 })
 

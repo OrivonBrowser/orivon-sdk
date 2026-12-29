@@ -214,6 +214,19 @@ describe('the sentences the command line prints', () => {
     expect(words.requestTarget('/a\u0000\u00e9 b')).toBe('/a<U+0000><U+00E9> b')
   })
 
+  it('words what start says of a start the project writes, by what serves the project without it', () => {
+    expect(words.startOwnCommand('app')).toEqual([
+      "If that crashes, try removing 'start' from orivon.json and keeping only 'build': it might just be that the start script is not compatible with orivon-sdk.",
+      "Alternatively, create or use a 'start' script compatible with Orivon: one that only serves the page, without opening Electron."
+    ])
+    expect(words.startOwnCommand('site')).toEqual([
+      "If that crashes, try removing 'start' from orivon.json and keeping only 'build': it might just be that the start script is not compatible with orivon-sdk.",
+      "Alternatively, create or use a 'start' script compatible with Orivon: one that only serves the site."
+    ])
+    expect(words.startOwnCommand('app-no-build')[0]).toContain("removing 'start' from orivon.json and writing 'build' instead, the command that builds the page:")
+    expect(words.startOwnCommand('framework')[0]).toContain("removing 'start' from orivon.json: it might")
+  })
+
   it('words what dev says in a project with a build, and what stops it, as it always will', () => {
     expect(words.devStarting('vite')).toBe('Starting your dev server: vite')
     expect(words.devAnswersAt('http://localhost:5173')).toBe('Your dev server answers at http://localhost:5173')

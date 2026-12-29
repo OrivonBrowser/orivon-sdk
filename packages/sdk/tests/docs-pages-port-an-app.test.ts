@@ -625,12 +625,12 @@ describe('what init and detection read of an app, as the page says', () => {
     ''
   ].join('\n')
 
-  holds(`${where(/^\| `page` \| The page that window loads/)} an app that serves its page over a scheme of its own names it by hand: init says so, with the file the scheme's handler names, and writes no page`, async () => {
+  holds(`${where(/^\| `page` \| The page that window loads/)} for an app that serves its page over a scheme of its own, init takes the file the scheme's handler names, and says so`, async () => {
     const dir = writeFolder({ 'package.json': JSON.stringify({ name: 'app', version: '1.0.0', main: 'main/index.js', devDependencies: { electron: '43.4.0' } }), 'main/index.js': OWN_SCHEME, 'main/loading.html': '<!doctype html>\n' })
     const run = await runCli(dir, ['init'])
-    expect(run.lines.find((line) => line.startsWith('  page '))?.trim().split(/ {3,}/)).toEqual(['page', words.electronNoneFound, words.electronPageOwnScheme('app', 'client-build/index.html')])
-    expect(run.code).toBe(1)
-    expect(withoutInvite(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js' } })
+    expect(run.lines.find((line) => line.startsWith('  page '))?.trim().split(/ {3,}/)).toEqual(['page', 'client-build/index.html', words.electronPageScheme('app')])
+    expect(run.code).toBe(0)
+    expect(withoutInvite(JSON.parse(treeOf(dir)['orivon.json'] ?? 'null') as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js', page: 'client-build/index.html' } })
   })
 
   holds(`${where(/^`init` cannot find these, so you add them yourself/)} init cannot find a second window or a process of its own, and never writes them: the page it names is the first window's, and no processes key is written`, async () => {

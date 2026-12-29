@@ -3,18 +3,18 @@
 // and tsconfig.json's (the folder tsc writes each source into). A config is a file a script names with --config, or one at
 // its tool's usual name in the project's folder or a folder of it. Its exported object is read as written, with its paths
 // resolved as the tool resolves them; a value the code computes some other way is not seen, and a default stands in for it.
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { folded, inner, keyOf } from '../detect/fold.ts'
-import { scopesOf } from '../detect/scope.ts'
-import type { Scopes } from '../detect/scope.ts'
 import type { Literal } from '../detect/types.ts'
-import { parseSource } from '../detect/source.ts'
-import { boundModule, pathsOf } from './init-electron-paths.ts'
-import type { PathContext } from './init-electron-paths.ts'
+import { HOLE, Reader } from './init-electron-eval.ts'
+import type { Module } from './init-electron-eval.ts'
+import { APART, programOf } from './init-electron-files.ts'
+import { boundModule } from './init-electron-paths.ts'
 
-export type Tool = 'webpack' | 'vite' | 'tsc'
+/** `bundle` is electron-vite's config, one file with a Vite config for each of main, preload and renderer. */
+export type Tool = 'webpack' | 'vite' | 'tsc' | 'bundle' | 'forge' | 'react' | 'angular' | 'vue' | 'next' | 'quasar' | 'packed' | 'parcel' | 'router'
 
 export interface Config {
   tool: Tool
@@ -26,22 +26,32 @@ export interface Config {
   pages: string[]
   /** Where its dev server listens. */
   server?: { host: string, port: number }
+  /** Whether its dev server, run on this config as it is, starts more than the page: a plugin of the config or the config's own code starts Electron. */
+  startsApp?: boolean
+  /** The folder Vite has to be told is its root, from the app's, where neither the config nor the folder it runs in says so. */
+  runsIn?: string
+  /** The folder its pages are written into where the tool that runs it says so, and not the config itself. */
+  outDir?: string
   /** tsc's: the source a built file is written from, and the folder a source is written into, both project-relative. */
   sourceOf?: (built: string) => string | undefined
   builtDirOf?: (source: string) => string | undefined
 }
 
 /** The name each tool reads its config from when no --config names one. */
-export const USUAL_CONFIG: Readonly<Record<Tool, RegExp>> = {
+export const USUAL_CONFIG: Readonly<Record<'webpack' | 'vite' | 'tsc' | 'bundle', RegExp>> = {
   webpack: /^webpack\.config\.[cm]?[jt]s$/,
   vite: /^vite\.config\.[cm]?[jt]s$/,
-  tsc: /^tsconfig\.json$/
+  tsc: /^tsconfig\.json$/,
+  bundle: /^electron\.vite\.config\.[cm]?[jt]s$/
 }
 /** A webpack config by its name, in the project's folder or a folder of it: `webpack.main.config.js` as well as `webpack.config.js`. */
-const WEBPACK_NAME = /(?:^|\.)webpack(?:\.[\w-]+)*\.config\.[cm]?[jt]s$/
-const DEFAULT_PORT: Readonly<Record<Tool, number>> = { webpack: 8080, vite: 5173, tsc: 0 }
+const WEBPACK_NAME = /(?:^|\.)(?:webpack|rspack)(?:\.[\w-]+)+\.[cm]?[jt]s$/
+/** A Vite config by its name, wherever it is: `vite.renderer.config.ts` as well as `vite.config.ts`. */
+const VITE_NAME = /^vite(?:\.[\w-]+)*\.config(?:\.[\w-]+)*\.[cm]?[jt]s$/
+/** The plugins that build main and the preload beside a page of Vite, and start Electron when Vite serves. */
+const BESIDE_PLUGIN = /^vite-(?:plugin-electron|electron-plugin)(?:\/(?!renderer|plugin)|$)/
+const DEFAULT_PORT = { webpack: 8080, vite: 5173 } as const
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
-const MAX_DEPTH = 8
 
 /** `path` as written from the project's folder, posix; undefined for a path outside it. */
 export function inProject (root: string, path: string): string | undefined {
@@ -51,145 +61,200 @@ export function inProject (root: string, path: string): string | undefined {
 
 export const isFile = (path: string): boolean => existsSync(path) && statSync(path).isFile()
 
-/** The objects a function's body returns. */
-function returnedBy (body: ts.ConciseBody, scopes: Scopes, depth: number): ts.ObjectLiteralExpression[] {
-  if (!ts.isBlock(body)) return objectsOf(body, scopes, depth + 1)
-  const returned: ts.Expression[] = []
-  const visit = (child: ts.Node): void => {
-    if (ts.isReturnStatement(child) && child.expression !== undefined) returned.push(child.expression)
-    else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit)
-  }
-  ts.forEachChild(body, visit)
-  return returned.flatMap((value) => objectsOf(value, scopes, depth + 1))
-}
+interface Read { object: ts.ObjectLiteralExpression, mod: Module }
 
-/** The object literals a value stands for: itself, a constant's, an array's elements, the objects a call such as `defineConfig` or `merge` is given, and what a function returns. */
-function objectsOf (node: ts.Expression, scopes: Scopes, depth = 0): ts.ObjectLiteralExpression[] {
-  if (depth > MAX_DEPTH) return []
-  const at = inner(node, true)
-  if (ts.isObjectLiteralExpression(at)) return [at]
-  if (ts.isArrayLiteralExpression(at)) return at.elements.flatMap((element) => (ts.isSpreadElement(element) ? [] : objectsOf(element, scopes, depth + 1)))
-  if (ts.isCallExpression(at)) return at.arguments.flatMap((arg) => objectsOf(arg, scopes, depth + 1))
-  if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) return returnedBy(at.body, scopes, depth)
-  if (!ts.isIdentifier(at)) return []
-  const declaration = scopes.declarationOf(at)
-  if (declaration !== undefined && ts.isVariableDeclaration(declaration) && declaration.initializer !== undefined) return objectsOf(declaration.initializer, scopes, depth + 1)
-  return declaration !== undefined && ts.isFunctionDeclaration(declaration) && declaration.body !== undefined ? returnedBy(declaration.body, scopes, depth) : []
-}
+/** The objects reached from `from` by the keys `keys`, one after the other. */
+export const nested = (reader: Reader, from: readonly Read[], ...keys: readonly string[]): Read[] =>
+  keys.reduce<Read[]>((at, key) => at.flatMap((one) => reader.objectsAt(one.object, one.mod, key)), [...from])
 
-/** The objects a config module exports: `module.exports = ...`, `export default ...` or `export = ...`. */
-function exportedObjects (tree: ts.SourceFile, scopes: Scopes): ts.ObjectLiteralExpression[] {
-  return tree.statements.flatMap((statement) => {
-    if (ts.isExportAssignment(statement)) return objectsOf(statement.expression, scopes)
-    if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression) || statement.expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return []
-    const left = statement.expression.left
-    const exported = ts.isPropertyAccessExpression(left) && left.name.text === 'exports' && ts.isIdentifier(left.expression) && left.expression.text === 'module'
-    return exported ? objectsOf(statement.expression.right, scopes) : []
-  })
-}
+/** The texts of the key `key` of any of `from`. */
+export const textsOf = (reader: Reader, from: readonly Read[], key: string): string[] => from.flatMap((one) => reader.textsAt(one.object, one.mod, key))
 
-/** The value of the property `key` of `object`, as written. */
-function property (object: ts.ObjectLiteralExpression | undefined, key: string): ts.Expression | undefined {
-  for (const member of object?.properties ?? []) {
-    if (ts.isPropertyAssignment(member) && keyOf(member.name) === key) return member.initializer
-    if (ts.isShorthandPropertyAssignment(member) && member.name.text === key) return member.name
+/** The literal the key `key` of any of `from` is written as. */
+function literalAt (reader: Reader, from: readonly Read[], key: string): Literal | undefined {
+  for (const { object, mod } of from) {
+    for (const { node, mod: where } of reader.at(object, mod, key)) {
+      const value = folded(node, { scopes: where.scopes })
+      if (value !== undefined) return value
+    }
   }
   return undefined
 }
 
-const objectAt = (object: ts.ObjectLiteralExpression | undefined, key: string, scopes: Scopes): ts.ObjectLiteralExpression | undefined => {
-  const value = property(object, key)
-  return value === undefined ? undefined : objectsOf(value, scopes)[0]
-}
-
-/** The first path a property stands for, or undefined. */
-const pathAt = (object: ts.ObjectLiteralExpression | undefined, key: string, ctx: PathContext): string | undefined => {
-  const value = property(object, key)
-  return value === undefined ? undefined : pathsOf(value, ctx)[0]
-}
-
-/** The literal the property `key` of `object` is written as. */
-function literalAt (object: ts.ObjectLiteralExpression | undefined, key: string, scopes: Scopes): Literal | undefined {
-  const value = property(object, key)
-  return value === undefined ? undefined : folded(value, { scopes })
-}
-
 /** The dev server a config's `devServer` or `server` object describes, over the tool's defaults. */
-function serverOf (object: ts.ObjectLiteralExpression | undefined, tool: Tool, scopes: Scopes): { host: string, port: number } {
-  const port = literalAt(object, 'port', scopes)
-  const host = literalAt(object, 'host', scopes)
-  const number = typeof port === 'number' ? port : typeof port === 'string' && /^\d+$/.test(port) ? Number(port) : DEFAULT_PORT[tool]
+function serverOf (reader: Reader, from: readonly Read[], port: number): { host: string, port: number } {
+  const written = literalAt(reader, from, 'port') ?? textsOf(reader, from, 'port').at(-1)
+  const host = literalAt(reader, from, 'host')
+  const number = typeof written === 'number' ? written : typeof written === 'string' && /^\d+$/.test(written) ? Number(written) : port
   return { host: typeof host === 'string' && host !== '' && host !== '0.0.0.0' ? host : 'localhost', port: number }
 }
 
-/** The file an entry's value becomes: a path, the last of a list (the one webpack exports), or the `import` of a descriptor. */
-function entrySource (node: ts.Expression, scopes: Scopes): ts.Expression | undefined {
-  const at = inner(node, false)
-  if (ts.isArrayLiteralExpression(at)) {
-    const last = at.elements.at(-1)
-    return last === undefined || ts.isSpreadElement(last) ? undefined : last
+/** Each entry of a bundler's `entry` or `input` with its name: a single one is `main`; the last of a list is the one webpack exports. */
+function entriesOf (reader: Reader, from: readonly Read[], key: string): { name: string, source: string }[] {
+  const sourceOf = (node: ts.Expression, mod: Module): string | undefined => {
+    const at = inner(node, true)
+    if (ts.isArrayLiteralExpression(at)) {
+      const last = at.elements.at(-1)
+      return last === undefined || ts.isSpreadElement(last) ? undefined : sourceOf(last, mod)
+    }
+    if (ts.isObjectLiteralExpression(at)) return reader.textsAt(at, mod, 'import').at(0)
+    return reader.texts(at, mod).find((text) => !text.includes(HOLE))
   }
-  if (!ts.isObjectLiteralExpression(at)) return at
-  const imported = property(at, 'import')
-  return imported === undefined ? undefined : entrySource(imported, scopes)
+  return from.flatMap(({ object, mod }) => reader.at(object, mod, key)).flatMap(({ node, mod }) => {
+    const objects = ts.isArrayLiteralExpression(inner(node, true)) ? [] : reader.objects(node, mod)
+    if (objects.length === 0) {
+      const source = sourceOf(node, mod)
+      return source === undefined ? [] : [{ name: 'main', source }]
+    }
+    return objects.flatMap((one) => one.object.properties.flatMap((member) => {
+      const name = member.name === undefined ? undefined : keyOf(member.name as ts.PropertyName)
+      const source = ts.isPropertyAssignment(member) ? sourceOf(member.initializer, one.mod) : undefined
+      return name === undefined || source === undefined ? [] : [{ name, source }]
+    }))
+  })
 }
 
-/** Each entry of webpack's `entry` with its name: a single one is `main`. */
-function entriesOf (value: ts.Expression | undefined, scopes: Scopes): { name: string, source: ts.Expression }[] {
-  if (value === undefined) return []
-  const object = objectsOf(value, scopes)[0]
-  if (object === undefined) {
-    const one = entrySource(value, scopes)
-    return one === undefined ? [] : [{ name: 'main', source: one }]
+/** Whether `node` makes the plugin that writes a page, by the module its name is bound to or by its own name: HtmlWebpackPlugin, and Rspack's of the same options. */
+function isHtmlPlugin (node: ts.Node, mod: Module): node is ts.NewExpression {
+  if (!ts.isNewExpression(node)) return false
+  if (ts.isPropertyAccessExpression(node.expression)) return node.expression.name.text === 'HtmlRspackPlugin'
+  if (!ts.isIdentifier(node.expression)) return false
+  const bound = boundModule(node.expression, mod.scopes)
+  return bound === undefined ? /^Html(?:Webpack|Rspack)?Plugin$/.test(node.expression.text) : bound.specifier === 'html-webpack-plugin' || bound.member === 'HtmlRspackPlugin'
+}
+
+/** Every node of `tree` that `holds` for. */
+export function nodesOf<Kind extends ts.Node> (tree: ts.SourceFile, holds: (node: ts.Node) => node is Kind): Kind[] {
+  const found: Kind[] = []
+  const visit = (node: ts.Node): void => {
+    if (holds(node)) found.push(node)
+    ts.forEachChild(node, visit)
   }
-  return object.properties.flatMap((member) => {
-    const name = member.name === undefined ? undefined : keyOf(member.name)
-    const source = ts.isPropertyAssignment(member) ? entrySource(member.initializer, scopes) : undefined
-    return name === undefined || source === undefined ? [] : [{ name, source }]
+  visit(tree)
+  return found
+}
+
+/** Whether the code of a config starts a program itself, or asks for Electron: serving with it as it is may open the app. */
+const startsOther = (mod: Module): boolean => /['"](?:node:)?child_process['"]|['"](?:execa|cross-spawn|electron|electron-connect)['"]/.test(mod.tree.text)
+
+/** `path`, a source as a config names it, with the extension of the file it is when it is written without one. */
+export function sourceFile (root: string, path: string): string {
+  if (isFile(join(root, path))) return path
+  return [...SOURCE_EXTENSIONS.map((extension) => path + extension), ...SOURCE_EXTENSIONS.map((extension) => `${path}/index${extension}`)].find((one) => isFile(join(root, one))) ?? path
+}
+
+function readWebpack (reader: Reader, mod: Module, file: string, root: string): Pick<Config, 'entries' | 'pages' | 'server' | 'startsApp'> {
+  const all = reader.exported(mod)
+  const outputs = nested(reader, all, 'output')
+  const folderOf = (from: readonly Read[]): string | undefined => textsOf(reader, from, 'path').at(0)
+  const shared = folderOf(outputs)
+  const placed = (one: Read): { out: string, filename: string } => {
+    const output = nested(reader, [one], 'output')
+    return { out: resolve(root, folderOf(output) ?? shared ?? 'dist'), filename: textsOf(reader, output, 'filename').at(0) ?? textsOf(reader, outputs, 'filename').at(0) ?? '[name].js' }
+  }
+  const entries = all.flatMap((one) => {
+    const { out, filename } = placed(one)
+    if (filename.replace('[name]', '').includes('[')) return []
+    const context = resolve(root, textsOf(reader, [one], 'context').at(0) ?? '.')
+    const marks = [basename(file), ...textsOf(reader, [one], 'name'), ...textsOf(reader, [one], 'target').filter((target) => target.startsWith('electron-preload'))]
+    return entriesOf(reader, [one], 'entry').flatMap(({ name, source }) => {
+      const built = inProject(root, join(out, filename.replace('[name]', name)))
+      const from = inProject(root, resolve(context, source))
+      return built === undefined || from === undefined ? [] : [{ built, source: sourceFile(root, from), preload: marks.some((mark) => /preload/i.test(mark)) || /preload/i.test(name) }]
+    })
+  })
+  // A plugin may stand in a list a condition or a call adds to, so each one the code makes is taken: of the object it stands in, else of the first that writes a folder.
+  const modules = [...new Set([mod, ...all.map((one) => one.mod)])]
+  const pages = modules.flatMap((where) => nodesOf(where.tree, (node): node is ts.NewExpression => isHtmlPlugin(node, where)).flatMap((plugin) => {
+    const owner = all.find((one) => one.mod === where && plugin.pos >= one.object.pos && plugin.end <= one.object.end)
+    const out = owner === undefined ? resolve(root, shared ?? 'dist') : placed(owner).out
+    const options = plugin.arguments?.[0] === undefined ? [] : reader.objects(plugin.arguments[0], where)
+    const named = options.flatMap((one) => reader.at(one.object, one.mod, 'filename')).length > 0
+    const names = named ? textsOf(reader, options, 'filename') : ['index.html']
+    return names.flatMap((name) => inProject(root, resolve(out, name)) ?? [])
+  }))
+  const devServer = nested(reader, all, 'devServer')
+  return { entries, pages: [...new Set(pages)], ...(devServer.length === 0 ? {} : { server: serverOf(reader, devServer, DEFAULT_PORT.webpack) }), ...(startsOther(mod) ? { startsApp: true } : {}) }
+}
+
+/** The inputs of a Vite build, from `build.rollupOptions.input` (or Rolldown's) and `build.lib.entry`. */
+const viteInputs = (reader: Reader, build: readonly Read[]): { name: string, source: string }[] => [
+  ...entriesOf(reader, [...nested(reader, build, 'rollupOptions'), ...nested(reader, build, 'rolldownOptions')], 'input'),
+  ...entriesOf(reader, nested(reader, build, 'lib'), 'entry')
+]
+
+const HTML = /\.html?$/i
+const stemOfSource = (path: string): string => basename(path).replace(/\.[cm]?[jt]sx?$/, '')
+
+/**
+ * What one Vite config writes. `usual` is what stands where the config names no root and no folder to write, and `fromRoot`
+ * whether that folder is from the app's (electron-vite's) and not from Vite's own root.
+ */
+function viteOf (reader: Reader, from: readonly Read[], root: string, usual: { root: string, out: string, fromRoot: boolean }): Pick<Config, 'entries' | 'pages' | 'server'> {
+  const viteRoot = resolve(root, textsOf(reader, from, 'root').at(0) ?? usual.root)
+  const build = nested(reader, from, 'build')
+  const out = resolve(usual.fromRoot ? root : viteRoot, textsOf(reader, build, 'outDir').at(0) ?? usual.out)
+  const inputs = viteInputs(reader, build)
+  const at = (source: string): string => [resolve(viteRoot, source), resolve(root, source)].find(isFile) ?? resolve(viteRoot, source)
+  const html = inputs.filter((one) => HTML.test(one.source)).map((one) => at(one.source))
+  const pages = inputs.length > 0 ? html : [join(viteRoot, 'index.html')].filter(isFile)
+  return {
+    pages: [...new Set(pages.flatMap((page) => {
+      const below = relative(viteRoot, page).split(sep).filter((part) => part !== '..').join('/')
+      return inProject(root, join(out, below)) ?? []
+    }))],
+    entries: inputs.filter((one) => !HTML.test(one.source)).flatMap(({ name, source }) => {
+      const path = inProject(root, at(source))
+      const built = inProject(root, join(out, `${name === 'main' ? stemOfSource(source) : name}.js`))
+      return path === undefined || built === undefined ? [] : [{ built, source: sourceFile(root, path), preload: /preload/i.test(path) }]
+    }),
+    server: serverOf(reader, nested(reader, from, 'server'), DEFAULT_PORT.vite)
+  }
+}
+
+/** The files the plugin that builds main and the preload beside a Vite page writes, by each form of its options; undefined for a config without it. */
+function pluginEntries (reader: Reader, mod: Module, root: string): Config['entries'] | undefined {
+  const calls = nodesOf(mod.tree, (node): node is ts.CallExpression => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && BESIDE_PLUGIN.test(boundModule(node.expression, mod.scopes)?.specifier ?? ''))
+  if (calls.length === 0) return undefined
+  return calls.flatMap((call) => call.arguments.flatMap((arg) => reader.objects(arg, mod))).flatMap((one) => {
+    const parts = ['main', 'preload'].flatMap((key) => nested(reader, [one], key))
+    return (parts.length > 0 ? parts : [one]).flatMap((part) => {
+      const build = [...nested(reader, [part], 'vite', 'build'), ...nested(reader, [part], 'options', 'build')]
+      const out = textsOf(reader, build, 'outDir').at(0) ?? 'dist-electron'
+      const sources = [...textsOf(reader, [part], 'entry'), ...textsOf(reader, [part], 'input'), ...viteInputs(reader, build).map((input) => input.source)]
+      return sources.flatMap((source) => {
+        const from = inProject(root, resolve(root, source))
+        const built = inProject(root, resolve(root, out, `${stemOfSource(source)}.js`))
+        return from === undefined || built === undefined ? [] : [{ built, source: sourceFile(root, from), preload: /preload/i.test(from) }]
+      })
+    })
   })
 }
 
-/** Whether `node` is `new HtmlWebpackPlugin(...)`, by the name the plugin is bound to or by its own name. */
-function isHtmlPlugin (node: ts.Expression, scopes: Scopes): node is ts.NewExpression {
-  if (!ts.isNewExpression(node) || !ts.isIdentifier(node.expression)) return false
-  const bound = boundModule(node.expression, scopes)
-  return bound === undefined ? /^Html(?:Webpack)?Plugin$/.test(node.expression.text) : bound.specifier === 'html-webpack-plugin'
+function readVite (reader: Reader, mod: Module, root: string): Pick<Config, 'entries' | 'pages' | 'server' | 'startsApp' | 'runsIn'> {
+  // Vite's root is the folder it runs in, the app's, unless the page lies beside the config alone: it is given that folder then.
+  const own = dirname(mod.file)
+  const all = reader.exported(mod)
+  const alone = own !== root && textsOf(reader, all, 'root').length === 0 && !isFile(join(root, 'index.html')) && isFile(join(own, 'index.html'))
+  const read = viteOf(reader, all, root, { root: alone ? own : root, out: 'dist', fromRoot: false })
+  const beside = pluginEntries(reader, mod, root)
+  return { ...read, ...(alone ? { runsIn: inProject(root, own) ?? '.' } : {}), entries: [...read.entries, ...(beside ?? [])], ...(beside !== undefined || startsOther(mod) ? { startsApp: true } : {}) }
 }
 
-function readWebpack (object: ts.ObjectLiteralExpression, file: string, root: string, scopes: Scopes): Pick<Config, 'entries' | 'pages' | 'server'> {
-  const ctx: PathContext = { dirname: dirname(file), root, scopes }
-  const name = literalAt(object, 'name', scopes)
-  const target = literalAt(object, 'target', scopes)
-  const context = resolve(root, pathAt(object, 'context', ctx) ?? '.')
-  const output = objectAt(object, 'output', scopes)
-  const outPath = resolve(root, pathAt(output, 'path', ctx) ?? 'dist')
-  const filename = pathAt(output, 'filename', ctx) ?? '[name].js'
-  const forPreload = /preload/i.test(basename(file)) || (typeof name === 'string' && /preload/i.test(name)) || (typeof target === 'string' && target.startsWith('electron-preload'))
-  const entries = filename.replace('[name]', '').includes('[') ? [] : entriesOf(property(object, 'entry'), scopes).flatMap((entry) => {
-    const source = pathsOf(entry.source, ctx)[0]
-    const built = inProject(root, join(outPath, filename.replace('[name]', entry.name)))
-    const from = source === undefined ? undefined : inProject(root, resolve(context, source))
-    return built === undefined || from === undefined ? [] : [{ built, source: from, preload: forPreload || /preload/i.test(entry.name) }]
-  })
-  const plugins = property(object, 'plugins')
-  const list = plugins === undefined ? undefined : inner(plugins, false)
-  const pages = (list !== undefined && ts.isArrayLiteralExpression(list) ? list.elements : []).flatMap((plugin) => {
-    const at = inner(plugin, false)
-    if (!isHtmlPlugin(at, scopes)) return []
-    const options = at.arguments?.[0] === undefined ? undefined : objectsOf(at.arguments[0], scopes)[0]
-    const page = inProject(root, resolve(outPath, pathAt(options, 'filename', ctx) ?? 'index.html'))
-    return page === undefined ? [] : [page]
-  })
-  const devServer = objectAt(object, 'devServer', scopes)
-  return { entries, pages, ...(devServer === undefined ? {} : { server: serverOf(devServer, 'webpack', scopes) }) }
-}
-
-function readVite (object: ts.ObjectLiteralExpression | undefined, file: string, root: string, scopes: Scopes): Pick<Config, 'entries' | 'pages' | 'server'> {
-  const ctx: PathContext = { dirname: dirname(file), root, scopes }
-  const viteRoot = resolve(root, pathAt(object, 'root', ctx) ?? '.')
-  const outDir = resolve(viteRoot, pathAt(objectAt(object, 'build', scopes), 'outDir', ctx) ?? 'dist')
-  const page = isFile(join(viteRoot, 'index.html')) ? inProject(root, join(outDir, 'index.html')) : undefined
-  return { entries: [], pages: page === undefined ? [] : [page], server: serverOf(objectAt(object, 'server', scopes), 'vite', scopes) }
+/** electron-vite's config: a Vite config each for main, the preload and the renderer, over the folders it takes when one is left out. */
+function readBundle (reader: Reader, mod: Module, root: string): Pick<Config, 'entries' | 'pages' | 'server'> {
+  const all = reader.exported(mod)
+  const part = (key: 'main' | 'preload'): Config['entries'] => {
+    const from = nested(reader, all, key)
+    const read = viteOf(reader, from, root, { root, out: `out/${key}`, fromRoot: true }).entries
+    if (read.length > 0) return read.map((entry) => ({ ...entry, preload: key === 'preload' }))
+    const out = textsOf(reader, nested(reader, from, 'build'), 'outDir').at(0) ?? `out/${key}`
+    const source = ['index', key].map((name) => sourceFile(root, `src/${key}/${name}`)).find((path) => isFile(join(root, path)))
+    const built = source === undefined ? undefined : inProject(root, resolve(root, out, `${stemOfSource(source)}.js`))
+    return source === undefined || built === undefined ? [] : [{ built, source, preload: key === 'preload' }]
+  }
+  const { pages, server } = viteOf(reader, nested(reader, all, 'renderer'), root, { root: 'src/renderer', out: 'out/renderer', fromRoot: true })
+  return { entries: [...part('main'), ...part('preload')], pages, ...(server === undefined ? {} : { server }) }
 }
 
 function readTsconfig (file: string, root: string): Config | undefined {
@@ -222,49 +287,56 @@ function readTsconfig (file: string, root: string): Config | undefined {
 }
 
 /** The config of `tool` in `file`, read; undefined when it cannot be. */
-function readConfig (tool: Tool, file: string, root: string): Config | undefined {
+function readConfig (tool: Tool, file: string, root: string, open: (file: string) => Module | undefined, reader: Reader): Config | undefined {
   if (tool === 'tsc') return readTsconfig(file, root)
-  let text: string
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    return undefined
-  }
-  const tree = parseSource(text, file)
-  const scopes = scopesOf()
-  const objects = exportedObjects(tree, scopes)
-  const shown = inProject(root, file) ?? basename(file)
-  if (tool === 'vite') return { tool, file: shown, ...readVite(objects[0], file, root, scopes) }
-  const read = objects.map((object) => readWebpack(object, file, root, scopes))
-  const server = read.find((one) => one.server !== undefined)?.server
-  return { tool, file: shown, entries: read.flatMap((one) => one.entries), pages: read.flatMap((one) => one.pages), ...(server === undefined ? {} : { server }) }
+  const mod = open(file)
+  if (mod === undefined) return undefined
+  const read = tool === 'vite' ? readVite(reader, mod, root) : tool === 'bundle' ? readBundle(reader, mod, root) : readWebpack(reader, mod, file, root)
+  return { tool, file: inProject(root, file) ?? basename(file), ...read }
+}
+
+function toolOf (file: string): Tool | undefined {
+  const name = basename(file)
+  if (WEBPACK_NAME.test(name)) return 'webpack'
+  if (USUAL_CONFIG.bundle.test(name)) return 'bundle'
+  if (VITE_NAME.test(name)) return 'vite'
+  return file === 'tsconfig.json' ? 'tsc' : undefined
 }
 
 /**
  * The configs of the project in `root`: each one `named` (by scripts, project-relative) and each at a usual name among
- * `files` (the project's names, to one folder deep), read once, in that order.
+ * `files` (the project's own), read once, in that order; `main` is the built main, whose own folder may be a package.
  */
-export function readConfigs (root: string, files: readonly string[], named: readonly { tool: Tool, file: string }[]): Config[] {
-  const usual = files.flatMap((file): { tool: Tool, file: string }[] => {
-    if (WEBPACK_NAME.test(basename(file))) return [{ tool: 'webpack', file }]
-    if (!file.includes('/') && USUAL_CONFIG.vite.test(file)) return [{ tool: 'vite', file }]
-    return !file.includes('/') && USUAL_CONFIG.tsc.test(file) ? [{ tool: 'tsc', file }] : []
+export function readConfigs (root: string, files: readonly string[], named: readonly { tool: Tool, file: string }[], main = ''): Config[] {
+  const program = programOf(root, new Map(), (file) => dirname(file))
+  const reader = new Reader(program)
+  // A folder with a package.json of its own is another package, which may write the page for this one.
+  const packages = new Set(files.filter((file) => basename(file) === 'package.json' && file.includes('/')).map((file) => dirname(file)))
+  const apart = (file: string): boolean => packages.has(dirname(file)) && !main.startsWith(`${dirname(file)}/`)
+  const usual = files.filter((file) => !APART.test(file) && !apart(file)).flatMap((file) => {
+    const tool = toolOf(file)
+    return tool === undefined ? [] : [{ tool, file }]
   })
   const seen = new Set<string>()
-  return [...named, ...usual].flatMap(({ tool, file }) => {
+  return [...named, ...usual].flatMap(({ tool: said, file }) => {
+    const tool = said === 'vite' && USUAL_CONFIG.bundle.test(basename(file)) ? 'bundle' : said
     const key = `${tool}\0${file}`
     if (seen.has(key) || !isFile(join(root, file))) return []
     seen.add(key)
-    const config = readConfig(tool, join(root, file), root)
+    const config = readConfig(tool, join(root, file), root, program.open, reader)
     return config === undefined ? [] : [config]
   })
 }
 
-/** The source the configs build into `built`, and the config that does, when one does. */
+const stemOf = (path: string): string => path.replace(/\.[cm]?js$/, '')
+
+/** The source the configs build into `built`, and the config that does, when one does; a bundler may write `.cjs` or `.mjs` where its config names no extension. */
 export function builtFrom (configs: readonly Config[], built: string): { source: string, config: Config } | undefined {
-  for (const config of configs) {
-    const source = config.entries.find((entry) => entry.built === built)?.source ?? config.sourceOf?.(built)
-    if (source !== undefined) return { source, config }
+  for (const same of [(path: string) => path === built, (path: string) => stemOf(path) === stemOf(built)]) {
+    for (const config of configs) {
+      const source = config.entries.find((entry) => same(entry.built))?.source ?? config.sourceOf?.(built)
+      if (source !== undefined) return { source, config }
+    }
   }
   return undefined
 }

@@ -742,7 +742,7 @@
   "docs": {
     "repository": null,
     "note": "The documentation has no public repository named here yet: repository is filled in when it has one, at release.",
-    "commit": "98a182691500de7a10670589e8d3b859e1ac8cdd",
+    "commit": "2a0387da90b5461ff3f6a91eaaca31d754382e91",
     "published": false,
     "files": {
       "packages/sdk/tests/synced-docs/docs/build/_examples/electron-modules.mdx": {
@@ -772,8 +772,8 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/port-an-app.mdx": {
         "from": "docs/build/port-an-app.mdx",
-        "upstream": "sha256:7fa9ce138fb76bf0b0c1299209c86c47a57ce42bc2f35ed1533c1c5ee1e7512e",
-        "here": "sha256:7fa9ce138fb76bf0b0c1299209c86c47a57ce42bc2f35ed1533c1c5ee1e7512e"
+        "upstream": "sha256:4d7cf74f80dcda23782fe45f9c53b13d437b32a5d0bc3def7ecefdac58ffec4f",
+        "here": "sha256:4d7cf74f80dcda23782fe45f9c53b13d437b32a5d0bc3def7ecefdac58ffec4f"
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-functions.mdx": {
         "from": "docs/build/supported-functions.mdx",
@@ -782,13 +782,13 @@
       },
       "packages/sdk/tests/synced-docs/docs/build/supported-wasix-functions.mdx": {
         "from": "docs/build/supported-wasix-functions.mdx",
-        "upstream": "sha256:03b300d1ffc247711ae6a3867eacfa0b8c03a5b2104b22d95cf93a2d64374eeb",
-        "here": "sha256:03b300d1ffc247711ae6a3867eacfa0b8c03a5b2104b22d95cf93a2d64374eeb"
+        "upstream": "sha256:ff5237782177e3717ff0e63e0f4823b8b927f2732fa01e45b148da318dde3509",
+        "here": "sha256:ff5237782177e3717ff0e63e0f4823b8b927f2732fa01e45b148da318dde3509"
       },
       "packages/sdk/tests/synced-docs/docs/build/web3sites.mdx": {
         "from": "docs/build/web3sites.mdx",
-        "upstream": "sha256:0c477a4ba43c74f67d87d617dcff5553e22792a8d88d7c99a8909959bd1310a7",
-        "here": "sha256:0c477a4ba43c74f67d87d617dcff5553e22792a8d88d7c99a8909959bd1310a7"
+        "upstream": "sha256:b02db260623ce90f7eb70f7d779b43ae59ea7138000a9a44184d6dc660404bfe",
+        "here": "sha256:b02db260623ce90f7eb70f7d779b43ae59ea7138000a9a44184d6dc660404bfe"
       },
       "packages/sdk/tests/synced-docs/src/components/NodeSupport/data.js": {
         "from": "src/components/NodeSupport/data.js",
