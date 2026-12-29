@@ -25,6 +25,10 @@ All notable changes to this repository are recorded here. The format follows
 
 - A program with threads no longer ends by itself on a computer with an ARM processor, recent Macs among them (`orivon-shim` 0.14.1).
 
+### Synced from Orivon
+
+- Synced the documentation pages the conformance tests read from the docs checkout at 98a182691
+
 ## [0.4.2] - 2026-12-28
 
 ### Changed

@@ -9,9 +9,9 @@ A program written in C, C++, Rust or Go for Linux runs in a Web3site once it is 
 
 **Linux here means what the program expects, not what your visitors use.** You compile it once, and it runs in Orivon on Windows, macOS and Linux. A program made only for Windows, such as an `.exe`, does not run.
 
-:::warning[WASIX programs need an Orivon newer than 0.1.2]
+:::warning[WASIX programs need Orivon 0.2.0 or newer]
 
-This page describes `orivon-shim` 0.12.0. The first version under that name is 0.10.0: up to 0.9.0 the package was `@orivon/shim`. Programs also need an Orivon newer than 0.1.2: in 0.1.2 and earlier, a program built for WASIX does not start, or finds fewer functions than are listed here.
+This page describes `orivon-shim` 0.12.1. The first version under that name is 0.10.0: up to 0.9.0 the package was `@orivon/shim`. Programs also need Orivon 0.2.0 or newer: in 0.1.2 and earlier, a program built for WASIX does not start, or finds fewer functions than are listed here.
 
 :::
 
@@ -106,6 +106,12 @@ orivon-setup                          # fetches the compiler once, about 210 MB
 orivon-cc hello.c -o hello.wasm       # C; orivon-c++ for C++
 npx --package=orivon-shim wasix-run hello.wasm
 ```
+
+:::warning[Built a program with threads with version 0.1.0?]
+
+Build it again with 0.1.1 or newer. With 0.1.0, two threads that ask for memory at the same moment can be given the same memory. Your source does not have to change. `VERSION` in the archive says which version you have.
+
+:::
 
 For Rust, `orivon-setup rust` fetches its compiler, and `orivon-cargo build --release` takes the place of `cargo build`. A program that calls `fork` is built with `ORIVON_BUILD=fork`. `GUIDE.md` in the archive has the rest: `configure`, CMake, Meson and plugins.
 
