@@ -31,8 +31,10 @@ for (const site of SITES.filter((each) => only.length === 0 || only.includes(eac
   try {
     if (site.template === true) {
       sdk(['init', site.name, '--template', site.name], {}, work)
-      // `init` installed the released SDK; this run builds with the checkout's.
+      // `init` installed the released SDK. The project's Makefile runs `npx orivon-sdk`: it is given the checkout's.
       for (const left of ['node_modules', 'package-lock.json']) rmSync(join(dir, left), { recursive: true, force: true })
+      mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
+      writeFileSync(join(dir, 'node_modules/.bin/orivon-sdk'), `#!/bin/sh\nexec '${process.execPath}' '${SDK}' "$@"\n`, { mode: 0o755 })
     } else {
       mkdirSync(dir)
       await PROJECTS[site.name]({ dir, downloads: join(work, 'downloads', site.name), sdk: (args, env) => sdk(args, env) })

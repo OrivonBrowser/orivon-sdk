@@ -19,12 +19,24 @@ const SOURCES = {
   volk: { url: `https://codeload.github.com/zeux/volk/tar.gz/refs/tags/${khronos}`, sha256: 'b68d24e139190e49e5eafd72894f6e85c80472b8745bddc6ef91d6bf339df813' }
 }
 
+/** An archive's bytes, asked for again where the server drops the line. */
+async function download (url, tries = 5) {
+  for (let tried = 1; ; tried++) {
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(600_000) })
+      if (!answer.ok) throw new Error(`the server answered ${answer.status}`)
+      return Buffer.from(await answer.arrayBuffer())
+    } catch (error) {
+      if (tried >= tries) throw new Error(`${url}: ${error.cause?.message ?? error.message}`, { cause: error })
+      await new Promise((resolve) => { setTimeout(resolve, tried * 3000) })
+    }
+  }
+}
+
 /** The release `name`, checked, unpacked into `into`. */
 async function unpack (name, into, downloads) {
   const { url, sha256 } = SOURCES[name]
-  const answer = await fetch(url, { signal: AbortSignal.timeout(600_000) })
-  if (!answer.ok) throw new Error(`${url}: the server answered ${answer.status}`)
-  const bytes = Buffer.from(await answer.arrayBuffer())
+  const bytes = await download(url)
   const found = createHash('sha256').update(bytes).digest('hex')
   if (found !== sha256) throw new Error(`${url} is not the pinned archive: ${found}`)
   mkdirSync(downloads, { recursive: true })
