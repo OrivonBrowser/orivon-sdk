@@ -1,7 +1,7 @@
 // node tests/vk/run.mjs <folder of built programs> [names]: each test program on Linux's Vulkan (the folder's
 // native/, run here) and in Chromium through the driver (wasm/), and their pictures and text compared.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,17 +16,18 @@ const names = process.argv.length > 3 ? process.argv.slice(3) : ['triangle', 'cu
 function fail (why) { throw new Error(why) }
 
 const bundle = await build({ entryPoints: [join(here, 'stand-in/display-worker.ts')], bundle: true, format: 'esm', write: false })
-const files = {
-  '/': () => readFileSync(join(here, 'stand-in/page.html')),
-  '/display.js': () => bundle.outputFiles[0].contents,
-  '/program-worker.mjs': () => readFileSync(join(here, 'stand-in/program-worker.mjs')),
-  '/naga.wasm': () => readFileSync(join(out, 'naga.wasm')),
-}
+const files = new Map([
+  ['/', () => readFileSync(join(here, 'stand-in/page.html'))],
+  ['/display.js', () => bundle.outputFiles[0].contents],
+  ['/program-worker.mjs', () => readFileSync(join(here, 'stand-in/program-worker.mjs'))],
+  ['/naga.wasm', () => readFileSync(join(out, 'naga.wasm'))],
+  ...readdirSync(join(out, 'wasm')).filter(name => name.endsWith('.wasm')).map(name => [`/wasm/${name}`, () => readFileSync(join(out, 'wasm', name))]),
+])
 const types = { js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', '/': 'text/html' }
 const server = createServer((req, res) => {
   const path = (req.url ?? '/').split('?')[0]
-  const file = files[path] ?? (/^\/wasm\/[\w-]+\.wasm$/.test(path) ? () => readFileSync(join(out, path.slice(1))) : undefined)
-  if (!file) { res.writeHead(404).end(); return }
+  const file = files.get(path)
+  if (typeof file !== 'function') { res.writeHead(404).end(); return }
   res.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'text/html', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' })
   res.end(file())
 })
@@ -137,9 +138,11 @@ function differs (expected, actual) {
 /** `cube:300`, `big:300:indexed`: that many frames, for the time of one. */
 async function timed (name, frames, ...rest) {
   const got = await page.evaluate(([url, args, t]) => window.run(url, args, t), [`/wasm/${name}.wasm`, [frames, ...rest], 300000])
-  const native = spawnSync('bash', ['-c', `TIMEFORMAT=%R; time "$0" "$@" > /dev/null`, join(out, 'native', name), frames, ...rest], { env: { ...process.env, VK_ICD_FILENAMES: lavapipe } })
+  const began = performance.now()
+  const native = spawnSync(join(out, 'native', name), [frames, ...rest], { env: { ...process.env, VK_ICD_FILENAMES: lavapipe }, stdio: ['ignore', 'ignore', 'pipe'] })
+  const took = ((performance.now() - began) / 1000).toFixed(3)
   const said = s => s.split('\n').filter(l => l.startsWith('device:') && l.includes('frame')).join()
-  console.log(`== ${name} ${rest.join(' ')}, ${frames} frames: ${Math.round(got.ms)} ms in the tab (${(got.ms / frames).toFixed(2)} ms a frame, from start to end) ${said(Buffer.from(got.stderr, 'base64').toString())}; on Linux ${native.stderr.toString().trim().split('\n').pop()} s ${said(native.stderr.toString())}, exit ${got.exit}`)
+  console.log(`== ${name} ${rest.join(' ')}, ${frames} frames: ${Math.round(got.ms)} ms in the tab (${(got.ms / frames).toFixed(2)} ms a frame, from start to end) ${said(Buffer.from(got.stderr, 'base64').toString())}; on Linux ${took} s ${said(native.stderr.toString())}, exit ${got.exit}`)
   for (const l of got.logs) console.log('  display:', l)
   return got.exit === 0
 }

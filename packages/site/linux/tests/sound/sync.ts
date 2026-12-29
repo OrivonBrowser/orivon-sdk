@@ -22,7 +22,11 @@ const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`)
 await new Promise(r => { socket.onopen = r })
 const waiting = new Map<number, (v: unknown) => void>()
 let id = 0
-socket.onmessage = e => { const m = JSON.parse(e.data as string) as { id: number, result: unknown }; waiting.get(m.id)?.(m.result) }
+socket.onmessage = e => {
+  const m = JSON.parse(e.data as string) as { id: number, result: unknown }, answered = waiting.get(m.id)
+  // An event of the browser's answers nothing.
+  if (typeof answered === 'function') { waiting.delete(m.id); answered(m.result) }
+}
 const send = <T>(method: string, params: object = {}, sessionId?: string): Promise<T> =>
   new Promise(resolve => { waiting.set(++id, resolve as (v: unknown) => void); socket.send(JSON.stringify({ id, method, params, sessionId })) })
 

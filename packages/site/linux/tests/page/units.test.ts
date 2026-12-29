@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appOf } from '../../src/page/app.js'
 import { clipboardOf, sourceOf } from '../../src/page/clipboard.js'
 import { safeName, storeDropped } from '../../src/page/drop.js'
 import { modifiersOf } from '../../src/page/input/modifiers.js'
@@ -36,6 +37,19 @@ describe('names', () => {
   })
   it('says how a program ended', () => {
     expect(ended('a', null, 'SIGSEGV')).toBe('a was ended by SIGSEGV')
+  })
+})
+
+describe('the program app.json names', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const named = async (program: unknown): Promise<string> => {
+    vi.stubGlobal('location', { search: '' })
+    vi.stubGlobal('fetch', async () => Response.json({ program, sha256: '', args: [], env: {}, files: [] }))
+    return (await appOf()).program
+  }
+  it('is one of the site itself', async () => {
+    expect(await named('/orivon-linux/app.wasm')).toBe('/orivon-linux/app.wasm')
+    for (const other of ['//elsewhere.example/app.wasm', 'https://elsewhere.example/app.wasm', 'app.wasm', '/orivon-linux/app.wasm?x', '/bin/sh', undefined]) await expect(named(other), String(other)).rejects.toThrow('names no program of this site')
   })
 })
 

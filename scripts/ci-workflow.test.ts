@@ -39,6 +39,12 @@ describe('ci.yml', () => {
     expect(test).not.toContain('npm run check')
   })
 
+  it('runs the spec that npm test leaves out for its compiler, with the headers it needs', async () => {
+    const compiled = (await jobs()).jobs.get('compiled') ?? ''
+    expect(compiled).toContain('libxkbcommon-dev')
+    expect(compiled).toContain('- run: npm run test:linux -- tests/page/keymap.test.ts')
+  })
+
   it('runs the guards once, on one system', async () => {
     const check = (await jobs()).jobs.get('check') ?? ''
     expect(check).not.toContain('strategy:')

@@ -71,7 +71,7 @@ One guard needs more than the tree:
 
 `packages/site/linux/` (its `README.md` says what is where) is tested by `npm test` where no browser and no compiler are
 needed. The other specs run by `npm run test:linux`, which needs Playwright with its Chromium (`npm i --no-save playwright
-&& npx playwright install chromium`); `tests/orivon/` runs inside a built checkout of Orivon (`tests/orivon/run.mjs`).
+&& npx playwright install chromium`), and for `keymap` gcc with libxkbcommon's headers (CI runs that one); `tests/orivon/` runs inside a built checkout of Orivon (`tests/orivon/run.mjs`).
 The files a build downloads are built by `libs/pack/build.sh`, and `libs/pack/downloads.mjs` writes `downloads.json` from them.
 
 ## The pages of the build section

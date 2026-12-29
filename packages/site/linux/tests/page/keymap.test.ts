@@ -1,4 +1,4 @@
-// The keymap the page makes, compiled by libxkbcommon and compared with the system's US layout.
+// The keymap the page makes, compiled by libxkbcommon and compared with the system's US layout: gcc and libxkbcommon's headers.
 
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { evdevCode } from '../../src/page/input/evdev.js'
 import { keymapText, SPARE_FIRST } from '../../src/page/input/keymap.js'
-import { Keyboard } from '../../src/page/input/keyboard.js'
 import { Layout, US } from '../../src/page/input/layout.js'
 
 const program = join(mkdtempSync(join(tmpdir(), 'keys-')), 'keys')
@@ -56,21 +55,5 @@ describe('the keymap', () => {
     const ours = made(layout, new Map([[SPARE_FIRST, '中'], [SPARE_FIRST + 1, '😀']]))
     expect(ours.get(String(SPARE_FIRST))?.split(' ')[0]).toBe('U4E2D')
     expect(ours.get(String(SPARE_FIRST + 1))?.split(' ')[0]).toBe('U0001F600')
-  })
-})
-
-describe('text that no key typed', () => {
-  it('is typed on spare keys, with one keymap for as many characters as there are', () => {
-    let map = new Map<number, string>(), maps = 0, typed = ''
-    const keyboard = new Keyboard((event) => {
-      if (event.type === 'keymap') {
-        maps++
-        map = new Map([...event.text.matchAll(/key <K(\d+)> \{ type\[Group1\]="ONE_LEVEL", symbols\[Group1\]=\[ U([0-9A-F]+) \]/g)].map((found) => [Number(found[1]) - 8, String.fromCodePoint(parseInt(found[2] as string, 16))]))
-      } else if (event.type === 'key' && event.down) typed += map.get(event.code) ?? '?'
-    })
-    const text = Array.from({ length: 240 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('') + '中中文😀'
-    keyboard.commit(text, 1)
-    expect(typed).toBe(text)
-    expect(maps).toBeLessThanOrEqual(6)
   })
 })

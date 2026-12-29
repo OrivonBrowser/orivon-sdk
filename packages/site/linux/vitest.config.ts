@@ -5,7 +5,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     root: import.meta.dirname,
-    include: ['tests/{render,hostile}/**/*.test.ts', 'tests/page/{browser,headful,own}.test.ts'],
+    include: ['tests/{render,hostile}/**/*.test.ts', 'tests/page/{browser,headful,own,keymap}.test.ts'],
     exclude: [...configDefaults.exclude],
     testTimeout: 120_000,
     hookTimeout: 120_000

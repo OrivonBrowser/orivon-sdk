@@ -22,7 +22,8 @@ for (const [, number, body] of xml.matchAll(/<feature api="gles2" name="GL_ES_VE
   if (number === '2.0' || number === '3.0') wanted.push(...[...body.matchAll(/<command name="(\w+)"\/>/g)].map(m => m[1]))
 
 const commands = new Map()
-const text = s => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+/** The words between the tags. */
+const text = s => [...s.matchAll(/(?:^|>)([^<>]*)/g)].map(m => m[1]).join('').replace(/\s+/g, ' ').trim()
 for (const [, body] of xml.slice(xml.indexOf('<commands')).matchAll(/<command>([\s\S]*?)<\/command>/g)) {
   const [, proto] = /<proto[^>]*>([\s\S]*?)<\/proto>/.exec(body)
   const name = /<name>(\w+)<\/name>/.exec(proto)[1]

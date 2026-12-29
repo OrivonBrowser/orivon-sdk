@@ -40,10 +40,13 @@ function fetchArchives () {
 
 const attributes = text => Object.fromEntries([...text.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]))
 
+/** What stands outside the comments; XML has none inside another. */
+const uncommented = xml => xml.split('<!--').map((part, i) => i === 0 ? part : part.slice(part.indexOf('-->') + 3)).join('')
+
 function parse (xml) {
   const interfaces = []
   let current, message, en
-  for (const m of xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<(description|copyright)[^>]*?(\/>|>[\s\S]*?<\/\1>)/g, '').matchAll(/<(\/?)(interface|request|event|arg|enum|entry)\b([^>]*?)(\/?)>/g)) {
+  for (const m of uncommented(xml).replace(/<(description|copyright)[^>]*?(\/>|>[\s\S]*?<\/\1>)/g, '').matchAll(/<(\/?)(interface|request|event|arg|enum|entry)\b([^>]*?)(\/?)>/g)) {
     const [, closing, tag, text] = m
     if (closing) continue
     const a = attributes(text)

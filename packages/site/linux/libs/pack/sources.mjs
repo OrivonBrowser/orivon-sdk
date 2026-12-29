@@ -70,7 +70,7 @@ for (const set of names) {
   execFileSync('chmod', ['-R', 'u+rwX,go=rX', top])
   const archive = `orivon-linux-sources-${set}.tar`
   execFileSync('tar', ['-C', work, '--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=@0', '--format=gnu', '-cf', resolve(out, archive), `orivon-linux-sources-${set}`])
-  execFileSync('sh', ['-c', 'cd "$1" && touch SHA256SUMS && flock .sums sh -c \'sed -i "/  $1\\$/d" SHA256SUMS; sha256sum "$1" >> SHA256SUMS; sort -k2 -o SHA256SUMS SHA256SUMS\' sh "$2"', 'sh', resolve(out), archive])
+  execFileSync('sh', ['-c', 'touch SHA256SUMS && flock .sums sh -c \'sed -i "/  $1\\$/d" SHA256SUMS; sha256sum "$1" >> SHA256SUMS; sort -k2 -o SHA256SUMS SHA256SUMS\' sh "$1"', 'sh', archive], { cwd: resolve(out) })
   rmSync(work, { recursive: true, force: true })
   console.log(`${archive}: ${under.length} components, ${(readFileSync(resolve(out, archive)).length / 1024 / 1024).toFixed(1)} MiB`)
 }
