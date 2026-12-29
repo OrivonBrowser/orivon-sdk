@@ -55,9 +55,13 @@ export async function anchorsOfPages (names: readonly string[]): Promise<Set<str
 /** The anchor the hosting site gives a heading that writes none. */
 export const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/ /g, '-')
 
+/** Pages of the build section that the sync does not copy: a link to one is held to the page's name alone. */
+const UNCOPIED = ['linux-programs']
+
 /** The links of a page that name a heading nowhere in the section: `target` is `#id` of the page itself or `./page#id`. */
 export async function brokenLinks (page: Page): Promise<string[]> {
   const anchors = await anchorsOfPages(['web3sites', 'frameworks', 'orivon-functions', 'port-an-app', 'supported-functions', 'supported-wasix-functions'])
+  for (const name of UNCOPIED) anchors.add(name)
   return page.links.filter(({ target }) => !anchors.has(target.startsWith('#') ? `${page.name}${target}` : target.replace(/^\.\//, ''))).map(({ target, file, line }) => `${file}:${String(line)} ${target}`)
 }
 
