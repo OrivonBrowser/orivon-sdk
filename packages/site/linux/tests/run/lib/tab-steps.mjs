@@ -67,6 +67,8 @@ export async function takeSteps ({ page, run, steps, result }) {
       case 'restart': await page.evaluate(() => globalThis.harness.stop()); await run.again(); break
       case 'still': await still(page, step); break
       case 'sleep': await page.waitForTimeout(step.ms); break
+      // What the pointer looks like over the display: a picture of the page does not show it.
+      case 'cursor': (result.cursors ??= []).push(await page.evaluate(() => document.querySelector('canvas').style.cursor)); break
       case 'shot': {
         const file = join(run.out, `${step.name}.png`)
         writeFileSync(file, await page.screenshot())

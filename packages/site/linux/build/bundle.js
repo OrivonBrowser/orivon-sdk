@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild-wasm'
 import { LinuxError } from '../tool/errors.js'
 import { shimAt } from '../tool/shim.js'
+import { coverageMap, coveragePlugin, RUNTIME } from './coverage.js'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
@@ -21,9 +22,9 @@ function files (/** @type {string} */ dir) {
 }
 
 /** What a build depends on, as one number: the sources' sizes and times, and the shim. */
-function stampOf (/** @type {string} */ shim) {
-  const hash = createHash('sha256').update(shim).update(readFileSync(join(shim, 'package.json')))
-  for (const file of [...files(join(ROOT, 'src')), fileURLToPath(import.meta.url)].sort()) {
+function stampOf (/** @type {string} */ shim, /** @type {boolean} */ counted) {
+  const hash = createHash('sha256').update(counted ? 'counted' : '').update(shim).update(readFileSync(join(shim, 'package.json')))
+  for (const file of [...files(join(ROOT, 'src')), fileURLToPath(import.meta.url), join(ROOT, 'build/coverage.js')].sort()) {
     const { size, mtimeMs } = statSync(file)
     hash.update(`${file}\0${size}\0${mtimeMs}\n`)
   }
@@ -54,8 +55,10 @@ export async function bundle (out, { env = process.env } = {}) {
   const alias = { 'orivon-shim/electron': join(shim, 'src/shim-electron'), 'orivon-shim/globals.js': join(shim, 'src/shim/globals.ts') }
   /** @type {import('esbuild-wasm').BuildOptions} */
   const common = { bundle: true, format: 'esm', target: 'es2023', minify: true, legalComments: 'linked', absWorkingDir: ROOT, logLevel: 'silent' }
+  const counted = env.ORIVON_LINUX_COVERAGE === '1'
   const make = async (/** @type {import('esbuild-wasm').BuildOptions} */ options) => {
-    try { await esbuild.build({ ...common, ...options }) } catch (error) { throw new LinuxError(`the display did not build: ${/** @type {Error} */ (error).message}`, { cause: error }) }
+    const count = counted ? { plugins: [coveragePlugin(), ...(options.plugins ?? [])], banner: { js: `${options.banner?.js ?? ''}${RUNTIME}` } } : {}
+    try { await esbuild.build({ ...common, ...options, ...count }) } catch (error) { throw new LinuxError(`the display did not build: ${/** @type {Error} */ (error).message}`, { cause: error }) }
   }
   // What a developer's page imports, and the page of a project with none of its own: both load the library from the site.
   await make({ minify: false, platform: 'neutral', entryPoints: { index: src('page/index.ts') }, outdir: join(out, 'lib') })
@@ -72,11 +75,12 @@ export async function bundle (out, { env = process.env } = {}) {
   // The program host's own files (its Workers, its shell) are the installed orivon-shim's: added when a site is made.
   for (const name of readdirSync(join(out, 'host'))) if (name.startsWith('orivon-')) rmSync(join(out, 'host', name), { recursive: true, force: true })
   types(join(out, 'types'))
+  if (counted) writeFileSync(join(out, 'coverage-map.json'), JSON.stringify(coverageMap()))
 }
 
 /** `bundle` into `out` unless what it holds was made from the same sources. */
 export async function freshBundle (/** @type {string} */ out, { env = process.env } = {}) {
-  const stamp = JSON.stringify({ stamp: stampOf(shimAt(env)) })
+  const stamp = JSON.stringify({ stamp: stampOf(shimAt(env), env.ORIVON_LINUX_COVERAGE === '1') })
   const at = join(out, STAMP)
   if (existsSync(at) && readFileSync(at, 'utf8') === stamp) return false
   mkdirSync(dirname(resolve(out)), { recursive: true })

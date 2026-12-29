@@ -26,13 +26,25 @@ const KINDS = {
   pad: { action: (v) => ['connect', 'press', 'release', 'axis', 'disconnect'].includes(v), player: (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 4), index: (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 17), value: (v) => v === undefined || (Number.isFinite(v) && Math.abs(v) <= 1) },
   ended: { limit: (v) => v === undefined || num(v) },
   copy: {},
+  // What the pointer looks like over the display, kept in result.json: a picture does not show it. A tab only.
+  cursor: {},
   // The browser's light or dark setting changes, as when the person switches it.
   scheme: { value: (v) => ['light', 'dark'].includes(v) },
   // The program ends and the same one starts again in the same page: its files stay, as between two visits.
   restart: {},
-  paste: { text },
+  // The browser's clipboard is given `text`, or `html`, or the picture of a `.png` file, then Ctrl+V (`html` and
+  // `png` in Orivon alone).
+  paste: { text: (v) => v === undefined || text(v), html: (v) => v === undefined || text(v), png: (v) => v === undefined || text(v) },
   // Files of this computer, or text by MIME type, dragged from outside onto the page. A tab only.
   drop: { x: num, y: num, files: (v) => v === undefined || (Array.isArray(v) && v.length <= 100 && v.every(text)), data: (v) => v === undefined || Object.values(v).every(text) },
+  // A tab in Orivon alone: the tab reloaded, another tab in front and back, Orivon's zoom, the tab closed.
+  reload: {},
+  hide: {},
+  show: {},
+  zoom: { to: (v) => ['in', 'out', 'reset'].includes(v) },
+  close: {},
+  // The browser's graphics process is killed, as a driver reset does: every WebGL context is lost and may come back.
+  gpukill: {},
   // The browser's own "Save changes?" is answered yes. A headed tab on an X display (--headed under xvfb-run) only.
   allow: {}
 }
