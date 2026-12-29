@@ -11,13 +11,13 @@ A program written in C, C++, Rust or Go for Linux runs in a Web3site once it is 
 
 :::warning[WASIX programs need Orivon 0.2.0 or newer]
 
-This page describes `orivon-shim` 0.12.1. The first version under that name is 0.10.0: up to 0.9.0 the package was `@orivon/shim`. Programs also need Orivon 0.2.0 or newer: in 0.1.2 and earlier, a program built for WASIX does not start, or finds fewer functions than are listed here.
+This page describes `orivon-shim` 0.14.1. The first version under that name is 0.10.0: up to 0.9.0 the package was `@orivon/shim`. Programs also need Orivon 0.2.0 or newer: in 0.1.2 and earlier, a program built for WASIX does not start, or finds fewer functions than are listed here.
 
 :::
 
 :::info[One line in `orivon.json`]
 
-Set `"crossOriginIsolated": true` in the site's [`orivon.json`](./web3sites#manifest-metadata). Threads and processes share memory, and a browser gives shared memory only to a site that asks for it this way. Without the line the program does not start, and the error says so.
+Set `"crossOriginIsolated": true` in the site's [`orivon.json`](./web3sites#manifest-metadata). Threads and processes share memory, and a browser gives shared memory only to a site that asks for it this way. Without the line the program does not start, and the error says so. For a [program with a window](./linux-programs), orivon-sdk adds it.
 
 :::
 
@@ -97,7 +97,7 @@ Underneath, the C library and the standard libraries of Rust and Go reach files,
 
 ### Compile it
 
-For C, C++ and Rust, take the archive `orivon-wasix` for your computer from the [releases of `orivon-shim`](https://github.com/OrivonBrowser/orivon-shim/releases). It holds Orivon's C library and the commands to use it, for Linux and macOS (on Windows, in WSL):
+For C, C++ and Rust, take the archive `orivon-wasix-0.2.0` for your computer from the [releases of `orivon-shim`](https://github.com/OrivonBrowser/orivon-shim/releases). It holds Orivon's C library and the commands to use it, for Linux and macOS (on Windows, in WSL):
 
 ```bash
 tar -xf orivon-wasix-*.tar.xz
@@ -136,6 +136,8 @@ tool.stdout.on('data', (text) => console.log(String(text)))
 tool.on('exit', (code, signal) => console.log('ended', code, signal))
 ```
 
+A program with a window also needs a display: a page of your own opens one with `openDisplay` from `orivon-sdk/linux`, as [Linux programs with windows](./linux-programs#a-page-of-your-own) shows.
+
 The program finds the other programs the site serves through its `PATH`, so a shell can start them: put one at `/bin/sh.wasm` and `system` and `popen` work too.
 
 ### Options of spawn
@@ -153,10 +155,31 @@ shell.stdout.on('data', (bytes) => term.write(bytes))
 term.onResize(({ cols, rows }) => shell.resize(cols, rows))
 ```
 
+## Programs with windows
+
+A program with a window runs in a Web3site too, from unmodified source. [orivon-sdk](./linux-programs) builds it and gives it a display in the page. You need no plugin.
+
+| Built against | How the build asks for it | What differs from Linux |
+|---|---|---|
+| Wayland | `wayland-client`, `wayland-egl`, `wayland-cursor`, `wayland-protocols`, `xkbcommon` | The tab is the screen |
+| X11 | `x11`, `xcb`, `xt`; CMake `find_package(X11)` | An X server for each program. No GLX |
+| GTK 3 | `gtk+-3.0` | Parts are linked in: no modules loaded while running |
+| GTK 4 | `gtk4` | Parts are linked in: no modules loaded while running |
+| Qt 6 | CMake `find_package(Qt6)`, or a qmake `.pro` file | Parts are linked in: no plugins. Its file dialog lists the site's files |
+| SDL 2 | `sdl2`; CMake `find_package(SDL2)` | No D-Bus |
+| SDL 3 | `sdl3`; CMake `find_package(SDL3)` | No D-Bus, so no file dialogs of SDL |
+| OpenGL ES and EGL | `egl`, `glesv2` | Drawn with WebGL2, which refuses some calls |
+| Desktop OpenGL | `gl`, `glu`, `glut` | Version 2.1 at most, no GLX |
+| Vulkan | `vulkan`; CMake `find_package(Vulkan)` | Version 1.1, needs a browser with WebGPU |
+| PulseAudio and ALSA | `libpulse`, `libpulse-simple`, `alsa` | Sound starts after a click or a key |
+| D-Bus | `dbus-1` | A session bus only |
+
+[Linux programs with windows](./linux-programs) says what to type, what does not run, and how large a site gets.
+
 ## What holds for every program
 
 - **A permission comes first.** A call that reaches a file or the network also needs the site's [permission](./web3sites#permissions). Without it the call fails, whatever its level here.
-- **Files live in one folder.** The program sees the site's private folder as `/`, and as `/orivon/app`, the path the site's own code uses.
+- **Files live in one folder.** The program sees the site's private folder as `/`, and as `/orivon/app`, the path the site's own code uses. A program with a window also sees the [files the person picks or drops](./linux-programs#files-the-person-picks-or-drops).
 - **Nothing runs as machine code.** Each program runs in Web Workers inside the site's own sandbox, and holds no more permissions than the site does. It never sees the programs of the computer, nor those of another site.
 - **A program built for WASI preview 1 runs too**, alone or started by another program: `wasm32-wasip1` in Rust, C and C++, and `GOOS=wasip1` in Go.
 - **A program for WASI 0.2** must first be turned into JavaScript with `jco`: start it once with `child_process.spawn`, and the error gives you the exact command.

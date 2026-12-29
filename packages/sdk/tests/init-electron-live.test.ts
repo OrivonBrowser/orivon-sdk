@@ -84,9 +84,9 @@ describe("electron-vite's renderer", () => {
 
 describe("webpack's dev server", () => {
   const webpack = deps('webpack-cli', 'webpack-dev-server')
-  const producer = config('webpack', 'webpack.config.js')
+  const producer = config('webpack', 'webpack.config.js', { server: { host: 'localhost', port: 8080 } })
 
-  it('is `webpack serve` on the config, at its default port', () => {
+  it('is `webpack serve` on a config that describes its dev server', () => {
     expect(serve({ 'webpack.config.js': 'module.exports = {}' }, webpack, producer)).toEqual({ command: 'webpack serve --config webpack.config.js', address: 'http://localhost:8080' })
   })
 
@@ -95,7 +95,11 @@ describe("webpack's dev server", () => {
       .toBe('webpack serve --config webpack.config.js --output-public-path auto')
   })
 
-  it('takes the config that describes a dev server first', () => {
+  it('writes nothing for a config that describes no dev server: a script of the app may serve it with options of its own, as FreeTube\'s does', () => {
+    expect(serve({ 'webpack.config.js': 'module.exports = {}' }, webpack, config('webpack', 'webpack.config.js'))).toBeUndefined()
+  })
+
+  it('takes the config that describes a dev server, not the one of the release', () => {
     const root = writeFolder({ 'webpack.prod.config.js': '', 'webpack.dev.config.js': '' })
     const found = liveStart(root, webpack, [config('webpack', 'webpack.prod.config.js'), config('webpack', 'webpack.dev.config.js', { server: { host: 'localhost', port: 1212 } })])
     expect(found).toEqual({ command: 'webpack serve --config webpack.dev.config.js', address: 'http://localhost:1212' })
@@ -111,7 +115,7 @@ describe("webpack's dev server", () => {
 
   it('writes nothing without its command line and server, or where it starts the app', () => {
     expect(serve({ 'webpack.config.js': '' }, deps('webpack-cli'), producer)).toBeUndefined()
-    expect(serve({ 'webpack.config.js': '' }, webpack, config('webpack', 'webpack.config.js', { startsApp: true }))).toBeUndefined()
+    expect(serve({ 'webpack.config.js': '' }, webpack, { ...producer, startsApp: true })).toBeUndefined()
   })
 
   it('writes nothing for tsc, which serves no page', () => {

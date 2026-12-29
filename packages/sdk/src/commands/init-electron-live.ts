@@ -147,7 +147,8 @@ function served (root: string, deps: Fields, config: Config): Pick<LiveStart, 'c
     const inPage = /vite-plugin-electron-renderer|\brenderer\s*:/.test(source.text) && pageAsksNode(root, config)
     return byPlugin && !otherwise && !inPage ? { ...run, script: withoutElectron(config.file) } : undefined
   }
-  if (config.tool !== 'webpack' || config.startsApp === true || !has('webpack-cli') || !has('webpack-dev-server')) return undefined
+  // An app that serves with webpack from a script of its own gives the server what the config does not hold, such as its static folders.
+  if (config.tool !== 'webpack' || config.server === undefined || config.startsApp === true || !has('webpack-cli') || !has('webpack-dev-server')) return undefined
   const source = read(root, config.file)
   const file = word(config.file)
   if (source === undefined || file === undefined || source.imports.some((name) => RUNS_PROGRAMS.has(name)) || moved(source.text, 'publicPath')) return undefined
@@ -159,9 +160,7 @@ function served (root: string, deps: Fields, config: Config): Pick<LiveStart, 'c
 /** What serves the page the configs `producers` write, or undefined where that cannot be told for certain. */
 export function liveStart (root: string, pkg: Fields, producers: readonly Config[]): LiveStart | undefined {
   const deps = Object.assign({}, ...['dependencies', 'devDependencies'].map((key) => (isFields(pkg[key]) ? pkg[key] : {}))) as Fields
-  // A config that describes a dev server is the one written for serving.
-  const described = (config: Config): number => (config.tool === 'webpack' && config.server !== undefined ? 0 : 1)
-  for (const config of [...producers].sort((a, b) => described(a) - described(b))) {
+  for (const config of producers) {
     const found = served(root, deps, config)
     if (found === undefined) continue
     const host = config.server?.host ?? 'localhost'

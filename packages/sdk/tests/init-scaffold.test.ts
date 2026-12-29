@@ -101,7 +101,7 @@ describe('init decides in order', () => {
     const ran = await init(root)
     expect(ran.code, ran.out.join('\n')).toBe(0)
     expect(ran.out[0]).toBe(words.ELECTRON_FOUND)
-    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ electron: { main: 'main.js', page: 'dist/index.html' } })
+    expect(withoutInvite(json(root, 'orivon.json'))).toEqual({ electron: { main: 'main.js', page: 'dist/index.html', build: 'vite build', start: 'vite' } })
   })
 
   it('writes the framework of a project it knows, React for Vite with react, and the advice it gave before, and scaffolds nothing', async () => {
