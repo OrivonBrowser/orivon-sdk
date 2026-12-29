@@ -85,7 +85,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, windows-2025, ubuntu-24.04]
+        # No hosted Intel Mac: Chromium draws no WebGL there, whatever it is started with.
+        os: [macos-15, windows-2025, ubuntu-24.04]
         # release: the newest release's package, as a person downloads it. main: built from the public source.
         browser: [release, main]
     defaults:

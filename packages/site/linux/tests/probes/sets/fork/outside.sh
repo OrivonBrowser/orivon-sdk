@@ -10,12 +10,13 @@ from=$(cd "$1" && pwd); mkdir -p "$2"; work=$(cd "$2" && pwd); shift 2
 # The packages as a release publishes them: compiled, with the downloads.json the folder gave.
 (cd "$sdk" && npm run -s build:packages > "$work/packages.log" 2>&1 && npm run -s stage:packages >> "$work/packages.log" 2>&1) || { echo "not ok template the packages did not build, see $work/packages.log"; exit 1; }
 rm -f "$work"/*.tgz
-for p in sdk site; do (cd "$sdk/out/release/$p" && npm pack -q --pack-destination "$work" > /dev/null); done
-tgz=$(ls "$work"/orivon-cli-*.tgz "$work"/orivon-site-*.tgz)
+for p in "$sdk"/out/release/*/; do (cd "$p" && npm pack -q --pack-destination "$work" > /dev/null); done
+tgz=$(ls "$work"/orivon-*.tgz)
 port=4781
 for t; do
   port=$((port + 1)); dir=$work/$t; rm -rf "$dir"
-  node "$sdk/packages/sdk/bin/orivon-sdk.js" init "$dir" --template "linux-$t" --yes > "$work/$t.init.log" 2>&1 || { echo "not ok template.$t init failed"; continue; }
+  node "$sdk/packages/sdk/bin/orivon-sdk.js" init "$dir" --template "linux-$t" --yes > "$work/$t.init.log" 2>&1 || true   # its own install fails while this version is not published
+  [ -f "$dir/package.json" ] || { echo "not ok template.$t init failed"; continue; }
   (cd "$dir" && npm install --no-audit --no-fund $tgz >> "$work/$t.init.log" 2>&1) || { echo "not ok template.$t the packages did not install"; continue; }
   (cd "$dir" && ORIVON_LINUX_CACHE=$work/cache-$t ORIVON_LINUX_FROM=$from exec setsid npx --no-install orivon-sdk start) > "$work/$t.start.log" 2>&1 &
   server=$!

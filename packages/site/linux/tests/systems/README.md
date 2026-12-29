@@ -19,8 +19,8 @@ the WebGPU question answered and a cube that moves. Pictures are not compared be
 
 A hosted runner has no graphics card except the Apple silicon Mac's, so Linux and Windows draw with Chromium's
 software renderer (the `software` pass). That Mac draws with its own graphics, at scale 1 (`machine`) and 2 (`scale2`).
-The hosted Intel Mac gives Chromium no WebGL2 unless the software renderer is named (`--use-angle=swiftshader`): its
-`machine` pass says so and does not fail the run.
+The hosted Intel Mac is left out: Chromium draws no WebGL2 on it, whatever it is started with (tried in plain Electron with
+seven sets of switches), so an Intel Mac is tried by hand.
 
 By hand, on a machine with a browser checkout built by `scripts/build/build-e2e.mjs`:
 

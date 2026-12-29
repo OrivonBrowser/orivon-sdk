@@ -15,15 +15,12 @@ import { wrongWith } from './verdict.mjs'
 const RUNNER = fileURLToPath(new URL(process.env.ORIVON_APP === undefined ? '../orivon/open.mjs' : './released.mjs', import.meta.url))
 const card = { ORIVON_LINUX_CARD: '1' }
 // An Apple silicon Mac draws with its own graphics, at the scale of one of its screens too. A hosted runner of another
-// kind has no graphics card, so Chromium's software drawing stands in for one; the hosted Intel Mac gives no WebGL at
-// all unless that drawing is named, so its own pass is kept only to say so.
+// kind has no graphics card, so Chromium's software drawing stands in for one.
 const software = { name: 'software', env: {}, flags: [], judged: true }
 const machine = { name: 'machine', env: card, flags: [], judged: true }
 const PASSES = process.platform !== 'darwin'
   ? [software]
-  : process.arch === 'arm64'
-    ? [machine, { ...machine, name: 'scale2', flags: ['--flag=--force-device-scale-factor=2'] }, { ...software, judged: false }]
-    : [{ ...machine, judged: false }, { ...software, flags: ['--flag=--use-angle=swiftshader'] }]
+  : [machine, { ...machine, name: 'scale2', flags: ['--flag=--force-device-scale-factor=2'] }, { ...software, judged: false }]
 
 const [sites, out, ...only] = process.argv.slice(2)
 if (out === undefined) {

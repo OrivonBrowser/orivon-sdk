@@ -39,7 +39,7 @@ export async function open (run, { before, keep, worker: eachWorker, screencast 
   for (const [script, body] of Object.entries(await bundlePage(display, run.worker))) served.set(script, { body: script === 'display.js' ? preamble + body : body, type: 'text/javascript' })
   // What a program asks for that it does not ship (a shell, a font) comes from the shim's folder, as a built site has it.
   const programs = process.env.SHIM === undefined ? undefined : join(process.env.SHIM, 'src/shim/wasix/programs')
-  if (programs !== undefined && existsSync(programs)) for (const each of readdirSync(programs)) served.set(`orivon-programs/${each}`, join(programs, each))
+  if (programs !== undefined && existsSync(programs)) for (const each of readdirSync(programs)) for (const at of ['orivon-programs', 'orivon-linux/orivon-programs']) served.set(`${at}/${each}`, join(programs, each))
   // Vulkan's shader translator: `gpu/vk/naga/build.sh build/naga.wasm`.
   const translator = join(ROOT, 'build/naga.wasm')
   if (existsSync(translator)) served.set('naga.wasm', translator)

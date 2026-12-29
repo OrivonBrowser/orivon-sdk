@@ -83,4 +83,5 @@ jobs:
       - run: npm run check:ambient
       - run: npm run check:docs-links
       - run: npm run check:lock
+      - run: npm run check:linux-sizes
       - run: npm run smoke

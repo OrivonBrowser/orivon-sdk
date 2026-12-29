@@ -23,7 +23,7 @@
     "verify:packed": "node scripts/verify-packed.ts",
     "test": "vitest run",
     "test:linux": "vitest run --config packages/site/linux/vitest.config.ts",
-    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:version && npm run check:licence-files && npm run check:orivon-sdk && npm run check:templates && npm run check:synced && npm run check:pure && npm run check:ambient && npm run check:docs-links && npm run check:linux-sizes && npm run check:lock",
+    "check": "npm run check:size && npm run check:comments && npm run check:no-secrets && npm run check:version && npm run check:licence-files && npm run check:orivon-sdk && npm run check:templates && npm run check:synced && npm run check:pure && npm run check:ambient && npm run check:docs-links && npm run check:lock && npm run check:linux-sizes",
     "check:size": "node scripts/check-size.ts",
     "check:comments": "node scripts/check-comments.ts",
     "check:no-secrets": "node scripts/check-no-secrets.ts",
