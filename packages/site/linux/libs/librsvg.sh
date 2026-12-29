@@ -40,7 +40,7 @@ headers () { # headers <tree> <prefix>
   sed -e 's/@LIBRSVG_MAJOR_VERSION@/2/g; s/@LIBRSVG_MINOR_VERSION@/58/g; s/@LIBRSVG_MICRO_VERSION@/5/g; s/@PACKAGE_VERSION@/'$V'/g' "$1/include/librsvg/rsvg-version.h.in" > "$to/rsvg-version.h"
 }
 # cargo_build <dir> <target> <rustflags>: in the sandbox, offline.
-cargo_line () { echo "cd src && CARGO_HOME='$HOMES' CARGO_TARGET_DIR='$HOMES/target-rsvg-$KIND' RUSTC='$TC/bin/rustc' RUSTFLAGS='$3' PKG_CONFIG_ALLOW_CROSS=1 CARGO_PROFILE_RELEASE_PANIC=abort '$CARGO' build --offline --release -j$JOBS -p librsvg-c --target $2 > ../make.log 2>&1"; }
+cargo_line () { echo "cd src && CARGO_HOME='$HOMES' CARGO_TARGET_DIR='$HOMES/target-rsvg-$KIND' RUSTC='$TC/bin/rustc' RUSTFLAGS='$3' PKG_CONFIG_ALLOW_CROSS=1 CARGO_PROFILE_RELEASE_PANIC=abort RUSTC_BOOTSTRAP=1 '$CARGO' build --offline --release -j$JOBS -p librsvg-c --target $2 > ../make.log 2>&1"; }
 linux () {
   need linux glib gdk-pixbuf cairo pango || return 1
   local dir; dir=$(ldir); fresh_dir "$dir"; cp -a "$(tree_of)" "$dir/src"; mkdir -p "$HOMES/target-rsvg-$KIND"; own "$dir" "$HOMES" "$HOMES/target-rsvg-$KIND"

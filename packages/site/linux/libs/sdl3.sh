@@ -13,7 +13,11 @@ linux () { fetched && build_tree sdl3-linux SDL-release-$V && cmake_linux sdl3-l
 wasm () {
   [ -f "$DEPS/include/GL/gl.h" ] || { echo "sdl3: desktop OpenGL needs the headers of libGL first (gl4es.sh)" >&2; return 1; }
   sound_or_say; fetched && build_tree sdl3-wasm SDL-release-$V && patched sdl3 "$OUT/sdl3-wasm/src" || return 1
+  local SDL_MUST="SDL_VIDEO_OPENGL SDL_VIDEO_RENDER_OGL SDL_VIDEO_OPENGL_ES2 SDL_VIDEO_DRIVER_WAYLAND SDL_AUDIO_DRIVER_PULSEAUDIO"
+  [ "$KIND" != fork ] || SDL_MUST="$SDL_MUST SDL_VIDEO_VULKAN"
+  # SDL looks for desktop OpenGL by compiling against <GL/gl.h>, which only $DEPS holds.
   cmake_wasm sdl3-wasm $COMMON -DSDL_VULKAN=$([ "$KIND" = fork ] && echo ON || echo OFF) -DSDL_OPENGL=ON -DSDL_OPENGLES=ON -DSDL_RPATH=OFF \
+    "-DCMAKE_REQUIRED_INCLUDES=$DEPS/include" \
     -DCMAKE_C_FLAGS=-DSDL_VIDEO_STATIC_ANGLE=1 "-DCMAKE_EXE_LINKER_FLAGS=-L$DEPS/lib -L$STANDIN/lib" "-DCMAKE_C_STANDARD_LIBRARIES=-lEGL -lGLESv2 -lwayland-client -lffi $PULSE_LIBS"
 }
 # SDL's own suite, with its dummy drivers; the programs with a window are compared by tests/sdl/window.sh.

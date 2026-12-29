@@ -16,6 +16,8 @@ wasm () {
   # The eh build has no fork(), which SDL calls to open a URL and to show a message box.
   local flags=-DSDL_VIDEO_STATIC_ANGLE=1
   [ "$KIND" != eh ] || flags="$flags -include $UILIBS/../programs/linked/sdl-eh.h"
+  local SDL_MUST="SDL_VIDEO_OPENGL SDL_VIDEO_RENDER_OGL SDL_VIDEO_OPENGL_ES2 SDL_VIDEO_DRIVER_WAYLAND SDL_AUDIO_DRIVER_PULSEAUDIO"
+  [ "$KIND" != fork ] || SDL_MUST="$SDL_MUST SDL_VIDEO_VULKAN"
   cmake_wasm sdl2-wasm $COMMON -DSDL_VULKAN=$([ "$KIND" = fork ] && echo ON || echo OFF) -DSDL_OPENGL=ON -DSDL_OPENGLES=ON -DSDL_RPATH=OFF \
     "-DCMAKE_C_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=-L$DEPS/lib -L$STANDIN/lib" \
     "-DCMAKE_C_STANDARD_LIBRARIES=-lEGL -lGLESv2 -lwayland-client -lffi $PULSE_LIBS"

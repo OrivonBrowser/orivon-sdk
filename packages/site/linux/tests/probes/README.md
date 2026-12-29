@@ -29,7 +29,7 @@ folders beside this one; `../orivon` holds the specs.
 | `qtquick`, `qtwidgets` | Qt Quick's types and examples; Qt Widgets and qtbase's tests | the scripts' headers, `qtquick/README.md` |
 | `sdl` | SDL 2 and 3, call by call | `sdl/build.sh`, `sdl/run-linux.sh`, `sdl/run-tab.sh` |
 | `session` | The session bus and the portal | `all.sh session` |
-| `sets` | The library sets: what each archive holds, programs built from them | `all.sh sets/fork`; `sets/eh/run.sh`, the headers in `sets/` |
+| `sets` | The library sets: what each archive holds, programs built from them | `all.sh sets/fork`; `sets/eh/run.sh`, `sets/sdl3/run.sh`, the headers in `sets/` |
 | `shell` | Windows, popups, decorations, positioners | `all.sh shell` |
 | `sound` | PulseAudio and ALSA calls and what is heard | `all.sh sound` (needs a PulseAudio with a null sink) |
 | `vulkan/api` | Vulkan's objects, formats and synchronisation; `cts.sh` the conformance suite | `vulkan/api/build.sh <out>` |

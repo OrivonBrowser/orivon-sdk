@@ -21,12 +21,12 @@
       "size": 226252
     },
     "orivon-linux-libs-gtk3-fork.tar.xz": {
-      "sha256": "e5c4471c0fb814167003c76c7b70120d0e84addc50e5e02b6dec520ca7446164",
-      "size": 11468948
+      "sha256": "96c7f25f2d98721d2377e85b653c62370bc865632343c55ef4ab464a25c60fe1",
+      "size": 11472844
     },
     "orivon-linux-libs-gtk4-fork.tar.xz": {
-      "sha256": "60a0f1bd7aee045c2432746aabca5668189523874311eb3189146d92d7797474",
-      "size": 10079452
+      "sha256": "6986479c3780b832bae821b561deb16ea96bad7bfc57817d91f31064c3ef24df",
+      "size": 10077428
     },
     "orivon-linux-libs-libgl-eh.tar.xz": {
       "sha256": "0a0b829d585637c1aba716a692f94bc2a491946609670087816fc6e5299f16da",
@@ -45,8 +45,8 @@
       "size": 3019304
     },
     "orivon-linux-libs-sdl3-fork.tar.xz": {
-      "sha256": "f4a62deb526dae37aefc04445d3106e97f55d4d4d12d64d95f8f74f68dc87bcd",
-      "size": 2685568
+      "sha256": "40873a0328ffc93d302d1125ab5431f9025e50ce10ffaec1388f4388557d59b0",
+      "size": 2693624
     },
     "orivon-linux-libs-vulkan-eh.tar.xz": {
       "sha256": "fb83e8e61a1d5a17e5f83352c00436a3b97d359c37e54f743d09e933dd52ed31",
@@ -69,12 +69,12 @@
       "size": 72366080
     },
     "orivon-linux-sources-gtk3.tar": {
-      "sha256": "14a1912022533a96ae31bface8e416b89502bfe1810e32822d700b6ce789d4e4",
+      "sha256": "cf38b94226c68cd8d3de4212781490a8d421e1cde95edbe8ebe83ab09bd60671",
       "size": 29890560
     },
     "orivon-linux-sources-gtk4.tar": {
-      "sha256": "ae0dc92e644197b18ba180a0aa5c71b23da34f403c7db9dc8f05cda721ba1ab9",
-      "size": 30341120
+      "sha256": "64f3c03227a547d5fd94c96b3eb00f9dfbe66d4b40ec8234dfc7940013777932",
+      "size": 30351360
     },
     "orivon-linux-sources-qt6.tar": {
       "sha256": "ed328bbdda48c7322764c56184a5f90689cf4afd26cd0989c6840d87db0bece7",

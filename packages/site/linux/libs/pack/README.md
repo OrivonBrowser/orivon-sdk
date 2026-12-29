@@ -33,6 +33,9 @@ between two lists of `sums.sh`.
 | `gtk4` | `librsvg.sh fetch wasm`, `gtk4.sh fetch wasm` |
 | `qt6` | `openssl.sh wasm`, then `qtbase.sh`, `qtshadertools.sh` (`linux`, then `wasm`, which adds only the CMake package of `qt_add_shaders`), `qtsvg.sh`, `qtdeclarative.sh`, `qtwayland.sh`, each `linux` then `wasm`, and `qttools.sh linux`; before the second list, `bin`, `libexec`, `mkspecs`, `metatypes`, `modules` and `lib/cmake` of this computer's Qt are copied to `<deps>/eh/host/linux-x64`, and `bin/qmake` is pointed there |
 
+SDL leaves out what its CMake does not find, so `sdl2.sh` and `sdl3.sh` read its configured header (`../sdl-configured.sh`)
+and stop without desktop OpenGL, OpenGL ES, Wayland, PulseAudio or, in the fork build, Vulkan.
+
 ## runtime and sources
 
 `orivon-linux-runtime.tar.xz` and `orivon-linux-runtime-x11.tar.xz` (`runtime.sh`, the fork build) hold what a site or a build is given and is too large for npm:
