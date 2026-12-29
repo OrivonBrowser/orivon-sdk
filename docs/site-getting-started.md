@@ -115,7 +115,7 @@ It answers paths and nothing more: it does not pin a copy of the site, run an up
 GET /  200  index.html (the entry)
 ```
 
-It answers each path as an installed site is answered, from the folder you will publish, read once: start it again after a build. The table of answers is in [site-routing.md](site-routing.md).
+It answers from the folder you will publish, each path as an installed site's. It reads the folder once, so start it again after a build. The answers are in [site-routing.md](site-routing.md).
 
 ## 5. check
 
