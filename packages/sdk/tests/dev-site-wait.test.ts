@@ -31,12 +31,12 @@ describe('dev after ten seconds without an answer, with the command it started s
     const started = await start(fakeProject(dev, '--no-listen'), [], { clock })
     await clock.armed()
     expect(clock.asked).toEqual([10000])
-    expect(started.out).toEqual([words.devStarting(command)])
+    expect(started.out).toEqual([words.devStarting(command), ...words.startOwnCommand('site')])
     clock.fire()
     const said = words.devWaitingForCommand(command, URL_OF(dev))
     await started.line((line) => line === said)
     clock.fire()
-    expect(started.out).toEqual([words.devStarting(command), said])
+    expect(started.out).toEqual([words.devStarting(command), ...words.startOwnCommand('site'), said])
     expect(said).toContain(`start.command ${JSON.stringify(command)} to listen at ${URL_OF(dev)}`)
     expect(said).toContain('still running')
     expect(said).toContain('set start.url in orivon.json to that address')
@@ -53,7 +53,7 @@ describe('dev after ten seconds without an answer, with the command it started s
     expect(await started.done).toBe(3)
     clock.fire()
     expect(started.out.some((line) => line.startsWith('Still waiting'))).toBe(false)
-    expect(started.out.at(-1)).toContain('exited with 3 before anything answered')
+    expect(started.out.at(-3)).toContain('exited with 3 before anything answered')
   })
 
   it('says nothing when the command listens before the ten seconds are up', async () => {

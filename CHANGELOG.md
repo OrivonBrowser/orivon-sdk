@@ -6,6 +6,25 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+### Added
+
+- `init` in an Electron app makes `electron.start` where no script of `package.json` serves the page alone and the config that writes
+  the page says for certain how to: `vite` or `webpack serve` on it, or `orivon.start.mjs`, a script written beside `orivon.json` for
+  electron-vite and for `vite-plugin-electron`. It makes `electron.build` too where the only build script packages the app
+  (`docs/site-init.md`).
+- `start` says what to try when a `start` written in `orivon.json` does not work: `build` alone, or a script that only serves the page.
+
+### Fixed
+
+- `init` finds the page of most Electron apps. It follows main's code through the app's own files, reads electron-vite, Electron
+  Forge, Rspack, Create React App, Angular, Vue's command line, Nextron, React Router, Quasar, electron-webpack and Parcel as well as
+  webpack and Vite, takes the page an app serves over a scheme of its own, and tells the first window's page from a splash or a
+  settings window's.
+- `init` finds a main process no config names, by what its code does, and an app whose `main` is in the `package.json` it is packaged with.
+- `init` no longer takes a test, a lint or a release script for the build, nor a dev script whose Vite config starts Electron for the start.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

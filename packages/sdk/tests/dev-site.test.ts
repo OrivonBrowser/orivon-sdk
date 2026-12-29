@@ -37,6 +37,7 @@ describe('dev in a project with a build and a dev section: starting', () => {
     await started.line(openLine)
     expect(started.out).toEqual([
       words.devStarting(`node fake-dev.mjs --port ${String(dev)} --record record.json`),
+      ...words.startOwnCommand('site'),
       words.devAnswersAt(URL_OF(dev)),
       words.startReady(`http://127.0.0.1:${String(started.port)}`),
       words.devStops(true)
@@ -82,7 +83,7 @@ describe('dev in a project with a build and a dev section: starting', () => {
     const dev = await unusedPort()
     const started = await start(fakeProject(dev, '--host ::1'))
     await started.line(openLine)
-    expect(started.out[1]).toBe(words.devAnswersAt(URL_OF(dev)))
+    expect(started.out).toContain(words.devAnswersAt(URL_OF(dev)))
     expect((await get(started.port as number, '/')).status).toBe(200)
     await started.stop()
   })

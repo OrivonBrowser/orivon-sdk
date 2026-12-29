@@ -15,18 +15,20 @@ import { USUAL_CONFIG, isFile } from './init-electron-configs.ts'
 import type { Config, Tool } from './init-electron-configs.ts'
 
 /** One command of a script: its words, quotes taken off. */
-type Step = readonly string[]
+export type Step = readonly string[]
 
 /** A script name the shell reads as one word, which `<manager> run <name>` can run. */
 const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9_:.-]*$/
 /** Programs that start Electron or package an app. */
-const SHIPPING = new Set(['electron', 'electron-builder', 'electron-forge', 'electron-packager', 'electron-rebuild', 'electron-vite'])
+const SHIPPING = new Set(['electron', 'electron-builder', 'electron-forge', 'electron-packager', 'electron-rebuild', 'electron-vite', 'electronmon', 'nextron'])
 /** Packages a file run with node imports to start Electron or package an app. */
 const SHIPPING_PACKAGE = /^(?:electron-builder|electron-packager|electron-rebuild|electron-forge|@electron\/(?:packager|rebuild)|@electron-forge\/.+)$/
 const PREFIXES = new Set(['npx', 'pnpx', 'bunx', 'cross-env', 'cross-env-shell'])
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
 const RUN_ALL = new Set(['run-p', 'run-s', 'npm-run-all'])
 const NODE = new Set(['node', 'tsx', 'ts-node'])
+/** Scripts that build only on the way to something else, by how their names begin. */
+const NO_BUILD = /^(?:pre|post)?(?:tests?|e2e|lint|format|check|verify|validate|typecheck|start|serve|dev|watch|preview|debug|deploy|publish|release|dist|ci|storybook|install|prepare|prepublish|prepack|version|clean|analyze|benchmark|coverage|i18n|generate|gen|codegen|bundle-analyze|web)(?=$|[:._-])/i
 /** Programs that keep running until they are stopped. */
 const LASTING = new Set(['nodemon', 'serve', 'http-server', 'live-server', 'browser-sync', 'chokidar', 'watch'])
 /** The flags that take the next word as their value, of the bundlers and of the package managers. */
@@ -110,6 +112,18 @@ function positionals (args: Step, values: ReadonlySet<string> = TOOL_VALUES): st
   return found
 }
 
+const OWN_TOOLS: Readonly<Record<string, { tool: Tool, builds: string, serves?: string }>> = {
+  'electron-vite': { tool: 'bundle', builds: 'build' },
+  'react-scripts': { tool: 'react', builds: 'build', serves: 'start' },
+  'react-app-rewired': { tool: 'react', builds: 'build', serves: 'start' },
+  craco: { tool: 'react', builds: 'build', serves: 'start' },
+  ng: { tool: 'angular', builds: 'build', serves: 'serve' },
+  'vue-cli-service': { tool: 'vue', builds: 'build', serves: 'serve' },
+  'react-router': { tool: 'router', builds: 'build', serves: 'dev' },
+  rspack: { tool: 'webpack', builds: 'build', serves: 'serve' },
+  parcel: { tool: 'parcel', builds: 'build' }
+}
+
 /** What a step does with a bundler: the tool, the config it names, and whether it builds or serves. */
 interface ToolRun { tool: Tool, config?: string, builds: boolean, serves: boolean, port?: number, host?: string }
 
@@ -129,6 +143,12 @@ function toolRunOf (step: Step): ToolRun | undefined {
     const command = positionals(args)[0]
     return { tool: 'vite', ...named, builds: command === 'build' && !watching, serves: command === undefined || command === 'dev' || command === 'serve', ...served }
   }
+  // The tools with a place of their own for what they write (`init-electron-tools.ts`), by the command that builds and the one that serves.
+  const own = program === undefined ? undefined : OWN_TOOLS[program]
+  if (own !== undefined) {
+    const command = positionals(args)[0]
+    return { tool: own.tool, ...named, builds: command === own.builds && !watching, serves: own.serves !== undefined && command === own.serves, ...served }
+  }
   if (program === 'tsc' || program === 'tsgo') {
     const project = flag(args, '--project', '-p') ?? (args.includes('-b') || args.includes('--build') ? positionals(args)[0] : undefined)
     return { tool: 'tsc', ...(project === undefined ? {} : { config: project }), builds: !watching && !args.includes('--noEmit'), serves: false }
@@ -141,7 +161,9 @@ const normalized = (path: string): string => posix.normalize(path.replaceAll('\\
 /** Whether `run` is its tool reading `config`: the file it names, or the tool's usual config at the project's root. */
 function runsConfig (run: ToolRun, config: Config): boolean {
   if (run.tool !== config.tool) return false
-  if (run.config === undefined) return USUAL_CONFIG[config.tool].test(config.file)
+  const usual = (USUAL_CONFIG as Partial<Record<Tool, RegExp>>)[config.tool]
+  if (usual === undefined) return true
+  if (run.config === undefined) return usual.test(config.file)
   const named = normalized(run.config)
   return named === config.file || (config.tool === 'tsc' && normalized(posix.join(named, 'tsconfig.json')) === config.file)
 }
@@ -218,7 +240,11 @@ export function scriptsReader (root: string, scripts: Readonly<Record<string, st
     const [program, ...args] = commandOf(step)
     return toolRunOf(step)?.serves === true || (program !== undefined && (LASTING.has(program) || (!MANAGERS.has(program) && (args.includes('--watch') || args.includes('-w')))))
   }
-  const shippingStep = (step: Step): boolean => SHIPPING.has(commandOf(step)[0] ?? '') || nodeShips(step)
+  // electron-vite's own build writes the files and packages nothing; an `electron:` command of Vue's packages or opens the app.
+  const shippingStep = (step: Step): boolean => {
+    const [program = '', first = ''] = commandOf(step)
+    return (SHIPPING.has(program) && !(program === 'electron-vite' && first === 'build')) || (program === 'vue-cli-service' && first.startsWith('electron:')) || nodeShips(step)
+  }
   /** Whether a script, or one it runs, has a step `test` holds for; `memo` keeps each script's answer. */
   const reaches = (name: string, test: (step: Step) => boolean, memo: Map<string, boolean>): boolean => {
     const known = memo.get(name)
@@ -232,7 +258,7 @@ export function scriptsReader (root: string, scripts: Readonly<Record<string, st
   const lasted = new Map<string, boolean>()
   /** Whether a script starts Electron or packages the app; and whether it does that or keeps running, which a build never does. */
   const ships = (name: string): boolean => reaches(name, shippingStep, shipped)
-  const buildsOnly = (name: string): boolean => !ships(name) && !reaches(name, lastingStep, lasted)
+  const buildsOnly = (name: string): boolean => !NO_BUILD.test(name) && !ships(name) && !reaches(name, lastingStep, lasted)
   const pick = (found: readonly string[], usual: readonly string[]): string | undefined => usual.find((name) => found.includes(name)) ?? found[0]
   const runs = (name: string, producers: readonly Config[], wanted: 'builds' | 'serves'): ToolRun | undefined => stepsOfScript(name).map(toolRunOf)
     .find((run) => run !== undefined && run[wanted] && producers.some((config) => runsConfig(run, config)))

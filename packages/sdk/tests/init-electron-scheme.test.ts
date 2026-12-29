@@ -1,7 +1,7 @@
 // `init` in an Electron app whose main loads its page over a scheme it serves itself (`protocol.handle('app', ...)`, then
-// `loadURL('app://...')`): a file main loads as well is a placeholder or a page of development, not the page. The `page` row
-// says the page is served over the app's own scheme and is named by hand, with the file the handler names where its code
-// writes one out; a page a bundler config writes is still taken, as for FreeTube.
+// `loadURL('app://...')`): a file main loads as well is a placeholder or a page of development, not the page. The page is the
+// file the handler names where its code writes one out, and the row says what tells it; where the code names none, the row says
+// it is named by hand. A page a bundler config writes is taken by the address, as for FreeTube.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -38,18 +38,18 @@ const ownScheme = (handler: string): string => lines(
 const APP = { 'package.json': pkg({ main: 'main/index.js', devDependencies: { electron: '43.4.0' } }), 'main/loading.html': '<!doctype html>\n' }
 
 describe('init in an app whose main serves its page over a scheme of its own', () => {
-  it('says so on the page row, with the page the handler names, and writes no page', async () => {
+  it('takes the page the handler names, and says so on the page row', async () => {
     const handler = "const file = path.normalize(`${BUILD_ROOT}/client-build/index.html`); return net.fetch(`file:///${file}`)"
     const root = writeFolder({ ...APP, 'main/index.js': ownScheme(handler) })
     const ran = await init(root)
-    expect(row(ran.out, 'page')).toEqual(['page', words.electronNoneFound, words.electronPageOwnScheme('app', 'client-build/index.html')])
-    expect(ran.code).toBe(1)
-    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js' } })
+    expect(row(ran.out, 'page')).toEqual(['page', 'client-build/index.html', words.electronPageScheme('app')])
+    expect(ran.code).toBe(0)
+    expect(withoutInvite(JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as Record<string, unknown>)).toEqual({ electron: { main: 'main/index.js', page: 'client-build/index.html' } })
   })
 
-  it('offers the index.html of the folder the handler names, and nothing where the handler names no folder of the project', async () => {
+  it('takes the index.html of the folder the handler names, and says it is named by hand where the handler names no folder of the project', async () => {
     const folder = "const at = path.resolve(BUILD_ROOT, 'client-build'); return net.fetch(`file:///${at}${new URL(request.url).pathname}`)"
-    expect(row((await init(writeFolder({ ...APP, 'main/index.js': ownScheme(folder) }))).out, 'page')?.[2]).toBe(words.electronPageOwnScheme('app', 'client-build/index.html'))
+    expect(row((await init(writeFolder({ ...APP, 'main/index.js': ownScheme(folder) }))).out, 'page')?.[1]).toBe('client-build/index.html')
     const computed = 'return net.fetch(`file:///${path.join(__dirname, new URL(request.url).pathname)}`)'
     expect(row((await init(writeFolder({ ...APP, 'main/index.js': ownScheme(computed) }))).out, 'page')?.[2]).toBe(words.electronPageOwnScheme('app', undefined))
   })

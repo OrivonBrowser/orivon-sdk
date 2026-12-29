@@ -105,6 +105,12 @@ function waitOf (project: Project, waits: boolean): PageWait | undefined {
   return waits && mode !== 'off' ? { mode } : undefined
 }
 
+/** What is said of the `start` the project's file writes; nothing for a project that writes none. */
+function ownStartLines ({ settings }: Project): string[] {
+  if (settings.electron !== undefined) return settings.electron.start === undefined ? [] : words.startOwnCommand(settings.electron.build === undefined ? 'app-no-build' : 'app')
+  return settings.start === undefined ? [] : words.startOwnCommand(settings.build === undefined ? 'framework' : 'site')
+}
+
 type Outcome = { kind: 'wait', result: 'answered' | 'aborted' } | { kind: 'ended', ended: Ended }
 
 /** What the dev server's ending is told as, and the code the command ends in: its own, or 1 for a signal or a start that failed. */
@@ -134,6 +140,7 @@ async function hold (io: Io, project: SiteProject, dev: Start, proxy: DevProxy, 
     const ended = first.ended
     const why = 'code' in ended ? words.devServerEndedFirst(dev.command, ended.code, dev.url) : 'signal' in ended ? words.devServerSignalledFirst(dev.command, ended.signal, dev.url) : words.devServerNotStarted(dev.command, ended.failed)
     io.out(words.findingLine(problem(file, why)))
+    for (const line of ownStartLines(project.project)) io.out(line)
     return 'code' in ended && ended.code !== 0 ? ended.code : 1
   }
   if (first.result === 'aborted') return 0
@@ -231,6 +238,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     live.close()
     return 1
   }
+  const ownStart = ownStartLines(project)
   /** What `project` as it is now serves and says of itself. */
   const read = async (now: Project, answer: Answer): Promise<{ manifest: Buffer | undefined, lines: string[], detected: Detection, wait: PageWait | undefined }> => {
     const detected = await detectionOf(now, answer.loaded)
@@ -260,6 +268,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
     let adapterId: Adapter['id'] | undefined
     try {
       const shim = shimRoot(io.env)
+      say(ownStart)
       const adapter = options.adapter ?? await adapterFor(project)
       adapterId = adapter.id
       const started = await adapter.start({ project, mode: 'start', shim, log: (line) => { io.out(line) }, live, manifest: () => manifest })
@@ -267,7 +276,9 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       upstream = started.upstream
       pages = served.pages(started.pages ?? identityHook(() => current, shim))
     } catch (error) {
-      say(failureFindings(error).map(words.findingLine))
+      const failed = failureFindings(error).map(words.findingLine)
+      // A stop asked for by the developer fails with nothing to say.
+      say(failed.length === 0 ? [] : [...failed, ...ownStart])
       return 1
     }
     if (readOnceStarted) {
@@ -466,6 +477,7 @@ async function runProject (parsed: Parsed, io: Io, project: SiteProject, options
   try {
     if (!parsed.switches.has('no-run')) {
       io.out(words.devStarting(dev.command))
+      for (const line of ownStartLines(project.project)) io.out(line)
       try {
         server = startServer({ command: dev.command, root, env: devEnvOf(project.project, io.env), output: options.output ?? 'inherit', ...(options.spawn === undefined ? {} : { spawn: options.spawn }), ...(options.graceMs === undefined ? {} : { graceMs: options.graceMs }) })
       } catch (error) {
