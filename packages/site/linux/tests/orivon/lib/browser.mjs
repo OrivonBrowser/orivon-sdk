@@ -38,13 +38,17 @@ export async function startBrowser (kit, { flags = [], profile, keepProfile = fa
   return { app, chrome, close: (beforeClose) => kit.closeElectron(app, { keepProfile, ...(beforeClose === undefined ? {} : { beforeClose }) }) }
 }
 
+/** On a Mac, Orivon's shortcuts take Cmd where elsewhere they take Ctrl; switching tabs stays on Ctrl+Tab. */
+export const shortcut = (keyCode, modifiers, platform = process.platform) =>
+  platform === 'darwin' && keyCode !== 'Tab' ? modifiers.map((one) => one === 'control' ? 'meta' : one) : modifiers
+
 /** A key as a person presses it, which the browser's own shortcuts see. `urlPart` names the view it goes to. */
 export async function press (app, urlPart, keyCode, modifiers = []) {
   await app.evaluate(({ webContents }, [part, code, mods]) => {
     const target = webContents.getAllWebContents().find((one) => one.getURL().includes(part))
     if (target === undefined) throw new Error(`no view at ${part}`)
     for (const type of ['keyDown', 'keyUp']) target.sendInputEvent({ type, keyCode: code, modifiers: mods })
-  }, [urlPart, keyCode, modifiers])
+  }, [urlPart, keyCode, shortcut(keyCode, modifiers)])
 }
 
 /** The page leaves without "Leave this page?", which it asks while a program runs. */
