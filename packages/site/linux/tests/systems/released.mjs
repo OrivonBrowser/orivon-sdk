@@ -32,7 +32,9 @@ async function start (flags) {
   const profile = mkdtempSync(join(tmpdir(), 'orivon-released-'))
   const env = { ...process.env, ...QUIET }
   delete env.ELECTRON_RUN_AS_NODE
-  const drawing = process.env.ORIVON_LINUX_CARD === '1' ? ['--force-color-profile=srgb'] : FLAGS
+  // Not the runner's two Vulkan switches: with them a released Orivon's graphics process crashes on Linux as a program
+  // takes up WebGPU, and no person starts it with them.
+  const drawing = process.env.ORIVON_LINUX_CARD === '1' ? ['--force-color-profile=srgb'] : FLAGS.filter((flag) => !/vulkan/i.test(flag))
   const child = spawn(process.env.ORIVON_APP, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', ...drawing, ...flags], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' })
   let log = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { log = `${log}${chunk}`.slice(-20_000) })
