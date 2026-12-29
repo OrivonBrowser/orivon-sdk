@@ -16,9 +16,10 @@ A site passes where its window is drawn, typing or a click is answered and the c
 the WebGPU question answered and a cube that moves. Pictures are not compared between systems: look at them, in the
 `opened-<system>` artifact of a run, beside Linux's.
 
-A hosted runner has no graphics card except the Mac's, so Linux and Windows draw with Chromium's software renderer
-(the `software` pass). A Mac draws with its own graphics, at scale 1 (`machine`) and 2 (`scale2`); its `software` pass
-is there to compare and does not fail the run.
+A hosted runner has no graphics card except the Apple silicon Mac's, so Linux and Windows draw with Chromium's
+software renderer (the `software` pass). That Mac draws with its own graphics, at scale 1 (`machine`) and 2 (`scale2`).
+The hosted Intel Mac gives Chromium no WebGL2 unless the software renderer is named (`--use-angle=swiftshader`): its
+`machine` pass says so and does not fail the run.
 
 By hand, on a machine with a browser checkout built by `scripts/build/build-e2e.mjs`:
 

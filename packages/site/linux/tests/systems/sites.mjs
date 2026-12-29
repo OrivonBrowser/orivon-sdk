@@ -9,7 +9,8 @@ const settle = { type: 'still', limit: 30000 }
 /** A shell in a terminal: a line that draws, then `exit`, which ends the program only if the keys arrived. */
 const terminal = [sleep(3000), settle, shot('drawn'), { type: 'click', x: 200, y: 150 }, type('echo $((6*7))'), key('Enter'), sleep(2000), shot('answered'), type('exit 3'), key('Enter'), { type: 'ended', limit: 30000 }]
 /** A name typed into the field, then the button after it pressed from the keyboard. */
-const greet = [sleep(3000), settle, shot('drawn'), type('Anna'), key('Tab'), key(' '), expect('Hello, Anna'), settle, shot('answered')]
+// No wait for a still picture: a text field's cursor blinks.
+const greet = [sleep(5000), shot('drawn'), type('Anna'), key('Tab'), key(' '), expect('Hello, Anna'), sleep(2000), shot('answered')]
 
 /**
  * `template` is a template of the SDK; a site without one is made by projects.mjs. `answer` says what must show that
@@ -25,5 +26,5 @@ export const SITES = [
   { name: 'foot', answer: 'exit', exit: 3, steps: terminal },
   { name: 'xterm', answer: 'said', steps: terminal },
   // The cube turns by itself; Escape ends it, which shows the key arrived.
-  { name: 'vkcube', answer: 'said', moving: true, webgpu: true, steps: [sleep(6000), shot('drawn'), sleep(2000), shot('answered'), key('Escape'), { type: 'ended', limit: 30000 }] }
+  { name: 'vkcube', answer: 'said', moving: true, webgpu: true, steps: [sleep(6000), shot('drawn'), sleep(4000), shot('answered'), key('Escape'), { type: 'ended', limit: 30000 }] }
 ]

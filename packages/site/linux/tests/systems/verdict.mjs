@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decodePng } from '../run/lib/png.mjs'
 
-/** A window is drawn where this share of the picture is not its most common colour. */
-const DRAWN = 0.01
+/** A window is drawn where this share of a picture is not its most common colour: a shell's prompt is this little. */
+const DRAWN = 0.0002
 /** Pixels that differ between two pictures before they count as two. */
 const CHANGED = 200
 
@@ -41,7 +41,9 @@ export function wrongWith (site, folder) {
   if (result.error !== null) wrong.push(result.error)
   const drawn = picture(folder, 'drawn')
   const answered = picture(folder, 'answered')
-  if (drawn === undefined || shareDrawn(drawn) < DRAWN) wrong.push('no window was drawn')
+  if ([drawn, answered].every((one) => one === undefined || shareDrawn(one) < DRAWN)) wrong.push('no window was drawn')
+  // The page's own box of what a program printed as it ended is no window.
+  if (result.after.includes('drawn')) wrong.push(`the program had ended before its window was looked at (exit ${result.exit?.code ?? result.exit?.signal})`)
   const changed = drawn === undefined || answered === undefined ? 0 : differing(drawn, answered)
   if (site.answer === 'picture' && changed < CHANGED) wrong.push('the picture did not answer the pointer')
   if (site.answer === 'exit' && result.exit?.code !== site.exit) wrong.push(`the program did not end with ${site.exit}, as typing "exit ${site.exit}" ends it`)

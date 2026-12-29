@@ -52,15 +52,15 @@ async function start (flags) {
     if (!(await waitFor(() => (chrome = context.pages().find((page) => page.url().endsWith(SHELL))) !== undefined, 120_000))) throw new Error('Orivon showed no window')
     await context.addInitScript(() => { if (window === window.top) console.debug('__orivon_document') })
     await chrome.waitForSelector('#address')
-    return { context, chrome, close: async () => { await browser.close().catch(() => {}); await stop() } }
+    return { context, chrome, log: () => log, close: async () => { await browser.close().catch(() => {}); await stop() } }
   } catch (error) {
     await stop()
     throw error
   }
 }
 
-/** Says yes to whatever Orivon asks until `stop` is called. */
-function answering (context, asked) {
+/** Says yes to what Orivon asks for the site at `origin`, and no to what it asks for itself, until `stop` is called. */
+function answering (context, origin, asked) {
   let stopped = false
   const loop = (async () => {
     const done = new Set()
@@ -70,13 +70,16 @@ function answering (context, asked) {
         const root = question ? '.q' : '.site-prompt'
         const words = await page.evaluate((at) => document.visibilityState === 'visible' ? document.querySelector(`${at}:not(.arming)`)?.innerText : undefined, root).catch(() => undefined)
         if (words === undefined || words === '' || done.has(words)) continue
+        const ours = words.includes(origin)
         // In a question panel the button that says yes is number 0; under the address bar it stands last.
-        const button = question ? page.locator('.q .btn-row .btn[data-button="0"]') : page.locator('.site-prompt .btn-row .btn').last()
+        const button = question
+          ? page.locator(ours ? '.q .btn-row .btn[data-button="0"]' : '.q .btn-row .btn:not([data-button="0"])').first()
+          : page.locator('.site-prompt .btn-row .btn')[ours ? 'last' : 'first']()
         if (!(await button.click({ timeout: 5_000 }).then(() => true, () => false))) continue
         await delay(700)
         await button.click({ timeout: 1_000 }).catch(() => {})
         done.add(words)
-        asked.push({ question: words.replaceAll('\n', ' | '), answer: 'allow' })
+        asked.push({ question: words.replaceAll('\n', ' | '), answer: ours ? 'allow' : 'block' })
       }
     }
   })()
@@ -95,7 +98,7 @@ async function oneRun (run, flags) {
     const app = { context: () => on.context }
     const kit = { delay, waitFor, tabViews: () => on.context.pages().filter((page) => page !== on.chrome && !PROMPTS.some((part) => page.url().includes(part))) }
     said = listen({ app }, origin, result, { take: () => false })
-    stopAnswers = answering(on.context, result.questions)
+    stopAnswers = answering(on.context, origin, result.questions)
     await on.chrome.click('#address')
     await on.chrome.fill('#address', site.url)
     const typed = Date.now()
@@ -132,6 +135,8 @@ async function oneRun (run, flags) {
   clearTimeout(deadline)
   await stopAnswers?.()
   said?.stop()
+  // What the app itself printed: a lost graphics process is said there and nowhere else.
+  writeFileSync(join(run.out, 'app.log'), on?.log() ?? '')
   await on?.close()
   site?.close()
   result.exit = said?.exit ?? null

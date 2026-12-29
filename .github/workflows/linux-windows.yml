@@ -166,10 +166,12 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/playwright" --no-audit --no-fund playwright-core@1.62.1
           echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/playwright/node_modules/playwright-core" >> "$GITHUB_ENV"
 
-      # The runner's small screen carries the Dock, and a window stops above it.
-      - name: Hide the Dock
+      # The runner's small screen carries the Dock, and a window stops above it. What it draws with is kept with the run.
+      - name: Hide the Dock, record the graphics
         if: runner.os == 'macOS'
         run: |
+          mkdir -p opened
+          { uname -m; system_profiler SPDisplaysDataType; } | tee opened/graphics.txt
           defaults write com.apple.dock autohide -bool true
           killall Dock
           sleep 5
