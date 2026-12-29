@@ -9,6 +9,7 @@ Windows and macOS: in the package of the browser's newest release, and in a buil
 | `projects.mjs`, `vkcube/` | foot, xterm and vkcube, each a developer's project built from the released kit and library sets |
 | `make.mjs` | Makes every site with this checkout's `orivon-sdk`; the Linux job runs it and hands the sites on |
 | `open.mjs`, `verdict.mjs` | Opens them in Orivon with `../orivon/open.mjs` and judges each |
+| `local.mjs` | Lets `preview` serve, on one machine, a site a clone of the SDK made on another |
 | `released.mjs` | The same runs in a released package, driven over its DevTools port: the tab's size is emulated |
 
 A site passes where its window is drawn, typing or a click is answered and the console has no error; vkcube also has

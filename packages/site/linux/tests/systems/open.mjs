@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { takeAsBuiltHere } from './local.mjs'
 import { SITES } from './sites.mjs'
 import { wrongWith } from './verdict.mjs'
 
@@ -27,6 +28,7 @@ if (out === undefined) {
 const chosen = SITES.filter((each) => only.length === 0 || only.includes(each.name))
 const rows = []
 let failed = false
+await takeAsBuiltHere(sites, chosen.filter((site) => existsSync(join(sites, site.name, 'dist'))).map((site) => site.name))
 
 for (const pass of PASSES) {
   const folder = resolve(out, pass.name)
