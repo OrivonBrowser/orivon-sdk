@@ -30,8 +30,14 @@ for (const site of SITES.filter((each) => only.length === 0 || only.includes(eac
   process.stdout.write(`== ${site.name}\n`)
   try {
     if (site.template === true) {
-      sdk(['init', site.name, '--template', site.name], {}, work)
-      // `init` installed the released SDK. The project's Makefile runs `npx orivon-sdk`: it is given the checkout's.
+      // `init` writes the project, then installs the SDK from npm, which does not hold a version that is still being
+      // made: only an `init` that wrote no project is a failure here.
+      try {
+        sdk(['init', site.name, '--template', site.name], {}, work)
+      } catch (error) {
+        if (!existsSync(join(dir, 'orivon.json'))) throw error
+      }
+      // The project's Makefile runs `npx orivon-sdk`: it is given the checkout's, in place of what `init` installed.
       for (const left of ['node_modules', 'package-lock.json']) rmSync(join(dir, left), { recursive: true, force: true })
       mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
       writeFileSync(join(dir, 'node_modules/.bin/orivon-sdk'), `#!/bin/sh\nexec '${process.execPath}' '${SDK}' "$@"\n`, { mode: 0o755 })
