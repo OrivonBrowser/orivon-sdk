@@ -29,7 +29,32 @@ makes one, served from this computer, opened in a tab of a built browser checkou
 | `e2e-opened.test.ts` | Programs of the built archive (GTK 4, Calculator, Qt widgets and Qt Quick, mpv with sound, xterm, foot, es2gears): drawn, a key and a click answered, closed with its tab, no console error. `ORIVON_LINUX_ONLY=name,name` runs some |
 | `e2e-over-time.test.ts` | One tab twenty times, twenty tabs at once and closed, split view, five minutes in the background (`ORIVON_LINUX_AWAY_MS` shortens it) |
 | `e2e-templates.test.ts` | The templates' sites: drawn, input answered, closed, no console error. `ORIVON_LINUX_SITES` names a folder with a built project for each template |
+| `open.mjs`, `lib/` | Any program, or a built site, in a tab of Orivon: the steps and files of `../run/open.mjs`, and what Orivon asked. `../systems/` runs it on every system |
+| `coverage.mjs` | What counted runs reached of `src/`, and with `--missing` what they never did |
 | `support.ts`, `run.mjs` | What the specs share; copies them into the checkout, runs them, removes them |
+
+## One program, without a spec
+
+```bash
+export ORIVON=<browser checkout, built by scripts/build/build-e2e.mjs>
+node tests/orivon/open.mjs <program.wasm> [args] [--files <folder>] [--env K=V] [--script steps.json] [--size WxH] [--out <folder>]
+```
+
+It makes the program's site with this checkout's `orivon-sdk`, serves it with `orivon-sdk preview`, starts Orivon unseen
+(on Linux it starts itself again on a virtual display) and answers what Orivon asks (`--answer allow|block|escape`).
+`--project` opens a built project and `--url` an address already served. `--profile <folder> --keep-profile` keeps a
+profile between runs, with its port, so that what a site saved is found again. `--flag=<switch>` adds a Chromium
+switch. The browser draws with SwiftShader; `ORIVON_LINUX_CARD=1` leaves the drawing to the computer's graphics card,
+and `ANGLE` picks another backend. `TMPDIR` holds the profile.
+
+The steps are those of `../run/lib/steps.mjs`, with `reload`, `hide`, `show`, `zoom` and `close`. The tab's view is
+exactly `--size` by sizing the window (`viewport` in `result.json` says `window`; where that fails it is `emulation`).
+What the program said is what its console lines say. `result.json` holds what `../run/open.mjs` writes and `questions`,
+`errors`, `workers`, `documents`, `firstWindowMs`, `renderer`, `adapter`, `viewport`, `memoryMb` and `seconds`.
+`--many <list.json>` runs a list in one browser, a tab after another, each entry named as the options are.
+
+`--coverage <file>`, in this `open.mjs` or in `../run/open.mjs`, builds the display with a counter in every function,
+branch, `case` and `catch` (into `dist-coverage/`, never `dist/`) and writes the ones that ran; `coverage.mjs` sums them.
 
 A game's sound is judged only against a sound server that keeps real time and plays nothing:
 `pulseaudio -D -n --load=module-null-sink --load="module-native-protocol-unix socket=/tmp/pa auth-anonymous=1"`, then

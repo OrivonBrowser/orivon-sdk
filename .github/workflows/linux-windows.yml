@@ -1,0 +1,151 @@
+# Opens programs written for Linux with a window in Orivon on every system: the sites are made on Linux with this
+# checkout's orivon-sdk, then each system builds the browser's newest release and opens them in a tab of it. What a
+# run saw, its pictures and each result.json, is kept as an artifact. See packages/site/linux/tests/systems/README.md.
+name: Linux windows everywhere
+
+on:
+  workflow_dispatch:
+    inputs:
+      archives:
+        description: Where the archives of downloads.json are (a folder or an https address); empty for what it says
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/linux-windows.yml
+      - packages/site/linux/**
+      - templates/**
+  schedule:
+    - cron: '17 3 * * 1'
+
+concurrency:
+  group: linux-windows-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  sites:
+    name: Make the sites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      browser: ${{ steps.browser.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: The browser's newest release
+        id: browser
+        run: |
+          tag=$(git ls-remote --tags --refs https://github.com/OrivonBrowser/orivon-mvp.git 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          test -n "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config make cmake meson ninja-build libwayland-bin libglib2.0-dev-bin
+
+      - name: Make each site with orivon-sdk
+        env:
+          ORIVON_LINUX_FROM: ${{ inputs.archives }}
+          ORIVON_LINUX_CACHE: ${{ runner.temp }}/linux-cache
+          SITES: ${{ runner.temp }}/sites
+        run: node packages/site/linux/tests/systems/make.mjs "$SITES"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sites
+          path: ${{ runner.temp }}/sites/
+          include-hidden-files: true
+          retention-days: 7
+
+  open:
+    name: Open on ${{ matrix.os }}
+    needs: sites
+    # A site that did not build does not keep the others from being opened.
+    if: ${{ !cancelled() && needs.sites.outputs.browser != '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-2025, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: sdk
+          persist-credentials: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: OrivonBrowser/orivon-mvp
+          ref: refs/tags/${{ needs.sites.outputs.browser }}
+          path: browser
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sites
+          path: sites
+
+      - name: Install the SDK, which serves the sites
+        working-directory: sdk
+        run: npm ci
+
+      - name: Install the browser from source
+        working-directory: browser
+        run: npm ci
+
+      - name: Install a virtual display and Chromium's setuid sandbox helper
+        if: runner.os == 'Linux'
+        working-directory: browser
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+
+      - name: Build the browser
+        working-directory: browser
+        run: node scripts/build/build-e2e.mjs
+
+      # The runner's small screen carries the Dock, and a window stops above it.
+      - name: Hide the Dock
+        if: runner.os == 'macOS'
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
+          sleep 5
+
+      - name: Open each site in Orivon
+        env:
+          ORIVON: ${{ github.workspace }}/browser
+        run: node sdk/packages/site/linux/tests/systems/open.mjs sites opened
+
+      - name: Say what was seen
+        if: ${{ !cancelled() }}
+        run: |
+          { echo "### ${{ matrix.os }}, Orivon ${{ needs.sites.outputs.browser }}"; cat opened/verdict.md 2>/dev/null || echo "no verdict was written"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: opened-${{ matrix.os }}
+          path: opened/
+          retention-days: 14
