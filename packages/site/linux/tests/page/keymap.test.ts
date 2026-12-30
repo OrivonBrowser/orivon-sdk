@@ -51,6 +51,16 @@ describe('the keymap', () => {
     expect(of(ours, 'AltRight')[0]).toBe('ISO_Level3_Shift')
   })
 
+  it('gives a key that names itself and types nothing its name, not the US character', () => {
+    const layout = new Layout()
+    expect(layout.learn('Backquote', 'ZenkakuHankaku', false, false, false)).toBe(true)
+    expect(layout.learn('Backquote', 'Hankaku', false, false, false)).toBe(false)
+    expect(of(made(layout), 'Backquote')[0]).toBe('Zenkaku_Hankaku')
+    // Another layout is chosen, and the key types again.
+    layout.learn('Backquote', '`', false, false, false)
+    expect(of(made(layout), 'Backquote')[0]).toBe('grave')
+  })
+
   it('keeps a US group beside a layout that is not Latin, and types composed text on spare keys', () => {
     const layout = new Layout()
     layout.setMap([['KeyS', 'ы'], ['KeyC', 'с']])

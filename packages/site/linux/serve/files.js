@@ -101,6 +101,8 @@ export const CONFIG = `<?xml version="1.0"?>
   <dir>${FONT_DIR}</dir>
   <cachedir>${CACHE_DIR}</cachedir>
   <cachedir>/tmp/fontconfig</cachedir>
+  <!-- The program host has a DejaVu Sans of its own here: listed once, from the faces above. -->
+  <selectfont><rejectfont><glob>${FONT_DIR}/truetype/dejavu/DejaVuSans.ttf</glob></rejectfont></selectfont>
   <match target="pattern">${['sans-serif', 'serif', 'monospace'].map((name) => `<test qual="all" name="family" compare="not_eq"><string>${name}</string></test>`).join('')}<edit name="family" mode="append_last"><string>sans-serif</string></edit></match>
 ${[['sans-serif', 'DejaVu Sans'], ['sans', 'DejaVu Sans'], ['Sans Serif', 'DejaVu Sans'], ['serif', 'DejaVu Sans'], ['monospace', 'DejaVu Sans Mono']]
     .map(([name, family]) => `  <alias binding="same"><family>${name}</family><prefer><family>${family}</family></prefer></alias>`).join('\n')}

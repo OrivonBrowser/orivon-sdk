@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import plugin, { carried, kindOf, optionsOf } from '../../site.js'
 import { gtkData } from '../../serve/gtk.js'
-import { AHEAD_FILE } from '../../serve/files.js'
+import { AHEAD_FILE, CONFIG } from '../../serve/files.js'
 import { startsPrograms, usesGlib, usesVulkan } from '../../serve/needs.js'
 
 /** A module that imports a memory from "env": what a WASIX program looks like to the check. */
@@ -100,6 +100,19 @@ describe('a program larger than a file of a site may be', () => {
 })
 
 describe('what is served', () => {
+  it('tells fontconfig to leave out the DejaVu Sans of the program host, which the faces it serves hold already', () => {
+    expect(CONFIG).toContain('<glob>/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf</glob>')
+  })
+
+  it('holds a program with files under its own path too, the one already served, so that it can start itself by argv[0]', async () => {
+    const { built } = await run({ program: 'app.wasm', files: 'share' })
+    const app = JSON.parse(built.files['app.json'].toString())
+    expect(app.argv0).toBe('/orivon/app/.bin/app')
+    expect(app.itself).toBe(built.files['app.wasm'].length)
+    const none = JSON.parse((await run({ program: 'app.wasm' })).built.files['app.json'].toString())
+    expect(none.argv0).toBe('app')
+  })
+
   const section = (name: string, body: number): number[] => [0, 1 + name.length + body, name.length, ...Buffer.from(name), ...Array<number>(body).fill(7)]
   it('leaves the debug information and the names of a program out', async () => {
     const kept = section('features', 3)

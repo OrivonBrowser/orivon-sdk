@@ -265,7 +265,11 @@ async function build (app, ready) {
   files.sort((a, b) => a.path < b.path ? -1 : 1)
   // A start opens few of a pack's files: the pack is named once.
   const ahead = [...new Set(recorded.map((entry) => where.get(entry.replace(/#\d+$/, '')) ?? entry))]
-  served['app.json'] = Buffer.from(JSON.stringify({ program: `${app.address}app.wasm`, gzip: `${app.address}app.wasm.gz`, sha256: sha256(carry.bytes), ...(carry.only ? { gzipOnly: true } : {}), argv0, args, env, cwd: APP, files, ...(packs.length === 0 ? {} : { packs }), ...(ahead.length === 0 ? {} : { ahead }) }))
+  // A program starts itself again by argv[0] (a "New Window", GLib's test subprocesses): in a site with a file system it
+  // has a path among its files, the page adding the one already served rather than a second copy.
+  const itself = needsFiles(ready) && forX === undefined && !carry.only ? { itself: carry.bytes.length } : {}
+  if (itself.itself !== undefined) argv0 = `${APP}/.bin/${argv0}`
+  served['app.json'] = Buffer.from(JSON.stringify({ program: `${app.address}app.wasm`, gzip: `${app.address}app.wasm.gz`, sha256: sha256(carry.bytes), ...(carry.only ? { gzipOnly: true } : {}), argv0, args, env, cwd: APP, files, ...itself, ...(packs.length === 0 ? {} : { packs }), ...(ahead.length === 0 ? {} : { ahead }) }))
   const site = measure(served, app.address, app.limits)
   if (site.over.length > 0) return { findings: [...findings, problem(options.files ?? shownProgram, words.overLimits(site.over))] }
   findings.push({ level: 'hint', file: shownProgram, what: words.served(basename(program), shipped.length, own, withFonts) })

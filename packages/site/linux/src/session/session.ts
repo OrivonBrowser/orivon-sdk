@@ -8,7 +8,7 @@ import { fileChooser } from './portal/files.js'
 import { notification } from './portal/notification.js'
 import { email, openUri } from './portal/openuri.js'
 import { PORTAL_PATH, Requests } from './portal/request.js'
-import { inhibit, networkMonitor, proxyResolver, screenshot } from './portal/rest.js'
+import { inhibit, networkMonitor, print, proxyResolver, screenshot } from './portal/rest.js'
 import { settings } from './portal/settings.js'
 
 export const PORTAL = 'org.freedesktop.portal.Desktop'
@@ -46,7 +46,7 @@ export function createSession (host: SessionHost, options: SessionOptions = {}):
     const requests = new Requests(desktop, report)
     desktop.objects.add(PORTAL_PATH, fileChooser(requests, host, (unique) => bus.programOf(unique), report), openUri(requests, host, report, (unique) => bus.programOf(unique)),
       email(requests, host, (unique) => bus.programOf(unique)), settings(desktop, host),
-      notification(desktop, notices, (unique) => bus.names.ownedBy(unique)), inhibit(requests, host), screenshot(requests, report), proxyResolver(), networkMonitor(desktop, host))
+      notification(desktop, notices, (unique) => bus.names.ownedBy(unique)), inhibit(requests, host), screenshot(requests, report), print(report), proxyResolver(), networkMonitor(desktop, host))
     bus.onGone((unique) => requests.drop(unique))
   }
   return bus

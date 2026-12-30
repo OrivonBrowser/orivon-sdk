@@ -9,6 +9,6 @@
     "linux": "orivon-sdk linux native"
   },
   "devDependencies": {
-    "orivon-sdk": "^0.8.0"
+    "orivon-sdk": "^0.9.0"
   }
 }

@@ -62,7 +62,10 @@ function typedKey (xkb: number, levels: Levels, second: Levels | undefined): str
 export function keymapText (layout: Layout, spare: ReadonlyMap<number, string> = new Map()): string {
   const symbols: string[] = []
   const second = layout.nonLatin()
-  for (const code of layout.codes()) symbols.push(typedKey(xkbCode(code), layout.levels(code), second ? US.get(code) : undefined))
+  for (const code of layout.codes()) {
+    const name = layout.nameOf(code)
+    symbols.push(name === undefined ? typedKey(xkbCode(code), layout.levels(code), second ? US.get(code) : undefined) : key(xkbCode(code), 'ONE_LEVEL', [[name]]))
+  }
   for (const [code, sym] of NAMED) symbols.push(key(xkbCode(code), 'ONE_LEVEL', [[sym]]))
   for (const [code, move, digit] of KEYPAD) symbols.push(key(xkbCode(code), 'KEYPAD', [[move, digit]]))
   symbols.push(key(xkbCode('Tab'), 'TWO_LEVEL', [['Tab', 'ISO_Left_Tab']]))
