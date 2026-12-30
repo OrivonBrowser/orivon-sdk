@@ -157,6 +157,7 @@ describe('the card a program gets', () => {
     const { cards, why } = await tryAll(chooser({}))
     expect(cards).toEqual([])
     expect(why).toContain('no WebGPU adapter')
+    expect(why).not.toContain('not granted')
   })
 
   it('is not taken from a store that holds something else', () => {

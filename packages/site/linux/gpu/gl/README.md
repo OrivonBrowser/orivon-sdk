@@ -42,6 +42,8 @@ the first question, the status of a framebuffer until a call changes it, and fen
 - EGLImages work between contexts that share. Contexts that do not share have no way to each other's textures.
 - There is no `GL_BGRA` upload and there are no program binaries. Desktop OpenGL 2.1 is `libGL` (`libs/gl4es.sh`).
 - What WebGL2 refuses and ES allows, and what is given by copies or in the shader, is in `docs/opengl.md`.
+- Contexts that do not share objects, made current on one surface, each draw into a picture of their own (WebGL shares
+  no pixels between contexts); it is said on the console.
 - A program may have 4 share groups (WebGL contexts, what a browser keeps in a Worker), 64 contexts and 256
   surfaces; the programs of a page 16 share groups together. A shader that takes long to compile holds the whole
   page's drawing (the browser compiles in the card's one process), not the page's input or its other programs' work.

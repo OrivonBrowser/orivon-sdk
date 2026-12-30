@@ -1,0 +1,14 @@
+--- a/src/video/wayland/SDL_waylandmessagebox.c
++++ b/src/video/wayland/SDL_waylandmessagebox.c
+@@ -135,6 +135,11 @@
+ 
+     /* get zenity version so we know which arg to use */
+     if (get_zenity_version(&zenity_major, &zenity_minor) != 0) {
++#ifdef __orivon__
++        /* There is no zenity here: the words reach the person on the console. */
++        fprintf(stderr, "SDL_ShowMessageBox: no message box can be shown here. It said: %s: %s\n",
++                messageboxdata->title ? messageboxdata->title : "", messageboxdata->message ? messageboxdata->message : "");
++#endif
+         return -1; /* get_zenity_version() calls SDL_SetError(), so message is already set */
+     }
+ 

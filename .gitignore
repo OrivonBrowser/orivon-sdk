@@ -24,3 +24,11 @@ coverage/
 # OS
 .DS_Store
 Thumbs.db
+dist-coverage/
+.dist-coverage.lock
+packages/site/linux/.dist.lock/
+# Fetched protocol sources and the output of a run; the scripts beside them are tracked.
+packages/site/linux/build/protocols/
+packages/site/linux/build/run/
+.new-built-*/
+dist-coverage/

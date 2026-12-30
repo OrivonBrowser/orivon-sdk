@@ -19,8 +19,10 @@ env:
   TAG: ${{ github.ref_name }}
 
 jobs:
+  # A pre-release only carries files for the checks of the version to come: every other job needs this one, so none of them runs.
   tag:
     name: the tag is v + the version, on main
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -60,7 +60,15 @@ export class Pointer {
 
   of (surface: Surface): Resource[] { return this.objects.filter(p => p.client === surface.resource.client) }
 
+  /** A surface whose program was told of relative motion and not yet of the frame that ends it. */
+  private unframed: Surface | undefined
+  /** A lock ended: where the browser has the pointer next is no movement of the hand. */
+  private jumped = false
+
+  unlocked (): void { this.jumped = true }
+
   private frame (surface: Surface): void {
+    if (this.unframed === surface) this.unframed = undefined
     for (const pointer of this.of(surface)) wlPointerSend.frame(pointer)
   }
 
@@ -72,6 +80,7 @@ export class Pointer {
       return
     }
     this.focus = next
+    this.told = next === undefined ? undefined : { surface: next.surface, x: this.x - next.originX, y: this.y - next.originY }
     if (before !== undefined && before.surface.resource.alive) {
       const serial = this.server.serial()
       for (const pointer of this.of(before.surface)) wlPointerSend.leave(pointer, serial, before.surface.resource)
@@ -86,7 +95,7 @@ export class Pointer {
     this.server.constraints.focus(next?.surface)
   }
 
-  private under (): { hit: Hit | undefined, surface: Surface | undefined } {
+  under (): { hit: Hit | undefined, surface: Surface | undefined } {
     const hit = this.inside ? this.server.renderer.hit(this.x, this.y) : undefined
     return { hit, surface: hit === undefined ? undefined : this.server.surfaces.get(hit.surface) }
   }
@@ -94,7 +103,7 @@ export class Pointer {
   /** Looks again at what is under the pointer. */
   refresh (): void {
     // While a menu grabs, its program alone has the pointer, on whichever surface it is over, a button held or not.
-    const menu = this.server.seat.popups.top?.resource.client
+    const menu = this.server.seat.popups.holder?.resource.client
     if ((this.buttons.size > 0 && menu === undefined) || this.grab !== undefined || this.server.data.dragging) return
     const { hit, surface } = this.under()
     if (hit !== undefined && surface !== undefined && hit.part === 'client' && (menu === undefined || menu === surface.resource.client)) {
@@ -115,33 +124,50 @@ export class Pointer {
   /** Where the browser last had the pointer, which a confined one may differ from. */
   private raw: { x: number, y: number } = { x: 0, y: 0 }
 
+  private get locked (): boolean { return this.focus !== undefined && this.server.constraints.locked(this.focus.surface) }
+
   event (event: Of<'pointer'>): void {
-    const dx = event.x - this.raw.x, dy = event.y - this.raw.y
+    // Sent before the browser let the lock go: its place is none, and neither is the step from it to the true one.
+    const stale = event.locked === true && !this.locked
+    const still = this.jumped || stale
+    const dx = still ? 0 : event.x - this.raw.x, dy = still ? 0 : event.y - this.raw.y
+    this.jumped = stale
     this.raw = { x: event.x, y: event.y }
-    const focus = this.focus
-    const kept = focus === undefined ? undefined : this.server.constraints.confine(focus.surface, event.x - focus.originX, event.y - focus.originY)
-    if (kept !== undefined && event.kind === 'leave') return
-    this.x = kept === undefined || focus === undefined ? event.x : kept.x + focus.originX
-    this.y = kept === undefined || focus === undefined ? event.y : kept.y + focus.originY
+    const focus = this.focus, locked = this.locked
+    const kept = focus === undefined || locked ? undefined : this.server.constraints.confine(focus.surface, event.x - focus.originX, event.y - focus.originY)
+    if ((locked || kept !== undefined) && event.kind === 'leave') return
+    // A locked pointer stays where it is: what the browser adds up only says how far the hand went.
+    if (!locked && !stale) {
+      this.x = kept === undefined || focus === undefined ? event.x : kept.x + focus.originX
+      this.y = kept === undefined || focus === undefined ? event.y : kept.y + focus.originY
+    }
     this.inside = event.kind !== 'leave'
     const time = event.time >>> 0
-    if (event.kind === 'move' && this.focus !== undefined) this.server.relative.motion(this.focus.surface, time, dx, dy)
+    if (event.kind === 'move' && focus !== undefined && (dx !== 0 || dy !== 0) && this.server.relative.motion(focus.surface, time, dx, dy)) this.unframed = focus.surface
     this.server.cursor.moved()
     if (event.kind === 'down') this.down(event)
     else if (event.kind === 'up' || event.kind === 'cancel') this.up(event)
     else if (this.grab !== undefined) this.drag()
     else if (this.server.data.dragging) this.server.data.dragMotion(time, this.under())
-    else if (this.buttons.size === 0 || this.server.seat.popups.top !== undefined) {
+    else if (!locked && (this.buttons.size === 0 || this.server.seat.popups.holder !== undefined)) {
       const same = this.focus?.surface
       this.refresh()
       if (event.kind === 'move' && same !== undefined && same === this.focus?.surface) this.motion(time)
     } else this.motion(time)
+    if (event.kind === 'move') this.server.constraints.moved()
+    if (this.unframed !== undefined) this.frame(this.unframed)
   }
+
+  /** The place a program was last told, so that a press with no movement says no motion. */
+  private told: { surface: Surface, x: number, y: number } | undefined
 
   private motion (time: number): void {
     const focus = this.focus
     if (focus === undefined || this.server.constraints.locked(focus.surface)) return
-    for (const pointer of this.of(focus.surface)) wlPointerSend.motion(pointer, time, this.x - focus.originX, this.y - focus.originY)
+    const x = this.x - focus.originX, y = this.y - focus.originY
+    if (this.told?.surface === focus.surface && this.told.x === x && this.told.y === y) return
+    this.told = { surface: focus.surface, x, y }
+    for (const pointer of this.of(focus.surface)) wlPointerSend.motion(pointer, time, x, y)
     this.frame(focus.surface)
     this.server.hold.mark(focus.surface.resource.client)
   }
@@ -157,10 +183,14 @@ export class Pointer {
     if (first && window !== undefined) this.server.activateByClick(window)
     const toplevel = window === undefined ? undefined : this.server.toplevelOf(window)
     if (first && hit !== undefined && hit.part !== 'client' && window !== undefined && toplevel !== undefined) {
+      // As on a Linux desktop only the left button works a frame: a right or middle press closes nothing.
+      if (code !== 0x110) return
       if (hit.part === 'close') this.grab = { kind: 'close', toplevel }
       else if (hit.part === 'edge') this.beginResize(toplevel, hit.edges ?? this.edges(window))
       else if (hit.button === 'maximize') toplevel.setState(!toplevel.maximized, toplevel.fullscreen)
       else if (event.time - this.lastTitle.time < 400 && this.lastTitle.window === window.id) toplevel.setState(!toplevel.maximized, toplevel.fullscreen)
+      // A maximized window stays where it is; its title is remembered for the second press that restores it.
+      else if (toplevel.maximized) this.lastTitle = { time: event.time, window: window.id }
       else {
         this.lastTitle = { time: event.time, window: window.id }
         this.grab = { kind: 'move', toplevel, x: this.x - window.x, y: this.y - window.y }
@@ -168,6 +198,7 @@ export class Pointer {
       return
     }
     this.send(code, event.time >>> 0, 1)
+    if (this.focus !== undefined) this.server.constraints.press(this.focus.surface)
   }
 
   private send (code: number, time: number, state: number): void {
@@ -245,13 +276,28 @@ export class Pointer {
     }
   }
 
+  /** An X program's title bar was pressed, which its window manager passes on: move (edges 0) or resize. */
+  dragFor (toplevel: Framed, edges: number): void {
+    const window = toplevel.window
+    if (window === undefined || this.buttons.size === 0 || this.focus?.surface.resource.client !== window.surface.resource.client) return
+    if (edges !== 0) this.beginResize(toplevel, edges)
+    else if (!toplevel.filling) this.grab = { kind: 'move', toplevel, x: this.x - window.x, y: this.y - window.y }
+    if (this.grab !== undefined) {
+      this.enter(undefined)
+      this.server.cursor.shell(EDGE_CURSOR[edges] ?? 'default')
+    }
+  }
+
   wheel (event: Of<'wheel'>): void {
-    this.x = event.x
-    this.y = event.y
-    this.inside = true
-    if (this.buttons.size === 0) this.refresh()
+    if (!this.locked) {
+      this.x = event.x
+      this.y = event.y
+      this.inside = true
+      if (this.buttons.size === 0) this.refresh()
+    }
     const focus = this.focus
-    if (focus === undefined) return
+    // axis_source never comes on its own: a wheel event that moved neither axis is not told.
+    if (focus === undefined || (event.dx === 0 && event.dy === 0)) return
     const time = event.time >>> 0
     for (const pointer of this.of(focus.surface)) {
       // 0 is a wheel, 2 a continuous device such as a touchpad.
@@ -276,6 +322,7 @@ export class Pointer {
   }
 
   surfaceGone (surface: Surface): void {
+    this.server.constraints.surfaceGone(surface)
     if (this.focus?.surface === surface) this.focus = undefined
   }
 }

@@ -16,7 +16,7 @@ function turned (buffer: { width: number, height: number }, g: Geometry): { widt
 
 /** wl_output.transform: the point of the buffer that shows the surface's point (x, y). */
 function turn (transform: number, { width: w, height: h }: { width: number, height: number }, x: number, y: number): { x: number, y: number } {
-  const out = [[x, y], [h - y, x], [w - x, h - y], [y, w - x], [w - x, y], [h - y, w - x], [x, h - y], [y, x]][transform] ?? [x, y]
+  const out = [[x, y], [y, w - x], [w - x, h - y], [h - y, x], [w - x, y], [y, x], [x, h - y], [h - y, w - x]][transform] ?? [x, y]
   return { x: out[0] ?? x, y: out[1] ?? y }
 }
 

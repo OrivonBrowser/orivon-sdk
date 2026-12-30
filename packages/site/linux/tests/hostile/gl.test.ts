@@ -10,9 +10,9 @@ import { GET } from '../../src/display/gl/get-kinds.ts'
 import { RING } from '../../src/display/gl/layout.ts'
 import { createGpuServer } from '../../src/display/gl/server.ts'
 import type { FromHost, ToHost } from '../../src/seams.ts'
-import { Random } from './random.ts'
+import { Random, seeds } from './random.ts'
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 8)
+const SEEDS = seeds(8)
 const SIZE = 1 << 20
 let contexts = 0, looks = 0
 
@@ -89,7 +89,7 @@ const context = (program: Program, id: number): void => {
 describe('random records', () => {
   it('end connections, and never the decoder', { timeout: 600000 }, async () => {
     const ops = Object.values(OP)
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    for (const seed of SEEDS) {
       const random = new Random(seed)
       let program = new Program()
       context(program, 1)

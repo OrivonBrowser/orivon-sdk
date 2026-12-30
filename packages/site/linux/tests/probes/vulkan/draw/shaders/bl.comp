@@ -1,0 +1,11 @@
+#version 450
+// Blocks whose C size is under what WGSL rounds them to: 12 bytes, 84 and 124, the last at the buffer's very end.
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, std140) uniform U { vec4 a[5]; float tail; } u;
+layout(set = 0, binding = 1, std430) readonly buffer A { ivec3 three; } a;
+layout(set = 0, binding = 2, std430) buffer B { vec3 v[2]; uint w[3]; } unused;
+layout(set = 0, binding = 3, std430) buffer O { uint o[]; };
+void main() {
+  o[0] = uint(u.tail) + uint(u.a[4].w); o[1] = uint(a.three.x + a.three.y + a.three.z);
+  unused.w[2] = 7u; o[2] = unused.w[2]; o[3] = uint(o.length());
+}

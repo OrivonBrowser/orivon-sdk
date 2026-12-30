@@ -21,6 +21,17 @@ OVK void VKAPI_CALL vkCmdCopyBuffer(CB c, VkBuffer src, VkBuffer dst, uint32_t n
   ovk_cmd(c, CMD_COPY_BUFFER, w, 3 + n * 6);
   free(w);
 }
+/* From a copy's offset in its buffer to past its last byte: rows of `row` texels, `rows` of them a slice. */
+static uint64_t copy_bytes(const struct ovk_image *i, const VkBufferImageCopy *r, uint64_t row, uint64_t rows) {
+  VkFormat f = i->info.format;
+  uint32_t block = f >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && f <= VK_FORMAT_BC7_SRGB_BLOCK ? 4 : 1, bytes = ovk_format_bytes(f);
+  if (r->imageSubresource.aspectMask == VK_IMAGE_ASPECT_STENCIL_BIT) bytes = 1;
+  else if (f == VK_FORMAT_D32_SFLOAT_S8_UINT || !bytes) bytes = 4;
+  uint64_t slices = (uint64_t)r->imageExtent.depth * r->imageSubresource.layerCount;
+  if (!slices || !r->imageExtent.width || !r->imageExtent.height) return 0;
+  uint64_t down = (r->imageExtent.height + block - 1) / block, across = (r->imageExtent.width + block - 1) / block;
+  return (((slices - 1) * ((rows + block - 1) / block) + down - 1) * ((row + block - 1) / block) + across) * bytes;
+}
 static void buffer_image(CB c, uint16_t op, uint32_t a, uint32_t b, uint32_t n, const VkBufferImageCopy *r) {
   if (n > 4096) return;
   GROW(3 + n * 15);
@@ -54,9 +65,10 @@ OVK void VKAPI_CALL vkCmdCopyImageToBuffer(CB c, VkImage src, VkImageLayout l, V
   for (uint32_t k = 0; k < n && k < 4096; k++) {
     uint64_t row = r[k].bufferRowLength ? r[k].bufferRowLength : r[k].imageExtent.width;
     uint64_t rows = r[k].bufferImageHeight ? r[k].bufferImageHeight : r[k].imageExtent.height;
-    uint64_t slices = (uint64_t)r[k].imageExtent.depth * r[k].imageSubresource.layerCount;
-    uint32_t bytes = ovk_format_bytes(i->info.format);
-    ovk_access(&c->accesses, d, r[k].bufferOffset, r[k].bufferOffset + row * rows * slices * (bytes ? bytes : 4), OVK_WRITE);
+    /* What a copy of rows padded past the image leaves between them, the buffer keeps: the card gets it first. */
+    uint64_t end = r[k].bufferOffset + copy_bytes(i, &r[k], row, rows);
+    if (row != r[k].imageExtent.width || rows != r[k].imageExtent.height) ovk_access(&c->accesses, d, r[k].bufferOffset, end, OVK_READ);
+    ovk_access(&c->accesses, d, r[k].bufferOffset, end, OVK_WRITE);
   }
   ovk_linear_touch(c, i, 0);
   buffer_image(c, CMD_IMAGE_TO_BUFFER, i->id, d->id, n, r);
@@ -96,6 +108,15 @@ OVK void VKAPI_CALL vkCmdBlitImage(CB c, VkImage src, VkImageLayout sl, VkImage 
     o[6] = i->dstSubresource.mipLevel; o[7] = i->dstSubresource.baseArrayLayer;
     o[8] = i->dstOffsets[0].x; o[9] = i->dstOffsets[0].y; o[10] = i->dstOffsets[1].x; o[11] = i->dstOffsets[1].y;
     o[12] = i->srcSubresource.layerCount;
+    /* A 3D image's slices go where an array's layers do, each side by its own type. */
+    if (OVK_OBJECT(ovk_image, dst)->info.imageType == VK_IMAGE_TYPE_3D) o[7] = i->dstOffsets[0].z;
+    if (OVK_OBJECT(ovk_image, src)->info.imageType == VK_IMAGE_TYPE_3D) {
+      /* One scaled along its depth is given no width, which the display says it cannot draw. A 2D destination
+       * takes one slice. */
+      int32_t deep = i->srcOffsets[1].z - i->srcOffsets[0].z;
+      o[1] = i->srcOffsets[0].z; o[12] = deep;
+      if (deep <= 0 || deep != i->dstOffsets[1].z - i->dstOffsets[0].z) { o[4] = o[2]; o[12] = 1; }
+    }
   }
   ovk_cmd(c, CMD_BLIT, w, 4 + n * 13);
   free(w);
@@ -123,7 +144,7 @@ OVK void VKAPI_CALL vkCmdClearDepthStencilImage(CB c, VkImage image, VkImageLayo
 }
 OVK void VKAPI_CALL vkCmdFillBuffer(CB c, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size, uint32_t data) {
   struct ovk_buffer *b = OVK_OBJECT(ovk_buffer, buffer);
-  ovk_access(&c->accesses, b, offset, size == VK_WHOLE_SIZE ? b->size : offset + size, OVK_WRITE);
+  ovk_access(&c->accesses, b, offset, size == VK_WHOLE_SIZE ? offset + ((b->size - offset) & ~(VkDeviceSize)3) : offset + size, OVK_WRITE);
   uint32_t w[6] = { b->id, 0, 0, 0, 0, data };
   ovk_u64(w + 1, offset);
   ovk_u64(w + 3, size == VK_WHOLE_SIZE ? (b->size - offset) & ~(VkDeviceSize)3 : size);

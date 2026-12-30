@@ -11,7 +11,7 @@ import { xwmServices } from './xwm/serve.js'
 
 serveDisplay(self as unknown as WorkerScope, async (canvas, page, size) => {
   await contextReady(canvas)
-  const renderer = createRenderer(canvas)
+  const renderer = createRenderer(canvas, { lost: (text) => { page.error(text) } })
   const report = (text: string): void => { console.warn(`linux: ${text}`) }
   const xwm = xwmServices(page.clipboard, () => display.server, report)
   const display = waylandDisplay({ renderer, shell: page, clipboard: xwm.clipboard, report }, size)

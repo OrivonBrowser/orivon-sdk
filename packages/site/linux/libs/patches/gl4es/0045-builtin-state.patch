@@ -1,0 +1,87 @@
+Built-in state in a program's shader: the arrays of clip planes, texgen planes, environment colours and texture matrices are found, products and scene colour keep the material's alpha, the fog colour is clamped.
+
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index 6e8b92a..8c017e7 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -1354,20 +1354,26 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+             }
+             if(glprogram->builtin_lightprod[0][i].has) {
+                 GLfloat tmp[4];
+-                vector4_mult(glstate->material.front.ambient, glstate->light.lights[i].ambient, tmp); //TODO: Check that
++                vector4_mult(glstate->material.front.ambient, glstate->light.lights[i].ambient, tmp);
++                tmp[3] = glstate->material.front.ambient[3]; // as Mesa: the alpha of a product is the material's //TODO: Check that
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[0][i].ambient, 4, 1, tmp);
+                 vector4_mult(glstate->material.front.diffuse, glstate->light.lights[i].diffuse, tmp);
++                tmp[3] = glstate->material.front.diffuse[3]; // as Mesa: the alpha of a product is the material's
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[0][i].diffuse, 4, 1, tmp);
+                 vector4_mult(glstate->material.front.specular, glstate->light.lights[i].specular, tmp);
++                tmp[3] = glstate->material.front.specular[3]; // as Mesa: the alpha of a product is the material's
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[0][i].specular, 4, 1, tmp);
+             }
+             if(glprogram->builtin_lightprod[1][i].has) {
+                 GLfloat tmp[4];
+-                vector4_mult(glstate->material.back.ambient, glstate->light.lights[i].ambient, tmp); //TODO: Check that
++                vector4_mult(glstate->material.back.ambient, glstate->light.lights[i].ambient, tmp);
++                tmp[3] = glstate->material.back.ambient[3]; // as Mesa: the alpha of a product is the material's //TODO: Check that
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[1][i].ambient, 4, 1, tmp);
+                 vector4_mult(glstate->material.back.diffuse, glstate->light.lights[i].diffuse, tmp);
++                tmp[3] = glstate->material.back.diffuse[3]; // as Mesa: the alpha of a product is the material's
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[1][i].diffuse, 4, 1, tmp);
+                 vector4_mult(glstate->material.back.specular, glstate->light.lights[i].specular, tmp);
++                tmp[3] = glstate->material.back.specular[3]; // as Mesa: the alpha of a product is the material's
+                 GoUniformfv(glprogram, glprogram->builtin_lightprod[1][i].specular, 4, 1, tmp);
+             }
+         }
+@@ -1394,12 +1400,14 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+             GLfloat tmp[4];
+             vector4_mult(glstate->material.front.ambient, glstate->light.ambient, tmp);  //TODO: check that
+             vector4_add(tmp, glstate->material.front.emission, tmp);
++            tmp[3] = glstate->material.front.diffuse[3];
+             GoUniformfv(glprogram, glprogram->builtin_lightmodelprod[0].sceneColor, 4, 1, tmp);
+         }
+         if(glprogram->builtin_lightmodelprod[1].sceneColor!=-1) {
+             GLfloat tmp[4];
+             vector4_mult(glstate->material.back.ambient, glstate->light.ambient, tmp);  //TODO: check that
+             vector4_add(tmp, glstate->material.back.emission, tmp);
++            tmp[3] = glstate->material.back.diffuse[3];
+             GoUniformfv(glprogram, glprogram->builtin_lightmodelprod[1].sceneColor, 4, 1, tmp);
+         }
+     }
+@@ -1411,7 +1419,9 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+     // fog parameters
+     if(glprogram->builtin_fog.has)
+     {
+-        GoUniformfv(glprogram, glprogram->builtin_fog.color, 4, 1, glstate->fog.color);
++        GLfloat color[4];
++        for (int i=0; i<4; i++) color[i] = glstate->fog.color[i]<0.f?0.f:glstate->fog.color[i]>1.f?1.f:glstate->fog.color[i];
++        GoUniformfv(glprogram, glprogram->builtin_fog.color, 4, 1, color);
+         GoUniformfv(glprogram, glprogram->builtin_fog.density, 1, 1, &glstate->fog.density);
+         GoUniformfv(glprogram, glprogram->builtin_fog.start, 1, 1, &glstate->fog.start);
+         GoUniformfv(glprogram, glprogram->builtin_fog.end, 1, 1, &glstate->fog.end);
+diff --git a/src/gl/program.c b/src/gl/program.c
+index ca2278b..798f7f1 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -572,7 +572,8 @@ static void fill_program(program_t *glprogram)
+         DBG(if(e2==GL_NO_ERROR))
+         {
+             // remove any ending "[]" that could be present
+-            if(name[strlen(name)-1]==']' && strrchr(name, '[')) (*strrchr(name, '['))='\0';
++            int array = 0;
++            if(name[strlen(name)-1]==']' && strrchr(name, '[')) { (*strrchr(name, '['))='\0'; array = 1; }
+             GLint id = gles_glGetUniformLocation(glprogram->id, name);
+             glsl_own_name(name);
+             if(id!=-1) {
+@@ -591,7 +592,10 @@ static void fill_program(program_t *glprogram)
+                     gluniform->type = type;
+                     gluniform->cache_offs = uniform_cache+j*uniformsize(type);
+                     gluniform->cache_size = uniformsize(type)*(size-j);
+-                    gluniform->builtin = builtin_CheckUniform(glprogram, name, id, size-j);
++                    // An element of an array is known by its index, the first one too.
++                    char element[160];
++                    snprintf(element, sizeof element, "%s[%d]", name, j);
++                    gluniform->builtin = builtin_CheckUniform(glprogram, (array || size>1)?element:name, id, size-j);
+                     // TextureUnit grabbing...
+                     if(type==GL_SAMPLER_CUBE) {
+                         glprogram->texunits[tu_idx].id = id;

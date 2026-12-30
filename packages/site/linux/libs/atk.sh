@@ -5,7 +5,9 @@ SUM=0ac3fc8320c8d01fa147c272ba7fa03806389c6b03d3c406d0823e30e35ff5ab
 . "$(dirname "$0")/common.sh"
 OPTS="-Dintrospection=disabled -Dx11=disabled -Ddocs=false -Duse_systemd=false -Dgtk2_atk_adaptor=false -Ddefault_bus=dbus-daemon"
 linux () { need linux glib && meson_linux_build $OPTS -Ddefault_library=static; }
-wasm () { need wasm glib dbus libxml2 && need linux glib && meson_wasm_build $OPTS; }
+# at-spi writes -DG_LOG_DOMAIN="dbind" into atspi-2.pc, and pkg-config hands it on without the quotes: a program's own
+# g_assert then fails to compile. The define is for the library's own files.
+wasm () { need wasm glib dbus libxml2 && need linux glib && meson_wasm_build $OPTS && sed -i 's/ -DG_LOG_DOMAIN="dbind"//' "$DEPS/lib/pkgconfig/atspi-2.pc"; }
 test_linux () { meson_tests linux; }
 test_host () { meson_tests wasm; }
 run_recipe "$@"

@@ -1,0 +1,47 @@
+Desktop OpenGL where the program links libGL (the set libgl); a program that links none behaves as with OpenGL ES alone.
+--- a/src/render/opengl/SDL_render_gl.c
++++ b/src/render/opengl/SDL_render_gl.c
+@@ -1628,6 +1628,9 @@
+     return true;
+ }
+ 
++/* libGL defines this where the program links it; without it there is no desktop OpenGL to offer. */
++extern void (*orivon_libgl_proc(const char *name))(void) __attribute__((weak));
++
+ static bool GL_CreateRenderer(SDL_Renderer *renderer, SDL_Window *window, SDL_PropertiesID create_props)
+ {
+     GL_RenderData *data = NULL;
+@@ -1638,6 +1641,10 @@
+     const char *hint;
+     bool non_power_of_two_supported = false;
+ 
++    if (!orivon_libgl_proc) {
++        return SDL_SetError("This program links no libGL: there is no desktop OpenGL");
++    }
++
+     SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask);
+     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &major);
+     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor);
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -4698,6 +4698,9 @@
+     _this->egl_attrib_callback_userdata = userdata;
+ }
+ 
++/* libGL defines this where the program links it; without it there is no desktop OpenGL to offer. */
++extern void (*orivon_libgl_proc(const char *name))(void) __attribute__((weak));
++
+ void SDL_GL_ResetAttributes(void)
+ {
+     if (!_this) {
+@@ -4730,8 +4733,8 @@
+ 
+ #ifdef SDL_VIDEO_OPENGL
+     _this->gl_config.major_version = 2;
+-    _this->gl_config.minor_version = 1;
+-    _this->gl_config.profile_mask = 0;
++    _this->gl_config.minor_version = orivon_libgl_proc ? 1 : 0;
++    _this->gl_config.profile_mask = orivon_libgl_proc ? 0 : SDL_GL_CONTEXT_PROFILE_ES;
+ #elif defined(SDL_VIDEO_OPENGL_ES2)
+     _this->gl_config.major_version = 2;
+     _this->gl_config.minor_version = 0;

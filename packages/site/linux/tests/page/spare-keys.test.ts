@@ -16,3 +16,16 @@ describe('text that no key typed', () => {
     expect(maps).toBeLessThanOrEqual(6)
   })
 })
+
+describe('a key with no code (a phone\'s keyboard, an automation tool)', () => {
+  it('presses its key by its name, and types its character', () => {
+    const sent: [number, boolean][] = []
+    const keyboard = new Keyboard((event) => { if (event.type === 'key') sent.push([event.code, event.down]) })
+    const press = (key: string): void => { keyboard.keydown({ code: '', key, repeat: false, isComposing: false, keyCode: 0, timeStamp: 1, getModifierState: () => false, preventDefault: () => {} } as unknown as KeyboardEvent) }
+    for (const key of ['Enter', 'Backspace', 'ArrowLeft']) press(key)
+    expect(sent).toEqual([[28, true], [28, false], [14, true], [14, false], [105, true], [105, false]])
+    sent.length = 0
+    press('é')
+    expect(sent.map(([, down]) => down)).toEqual([true, false])
+  })
+})

@@ -1,0 +1,37 @@
+diff --git a/src/gl/eval.c b/src/gl/eval.c
+index 768def9..de36429 100644
+--- a/src/gl/eval.c
++++ b/src/gl/eval.c
+@@ -225,6 +225,7 @@ void APIENTRY_GL4ES gl4es_glMapGrid2f(GLint un, GLfloat u1, GLfloat u2,
+     glstate->map_grid[1].d = (glstate->map_grid[1]._2 - glstate->map_grid[1]._1)/glstate->map_grid[1].n;
+ }
+ 
++#define NO_MODE ((GLenum)~0u)    // GL_POINTS is 0
+ static inline GLenum eval_mesh_prep(GLenum mode) {
+ 
+     switch (mode) {
+@@ -234,13 +235,13 @@ static inline GLenum eval_mesh_prep(GLenum mode) {
+         case 0: return 1;
+         default:
+             LOGE("unknown glEvalMesh mode: %x\n", mode);
+-            return 0;
++            return NO_MODE;
+     }
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glEvalMesh1(GLenum mode, GLint i1, GLint i2) {
+     GLenum renderMode = eval_mesh_prep(mode);
+-    if (! renderMode) {
++    if (renderMode==NO_MODE) {
+         errorShim(GL_INVALID_ENUM);
+         return;
+     }
+@@ -259,7 +260,7 @@ void APIENTRY_GL4ES gl4es_glEvalMesh1(GLenum mode, GLint i1, GLint i2) {
+ 
+ void APIENTRY_GL4ES gl4es_glEvalMesh2(GLenum mode, GLint i1, GLint i2, GLint j1, GLint j2) {
+     GLenum renderMode = eval_mesh_prep(mode);
+-    if (! renderMode) {
++    if (renderMode==NO_MODE) {
+         errorShim(GL_INVALID_ENUM);
+         return;
+     }

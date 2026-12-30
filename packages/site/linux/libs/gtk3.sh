@@ -9,8 +9,8 @@ SUM=ab197f76719fc875067671247533f8e5bd2bc090568ec17317de410d06397b7f
 OPTS="-Dx11_backend=false -Dwayland_backend=true -Dintrospection=false -Dcolord=no -Dprint_backends=file -Ddemos=${GTK_DEMOS:-true} -Dexamples=false -Dtests=true"
 # The native judge is built against this machine's libraries, as a Linux program is.
 linux () { meson_linux_build $OPTS; }
-# The file print backend can only be built as a module, which a static program cannot load: everything else is installed
-# without it, and a program finds no printer. A stand-in file lets meson install the rest.
+# The file print backend is part of libgtk (libs/patches/gtk3). Meson builds it as a module too, which cannot be linked
+# here: a stand-in file lets meson install the rest.
 install_rest () {
   local dir module=modules/printbackends/libprintbackend-file.so; dir=$(wdir)
   [ -f "$dir/build/gtk/libgtk-3.a" ] && [ ! -e "$dir/build/$module" ] || return 1
@@ -26,7 +26,9 @@ demo_handlers () {
     relink_with_dlsyms "demos/$demo" $ui gtk/libgtk-3.a gdk/libgdk-3.a || return 1
   done
 }
-wasm () { need wasm glib cairo pango fribidi harfbuzz atk gdk-pixbuf libepoxy xkbcommon wayland wayland-protocols fontconfig && egl_libraries && { meson_wasm_build $OPTS -Dbuiltin_immodules=all -Dtests=false || install_rest; } && demo_handlers; }
+# A GTK program reads SVG pictures of its own: it links the loader librsvg brings.
+svg_loader () { sed -i 's/^Requires.private: \(pixbufloader-svg \)\{0,1\}/Requires.private: pixbufloader-svg /' "$DEPS"/lib/pkgconfig/gtk+-3.0.pc "$DEPS"/lib/pkgconfig/gtk+-wayland-3.0.pc; }
+wasm () { need wasm glib cairo pango fribidi harfbuzz atk gdk-pixbuf librsvg libepoxy xkbcommon wayland wayland-protocols fontconfig && egl_libraries && { meson_wasm_build $OPTS -Dbuiltin_immodules=all -Dtests=false || install_rest; } && svg_loader && demo_handlers; }
 test_linux () { weston_tests; }
 test_host () { meson_tests wasm; }
 fetch_step () { meson_fetch && without_export_names "$(tree_of)"; }

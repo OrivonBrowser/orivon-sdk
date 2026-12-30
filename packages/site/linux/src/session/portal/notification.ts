@@ -16,7 +16,15 @@ const text = (map: ReadonlyMap<Value, Value>, key: string): string => {
   return value.value as string
 }
 
-export function notification (service: Service, notices: Notices): Iface {
+/** `app.` actions are run on the program's own object, at the path its name gives (org.freedesktop.Application). */
+function activate (service: Service, to: string, names: readonly string[], action: string, target: Value | undefined): void {
+  const parameters = target instanceof Variant ? [target] : []
+  for (const name of names) {
+    service.call(to, `/${name.replaceAll('.', '/').replaceAll('-', '_')}`, 'org.freedesktop.Application', 'ActivateAction', 'sava{sv}', [action, parameters, new Map()])
+  }
+}
+
+export function notification (service: Service, notices: Notices, namesOf: (unique: string) => string[]): Iface {
   return {
     name: IFACE,
     properties: { version: { signature: 'u', get: () => 1 } },
@@ -29,11 +37,13 @@ export function notification (service: Service, notices: Notices): Iface {
           const list = note.get('buttons')
           const buttons = list instanceof Variant && list.signature === 'aa{sv}' ? list.value as Map<Value, Value>[] : []
           const actions = buttons.map((button) => ({ id: text(button, 'action'), label: text(button, 'label') })).filter((a) => a.id !== '')
-          const fallback = text(note, 'default-action')
+          // A click on the notification is its default action; the buttons are not shown, so none of them is taken.
+          const clicked = text(note, 'default-action')
+          const target = note.get('default-action-target')
           notices.show(sender, id, { title: text(note, 'title'), body: text(note, 'body') || text(note, 'markup-body'), actions }, (event) => {
-            if (event.type === 'clicked' && (fallback !== '' || actions[0] !== undefined)) {
-              service.signal(PORTAL_PATH, IFACE, 'ActionInvoked', 'ssav', [id, fallback || (actions[0] as { id: string }).id, []], sender)
-            }
+            if (event.type !== 'clicked' || clicked === '') return
+            if (clicked.startsWith('app.')) activate(service, sender, namesOf(sender), clicked.slice(4), target)
+            else service.signal(PORTAL_PATH, IFACE, 'ActionInvoked', 'ssav', [id, clicked, target instanceof Variant ? [target] : []], sender)
           })
           return []
         }

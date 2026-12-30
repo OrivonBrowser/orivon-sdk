@@ -11,7 +11,8 @@ import type { Rect } from '../../seams.js'
 import type { Server } from './server.js'
 import { Surface } from './surface.js'
 
-interface Constraint { resource: Resource, surface: Surface, lock: boolean, oneshot: boolean, active: boolean, done: boolean, region: Rect[] | undefined }
+/** `armed`: may start when the pointer is where it may be. A lock the browser took away waits for the next press. */
+interface Constraint { resource: Resource, surface: Surface, lock: boolean, oneshot: boolean, active: boolean, done: boolean, armed: boolean, region: Rect[] | undefined }
 
 const within = (v: number, from: number, length: number): number => Math.min(Math.max(v, from), from + Math.max(0, length - 1))
 
@@ -39,11 +40,57 @@ export class Constraints {
     return best ?? { x: within(x, 0, all.width), y: within(y, 0, all.height) }
   }
 
+  /** Whether the pointer is on the constraint's surface, inside its region. */
+  private inside (constraint: Constraint): boolean {
+    const pointer = this.server.seat.pointer, focus = pointer.focus
+    if (focus === undefined || focus.surface !== constraint.surface) return false
+    const x = pointer.x - focus.originX, y = pointer.y - focus.originY
+    return constraint.region?.some(r => x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height) ?? true
+  }
+
+  private try (constraint: Constraint): void {
+    if (!constraint.active && !constraint.done && constraint.armed && this.inside(constraint)) this.start(constraint)
+  }
+
   /** The pointer's focus moved to `surface`, or left the page. */
   focus (surface: Surface | undefined): void {
     for (const constraint of this.all) {
       if (constraint.active && constraint.surface !== surface) this.stop(constraint)
-      else if (!constraint.active && !constraint.done && constraint.surface === surface) this.start(constraint)
+      else if (constraint.surface === surface) {
+        constraint.armed = true
+        this.try(constraint)
+      }
+    }
+  }
+
+  /** The pointer moved: it may now be where a waiting constraint asks. */
+  moved (): void {
+    for (const constraint of this.all) this.try(constraint)
+  }
+
+  /** The browser no longer holds the pointer: the lock ends, and a persistent one starts again at the next press. */
+  lost (): void {
+    for (const constraint of this.all) {
+      if (!constraint.lock || !constraint.active) continue
+      constraint.armed = false
+      this.stop(constraint)
+    }
+  }
+
+  /** A surface was destroyed under its constraint, which stays but never starts again. */
+  surfaceGone (surface: Surface): void {
+    for (const constraint of this.all) {
+      if (constraint.surface !== surface) continue
+      if (constraint.active) this.stop(constraint)
+      constraint.done = true
+    }
+  }
+
+  press (surface: Surface): void {
+    for (const constraint of this.all) {
+      if (constraint.surface !== surface) continue
+      constraint.armed = true
+      this.try(constraint)
     }
   }
 
@@ -59,6 +106,7 @@ export class Constraints {
     constraint.done = constraint.oneshot
     if (!constraint.resource.alive) return
     if (!constraint.lock) { zwpConfinedPointerV1Send.unconfined(constraint.resource); return }
+    this.server.seat.pointer.unlocked()
     zwpLockedPointerV1Send.unlocked(constraint.resource)
     this.server.shell.pointerLock?.(false)
   }
@@ -66,13 +114,16 @@ export class Constraints {
   private add (manager: Resource, id: Resource, target: Resource, lifetime: number, lock: boolean, region: Resource | null): Constraint {
     const surface = dataOf(target, Surface)
     if (this.all.some(c => c.surface === surface)) throw manager.error(zwpPointerConstraintsV1Error.alreadyConstrained, 'the surface is constrained')
-    const constraint: Constraint = { resource: id, surface, lock, oneshot: lifetime === 1, active: false, done: false, region: region === null ? undefined : dataOf(region, Region).rects() }
+    const constraint: Constraint = { resource: id, surface, lock, oneshot: lifetime === 1, active: false, done: false, armed: true, region: region === null ? undefined : dataOf(region, Region).rects() }
     this.all.push(constraint)
     id.onDestroy(() => {
-      if (constraint.active && lock) this.server.shell.pointerLock?.(false)
+      if (constraint.active && lock) {
+        this.server.seat.pointer.unlocked()
+        this.server.shell.pointerLock?.(false)
+      }
       this.all.splice(this.all.indexOf(constraint), 1)
     })
-    if (this.server.seat.pointer.focus?.surface === surface) this.start(constraint)
+    this.try(constraint)
     return constraint
   }
 
@@ -80,8 +131,8 @@ export class Constraints {
     resource.implement<ZwpPointerConstraintsV1Requests>({
       destroy: () => {},
       lockPointer: (id, surface, _pointer, region, lifetime) => {
-        id.implement<ZwpLockedPointerV1Requests>({ destroy: () => {}, setCursorPositionHint: () => {}, setRegion: () => {} })
-        this.add(resource, id, surface, lifetime, true, region)
+        const constraint = this.add(resource, id, surface, lifetime, true, region)
+        id.implement<ZwpLockedPointerV1Requests>({ destroy: () => {}, setCursorPositionHint: () => {}, setRegion: next => { constraint.region = next === null ? undefined : dataOf(next, Region).rects() } })
       },
       // A page cannot hold the person's pointer without locking it, so what is kept inside is what the program sees: the
       // pointer stays at the edge it left by.
@@ -96,11 +147,12 @@ export class Constraints {
 export class Relative {
   private readonly objects: Resource[] = []
 
-  motion (surface: Surface, time: number, dx: number, dy: number): void {
+  /** Whether the surface's program was told: a wl_pointer.frame has to follow. */
+  motion (surface: Surface, time: number, dx: number, dy: number): boolean {
     const micros = time * 1000
-    for (const resource of this.objects) {
-      if (resource.client === surface.resource.client) zwpRelativePointerV1Send.relativeMotion(resource, Math.floor(micros / 2 ** 32), micros >>> 0, dx, dy, dx, dy)
-    }
+    const told = this.objects.filter(r => r.client === surface.resource.client)
+    for (const resource of told) zwpRelativePointerV1Send.relativeMotion(resource, Math.floor(micros / 2 ** 32), micros >>> 0, dx, dy, dx, dy)
+    return told.length > 0
   }
 
   manager (resource: Resource): void {

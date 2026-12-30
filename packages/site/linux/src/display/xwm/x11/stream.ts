@@ -21,6 +21,9 @@ export class XError extends Error {
   }
 }
 
+/** BadWindow or BadDrawable: the window was destroyed before the request about it arrived, which a window manager expects. */
+export const isGone = (error: unknown): boolean => error instanceof XError && (error.code === 3 || error.code === 9)
+
 interface Waiter { seq: number, resolve: (reply: DataView) => void, reject: (error: Error) => void }
 
 /** A reply longer than this ends the connection: nothing a window manager reads comes near. */
@@ -35,6 +38,7 @@ export class XStream {
   private failed: ((error: Error) => void) | undefined
   private ids = 0
   private dead = false
+  get closed (): boolean { return this.dead }
   onEvent: (event: DataView, type: number, sent: boolean) => void = () => {}
   /** An error of a request nobody waits for. */
   onError: (error: XError) => void = () => {}

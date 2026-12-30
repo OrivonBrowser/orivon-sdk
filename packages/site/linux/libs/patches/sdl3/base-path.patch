@@ -1,0 +1,23 @@
+--- a/src/filesystem/unix/SDL_sysfilesystem.c
++++ b/src/filesystem/unix/SDL_sysfilesystem.c
+@@ -245,6 +245,20 @@
+         }
+     }
+ 
++#ifdef __orivon__
++    /* The program is served from a folder of its own that is no folder to the program: the files shipped with it are in the
++       folder it started in. */
++    {
++        struct stat made;
++        char at[PATH_MAX];
++        if (result && stat(result, &made) != 0 && getcwd(at, sizeof(at) - 1)) {
++            SDL_strlcat(at, "/", sizeof(at));
++            SDL_free(result);
++            result = SDL_strdup(at);
++        }
++    }
++#endif
++
+     if (result) {
+         // try to shrink buffer...
+         char *ptr = (char *)SDL_realloc(result, SDL_strlen(result) + 1);

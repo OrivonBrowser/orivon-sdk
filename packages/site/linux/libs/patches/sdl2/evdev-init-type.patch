@@ -1,0 +1,11 @@
+--- a/src/video/dummy/SDL_nullvideo.c
++++ b/src/video/dummy/SDL_nullvideo.c
+@@ -130,7 +130,7 @@
+     DUMMY_CreateDevice,
+     NULL /* no ShowMessageBox implementation */
+ };
+-void SDL_EVDEV_Init(void);
++int SDL_EVDEV_Init(void);
+ void SDL_EVDEV_Poll(void);
+ void SDL_EVDEV_Quit(void);
+ static void DUMMY_EVDEV_Poll(_THIS)

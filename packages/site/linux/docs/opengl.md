@@ -7,11 +7,13 @@ built with these libraries. On Linux against Mesa's llvmpipe the groups compared
 
 | Group | Failure | Cause | Now |
 |---|---|---|---|
+| any with attributes of other shapes one after another (matrices after vectors) | every later draw is `GL_INVALID_OPERATION` | Chromium keeps how many vertices a buffer holds when only the size of an element changes | mended: the pointer is set twice (`pointer.ts`) |
 | buffer, vertex_arrays, draw | one buffer for indices and vertices; `GL_FIXED`, odd strides and offsets from a buffer | WebGL refuses both | mended: a second WebGL buffer of the same bytes; a packed copy, made again when the source changes |
 | ES 2 and 3 buffer copy | copy between the two copies of one buffer | WebGL copies only between buffers of one kind | mended |
 | vertex_arrays | 2_10_10_10 from the program's memory | the library took an element for 16 bytes, it is 4 | mended |
 | every group that throws | the harness ended the run at the first C++ exception | the harness gave no environment | mended (`tests/gl/program-worker.mjs`) |
 | lifetime, state_query | a deleted shader or program still held lost its name | the decoder dropped it | mended |
+| lifetime | `glIsSampler` is false for a sampler just generated | the object was made at its first use | mended |
 | transform_feedback | `glBindTransformFeedback` after a deleted query | `glFinish` asked a deleted query for its result | mended |
 | ubo | `shared`, `packed` blocks do not compile | WebGL takes std140 alone | mended: std140 is a legal such layout |
 | texture.swizzle | no swizzle | WebGL has none | mended in the shader (see below) |
@@ -25,7 +27,10 @@ built with these libraries. On Linux against Mesa's llvmpipe the groups compared
 | transform_feedback, not supported | arrays captured; more components than the limit | WebGL does not capture arrays; its limits are smaller | refused by WebGL |
 | vertex_array_objects.all_attributes | a disabled integer attribute whose value was never set | WebGL wants the value's type to match the shader's | refused by WebGL, not mended |
 | lifetime `gen`, `bind_no_gen` | binding a name never generated makes the object; `glIsSampler` is false before first use | the library does not check names | not mended |
-| shaders (ES 2; run to the harness limit: 7682 passed, 22 failed) | ESSL 1.00 indexing by other than a constant or loop index; `defined` made by a macro; a local that hides a parameter; `glDepthRangef` near above far | the browser's shader compiler and WebGL refuse them | refused by WebGL |
+| shaders (ES 2; run to the harness limit: 7682 passed, 22 failed) | `defined` made by a macro; a local that hides a parameter; `glDepthRangef` near above far | the browser's shader compiler and WebGL refuse them | refused by WebGL |
+| shaders.derivate (integer colour buffers) | `glClear` with the colour bit while an integer colour buffer is drawn to clears nothing | WebGL2 refuses the call | mended: depth, stencil and the other colour buffers are cleared one by one (`integer.ts`) |
+| read_pixels.skip | `GL_PACK_SKIP_PIXELS` with a width that goes past the row is `GL_INVALID_OPERATION` | WebGL2 refuses it | mended: the destination is moved instead |
+| EGL negative_api | a handle that is none ends the program; other error codes than EGL 1.5 names | handles were pointers read unchecked; attributes were not checked | mended: every handle and attribute is checked |
 | negative_api | the error code of a wrong call differs, or WebGL raises one where ES raises none (a draw with no program) | WebGL's and the library's checks are not ES's to the letter | not mended: only programs that are already wrong see it |
 | fence_sync.client_wait_sync_finish | a fence is not yet signalled right after `glFinish` | WebGL updates a fence's state only between tasks | mended: the library answers that a fence has passed |
 
@@ -40,6 +45,29 @@ built with these libraries. On Linux against Mesa's llvmpipe the groups compared
 What is done in WebGL's place (these, the second buffer of one name, the packed attributes, the swizzle, a moved
 attribute, `std140`) is said once on the console, under the name of the call.
 
+## Shaders of OpenGL ES 2
+
+WebGL holds ESSL 1.00 to a narrow rule for loops and array indices (no `while`, no bound from a uniform, an index
+only of constants and loop variables). A shader it refuses for that alone is compiled as ESSL 3.00, and the other
+shader of its program with it; so is one that enables `GL_OES_standard_derivatives`. A shader refused as ESSL 3.00
+too keeps the browser's first log.
+
+## One surface, several contexts
+
+Contexts that share objects draw into one picture. Contexts that do not are two WebGL contexts, which share no pixels:
+each surface they both draw to has a picture for each, and the last one drawn is what is shown. It is said once on the
+console. EGL images of cube map faces and renderbuffers are not made (`EGL_BAD_PARAMETER`), though EGL 1.5 asks for
+them.
+
+A desktop OpenGL program's vertex shader that writes `gl_PointSize` changes the size of its points with or without
+`GL_VERTEX_PROGRAM_POINT_SIZE`: the shader runs as OpenGL ES, where what it writes counts.
+
+## Compressed textures
+
+The formats are those the browser's card gives WebGL, listed in `GL_EXTENSIONS`. ETC2 and EAC, which OpenGL ES 3.0
+requires, are missing on most desktop cards: an upload of one leaves `GL_INVALID_ENUM` and is said once on the console.
+A program that ships ETC2 textures needs another form of them there.
+
 ## Texture swizzle
 
 A program costs nothing until it draws with a swizzled texture. Then it is linked again with each sample of a float
@@ -50,9 +78,42 @@ the shader keeps its own order.
 
 `libs/gl4es.sh` builds `libGL.a`: gl4es 1.1.6 over these libraries, with their EGL. It carries OpenGL 2.1
 (immediate mode, display lists, the matrix stack, fixed lighting, GLSL 1.20) and says so; a context of 3.0 or later,
-or a core profile, is refused with `EGL_BAD_MATCH`. Link it before any other GL library. `tests/gl/desktop.sh`
+or a core profile, is refused with `EGL_BAD_MATCH`. Threads may each have a context of their own; the objects of a
+share group are for one thread at a time. Link it before any other GL library. `tests/gl/desktop.sh`
 compares the gears of glxgears, client arrays, a BGRA texture and a GLSL 1.20 shader with Mesa: all equal (the gears
 differ in 9 bytes of 16384).
+
+A program that opens `libGL.so.1`, `libEGL.so.1`, `libGLESv2.so.2`, the Wayland client libraries or
+`libxkbcommon.so.0` by name (GLFW, glad's loader) is answered with what is linked into it (`gpu/opened.c`): link `gl`
+(or `egl` and `glesv2`) even where the program calls no function of it, as with GLFW's examples, `-lGL`. SDL 2 and 3
+offer desktop OpenGL where `-lGL` stands before `-lEGL` on the link line, as `orivon-sdk linux pkg-config` and CMake's
+`OpenGL::GL` put it.
+
+What it does not carry over WebGL 2. Each is said once on the console, under `LIBGL:`:
+
+| A program asks | What happens |
+|---|---|
+| `glEnable(GL_COLOR_LOGIC_OP)` | drawing replaces the pixel: no XOR, INVERT or other operation |
+| `glEnable(GL_POLYGON_STIPPLE)` | polygons are filled whole (line stipple is drawn) |
+| `glEnable(GL_FRAMEBUFFER_SRGB)` | nothing is encoded to sRGB; sRGB images loaded while it is on are not decoded, so they look as written |
+| `glReadPixels` of depth or stencil | `GL_INVALID_OPERATION`, nothing written |
+| `glTexImage3D` with a depth over 1 | the first slice alone is used |
+| `GL_CLAMP_TO_BORDER` | the edge texel is used |
+| `GL_TEXTURE_LOD_BIAS` | not applied |
+| `glEnable(GL_LINE_SMOOTH)` | lines have no antialiasing of their own |
+| `GL_SAMPLES_PASSED` query | WebGL tells whether anything passed, not how many: a count other than 0 is not exact |
+
+Different front and back stencil masks or reference values are refused by WebGL itself (`GL_INVALID_OPERATION` at
+the draw). There is no colour index visual: `glIndex` is kept and told, and draws nothing of its own.
+
+### Shaders
+
+A GLSL 1.10 or 1.20 shader is preprocessed and reaches the decoder as ESSL 3.00: the conversions of `int` to
+`float` that GLSL 1.20 makes are written out, a name ESSL 3.00 reserves is renamed (and still found under its own
+name), and `texture2D`, `shadow2D` and the rest call `texture`. The built-in state a shader reads is the fixed
+pipeline's, and one stage may be the program's with the other fixed. `tests/probes/opengl/glsl/` compares each with Mesa.
+`noise1` to `noise4` give 0, as on Mesa. `texture3D` reads nothing (3D textures are kept as 2D here).
+`glUniformMatrix2x3fv` to `4x3fv` are not recorded into a display list.
 
 ## Programs
 

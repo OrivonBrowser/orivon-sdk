@@ -1,0 +1,1 @@
+[{"type":"sleep","ms":4000},{"type":"shot","name":"a"},{"type":"sleep","ms":1000},{"type":"shot","name":"b"}]

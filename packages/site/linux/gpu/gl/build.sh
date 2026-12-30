@@ -25,6 +25,27 @@ build () { # build <library> <source>...
   for s in "$@"; do local o=$out/$name-$(basename "${s%.c}").o; cc "$s" -o "$o"; objects+=("$o"); done
   rm -f "$prefix/lib/lib$name.a"; llvm-ar rcs "$prefix/lib/lib$name.a" "${objects[@]}"
 }
+# A program's own dlopen of these libraries is answered by ../opened.c, whose tables are what the archives define. The
+# Wayland and keyboard libraries it names go into the archive too: a loader's program names none of them on its link line.
+window_libraries="wayland-client wayland-cursor wayland-egl xkbcommon"
+names () { # names <macro> <prefix> <archive or object>...: #define <macro>(X) X(name)... for the functions with that prefix
+  local macro=$1 start=$2 found=; shift 2
+  [ $# = 0 ] || found=$(llvm-nm --defined-only --extern-only "$@" | awk -v p="^$start" 'NF > 1 && $(NF-1) == "T" && $NF ~ p { print $NF }' | sort -u)
+  printf '#define %s(X)' "$macro"; [ -z "$found" ] || printf ' X(%s)' $found; printf '\n'
+}
+have () { [ ! -f "$prefix/lib/lib$1.a" ] || echo "$prefix/lib/lib$1.a"; }
+opened () { # opened <library> <EGL objects>...: opened.o with its tables, and the window libraries, added to lib<library>.a
+  local library=$1 one; shift
+  { names OPENED_EGL egl "$@"; names OPENED_GLES gl $(have GLESv2); names OPENED_WL_CLIENT wl_ $(have wayland-client)
+    names OPENED_WL_CURSOR wl_cursor $(have wayland-cursor); names OPENED_WL_EGL wl_egl $(have wayland-egl)
+    names OPENED_XKB xkb_ $(have xkbcommon); } > "$out/opened-names.h"
+  cc "$here/../opened.c" -o "$out/opened.o"; llvm-ar rs "$prefix/lib/lib$library.a" "$out/opened.o"
+  for one in $window_libraries; do
+    [ -f "$prefix/lib/lib$one.a" ] || continue
+    mkdir -p "$out/parts/$library/$one"; (cd "$out/parts/$library/$one" && llvm-ar x "$prefix/lib/lib$one.a")
+  done
+  [ ! -d "$out/parts/$library" ] || find "$out/parts/$library" -type f | sort | xargs llvm-ar qs "$prefix/lib/lib$library.a"
+}
 # ORIVON_DESKTOP=<gl4es objects folder>: instead, one libGL of all of it, the ES calls renamed (libs/gl4es.sh).
 if [ -n "${ORIVON_DESKTOP:-}" ]; then
   sed -n 's/^PROC (\(gl[A-Za-z0-9_]*\))$/#define \1 orivon_es_\1/p' "$here/gen/procs.h" > "$out/rename.h"
@@ -35,6 +56,7 @@ if [ -n "${ORIVON_DESKTOP:-}" ]; then
   wasixcc -c -O2 -I"$here/include" -I"$ORIVON_GL4ES/include" "$here/libgl.c" -o "$out/libgl.o"
   find "$ORIVON_DESKTOP" -name '*.o' -exec llvm-ar qs "$prefix/lib/libGL.a" {} +
   llvm-ar rs "$prefix/lib/libGL.a" "$out/libgl.o"
+  opened GL "$out"/GL-egl-*.o
   mkdir -p "$prefix/include/GL"; cp "$ORIVON_GL4ES"/include/GL/{gl,glext,glu}.h "$prefix/include/GL/"
   cp -r "$here/include/EGL" "$here/include/KHR" "$prefix/include/"
   printf 'prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: gl\nDescription: OpenGL 2.1 (gl4es) with its EGL, over the display of orivon-sdk. Link it before any other GL library.\nVersion: 2.1\nRequires.private: wayland-client\nLibs: -L${libdir} -lGL\nCflags: -I${includedir}\n' > "$prefix/lib/pkgconfig/gl.pc"
@@ -43,6 +65,7 @@ fi
 build GLESv2 "$here"/{core,state,draw,data,objects,textures,query,shaders,kept}.c "$here/gen/calls.c" "$here/../ring_client.c" ${ORIVON_RING_LINK:-"$here/../ring_unix.c"}
 build EGL "$here"/egl-{display,config,context,surface,wayland,ext}.c "$out/orivon-frames-v1.c"
 build wayland-egl "$here/wayland-egl.c"
+opened EGL "$out"/EGL-egl-*.o
 cp -r "$here/include/GLES2" "$here/include/GLES3" "$here/include/EGL" "$here/include/KHR" "$prefix/include/"
 cp "$here/include/wayland-egl-backend.h" "$out/wayland/wayland-egl.h" "$out/wayland/wayland-egl-core.h" "$prefix/include/"
 pc () { # pc <file> <name> <version> <libs> <private requirements>

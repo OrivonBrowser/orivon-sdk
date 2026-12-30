@@ -72,7 +72,8 @@ enum {
   CMD_RESOLVE,             /* src, dst, n, n * {smip, slayer, sx, sy, dmip, dlayer, dx, dy, w, h, layers} */
   CMD_BEGIN_QUERY,         /* pool, query */
   CMD_END_QUERY,           /* pool, query */
-  CMD_COPY_QUERIES         /* pool, first, n, buffer, offset(2), stride(2), flags */
+  CMD_COPY_QUERIES,        /* pool, first, n, buffer, offset(2), stride(2), flags */
+  CMD_RESET_QUERIES        /* pool, first, n: they are not available until ended again */
 };
 
 /* One query's result, in the program's memory. */

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { sourcesOf } from './licences.mjs'
@@ -50,6 +50,8 @@ for (const set of names) {
   mkdirSync(top, { recursive: true })
   const rows = [`# Sources of the LGPL and GPL components of the set "${set}"`, '', 'Each folder holds the released source as pinned, our patches to it, and the recipe that builds it. `common.sh`', 'is what every recipe is read with.', '', '| Component | Came from | Licence |', '|---|---|---|']
   cpSync(join(libs, 'common.sh'), join(top, 'common.sh'))
+  // And what some of them run or read beside it.
+  for (const part of ['scanner', 'exports', 'crate-licences.py', '../tests/gtk/suites.sh']) cpSync(join(libs, part), join(top, basename(part)), { recursive: true })
   // Qt's recipes are read with a file of their own, and take the mkspec and the scripts beside it.
   if (under.some((one) => one.recipe.startsWith('qt'))) {
     cpSync(join(libs, 'qt-common.sh'), join(top, 'qt-common.sh'))

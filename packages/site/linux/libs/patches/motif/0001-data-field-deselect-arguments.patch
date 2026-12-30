@@ -1,0 +1,23 @@
+DataFSel.c declares and calls _XmDataFieldDeselectSelection with one argument more than DataF.c defines. Linux drops it;
+WebAssembly traps, so a data field ended its program when it lost the selection.
+
+--- a/lib/Xm/DataFSel.c
++++ b/lib/Xm/DataFSel.c
+@@ -86,7 +86,7 @@
+ #define WIDE_PROTOTYPE		Boolean
+ #endif
+ 
+-extern void _XmDataFieldDeselectSelection(Widget, int, WIDE_PROTOTYPE, Time);
++extern void _XmDataFieldDeselectSelection(Widget, WIDE_PROTOTYPE, Time);
+ extern void _XmDataFieldStartSelection(XmDataFieldWidget, XmTextPosition,
+ 				       XmTextPosition, Time);
+ extern int _XmDataFieldCountBytes(XmDataFieldWidget, wchar_t *, int);
+@@ -790,7 +790,7 @@
+ /* Losing Primary Selection */
+     if (*selection == XA_PRIMARY && XmTextF_has_primary(tf)) {
+         XmAnyCallbackStruct cb;
+-        _XmDataFieldDeselectSelection(w, False, 0, 
++        _XmDataFieldDeselectSelection(w, False, 
+ 				      XtLastTimestampProcessed(XtDisplay(w)));
+ 
+         cb.reason = XmCR_LOSE_PRIMARY;

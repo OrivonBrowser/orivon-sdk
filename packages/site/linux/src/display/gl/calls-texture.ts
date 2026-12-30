@@ -2,6 +2,7 @@
 import { OP } from './gen/ops.ts'
 import type { Ctx } from './group.ts'
 import type { Args, Data, Table } from './wire.ts'
+import { isWide, tight, widen } from './wide.ts'
 
 type Pixels = ArrayBufferView | null
 
@@ -33,15 +34,78 @@ function sized (internal: number, format: number, type: number): [number, number
   return [internal, format, type]
 }
 
+function texelBytes (format: number, type: number): number {
+  if (type === 0x8363 || type === 0x8033 || type === 0x8034) return 2
+  if (type === 0x8368 || type === 0x8c3b || type === 0x8c3e) return 4
+  const size = type === 0x1400 || type === 0x1401 ? 1 : type === 0x1402 || type === 0x1403 || type === 0x140b || type === 0x8d61 ? 2 : 4
+  const channels = format === 0x1908 || format === 0x8d99 ? 4 : format === 0x1907 || format === 0x8d98 ? 3 : format === 0x8227 || format === 0x8228 || format === 0x190a ? 2 : 1
+  return size * channels
+}
+
+/** Into `to`, bytes of the program's or an offset in the pack buffer. */
+export function readPixels (gl: WebGL2RenderingContext, x: number, y: number, w: number, h: number, format: number, type: number, to: Uint8Array | number): void {
+  const read = (dest: Uint8Array | number): void => {
+    if (typeof dest === 'number') { gl.readPixels(x, y, w, h, format, type, dest); return }
+    if (type === gl.UNSIGNED_BYTE) { gl.readPixels(x, y, w, h, format, type, dest); return }
+    const view = typed(type, dest)
+    gl.readPixels(x, y, w, h, format, type, view)
+    if (view.buffer !== dest.buffer) dest.set(new Uint8Array(view.buffer, view.byteOffset, dest.length))
+  }
+  const skip = gl.getParameter(gl.PACK_SKIP_PIXELS) as number
+  // WebGL refuses skipped pixels that carry a row past its length; OpenGL ES only moves every row along.
+  if (skip === 0 || skip + w <= ((gl.getParameter(gl.PACK_ROW_LENGTH) as number) || w)) { read(to); return }
+  const at = skip * texelBytes(format, type)
+  gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0)
+  read(typeof to === 'number' ? to + at : to.subarray(at))
+  gl.pixelStorei(gl.PACK_SKIP_PIXELS, skip)
+}
+
 const source = (d: Data, type: number): number | Pixels => d.kind === 'offset' ? d.offset : d.kind === 'none' ? null : typed(type, d.bytes)
 /** A sub-image with no pixels is a mistake WebGL only finds if it is given some: zeros. */
 const zeros = (type: number, texels: number): ArrayBufferView => typed(type, new Uint8Array(Math.min(Math.max(texels, 0) * 16, 1 << 24)))
 
-export function textureCalls (t: Table): void {
+export function textureCalls (t: Table, answer: (length: number) => Uint8Array): void {
   const set = (op: number, n: number, run: (c: Ctx, a: Args) => void): void => { t[op] = { words: n, run } }
   // A source is a number (the offset in the unpack buffer), an array, or null: WebGL2 has an overload for each.
   type Any = (...args: unknown[]) => void
   const call = (c: Ctx, name: 'texImage2D' | 'texSubImage2D' | 'texImage3D' | 'texSubImage3D', args: unknown[]): void => { (c.gl[name] as unknown as Any).apply(c.gl, args) }
+
+  /** WebGL takes depth with a float and stencil from a buffer only: the program's bytes go through one. */
+  const FLOAT_STENCIL = 0x8dad
+  const upload = (c: Ctx, name: 'texImage2D' | 'texSubImage2D' | 'texImage3D' | 'texSubImage3D', args: unknown[]): void => {
+    const pixels = args[args.length - 1]
+    if (args[args.length - 2] !== FLOAT_STENCIL || !ArrayBuffer.isView(pixels)) { call(c, name, args); return }
+    const gl = c.gl, staged = gl.createBuffer()
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, staged)
+    gl.bufferData(gl.PIXEL_UNPACK_BUFFER, pixels, gl.STREAM_DRAW)
+    call(c, name, [...args.slice(0, -1), 0])
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+    gl.deleteBuffer(staged)
+  }
+
+  let saidWide = false
+  const sayWide = (): void => {
+    if (!saidWide) console.warn('orivon-gl: not supported: a float ALPHA or LUMINANCE image from a pixel unpack buffer (WebGL2): GL_INVALID_OPERATION')
+    saidWide = true
+  }
+
+  /** `args` of one of the four uploads, with format and type at `at`: a narrow float image goes as RGBA. */
+  const image = (c: Ctx, name: 'texImage2D' | 'texSubImage2D' | 'texImage3D' | 'texSubImage3D', args: unknown[], none = false): void => {
+    const at = args.length - 3, format = args[at] as number, type = args[at + 1] as number, pixels = args[at + 2]
+    if (!isWide(format, type)) { upload(c, name, args); return }
+    // From an unpack buffer the narrow texels cannot be made wide: refused, never read as RGBA.
+    if (typeof pixels === 'number') { c.fail(c.gl.INVALID_OPERATION); sayWide(); return }
+    const whole = name.startsWith('texImage'), three = name.endsWith('3D')
+    const made = [...args]
+    made[at] = c.gl.RGBA
+    if (whole) made[2] = type === c.gl.FLOAT ? c.gl.RGBA32F : c.gl.RGBA16F
+    if (!ArrayBuffer.isView(pixels) || none) { call(c, name, made); return }
+    const [w, h, d] = (whole ? args.slice(3, 6) : three ? args.slice(5, 8) : [...args.slice(4, 6), 1]) as number[]
+    const wide = widen(c.gl, format, pixels, w as number, h as number, three ? d as number : 1, three)
+    if (typeof wide === 'number') { c.fail(wide); return }
+    made[at + 2] = wide
+    tight(c.gl, () => { call(c, name, made) })
+  }
 
   set(OP.glBindTexture, 2, (c, a) => { c.bindTexture(a.u(0), a.u(1)) })
 
@@ -57,21 +121,21 @@ export function textureCalls (t: Table): void {
 
   set(OP.glTexImage2D, 10, (c, a) => {
     const [internal, format, type] = sized(a.u(2), a.u(6), a.u(7))
-    call(c, 'texImage2D', [a.u(0), a.i(1), internal, a.i(3), a.i(4), a.i(5), format, type, source(a.data(8), type)])
+    image(c, 'texImage2D', [a.u(0), a.i(1), internal, a.i(3), a.i(4), a.i(5), format, type, source(a.data(8), type)])
   })
   set(OP.glTexSubImage2D, 10, (c, a) => {
     const type = a.u(7) === HALF_FLOAT_OES ? c.gl.HALF_FLOAT : a.u(7)
     const d = a.data(8)
-    call(c, 'texSubImage2D', [a.u(0), a.i(1), a.i(2), a.i(3), a.i(4), a.i(5), a.u(6), type, d.kind === 'none' ? zeros(type, a.i(4) * a.i(5)) : source(d, type)])
+    image(c, 'texSubImage2D', [a.u(0), a.i(1), a.i(2), a.i(3), a.i(4), a.i(5), a.u(6), type, d.kind === 'none' ? zeros(type, a.i(4) * a.i(5)) : source(d, type)], d.kind === 'none')
   })
   set(OP.glTexImage3D, 11, (c, a) => {
     const [internal, format, type] = sized(a.u(2), a.u(7), a.u(8))
-    call(c, 'texImage3D', [a.u(0), a.i(1), internal, a.i(3), a.i(4), a.i(5), a.i(6), format, type, source(a.data(9), type)])
+    image(c, 'texImage3D', [a.u(0), a.i(1), internal, a.i(3), a.i(4), a.i(5), a.i(6), format, type, source(a.data(9), type)])
   })
   set(OP.glTexSubImage3D, 12, (c, a) => {
     const type = a.u(9) === HALF_FLOAT_OES ? c.gl.HALF_FLOAT : a.u(9)
     const d = a.data(10)
-    call(c, 'texSubImage3D', [a.u(0), a.i(1), a.i(2), a.i(3), a.i(4), a.i(5), a.i(6), a.i(7), a.u(8), type, d.kind === 'none' ? zeros(type, a.i(5) * a.i(6) * a.i(7)) : source(d, type)])
+    image(c, 'texSubImage3D', [a.u(0), a.i(1), a.i(2), a.i(3), a.i(4), a.i(5), a.i(6), a.i(7), a.u(8), type, d.kind === 'none' ? zeros(type, a.i(5) * a.i(6) * a.i(7)) : source(d, type)], d.kind === 'none')
   })
 
   const compressed = (op: number, name: 'compressedTexImage2D' | 'compressedTexSubImage2D' | 'compressedTexImage3D' | 'compressedTexSubImage3D', n: number): void => {
@@ -88,16 +152,9 @@ export function textureCalls (t: Table): void {
   compressed(OP.glCompressedTexSubImage3D, 'compressedTexSubImage3D', 9)
 
   set(OP.glReadPixels, 9, (c, a) => {
-    const x = a.i(0), y = a.i(1), w = a.i(2), h = a.i(3), format = a.u(4), type = a.u(5), address = a.u(6), length = a.u(7)
-    if (a.u(8) !== 0) { c.gl.readPixels(x, y, w, h, format, type, address); return }
-    // A null destination is the program's mistake, but the call's other errors are still reported.
-    const bytes = address === 0 ? new Uint8Array(Math.min(length, 1 << 24)) : a.far(address, length)
-    const Kind = type === c.gl.UNSIGNED_BYTE ? Uint8Array : undefined
-    if (Kind !== undefined) c.gl.readPixels(x, y, w, h, format, type, bytes)
-    else {
-      const view = typed(type, bytes)
-      c.gl.readPixels(x, y, w, h, format, type, view)
-      if (view.buffer !== bytes.buffer) bytes.set(new Uint8Array(view.buffer, view.byteOffset, bytes.length))
-    }
+    const w = a.i(2), h = a.i(3), format = a.u(4), type = a.u(5), address = a.u(6), length = a.u(7), packed = a.u(8) !== 0
+    // With no address the pixels are answered in the ring; a null destination of the program's lands there too.
+    const bytes = packed ? undefined : address === 0 ? answer(length) : a.far(address, length)
+    readPixels(c.gl, a.i(0), a.i(1), w, h, format, type, bytes ?? address)
   })
 }

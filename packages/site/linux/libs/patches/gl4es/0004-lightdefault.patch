@@ -1,0 +1,11 @@
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -260,6 +260,8 @@
+     memcpy(glstate->light.lights[0].specular, glstate->light.lights[0].diffuse, 4*sizeof(GLfloat));
+     for (int i=0; i<hardext.maxlights; i++) {
+         glstate->light.lights[i].ambient[3] = 1.0f;
++        glstate->light.lights[i].diffuse[3] = 1.0f;
++        glstate->light.lights[i].specular[3] = 1.0f;
+         glstate->light.lights[i].position[2] = 1.0f;
+         glstate->light.lights[i].spotDirection[2] = -1.0f;
+         glstate->light.lights[i].spotCutoff = 180;

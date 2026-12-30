@@ -1,11 +1,11 @@
 // An XKB keymap, as text, of a Layout: what libxkbcommon in the program compiles. Keys are named <Kn> with n the XKB code (evdev + 8).
 
-import { evdevCode } from './evdev.js'
+import { EVDEV_CODES, evdevCode } from './evdev.js'
 import { type Layout, type Levels, US } from './layout.js'
 
 /** Key codes free for characters no key of the layout types (composed text, when the program takes no input method). */
-export const SPARE_FIRST = 200
 export const SPARE_COUNT = 48
+export const SPARE_CODES: readonly number[] = Array.from({ length: 74 }, (_, i) => 174 + i).filter((code) => !EVDEV_CODES.has(code)).slice(0, SPARE_COUNT)
 
 const keysym = (char: string | undefined): string =>
   char === undefined ? 'NoSymbol' : `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
@@ -18,10 +18,19 @@ const NAMED: [string, string][] = [
   ['PageDown', 'Next'], ['Insert', 'Insert'], ['Delete', 'Delete'], ['NumpadEnter', 'KP_Enter'], ['NumpadDivide', 'KP_Divide'],
   ['NumpadMultiply', 'KP_Multiply'], ['NumpadSubtract', 'KP_Subtract'], ['NumpadAdd', 'KP_Add'], ['NumpadEqual', 'KP_Equal'], ['NumpadComma', 'KP_Separator'],
   ['Convert', 'Henkan_Mode'], ['NonConvert', 'Muhenkan'], ['KanaMode', 'Hiragana_Katakana'], ['Katakana', 'Katakana'], ['Hiragana', 'Hiragana'],
-  ['Lang1', 'Hangul'], ['Lang2', 'Hangul_Hanja'], ['IntlRo', 'backslash'], ['IntlYen', 'yen'],
+  ['Lang1', 'Hangul'], ['Lang2', 'Hangul_Hanja'],
   ['AudioVolumeMute', 'XF86AudioMute'], ['AudioVolumeDown', 'XF86AudioLowerVolume'], ['AudioVolumeUp', 'XF86AudioRaiseVolume'],
   ['MediaTrackNext', 'XF86AudioNext'], ['MediaPlayPause', 'XF86AudioPlay'], ['MediaTrackPrevious', 'XF86AudioPrev'], ['MediaStop', 'XF86AudioStop'],
   ['BrowserBack', 'XF86Back'], ['BrowserForward', 'XF86Forward'],
+  // As xkeyboard-config's evdev layout names these keys.
+  ['Lang3', 'Katakana'], ['Lang4', 'Hiragana'], ['ShowAllWindows', 'XF86LaunchA'], ['BrowserStop', 'Cancel'], ['Again', 'Redo'], ['Undo', 'Undo'],
+  ['Select', 'SunFront'], ['Copy', 'XF86Copy'], ['Open', 'XF86Open'], ['Paste', 'XF86Paste'], ['Find', 'Find'], ['Cut', 'XF86Cut'], ['Help', 'Help'],
+  ['LaunchApp2', 'XF86Calculator'], ['Sleep', 'XF86Sleep'], ['WakeUp', 'XF86WakeUp'], ['LaunchApp1', 'XF86Explorer'], ['LaunchMail', 'XF86Mail'],
+  ['BrowserFavorites', 'XF86Favorites'], ['Eject', 'XF86Eject'], ['MediaRecord', 'XF86AudioRecord'], ['MediaRewind', 'XF86AudioRewind'],
+  ['MediaSelect', 'XF86Tools'], ['BrowserHome', 'XF86HomePage'], ['BrowserRefresh', 'XF86Reload'], ['NumpadParenLeft', 'parenleft'],
+  ['NumpadParenRight', 'parenright'], ['MediaPause', 'XF86AudioPause'], ['MediaPlay', 'XF86AudioPlay'], ['MediaFastForward', 'XF86AudioForward'],
+  ['BrowserSearch', 'XF86Search'], ['BrightnessDown', 'XF86MonBrightnessDown'], ['BrightnessUp', 'XF86MonBrightnessUp'],
+  ['DisplayToggleIntExt', 'XF86Display'], ['MailSend', 'XF86Send'], ['MailReply', 'XF86Reply'], ['MailForward', 'XF86MailForward'],
   ...Array.from({ length: 24 }, (_, i): [string, string] => [`F${i + 1}`, `F${i + 1}`])
 ]
 const KEYPAD: [string, string, string][] = [

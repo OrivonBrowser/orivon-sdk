@@ -51,8 +51,8 @@ static pid_t start_server (int listening)
 {
     const char *manager = getenv("ORIVON_XWM"), *program = getenv("ORIVON_XWAYLAND"), *extra = getenv("ORIVON_XWAYLAND_ARGS");
     char heard[16], wm[16], *arguments = strdup(extra ? extra : ""), *word, *rest = NULL;
-    char *argv[32] = { "Xwayland", display, "-rootless", "-nolisten", "unix", "-nolisten", "local", "-nolock", "-listenfd", heard };
-    int count = 10, handed;
+    char *argv[32] = { "Xwayland", display, "-rootless", "-nolisten", "unix", "-nolisten", "local", "-listenfd", heard };
+    int count = 9, handed;
     pid_t pid;
 
     handed = local(manager ? manager : "/run/user/1000/orivon-xwm", 0);

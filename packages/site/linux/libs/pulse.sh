@@ -64,9 +64,10 @@ pulse () {
 alsa () {
   [ -f "$OUT/deps/.alsa" ] && return 0
   patched alsa-lib-$ALSA alsa; local dir=$OUT/alsa-wasm; rm -rf "$dir"; cp -a "$OUT/src/alsa-lib-$ALSA-patched" "$dir"; own "$dir" "$OUT/deps"
-  in_wasm "$dir" "./configure $CROSS --prefix=/usr --libdir=/usr/lib --sysconfdir=/etc --enable-static --disable-shared --with-libdl=no --without-versioned --disable-ucm --disable-topology --disable-seq --disable-rawmidi --disable-hwdep --disable-alisp --disable-python --disable-aload --with-pcm-plugins=adpcm,alaw,copy,lfloat,linear,mulaw,null,empty,plug,rate,route,softvol,ioplug --with-ctl-plugins=ext > configure.log 2>&1 && $MAKE_WASM > make.log 2>&1 && make install DESTDIR='$dir/stage' > install.log 2>&1" ||
+  in_wasm "$dir" "./configure $CROSS --prefix=/usr --libdir=/usr/lib --sysconfdir=/etc --enable-static --disable-shared --with-libdl=no --without-versioned --disable-ucm --disable-topology --disable-rawmidi --disable-hwdep --disable-alisp --disable-python --disable-aload --with-pcm-plugins=adpcm,alaw,copy,lfloat,linear,mulaw,null,empty,plug,rate,route,softvol,ioplug,hooks --with-ctl-plugins=ext > configure.log 2>&1 && $MAKE_WASM > make.log 2>&1 && make install DESTDIR='$dir/stage' > install.log 2>&1" ||
     { first_errors "$dir/make.log" "$dir/configure.log"; return 1; }
   staged "$dir/stage"
+  rm -f "$OUT/deps/lib/pkgconfig/alsa-topology.pc" # --disable-topology installs it all the same, naming no library
   local pd=$OUT/plugin-wasm; rm -rf "$pd"; cp -a "$OUT/src/alsa-plugins-$PLUGINS/pulse" "$pd"; own "$pd"
   : > "$pd/config.h"
   in_wasm "$pd" "for f in pulse pcm_pulse ctl_pulse; do wasixcc -O2 -D_GNU_SOURCE -DPACKAGE_VERSION='\"$PLUGINS\"' -I. -I'$OUT/deps/include' -c \$f.c -o alsa_\$f.o || exit 1; done && llvm-ar rs '$OUT/deps/lib/libasound.a' alsa_*.o" > "$pd.log" 2>&1 || { first_errors "$pd.log"; return 1; }

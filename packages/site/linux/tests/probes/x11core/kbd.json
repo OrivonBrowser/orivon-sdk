@@ -1,0 +1,3 @@
+[{"type":"expect","text":"# ready","limit":60000},{"type":"sleep","ms":1500},{"type":"click","x":400,"y":300},
+{"type":"wheel","x":400,"y":300,"dy":100},{"type":"wheel","x":400,"y":300,"dy":100},{"type":"wheel","x":400,"y":300,"dy":40},{"type":"wheel","x":400,"y":300,"dy":0,"dx":100},
+{"type":"type","text":"aA1é€"},{"type":"key","key":"Control+c"},{"type":"key","key":"F5"},{"type":"key","key":"AltGraph"},{"type":"key","key":"F9"},{"type":"sleep","ms":1000}]

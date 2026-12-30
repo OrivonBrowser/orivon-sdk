@@ -12,6 +12,9 @@ type Raw = [string, [number, string][]]
 
 const FILTER = '(sa(us))'
 
+// xdg-desktop-portal answers with `uris` whatever the code; GTK reads it without looking and ends with SIGSEGV.
+const NONE: ReadonlyMap<Value, Value> = new Map([['uris', new Variant('as', [])]])
+
 /** The extensions of globs such as `*.png` and `*.[Pp][Nn][Gg]`; MIME types and other globs allow any file. */
 export function filterOf ([name, patterns]: Raw): FileFilter {
   const extensions = new Set<string>()
@@ -41,14 +44,33 @@ function suggested (options: Options): string {
   return file === undefined ? '' : new TextDecoder().decode(file).replace(/\0.*$/, '').split('/').pop() ?? ''
 }
 
-function chosen (paths: readonly string[] | undefined, current: Value | undefined): Outcome {
+/** A choice as the portal writes it: `(id, label, [(id, label)], initial)`, an empty list for a yes or no. */
+type Choice = [string, string, [string, string][], string]
+
+/** What each choice is when nobody changes it, which is what the answer holds: the browser's picker shows none. */
+export function choicesOf (options: Options): [string, string][] | undefined {
+  const raw = option(options, 'choices', 'a(ssa(ss)s)') as Choice[] | undefined
+  return raw?.slice(0, 64).map(([id, , values, initial]) => [id, initial !== '' ? initial : values[0]?.[0] ?? 'false'])
+}
+
+function chosen (paths: readonly string[] | undefined, current: Value | undefined, choices?: [string, string][]): Outcome {
   if (paths === undefined || paths.length === 0) return { response: CANCELLED }
   const results = new Map<Value, Value>([['uris', new Variant('as', paths.map(fileUri))]])
   if (current !== undefined) results.set('current_filter', new Variant(FILTER, current))
+  if (choices !== undefined) results.set('choices', new Variant('a(ss)', choices))
   return { response: SUCCESS, results }
 }
 
-export function fileChooser (requests: Requests, host: SessionHost, programOf: (unique: string) => number): Iface {
+export function fileChooser (requests: Requests, host: SessionHost, programOf: (unique: string) => number, report: (line: string) => void): Iface {
+  let said = false
+  const choicesGiven = (options: Options): [string, string][] | undefined => {
+    const choices = choicesOf(options)
+    if (choices !== undefined && choices.length > 0 && !said) {
+      said = true
+      report('portal: FileChooser choices: the browser\'s file picker shows none, the program gets its own defaults')
+    }
+    return choices
+  }
   // One picker at a time: the browser shows no second one over the first.
   let last: Promise<unknown> = Promise.resolve()
   const inTurn = async <T>(signal: AbortSignal, run: () => Promise<T>): Promise<T | undefined> => {
@@ -60,7 +82,7 @@ export function fileChooser (requests: Requests, host: SessionHost, programOf: (
     in: 'ssa{sv}', out: 'o',
     run: (call: Call): Value[] => {
       const [, title, options] = call.args as [string, string, Options]
-      return [requests.begin(call, options, start(call, title.slice(0, 256), options))]
+      return [requests.begin(call, options, start(call, title.slice(0, 256), options), false, NONE)]
     }
   })
   return {
@@ -70,22 +92,25 @@ export function fileChooser (requests: Requests, host: SessionHost, programOf: (
       OpenFile: methodFor((call, title, options) => {
         const { filters, current } = filtered(options)
         const request = { title, multiple: option(options, 'multiple', 'b') === true, directory: option(options, 'directory', 'b') === true, filters }
-        return async (signal) => chosen(await inTurn(signal, async () => await host.openFiles(request, signal, programOf(call.sender))), current)
+        const choices = choicesGiven(options)
+        return async (signal) => chosen(await inTurn(signal, async () => await host.openFiles(request, signal, programOf(call.sender))), current, choices)
       }),
       SaveFile: methodFor((call, title, options) => {
         const { filters, current } = filtered(options)
         const request = { title, name: suggested(options), filters }
+        const choices = choicesGiven(options)
         return async (signal) => {
           const path = await inTurn(signal, async () => await host.saveFile(request, signal, programOf(call.sender)))
-          return chosen(path === undefined ? undefined : [path], current)
+          return chosen(path === undefined ? undefined : [path], current, choices)
         }
       }),
       SaveFiles: methodFor((call, title, options) => {
         const files = option(options, 'files', 'aay') as Uint8Array[] | undefined ?? []
         if (files.length > 256) throw invalidArgs('files holds more than 256 names')
         const names = files.map((bytes) => new TextDecoder().decode(bytes).replace(/\0.*$/, ''))
-        if (names.some((name) => name === '' || name.includes('/'))) throw invalidArgs('files holds a name with a path in it')
-        return async (signal) => chosen(await inTurn(signal, async () => await host.saveFiles({ title, names }, signal, programOf(call.sender))), undefined)
+        if (names.some((name) => name === '' || name === '.' || name === '..' || name.includes('/'))) throw invalidArgs('files holds a name with a path in it')
+        const choices = choicesGiven(options)
+        return async (signal) => chosen(await inTurn(signal, async () => await host.saveFiles({ title, names }, signal, programOf(call.sender))), undefined, choices)
       })
     }
   }

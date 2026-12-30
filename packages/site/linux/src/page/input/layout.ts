@@ -11,7 +11,9 @@ const LETTERS = 'QWERTYUIOPASDFGHJKLZXCVBNM'
 export const US: ReadonlyMap<string, Levels> = new Map([
   ...pairs([...LETTERS].map((l) => `Key${l}`).join(' '), LETTERS.toLowerCase(), LETTERS),
   ...pairs('Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0', '1234567890', '!@#$%^&*()'),
-  ...pairs('Minus Equal BracketLeft BracketRight Semicolon Quote Backquote Backslash Comma Period Slash IntlBackslash', '-=[];\'`\\,./<', '_+{}:"~|<>?>')
+  ...pairs('Minus Equal BracketLeft BracketRight Semicolon Quote Backquote Backslash Comma Period Slash IntlBackslash', '-=[];\'`\\,./<', '_+{}:"~|<>?>'),
+  // The two keys only Japanese and Brazilian boards have: a press or the layout map says what they type.
+  ...pairs('IntlRo IntlYen', '\\\\', '_|')
 ])
 
 export class Layout {
@@ -41,7 +43,8 @@ export class Layout {
 
   /** A key press said what a key types at a level. True when that was not known. */
   learn (code: string, key: string, shift: boolean, altGr: boolean, capsLock: boolean): boolean {
-    if (!US.has(code) || [...key].length !== 1 || key === ' ') return false
+    // Chromium says U+0000 for a character it cannot name (per mille on a Greek layout).
+    if (!US.has(code) || [...key].length !== 1 || key === ' ' || /\p{Cc}/u.test(key)) return false
     // With Caps Lock the case of `key` says nothing about the level.
     const flipped = capsLock && key.toLowerCase() !== key.toUpperCase()
     const level = (altGr ? 2 : 0) + (shift !== flipped ? 1 : 0)

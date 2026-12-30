@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x = 4) in;
+layout(set = 0, binding = 0) readonly buffer In { uint i[]; };
+layout(set = 0, binding = 1) buffer Out { uint o[]; };
+void main() {
+  if (gl_LocalInvocationIndex != 0u) return;
+  uint a = 0u;
+  switch (i[1]) { case 1: a += 1u; default: a += 2u; break; case 2: a += 4u; }
+  o[0] = a;
+}

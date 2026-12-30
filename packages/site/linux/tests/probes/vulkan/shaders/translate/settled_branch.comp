@@ -1,0 +1,14 @@
+#version 450
+// A branch the specialization constants settle: only the side taken writes, so one range bound to both blocks is
+// read through one and written through the other.
+layout(constant_id = 0) const int packing = 1;
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, std430) buffer One { float one[]; };
+layout(set = 0, binding = 1, std430) buffer Four { vec4 four[]; };
+void main() {
+  if (packing == 4 && gl_GlobalInvocationID.x == 0u) {
+    four[0] = vec4(1.0);
+  } else if (packing == 1) {
+    one[0] = 1.0;
+  }
+}

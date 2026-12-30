@@ -94,22 +94,39 @@ const WRITE: Put[] = [
   (v, at, x) => { v.setInt32(at, int(x, 8388608)) },
 ]
 
-/** Which side each channel position goes to: [left, right] weights. */
+// Positions as PulseAudio numbers them: 1 and 2 the front pair, 7 the LFE, 12 to 43 the auxiliaries, 45 up the top ones.
+const FRONT_LEFT = 1, FRONT_RIGHT = 2
+const LEFT = new Set([5, 8, 10, 45, 48]), RIGHT = new Set([6, 9, 11, 46, 49])
+const silent = (position: number): boolean => position === 7 || (position >= 12 && position <= 43)
+
+/** Which side each channel position goes to: [left, right] weights, for the volumes and what is recorded. */
 function sides (position: number): [number, number] {
-  if (position === 1 || position === 5 || position === 8 || position === 10) return [1, 0]     // left ones
-  if (position === 2 || position === 6 || position === 9 || position === 11) return [0, 1]     // right ones
+  if (position === FRONT_LEFT || LEFT.has(position)) return [1, 0]
+  if (position === FRONT_RIGHT || RIGHT.has(position)) return [0, 1]
   return [0.707, 0.707]                                                                       // mono, centres, LFE, others
 }
 
-/** Stereo weights for channels in this order, each side summing to at most one. */
+/**
+ * Stereo weights for channels in this order, as a daemon's default remapping gives them: the front channel of a side is 1,
+ * that side's others share a ninth, the centres share a half on each side, the LFE and auxiliaries are left out; each side
+ * is then brought down to a sum of one.
+ */
 export function matrix (map: readonly number[]): { left: number[], right: number[] } {
   if (map.length === 1) return { left: [1], right: [1] }
-  const left = map.map(p => sides(p)[0]), right = map.map(p => sides(p)[1])
-  for (const side of [left, right]) {
-    const sum = side.reduce((a, b) => a + b, 0)
-    if (sum > 1) side.forEach((w, i) => { side[i] = w / sum })
+  const centre = map.map(p => p !== FRONT_LEFT && p !== FRONT_RIGHT && !LEFT.has(p) && !RIGHT.has(p) && !silent(p))
+  const share = (total: number, is: boolean[]): number[] => {
+    const n = is.filter(Boolean).length
+    return is.map(yes => yes ? total / n : 0)
   }
-  return { left, right }
+  const side = (front: number, others: Set<number>): number[] => {
+    const fronts = map.map(p => p === front), rest = map.map(p => others.has(p))
+    const lead = fronts.some(Boolean)
+    const weights = [share(1, fronts), share(lead ? 1 / 9 : 1, rest), share(0.5, centre)]
+    const out = map.map((_, i) => weights.reduce((sum, w) => sum + w[i]!, 0))
+    const sum = out.reduce((a, b) => a + b, 0)
+    return sum > 1 ? out.map(w => w / sum) : out
+  }
+  return { left: side(FRONT_LEFT, LEFT), right: side(FRONT_RIGHT, RIGHT) }
 }
 
 /** PulseAudio's volume to a linear factor: cubic. */
@@ -131,7 +148,8 @@ export function decode (bytes: Uint8Array, spec: SampleSpec, map: readonly numbe
   const width = WIDTH[spec.format]!, size = width * spec.channels, n = Math.floor(bytes.length / size)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const read = READ[spec.format]!
-  if (spec.channels <= 2) {
+  // Two channels named the other way round, or both to one side, go through the matrix as any other layout does.
+  if (spec.channels === 1 || (spec.channels === 2 && sides(map[0]!)[1] !== 1 && sides(map[1]!)[0] !== 1)) {
     for (let f = 0; f < n; f++) {
       const to = ((at + f) & mask) * spec.channels
       for (let c = 0; c < spec.channels; c++) data[to + c] = read(view, f * size + c * width)

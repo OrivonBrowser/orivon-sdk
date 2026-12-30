@@ -39,4 +39,6 @@ export interface SessionHost {
   keepAwake: () => () => void
   settings: () => Settings
   onSettings: (listener: (settings: Settings) => void) => void
+  /** Whether this computer has a network at all, and word when that changes. Left out: it has one. */
+  network?: { online: () => boolean, onChange: (listener: () => void) => void }
 }

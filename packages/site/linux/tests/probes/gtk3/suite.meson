@@ -1,0 +1,61 @@
+project('gtk3suite', 'c')
+deps = [dependency('gtk+-3.0'), dependency('gmodule-export-2.0')]
+inc = include_directories('.', 'gtk', 'testsuite/gtk')
+args = ['-DHAVE_UNIX_PRINT_WIDGETS', '-DGETTEXT_PACKAGE="gtk30"']
+foreach n : [
+    'accel',
+    'accessible',
+    'action',
+    'adjustment',
+    'bitmask',
+    'builder',
+    'builderparser',
+    'cellarea',
+    'check-icon-names',
+    'check-cursor-names',
+    'cssprovider',
+    'defaultvalue',
+    'entry',
+    'firefox-stylecontext',
+    'floating',
+    'focus',
+    'gestures',
+    'grid',
+    'gtkmenu',
+    'icontheme',
+    'listbox',
+    'notify',
+    'no-gtk-init',
+    'object',
+    'papersize',
+    'rbtree',
+    'recentmanager',
+    'regression-tests',
+    'scrolledwindow',
+    'spinbutton',
+    'stylecontext',
+    'templates',
+    'textbuffer',
+    'textiter',
+    'treemodel',
+    'treepath',
+    'treeview',
+    'typename',
+    'window',
+    'displayclose',
+    'revealer-size',
+  ]
+  src = ['testsuite/gtk/' + n + '.c']
+  extra = []
+  if n == 'bitmask'
+    src += 'gtk/gtkallocatedbitmask.c'
+    extra = ['-DGTK_COMPILATION', '-UG_ENABLE_DEBUG']
+  elif n == 'rbtree'
+    src += 'gtk/gtkrbtree.c'
+    extra = ['-DGTK_COMPILATION', '-UG_ENABLE_DEBUG']
+  elif n == 'treemodel'
+    src += files('testsuite/gtk/liststore.c', 'testsuite/gtk/treestore.c', 'testsuite/gtk/filtermodel.c',
+      'testsuite/gtk/modelrefcount.c', 'testsuite/gtk/sortmodel.c', 'testsuite/gtk/gtktreemodelrefcount.c')
+  endif
+  executable(n, src, c_args: args + extra, include_directories: inc, dependencies: deps)
+endforeach

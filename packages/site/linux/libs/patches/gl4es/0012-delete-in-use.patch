@@ -1,0 +1,56 @@
+--- a/src/gl/program.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/program.c	2026-12-29 13:55:12.684342302 +0000
+@@ -173,6 +173,12 @@
+     if(!glstate) return;    // in case a program delete shaders after deleteing all context
+     FLUSH_BEGINEND;
+     CHECK_PROGRAM(void, program)
++    // one in use is only flagged: it goes when another is used
++    if(glprogram==glstate->glsl->glprogram) {
++        glprogram->deleted = 1;
++        noerrorShim();
++        return;
++    }
+     // send to hardware
+     LOAD_GLES2(glDeleteProgram);
+     if(gles_glDeleteProgram) {
+@@ -375,7 +381,9 @@
+     noerrorShim();
+     switch(pname) {
+         case GL_DELETE_STATUS:
+-            if(gles_glGetProgramiv) {
++            if(glprogram->deleted) {
++                *params = GL_TRUE;
++            } else if(gles_glGetProgramiv) {
+                 gles_glGetProgramiv(glprogram->id, pname, params);
+                 errorGL();
+             } else
+@@ -811,9 +819,11 @@
+ void APIENTRY_GL4ES gl4es_glUseProgram(GLuint program) {
+     DBG(printf("glUseProgram(%d) old=%d\n", program, glstate->glsl->program);)
+     PUSH_IF_COMPILING(glUseProgram);
++    program_t *old = glstate->glsl->glprogram;
+     if(program==0) {
+         glstate->glsl->program=0;
+         glstate->glsl->glprogram=NULL;
++        if(old && old->deleted) gl4es_glDeleteProgram(old->id);
+         return;
+     }
+     CHECK_PROGRAM(void, program)
+@@ -822,6 +832,7 @@
+ 
+     glstate->glsl->program=glprogram->id;
+     glstate->glsl->glprogram=glprogram;
++    if(old && old!=glprogram && old->deleted) gl4es_glDeleteProgram(old->id);
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glValidateProgram(GLuint program) {
+--- a/src/gl/program.h	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/program.h	2026-12-29 13:55:12.692998106 +0000
+@@ -205,6 +205,7 @@
+ typedef struct {
+     GLuint          id;     // internal id of the shader
+     int             linked;
++    int             deleted;   // while in use
+     int             validated;
+     GLenum          valid_result;
+     int             attach_cap;

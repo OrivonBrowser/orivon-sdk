@@ -73,7 +73,8 @@ async function again (gpu: GPU, kept: Kept[]): Promise<Card[] | undefined> {
 export async function tryAll ({ gpu, keep, probe = frameThrough }: Chooser): Promise<Choice> {
   const adapters = await Promise.all(ORDER.map(async preference => ({ preference, adapter: await ask(gpu, preference) })))
   const [first, low, high] = adapters.map(a => a.adapter)
-  if (first === undefined && low === undefined && high === undefined) return { cards: [], why: 'no WebGPU adapter: the site has none, or was not granted it' }
+  // The site may use WebGPU by here (a refusal never gets this far): what is left is no card, or a graphics process that was lost.
+  if (first === undefined && low === undefined && high === undefined) return { cards: [], why: 'no WebGPU adapter: the browser gives none now (no graphics card, or its graphics process was lost): start the program again' }
   const discrete = low !== undefined && high !== undefined && idOf(low) !== idOf(high) ? idOf(high) : undefined
   const tried = new Set<GPUAdapter>()
   const refused: string[] = []

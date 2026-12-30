@@ -1,0 +1,95 @@
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index c1d33c1..019e047 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -978,6 +978,11 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+                 } else
+                     sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, _gl4es_TexCoord_%d);\n", i, texname[t-1], i, i);
+                 ShadAppend(buff);
++                // An intensity texture is held as luminance: its alpha is that value too.
++                if(state->texture[i].texformat==FPE_TEX_INTENSITY) {
++                    sprintf(buff, "texColor%d.a = texColor%d.r;\n", i, i);
++                    ShadAppend(buff);
++                }
+             }
+         }
+ 
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 5bc14e8..80cbd79 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -907,9 +907,36 @@ static void* swap_unpack(const void* data, int width, int height, GLenum format,
+     return out;
+ }
+ 
++// An sRGB texture is sampled as linear values. It is stored as those, decoded once here: what a nearest sample of it
++// gives is the same as OpenGL's, in 8 bits.
++static void* linear_from_srgb(void* pixels, const void* data, int width, int height, GLenum format, GLenum type) {
++    if(!pixels || type!=GL_UNSIGNED_BYTE) return pixels;
++    const int channels = (format==GL_RGB || format==GL_BGR)?3:((format==GL_RGBA || format==GL_BGRA)?4:0);
++    if(!channels) return pixels;
++    static unsigned char linear[256];
++    if(!linear[255])
++        for(int i=0; i<256; ++i) {
++            const float c = i/255.0f;
++            linear[i] = (unsigned char)(255.0f*((c<=0.04045f)?c/12.92f:powf((c+0.055f)/1.055f, 2.4f))+0.5f);
++        }
++    const size_t row = widthalign(width*channels, glstate->texture.unpack_align), total = row*height;
++    unsigned char* out = (pixels==data)?(unsigned char*)malloc(total):(unsigned char*)pixels;
++    if(out!=pixels) memcpy(out, pixels, total);
++    for(int y=0; y<height; ++y)
++        for(int x=0; x<width*channels; ++x)
++            if(channels==3 || (x&3)!=3)
++                out[y*row+x] = linear[out[y*row+x]];
++    return out;
++}
++
++static int is_srgb(GLint internalformat) {
++    return internalformat==0x8C40 || internalformat==0x8C41 || internalformat==0x8C42 || internalformat==0x8C43;
++}
++
+ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint internalformat,
+                   GLsizei width, GLsizei height, GLint border,
+                   GLenum format, GLenum type, const GLvoid *data) {
++    const int srgb = is_srgb(internalformat);
+     DBG(printf("glTexImage2D on target=%s with unpack_row_length(%i), size(%i,%i) and skip(%i,%i), format(internal)=%s(%s), type=%s, data=%p, level=%i (mipmap_need=%i, mipmap_auto=%i, base_level=%i, max_level=%i) => texture=%u (streamed=%i), glstate->list.compiling=%d\n", PrintEnum(target), glstate->texture.unpack_row_length, width, height, glstate->texture.unpack_skip_pixels, glstate->texture.unpack_skip_rows, PrintEnum(format), (internalformat==3)?"3":(internalformat==4?"4":PrintEnum(internalformat)), PrintEnum(type), data, level, glstate->texture.bound[glstate->texture.active][what_target(target)]->mipmap_need, glstate->texture.bound[glstate->texture.active][what_target(target)]->mipmap_auto, glstate->texture.bound[glstate->texture.active][what_target(target)]->base_level, glstate->texture.bound[glstate->texture.active][what_target(target)]->max_level, glstate->texture.bound[glstate->texture.active][what_target(target)]->texture, glstate->texture.bound[glstate->texture.active][what_target(target)]->streamed, glstate->list.compiling);)
+     // proxy case
+     const GLuint itarget = what_target(target);
+@@ -1094,6 +1121,7 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+     GLenum new_format = swizzle_internalformat((GLenum *) &internalformat, format, type);
+     if (level==0 || !bound->valid) {
+         bound->orig_internal = internalformat;
++        bound->srgb = srgb;
+         bound->internalformat = new_format;
+     }
+     // shrink checking
+@@ -1137,6 +1165,8 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+         if (old != pixels && old != datab) {
+             free(old);
+         }
++        if (bound->srgb)
++            pixels = linear_from_srgb(pixels, datab, width, height, format, type);
+ 
+         if (bound->shrink!=0) {
+             switch(globals4es.texshrink) {
+@@ -1641,6 +1671,8 @@ void APIENTRY_GL4ES gl4es_glTexSubImage2D(GLenum target, GLint level, GLint xoff
+     }
+     if (old != pixels && old != datab)
+         free(old);
++    if (bound->srgb)
++        pixels = linear_from_srgb(pixels, datab, width, height, format, type);
+ 
+     if (bound->shrink || bound->useratio) {
+         // special case for width/height == 1
+diff --git a/src/gl/texture.h b/src/gl/texture.h
+index 4614a23..4930bdd 100644
+--- a/src/gl/texture.h
++++ b/src/gl/texture.h
+@@ -142,6 +142,7 @@ typedef struct {
+     int valid;
+ 	int	streamingID;
+     int fpe_format; // tracking simplified internal format for FPE
++    int srgb;       // the program asked for an sRGB format
+     int npot;
+     int adjust; // flag if width/height has to be adjusted
+     float adjustxy[2];  // adjust factor

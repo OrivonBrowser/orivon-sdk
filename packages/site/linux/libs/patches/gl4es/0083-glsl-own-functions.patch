@@ -1,0 +1,451 @@
+What GLSL 1.20 allows and ESSL 3.00 refuses: a function of the shader's own under a built-in's name, a global set from
+what is no constant, a call with ints beside such a function, a #line, arrays of samplers sized by a constant or
+with a name inside another's. A shader that is not preprocessed is still converted, and said.
+
+diff --git a/src/gl/glsl_convert.c b/src/gl/glsl_convert.c
+index 0ddd0a7..14bee3f 100644
+--- a/src/gl/glsl_convert.c
++++ b/src/gl/glsl_convert.c
+@@ -12,9 +12,11 @@ enum { T_UNKNOWN, T_INT, T_FLOAT, T_BOOL, T_STRUCT, T_VOID, T_OTHER };
+ typedef struct { unsigned char base, size, array; short sid; } type_t;
+ typedef struct { const char *s; int n; char kind; } token_t; // 'w' word, 'i' int, 'f' float, 'p' punctuation
+ typedef struct { type_t t; int from, to; } node_t;
+-typedef struct { const token_t *name; type_t t; } symbol_t;
++typedef struct { const token_t *name; type_t t; char constant; } symbol_t;
+ typedef struct { const token_t *name; type_t ret, par[16]; int npar; } func_t;
+ typedef struct { const token_t *name; symbol_t field[64]; int nfield; } struct_t;
++// A global's initializer that is no constant: from its '=' to its last token. ESSL takes it in main() alone.
++typedef struct { const token_t *name; int from, to; } move_t;
+ typedef struct {
+     token_t *tok; int ntok, at;
+     symbol_t *sym; int nsym, csym;
+@@ -22,6 +24,8 @@ typedef struct {
+     struct_t *st[64]; int nst;
+     char **open, **close; int changes, depth;
+     jmp_buf fail;
++    int body, main_brace, constant, storage, unsized, varies;
++    move_t moves[64]; int nmoves;
+ } conv_t;
+ 
+ static int is(const conv_t *c, const char *s) {
+@@ -118,7 +122,7 @@ static void give(conv_t *c, type_t to, node_t *n) { if (to.base == T_FLOAT) wrap
+ 
+ static void add_symbol(conv_t *c, const token_t *name, type_t t) {
+     if (c->nsym == c->csym) { c->csym = c->csym * 2 + 64; c->sym = (symbol_t*)realloc(c->sym, c->csym * sizeof *c->sym); }
+-    c->sym[c->nsym++] = (symbol_t){name, t};
++    c->sym[c->nsym++] = (symbol_t){name, t, (char)c->constant};
+ }
+ 
+ static node_t assignment(conv_t *c);
+@@ -165,17 +169,19 @@ static node_t call(conv_t *c, const token_t *name, int from) {
+         if (fits && !best) best = fn;
+     }
+     if (best) {
++        c->varies = 1;
+         for (int i = 0; i < n; ++i) give(c, best->par[i], &args[i]);
+         r.t = best->ret;
+         return r;
+     }
+-    if (declared) return r;
+     if (one_of(name, "lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual any all not")) { r.t.base = T_BOOL; return r; }
+     int texture = name->n > 6 && (!memcmp(name->s, "texture", 7) || !memcmp(name->s, "shadow", 6));
+-    if (texture || one_of(name, "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign floor ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract noise1 noise2 noise3 noise4 dFdx dFdy fwidth ftransform matrixCompMult outerProduct transpose")) {
++    int builtin = texture || one_of(name, "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign floor ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract noise1 noise2 noise3 noise4 dFdx dFdy fwidth ftransform matrixCompMult outerProduct transpose");
++    // a function of the shader's own that takes other types hides no built-in: its ints are converted all the same
++    if (builtin) {
+         for (int i = 0; i < n; ++i) wrap(c, &args[i]);
+         r.t.base = T_FLOAT;
+-    }
++    } else if (declared) c->varies = 1;
+     return r;
+ }
+ 
+@@ -211,11 +217,11 @@ static node_t primary(conv_t *c) {
+     }
+     if (is(c, "(")) return call(c, t, from);
+     for (int i = c->nsym - 1; i >= 0; --i)
+-        if (same(c->sym[i].name, t)) { r.t = c->sym[i].t; return r; }
++        if (same(c->sym[i].name, t)) { r.t = c->sym[i].t; if (!c->sym[i].constant) c->varies = 1; return r; }
+     // What OpenGL itself declares.
+     if (t->n > 6 && !memcmp(t->s, "gl_Max", 6)) r.t.base = T_INT;
+     else if (named(t, "gl_FrontFacing")) r.t.base = T_BOOL;
+-    else if (t->n > 3 && !memcmp(t->s, "gl_", 3)) r.t.base = T_FLOAT;
++    else if (t->n > 3 && !memcmp(t->s, "gl_", 3)) r.t.base = T_FLOAT, c->varies = 1;
+     return r;
+ }
+ 
+@@ -317,6 +323,7 @@ static node_t assignment(conv_t *c) {
+ static void skip_array(conv_t *c, type_t *t) {
+     while (accept(c, "[")) {
+         if (!is(c, "]")) assignment(c);
++        else c->unsized = 1;
+         need(c, "]");
+         t->array = 1;
+     }
+@@ -329,21 +336,32 @@ static void declarators(conv_t *c, type_t type, struct_t *into) {
+     do {
+         const token_t *name = word(c);
+         type_t t = type;
++        int constant = c->constant, storage = c->storage;
++        c->unsized = 0;
+         skip_array(c, &t);
+         if (into) {
+             if (into->nfield == 64) longjmp(c->fail, 1);
+             into->field[into->nfield++] = (symbol_t){name, t};
+         } else add_symbol(c, name, t);
+         if (accept(c, "=")) {
++            int from = c->at - 1;
++            c->varies = 0;
+             node_t init = assignment(c);
+             if (!t.array) give(c, t, &init);
++            if (!into && !c->body && !constant && !storage && !c->unsized && !c->main_brace && c->varies && c->nmoves < 64)
++                c->moves[c->nmoves++] = (move_t){name, from, c->at - 1};
+         }
++        c->constant = constant, c->storage = storage;
+     } while (accept(c, ","));
+     need(c, ";");
+ }
+ 
+ static type_t specifier(conv_t *c) {
+-    while (one_of(&c->tok[c->at], qualifiers)) ++c->at;
++    c->constant = c->storage = 0;
++    for (; one_of(&c->tok[c->at], qualifiers); ++c->at) {
++        if (named(&c->tok[c->at], "const")) c->constant = 1;
++        if (one_of(&c->tok[c->at], "uniform attribute varying in out")) c->storage = 1;
++    }
+     if (accept(c, "struct")) {
+         struct_t *s = (struct_t*)calloc(1, sizeof *s);
+         if (c->nst == 64) { free(s); longjmp(c->fail, 1); }
+@@ -446,11 +464,22 @@ static void external(conv_t *c) {
+         need(c, ")");
+         if (c->nfn == c->cfn) { c->cfn = c->cfn * 2 + 32; c->fn = (func_t*)realloc(c->fn, c->cfn * sizeof *c->fn); }
+         c->fn[c->nfn++] = fn;
+-        if (!accept(c, ";")) statement(c);
++        if (!accept(c, ";")) {
++            if (named(fn.name, "main") && is(c, "{")) c->main_brace = c->at;
++            c->body = 1;
++            statement(c);
++            c->body = 0;
++        }
+         c->nsym = scope;
+     } else declarators(c, type, NULL);
+ }
+ 
++// What is written round token `i`, and the source up to it.
++static void mark(const conv_t *c, glsl_buf_t *out, const char **from, int i) {
++    if (c->open[i]) { glsl_put(out, *from, c->tok[i].s - *from); *from = c->tok[i].s; glsl_put(out, c->open[i], strlen(c->open[i])); }
++    if (c->close[i]) { const char *e = c->tok[i].s + c->tok[i].n; glsl_put(out, *from, e - *from); *from = e; glsl_put(out, c->close[i], strlen(c->close[i])); }
++}
++
+ char *glsl_convert(const char *source) {
+     conv_t *c = (conv_t*)calloc(1, sizeof *c);
+     tokenize(c, source);
+@@ -459,12 +488,34 @@ char *glsl_convert(const char *source) {
+     char *result = NULL;
+     if (!setjmp(c->fail)) {
+         while (c->at < c->ntok) external(c);
+-        if (c->changes) {
++        int moved = c->main_brace ? c->nmoves : 0;
++        if (c->changes || moved) {
+             glsl_buf_t out = {0};
+             const char *from = source;
++            int m = 0;
+             for (int i = 0; i < c->ntok; ++i) {
+-                if (c->open[i]) { glsl_put(&out, from, c->tok[i].s - from); from = c->tok[i].s; glsl_put(&out, c->open[i], strlen(c->open[i])); }
+-                if (c->close[i]) { const char *e = c->tok[i].s + c->tok[i].n; glsl_put(&out, from, e - from); from = e; glsl_put(&out, c->close[i], strlen(c->close[i])); }
++                if (m < moved && i == c->moves[m].from) {
++                    glsl_put(&out, from, c->tok[i].s - from);
++                    i = c->moves[m++].to;
++                    from = c->tok[i].s + c->tok[i].n;
++                    continue;
++                }
++                mark(c, &out, &from, i);
++                if (moved && i == c->main_brace) {
++                    const char *e = c->tok[i].s + c->tok[i].n;
++                    glsl_put(&out, from, e - from);
++                    from = e;
++                    for (int k = 0; k < moved; ++k) {
++                        const move_t *v = &c->moves[k];
++                        const char *at = c->tok[v->from + 1].s;
++                        glsl_put(&out, " ", 1);
++                        glsl_put(&out, v->name->s, v->name->n);
++                        glsl_put(&out, " = ", 3);
++                        for (int j = v->from + 1; j <= v->to; ++j) mark(c, &out, &at, j);
++                        glsl_put(&out, at, c->tok[v->to].s + c->tok[v->to].n - at);
++                        glsl_put(&out, ";", 1);
++                    }
++                }
+             }
+             glsl_put(&out, from, strlen(from));
+             result = out.s;
+diff --git a/src/gl/glsl_es3.c b/src/gl/glsl_es3.c
+index d699892..253c14e 100644
+--- a/src/gl/glsl_es3.c
++++ b/src/gl/glsl_es3.c
+@@ -21,8 +21,9 @@ static void add(glsl_buf_t *b, const char *s) { glsl_put(b, s, strlen(s)); }
+ 
+ // Words OpenGL ES 3 keeps to itself that are ordinary names in GLSL 1.20.
+ static const char *reserved = "sample smooth layout patch active common partition coherent restrict readonly writeonly resource atomic_uint noperspective subroutine uint uvec2 uvec3 uvec4 filter shared";
+-// Functions OpenGL ES 3 has and GLSL 1.20 has not, which a shader may therefore have written itself.
+-static const char *builtins = "round roundEven trunc inverse determinant sinh cosh tanh asinh acosh atanh modf isnan isinf texture textureProj textureLod textureSize texelFetch textureGrad floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat packSnorm2x16 unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packHalf2x16 unpackHalf2x16";
++// The functions of OpenGL ES 3: a shader may have written any of them itself, to stand for one it did not have or to
++// take other types than the built-in does. ESSL 3.00 lets no shader redeclare one.
++static const char *builtins = "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign floor ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract matrixCompMult outerProduct transpose lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual any all not dFdx dFdy fwidth round roundEven trunc inverse determinant sinh cosh tanh asinh acosh atanh modf isnan isinf texture textureProj textureLod textureSize texelFetch textureGrad floatBitsToInt floatBitsToUint intBitsToFloat uintBitsToFloat packSnorm2x16 unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packHalf2x16 unpackHalf2x16";
+ 
+ void glsl_own_name(char *name) {
+     for (char *at; (at = strstr(name, "gl4es_w_")) != NULL;) memmove(at, at + 8, strlen(at + 8) + 1);
+@@ -79,11 +80,29 @@ static void helper(glsl_buf_t *out, const sample_t *f, const char *name, const c
+     snprintf(line, sizeof line, "vec4 gl4es_%s%s%s(%s%s%s%s%s) {\n", f->name, array ? "_at_" : "", array ? array : "",
+              array ? "int i" : f->sampler, array ? "" : " s", ", ", f->params, bias ? ", float b" : "");
+     add(out, line);
+-    for (int e = 0; e < (array ? count : 1); ++e) {
+-        char sampler[96];
+-        if (array) snprintf(sampler, sizeof sampler, "%s[%d]", array, e); else snprintf(sampler, sizeof sampler, "s");
+-        if (array && e < count - 1) { snprintf(line, sizeof line, " if (i <= %d) return ", e); add(out, line); }
+-        else add(out, " return ");
++    if (array) {
++        // the parameters' names, to hand them on
++        char names[64] = "";
++        for (const char *p = f->params; (p = strchr(p, ' ')) != NULL;) {
++            ++p;
++            const char *e = p;
++            while (glsl_idchar((unsigned char)*e)) ++e;
++            snprintf(names + strlen(names), sizeof names - strlen(names), ", %.*s", (int)(e - p), p);
++            p = e;
++        }
++        if (bias) strcat(names, ", b");
++        for (int e = 0; e < count; ++e) {
++            snprintf(line, sizeof line, e < count - 1 ? " if (i <= %d) return gl4es_%s(%s[%d]%s);\n" : " return gl4es_%s(%s[%d]%s);\n",
++                     e < count - 1 ? e : 0, f->name, array, e, names);
++            if (e == count - 1) snprintf(line, sizeof line, " return gl4es_%s(%s[%d]%s);\n", f->name, array, e, names);
++            add(out, line);
++        }
++        add(out, "}\n");
++        return;
++    }
++    for (int e = 0; e < 1; ++e) {
++        const char *sampler = "s";
++        add(out, " return ");
+         for (const char *b = f->body; *b;) {
+             if (b[0] == '%' && b[1] == 's') { add(out, sampler); b += 2; }
+             else if (b[0] == '%' && b[1] == 'b') { if (bias) add(out, ", b"); b += 2; }
+@@ -106,35 +125,135 @@ static tok_t next(const char **at) {
+ }
+ static const char *past_space(const char *s) { while (isspace((unsigned char)*s)) ++s; return s; }
+ 
+-typedef struct { char name[64]; int count; const char *after; unsigned used[NSAMPLES]; } array_t;
++// The built-ins GLSL 1.20 shaders call, by shape: G is float to vec4, I int to ivec4, V vec2 to vec4, J ivec2 to ivec4,
++// B bvec2 to bvec4, M mat2 to mat4; a small letter is the scalar beside them, O the bvec of the same size.
++typedef struct { const char *names, *shape; } shape_t;
++static const shape_t shapes[] = {
++    {"radians degrees sin cos tan asin acos atan exp log exp2 log2 sqrt inversesqrt floor ceil fract normalize abs sign dFdx dFdy fwidth", "G:G"},
++    {"abs sign", "I:I"}, {"length", "f:G"}, {"atan pow step mod min max reflect", "G:G,G"}, {"mod min max", "G:G,f"}, {"step", "G:f,G"},
++    {"min max", "I:I,I"}, {"min max", "I:I,i"}, {"distance dot", "f:G,G"},
++    {"clamp mix smoothstep faceforward", "G:G,G,G"}, {"clamp", "G:G,f,f"}, {"clamp", "I:I,I,I"}, {"clamp", "I:I,i,i"}, {"mix", "G:G,G,f"},
++    {"smoothstep", "G:f,f,G"}, {"refract", "G:G,G,f"}, {"cross", "3:3,3"},
++    {"matrixCompMult", "M:M,M"}, {"transpose", "M:M"}, {"outerProduct", "M:V,V"},
++    {"lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual", "O:V,V"},
++    {"lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual", "O:J,J"}, {"equal notEqual", "O:O,O"},
++    {"any all", "b:O"}, {"not", "O:O"},
++};
++
++static const char *shaped(char letter, int n) {
++    static const char *types[][4] = {
++        {"float", "vec2", "vec3", "vec4"}, {"int", "ivec2", "ivec3", "ivec4"}, {"bool", "bvec2", "bvec3", "bvec4"}, {NULL, "mat2", "mat3", "mat4"}};
++    switch (letter) {
++    case 'f': return "float";
++    case 'i': return "int";
++    case 'b': return "bool";
++    case '3': return "vec3";
++    case 'G': case 'V': return types[0][n];
++    case 'I': case 'J': return types[1][n];
++    case 'O': return types[2][n];
++    default: return types[3][n];
++    }
++}
++
++// The parameter types of a function the shader defines, as "vec3,float"; `at` is past its '('.
++static void signature(const char *at, char *to, size_t size) {
++    size_t len = 0;
++    int word = 0;
++    to[0] = 0;
++    for (const char *p = past_space(at); *p && *p != ')'; p = past_space(p)) {
++        tok_t t = next(&p);
++        if (eq(t, ",")) { word = 0; continue; }
++        if (word || !glsl_idchar((unsigned char)*t.s) || in(t, "in out inout const highp mediump lowp void")) continue;
++        word = 1;
++        int n = snprintf(to + len, size - len, "%s%.*s", len ? "," : "", (int)t.n, t.s);
++        if (n < 0 || (size_t)n >= size - len) return;
++        len += n;
++    }
++}
++
++// Under the shader's own name for a built-in, the built-in's forms that it did not write itself.
++static void forwarders(glsl_buf_t *head, const char *name, char (*taken)[64], int ntaken, int most) {
++    tok_t t = {name, strlen(name)};
++    for (size_t s = 0; s < sizeof shapes / sizeof *shapes; ++s) {
++        if (!in(t, shapes[s].names)) continue;
++        const char *shape = shapes[s].shape, *args = shape + 2;
++        int generic = strpbrk(args, "GIVJOM") != NULL;
++        int first = strpbrk(args, "VJOM") ? 1 : 0, last = generic ? 3 : 0;
++        for (int n = first; n <= last; ++n) {
++            char sign[64] = "", params[128] = "", values[32] = "";
++            int i = 0;
++            for (const char *a = args; *a; ++a) {
++                if (*a == ',') continue;
++                const char *type = shaped(*a, n);
++                snprintf(sign + strlen(sign), sizeof sign - strlen(sign), "%s%s", i ? "," : "", type);
++                snprintf(params + strlen(params), sizeof params - strlen(params), "%s%s p%d", i ? ", " : "", type, i);
++                snprintf(values + strlen(values), sizeof values - strlen(values), "%sp%d", i ? ", " : "", i);
++                ++i;
++            }
++            int own = 0;
++            for (int k = 0; k < ntaken; ++k) own |= !strcmp(taken[k], sign);
++            if (own || ntaken == most) continue;
++            strcpy(taken[ntaken++], sign);  // two shapes meet at the scalar
++            char line[320];
++            snprintf(line, sizeof line, "%s gl4es_own_%s(%s) { return %s(%s); }\n", shaped(shape[0], n), name, params, name, values);
++            add(head, line);
++        }
++    }
++}
++
++
++
++typedef struct { char name[64]; int count; unsigned used[NSAMPLES]; } array_t;
+ 
+ char *glsl_essl300(const char *source, int vertex) {
+     if (strncmp(source, "#version 100", 12)) return NULL;
+     unsigned char used[NSAMPLES] = {0};
+     array_t arrays[8];
+     int narrays = 0, noise = 0, fragcolor = 0, fragdata = 0;
+-    char own[24][32];
+-    int nown = 0;
++    char own[24][32], sign[32][64], signed_as[32][32];
++    int nown = 0, nsign = 0;
++    struct { tok_t name, value; } constants[32];
++    int nconstants = 0;
+     // What the shader has: its own functions of an ES name, its arrays of samplers.
+     tok_t last = {"", 0};
+     for (const char *at = source; *at;) {
+         at = past_space(at);
+         if (!*at) break;
+         tok_t t = next(&at);
+-        if (in(last, "void float int bool vec2 vec3 vec4 mat2 mat3 mat4 ivec2 ivec3 ivec4") && in(t, builtins) && *past_space(at) == '(' && nown < 24 && t.n < 32) {
+-            memcpy(own[nown], t.s, t.n);
+-            own[nown++][t.n] = 0;
++        // a definition or prototype: a type, a built-in's name, '('
++        if (last.n && glsl_idchar((unsigned char)*last.s) && !in(last, "return else do") && in(t, builtins) && *past_space(at) == '(' && t.n < 32) {
++            int known = 0;
++            for (int i = 0; i < nown; ++i) known |= eq(t, own[i]);
++            if (!known && nown < 24) { memcpy(own[nown], t.s, t.n); own[nown++][t.n] = 0; }
++            if (nsign < 32) {
++                memcpy(signed_as[nsign], t.s, t.n);
++                signed_as[nsign][t.n] = 0;
++                signature(past_space(at) + 1, sign[nsign++], sizeof *sign);
++            }
++        }
++        // const int N = 4; the size an array of samplers may be declared with
++        if (eq(last, "int") && *past_space(at) == '=' && nconstants < 32) {
++            const char *p = past_space(past_space(at) + 1);
++            tok_t v = next(&p);
++            if (isdigit((unsigned char)*v.s) && *past_space(p) == ';') constants[nconstants].name = t, constants[nconstants++].value = v;
+         }
+         if (in(last, "sampler1D sampler2D samplerCube sampler2DShadow") && t.n < 64 && *past_space(at) == '[' && narrays < 8) {
+             const char *p = past_space(past_space(at) + 1);
+-            int count = atoi(p);
++            // a number, or the name of a constant that is one; a sum is left to the compiler to refuse
++            const char *q = p;
++            tok_t length = next(&q);
++            int count = 0;
++            if (*past_space(q) == ']') {
++                if (isdigit((unsigned char)*length.s)) count = atoi(length.s);
++                for (int i = 0; i < nconstants; ++i)
++                    if (constants[i].name.n == length.n && !memcmp(constants[i].name.s, length.s, length.n)) count = atoi(constants[i].value.s);
++            }
+             const char *end = strchr(p, ';');
+             if (count > 0 && end) {
+                 array_t *a = &arrays[narrays++];
+                 memset(a, 0, sizeof *a);
+                 memcpy(a->name, t.s, t.n);
+                 a->count = count;
+-                a->after = end + 1;
+             }
+         }
+         last = t;
+@@ -207,7 +326,7 @@ char *glsl_essl300(const char *source, int vertex) {
+                 add(&body, name);
+                 glsl_put(&body, index, close - index);
+                 at = close + 1;
+-                for (int i = 0; i < NSAMPLES; ++i) if (!strcmp(samples[i].name, samples[s].name)) a->used[i] = 1;
++                for (int i = 0; i < NSAMPLES; ++i) if (!strcmp(samples[i].name, samples[s].name)) a->used[i] = 1, used[i] = 1;
+             } else {
+                 snprintf(name, sizeof name, "gl4es_%s", samples[s].name);
+                 add(&body, name);
+@@ -232,6 +351,13 @@ char *glsl_essl300(const char *source, int vertex) {
+         helper(&head, &samples[i], samples[i].name, NULL, 0, 0);
+         if (samples[i].bias && !vertex) helper(&head, &samples[i], samples[i].name, NULL, 0, 1);
+     }
++    for (int i = 0; i < nown; ++i) {
++        char taken[96][64];
++        int ntaken = 0;
++        for (int k = 0; k < nsign; ++k)
++            if (!strcmp(signed_as[k], own[i])) strcpy(taken[ntaken++], sign[k]);
++        forwarders(&head, own[i], taken, ntaken, 96);
++    }
+     static const char *types[] = {"float", "vec2", "vec3", "vec4"};
+     for (int n = 0; n < 4; ++n)
+         if (noise & (1 << n))
+@@ -245,11 +371,18 @@ char *glsl_essl300(const char *source, int vertex) {
+         array_t *a = &arrays[i];
+         glsl_buf_t fns = {0};
+         for (int k = 0; k < NSAMPLES; ++k)
+-            if (a->used[k]) helper(&fns, &samples[k], samples[k].name, a->name, a->count, 0);
++            if (a->used[k]) {
++                helper(&fns, &samples[k], samples[k].name, a->name, a->count, 0);
++                if (samples[k].bias && !vertex) helper(&fns, &samples[k], samples[k].name, a->name, a->count, 1);
++            }
+         if (!fns.len) continue;
+-        char decl[80];
+-        snprintf(decl, sizeof decl, "%s[", a->name);
+-        const char *found = strstr(body.s, decl);
++        const char *found = NULL;
++        tok_t before = {"", 0};
++        for (const char *p = body.s; !found && *(p = past_space(p));) {
++            tok_t t = next(&p);
++            if (eq(t, a->name) && *past_space(p) == '[' && in(before, "sampler2D samplerCube sampler2DShadow sampler3D")) found = t.s;
++            before = t;
++        }
+         const char *end = found ? strchr(found, ';') : NULL;
+         if (end) {
+             glsl_buf_t with = {0};
+diff --git a/src/gl/glsl_pp.c b/src/gl/glsl_pp.c
+index 3381793..6fb7005 100644
+--- a/src/gl/glsl_pp.c
++++ b/src/gl/glsl_pp.c
+@@ -293,7 +293,8 @@ char *glsl_preprocess(const char *source, int version) {
+                     macro_t *m = find(&p, s, e - s);
+                     if (m) m->name[0] = 0;
+                 } else if (IS("version") || IS("extension") || IS("pragma")) { puts_(&out, at); }
+-                else if (IS("error") || IS("line") || n) p.bad = 1;
++                // #line only renumbers messages, and ESSL counts otherwise: dropped
++                else if (IS("error") || (n && !IS("line"))) p.bad = 1;
+             }
+             #undef IS
+             puts_(&out, "\n");
+diff --git a/src/gl/shaderconv.c b/src/gl/shaderconv.c
+index b22dd7f..4b7227d 100644
+--- a/src/gl/shaderconv.c
++++ b/src/gl/shaderconv.c
+@@ -474,6 +474,11 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+     // GLSL ES 3 has what GLSL 1.20 has: there, the source is preprocessed and its conversions written out.
+     if(hardext.glsl300es) {
+       char* plain = glsl_preprocess(pBuffer, (versionString && atoi(versionString)>=110)?atoi(versionString):110);
++      if(!plain) {
++        // what it cannot preprocess is converted as it stands, and said: macros stay unread
++        SAY_ONCE("a shader was not preprocessed (##, #error or a directive not known): its conversion to OpenGL ES may be incomplete");
++        plain = strdup(pBuffer);
++      }
+       if(plain) {
+         char* typed = glsl_convert(plain);
+         if(typed) { free(plain); plain = typed; }

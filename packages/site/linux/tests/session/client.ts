@@ -13,6 +13,7 @@ export class Client {
   readonly sent: ToHost[] = []
   readonly id = ++nextConnection
   closed = false
+  private readonly others = new Map<number, Client>()
   unique = ''
   private serial = 0
   private readonly stream = new MessageStream()
@@ -31,12 +32,24 @@ export class Client {
     this.tell({ type: 'open', connection: this.id, pid: 100 + this.id })
   }
 
+  /** A second connection of the same program: over the same port, as a forked child's is. Its answers are not read. */
+  another (): Client {
+    const other = Object.create(Client.prototype) as Client
+    const id = ++nextConnection
+    Object.assign(other, { id, closed: false, sent: [], port: this.port, others: this.others })
+    this.others.set(id, other)
+    other.tell({ type: 'open', connection: id, pid: 100 + id })
+    return other
+  }
+
   tell (data: FromHost): void { this.port.onmessage?.({ data }) }
   write (bytes: Uint8Array | string, files: PassedFile[] = []): void {
     this.tell({ type: 'data', connection: this.id, bytes: typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes, files })
   }
 
   private take (message: ToHost): void {
+    const other = 'connection' in message ? this.others.get(message.connection) : undefined
+    if (other !== undefined) { if (message.type === 'close') other.closed = true; return }
     this.sent.push(message)
     if (message.type === 'close') this.closed = true
     if (message.type !== 'data') return

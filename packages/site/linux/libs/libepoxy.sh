@@ -6,9 +6,9 @@ NAME=libepoxy V=1.5.10 URL=http://archive.ubuntu.com/ubuntu/pool/main/libe/libep
 SUM=a7ced37f4102b745ac86d6a70a9da399cc139ff168ba6b8002b4d8d43c900c15
 . "$(dirname "$0")/common.sh"
 linux () { meson_linux_build -Dglx=no -Degl=yes -Dx11=false -Dtests=true; }
-# The Khronos headers are the only thing taken from this machine: the library itself has none.
+# The library has no Khronos headers of its own: those of gpu/gl, so that no computer's version of them is in the archive.
 wasm () {
-  mkdir -p "$DEPS/include/EGL" "$DEPS/include/KHR"; cp /usr/include/EGL/*.h "$DEPS/include/EGL/"; cp /usr/include/KHR/khrplatform.h "$DEPS/include/KHR/"
+  mkdir -p "$DEPS/include/EGL" "$DEPS/include/KHR"; cp "$LIBS"/../gpu/gl/include/EGL/{egl,eglext,eglplatform}.h "$DEPS/include/EGL/"; cp "$LIBS/../gpu/gl/include/KHR/khrplatform.h" "$DEPS/include/KHR/"
   C_ARGS=-DEGL_NO_X11 meson_wasm_build -Dglx=no -Degl=yes -Dx11=false -Dtests=false
 }
 test_linux () { meson_tests linux; }

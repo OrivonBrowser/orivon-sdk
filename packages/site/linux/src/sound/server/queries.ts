@@ -66,7 +66,12 @@ const absent: Handler = () => { throw new Refused(ERR.noEntity) }
 
 const stat: Handler = (_connection, _args, reply) => { reply.u32(0).u32(0).u32(0).u32(0).u32(0) }
 
-const subscribe: Handler = (connection, args) => { connection.mask = args.u32() }
+// A daemon refuses the autoload bit and any beyond those it names.
+const subscribe: Handler = (connection, args) => {
+  const mask = args.u32()
+  if ((mask & ~0x2ff) !== 0) throw new Refused(ERR.invalid)
+  connection.mask = mask
+}
 
 export const QUERIES: Record<number, Handler> = {
   [CMD.auth]: auth,

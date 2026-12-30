@@ -5,6 +5,7 @@
 import { OP } from './gen/ops.ts'
 import type { Ctx, Say } from './group.ts'
 import type { Args, Table } from './wire.ts'
+import { pointer } from './pointer.ts'
 
 const GL = { ARRAY: 0x8892, ELEMENT: 0x8893, COPY_READ: 0x8f36, COPY_WRITE: 0x8f37, FIXED: 0x140c, FLOAT: 0x1406, VAO: 0x85b5 } as const
 const BINDING: Record<number, number> = { 0x8892: 0x8894, 0x8893: 0x8895, 0x8f36: 0x8f36, 0x8f37: 0x8f37, 0x88eb: 0x88ed, 0x88ec: 0x88ef, 0x8a11: 0x8a28, 0x8c8e: 0x8c8f }
@@ -126,7 +127,7 @@ function repack (gl: WebGL2RenderingContext): void {
     o.made ??= gl.createBuffer()
     gl.bindBuffer(GL.ARRAY, o.made)
     gl.bufferData(GL.ARRAY, data, gl.STATIC_DRAW)
-    gl.vertexAttribPointer(index, o.size, fixed ? GL.FLOAT : o.type, o.normalized, 0, 0)
+    pointer(gl, index, o.size, fixed ? GL.FLOAT : o.type, o.normalized, 0, 0)
     gl.bindBuffer(GL.ARRAY, was)
     o.version = version
   }
@@ -162,7 +163,6 @@ export function bufferCalls (t: Table, say: Say): void {
   const copy = t[OP.glCopyBufferSubData]
   set(OP.glCopyBufferSubData, 5, (c, a) => {
     const gl = c.gl, read = a.u(0), write = a.u(1), from = a.i(2), to = a.i(3), size = a.i(4)
-    if (!watched.has(gl)) { void copy?.run(c, a); return }
     const source = gl.getParameter(BINDING[read] ?? GL.COPY_READ) as WebGLBuffer | null
     const dest = gl.getParameter(BINDING[write] ?? GL.COPY_WRITE) as WebGLBuffer | null
     // The two copies of one name share what is known of it, and are of the two kinds.

@@ -10,6 +10,7 @@ const DIM_BUFFER: u32 = 5;
 const DIM_SUBPASS: u32 = 6;
 const BUILTIN_FRAG_COORD: u32 = 15;
 const LOD: u32 = 2;
+const SAMPLE: u32 = 0x40;
 
 pub fn rewrite(m: &mut Module) -> Result<(), String> {
     let mut attachments = HashSet::new();
@@ -66,7 +67,9 @@ pub fn rewrite(m: &mut Module) -> Result<(), String> {
                 out.push(inst(LOAD, &[vec4, at, var]));
                 out.push(inst(VECTOR_SHUFFLE, &[vec2, xy, at, at, 0, 1]));
                 out.push(inst(CONVERT_F_TO_S, &[ivec2, whole, xy]));
-                i = inst(IMAGE_FETCH, &[i.args[0], i.args[1], i.args[2], whole, LOD, zero]);
+                // A multisampled attachment is read at the sample the shader names.
+                let which = if i.args.get(4).is_some_and(|mask| mask & SAMPLE != 0) { [SAMPLE, i.args[5]] } else { [LOD, zero] };
+                i = inst(IMAGE_FETCH, &[i.args[0], i.args[1], i.args[2], whole, which[0], which[1]]);
             }
             IMAGE_FETCH if i.args.len() >= 4 && kinds.get(&i.args[2]) == Some(&false) => {
                 let (x, y, both) = (m.fresh(), m.fresh(), m.fresh());

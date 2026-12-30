@@ -1,0 +1,14 @@
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 6893303..32bd973 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -856,6 +856,9 @@ void APIENTRY_GL4ES gl4es_glGetIntegerv(GLenum pname, GLint *params) {
+             *params=tex->texture;
+             break;
+         // arrays...
++        case GL_POLYGON_MODE:
++            params[0] = params[1] = glstate->polygon_mode?glstate->polygon_mode:GL_FILL;
++            break;
+         case GL_POINT_SIZE_RANGE:
+         case GL_ALIASED_POINT_SIZE_RANGE:
+             gles_glGetIntegerv(GL_ALIASED_POINT_SIZE_RANGE, params);

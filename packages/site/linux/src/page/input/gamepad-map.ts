@@ -101,3 +101,9 @@ export function changes (before: Map<number, number>, now: ReadonlyMap<number, n
   }
   return events.length === 0 ? undefined : Int32Array.from(events)
 }
+
+/** The report that lets go of every button held in `before`, or undefined with none. */
+export function released (before: Map<number, number>): Int32Array | undefined {
+  const up = new Map([...before].filter(([slot, value]) => Math.floor(slot / 0x10000) === EV_KEY && value !== 0).map(([slot]) => [slot, 0]))
+  return changes(before, up)
+}

@@ -15,7 +15,7 @@ export WASIXCC_RUN_WASM_OPT=no
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 mkdir -p "$prefix/lib/pkgconfig" "$prefix/include" "$out/include/wayland"
 cp -r "$prefix/include/vulkan" "$prefix/include/vk_video" "$out/include/"
-sources="instance formats device descriptor absent pipeline command transfer render query sync access loader link stream linear"
+sources="instance formats device descriptor absent pipeline command transfer render query sync access loader link stream linear opened aliasing"
 if [ -z "${NO_WAYLAND:-}" ]; then
   wayland=${WAYLAND_INCLUDE:-$prefix/include}
   for f in wayland-client.h wayland-client-core.h wayland-client-protocol.h wayland-util.h wayland-version.h; do cp "$wayland/$f" "$out/include/wayland/"; done
@@ -39,4 +39,4 @@ if [ -z "${NO_WAYLAND:-}" ]; then
   cc "$out/orivon-frames-v1.c" -o "$out/vk-frames.o"; objects+=("$out/vk-frames.o")
 fi
 rm -f "$prefix/lib/libvulkan.a"; llvm-ar rcs "$prefix/lib/libvulkan.a" "${objects[@]}"
-[ -n "${ORIVON_RING_LINK:-}" ] || printf 'prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: vulkan\nDescription: Vulkan over WebGPU, for the display of orivon-sdk\nVersion: 1.1.0\nRequires: %s\nLibs: -L${libdir} -lvulkan\nCflags: -I${includedir}\n' "$([ -n "${NO_WAYLAND:-}" ] || echo wayland-client)" > "$prefix/lib/pkgconfig/vulkan.pc"
+[ -n "${ORIVON_RING_LINK:-}" ] || printf 'prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: vulkan\nDescription: Vulkan over WebGPU, for the display of orivon-sdk\nVersion: 1.1.0\nRequires: %s\nLibs: -L${libdir} -lvulkan -Wl,--wrap=dlopen,--wrap=dlsym,--wrap=dlclose,-u,dlclose\nCflags: -I${includedir}\n' "$([ -n "${NO_WAYLAND:-}" ] || echo wayland-client)" > "$prefix/lib/pkgconfig/vulkan.pc"

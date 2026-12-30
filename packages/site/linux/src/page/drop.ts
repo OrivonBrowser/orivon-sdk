@@ -16,9 +16,21 @@ export const appStore: Store = async (path, bytes) => {
   await writeFile(path, bytes, { flag: 'wx' })
 }
 
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length
+
+/** A file name holds 255 bytes of UTF-8: a longer one loses characters before its ending, room left for ` (2)`. */
+function fitted (name: string): string {
+  if (bytesOf(name) <= 240) return name
+  const dot = name.lastIndexOf('.')
+  const ending = dot > 0 && bytesOf(name.slice(dot)) <= 32 ? name.slice(dot) : ''
+  const kept = [...name.slice(0, name.length - ending.length)]
+  while (kept.length > 0 && bytesOf(kept.join('') + ending) > 240) kept.pop()
+  return kept.join('') + ending
+}
+
 /** A name a file may have in the drop folder: no path in it, never `.` or `..`. */
 export function safeName (name: string, taken: ReadonlySet<string>): string {
-  const plain = name.replace(/[/\\\0-\x1f]/g, '_').replace(/^\.+/, '_').slice(-200) || 'file'
+  const plain = fitted(name.replace(/[/\\\0-\x1f]/g, '_').replace(/^\.+/, '_')) || 'file'
   if (!taken.has(plain)) return plain
   const dot = plain.lastIndexOf('.')
   for (let n = 2; ; n++) {
@@ -81,14 +93,21 @@ export function taken (data: DataTransfer): Dropped {
   return { text, files, handles }
 }
 
-/** The `file:` address of each: the person's own where there is a handle, a copy otherwise. */
+/** The `file:` address of each: the person's own where there is a handle, a copy otherwise. One that cannot be given leaves the others. */
 export async function droppedUris (
-  drop: Dropped, own: ((handle: object) => Promise<string>) | undefined, copy: (files: File[]) => Promise<string[]>
+  drop: Dropped, own: ((handle: object) => Promise<string>) | undefined, copy: (files: File[]) => Promise<string[]>, refused: (error: unknown) => void = () => {}
 ): Promise<string[]> {
-  if (drop.files.length > MOST_FILES) throw new Error(`at most ${MOST_FILES} files at a time`)
   const handles = await Promise.all(drop.handles)
-  const uris = await Promise.all(handles.map(async (handle) => handle === null || own === undefined ? undefined : `file://${(await own(handle)).split('/').map(encodeURIComponent).join('/')}`))
-  const rest = drop.files.filter((_, at) => uris[at] === undefined)
+  const given = await Promise.allSettled(handles.map(async (handle) => handle === null || own === undefined ? undefined : `file://${(await own(handle)).split('/').map(encodeURIComponent).join('/')}`))
+  const rest = drop.files.filter((_, at) => given[at]?.status === 'fulfilled' && given[at].value === undefined)
   const copies = rest.length === 0 ? [] : await copy(rest)
-  return uris.map((uri) => uri ?? copies.shift() as string)
+  const uris: string[] = []
+  const failed: unknown[] = []
+  for (const one of given) {
+    if (one.status === 'rejected') failed.push(one.reason)
+    else uris.push(one.value ?? copies.shift() as string)
+  }
+  if (uris.length === 0 && failed.length > 0) throw failed[0]
+  for (const error of failed) refused(error)
+  return uris
 }

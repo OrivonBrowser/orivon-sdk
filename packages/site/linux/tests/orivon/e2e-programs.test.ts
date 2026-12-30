@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
 import { clickAddressBarRetrying, pressCommand } from '../support/e2e-helpers.js'
-import { browser, closeElectronApp, colours, delay, open, picture, previewSite, serve, siteBuilt, viewAt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, colours, delay, open, picture, previewSite, serve, siteBuilt, viewAt, waitFor, type Browser, closeTab } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -60,7 +60,7 @@ describe.skipIf(!siteBuilt('input'))('a program with a window', () => {
     await page.keyboard.type('a')
     expect(await waitFor(() => said(on, /^key 30 down$/) === before + 1)).toBe(true)
     const pid = async (): Promise<number> => await on.app.evaluate(({ webContents }, at) => webContents.getAllWebContents().filter((one) => one.getURL().startsWith(at)).length, site.url)
-    await pressCommand(on.app, site.url, 'tab.close')
+    await closeTab(on, site.url)
     expect(await waitFor(async () => await pid() === 0)).toBe(true)
   }, 90_000)
 })

@@ -1,5 +1,6 @@
 /* What a program asks. What never changes is asked once. */
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include "internal.h"
 
@@ -59,16 +60,23 @@ static int values (GLenum pname, double *v) {
   return n;
 }
 
+/* A value too large for the type asked for is its nearest one (MAX_ELEMENT_INDEX, a stencil mask of all ones), and a
+ * colour or depth, which is 0 to 1, spans the integers. */
+static int scaled (GLenum pname) { return pname == GL_COLOR_CLEAR_VALUE || pname == GL_BLEND_COLOR || pname == GL_DEPTH_CLEAR_VALUE || pname == GL_DEPTH_RANGE; }
+static int64_t nearest (double v, int64_t most) {
+  if (v >= (double) most) return most;
+  if (v <= -(double) most - 1) return -most - 1;
+  return (int64_t) (v < 0 ? v - 0.5 : v + 0.5);
+}
 GL_APICALL void GL_APIENTRY glGetIntegerv (GLenum pname, GLint *data) {
   double v[64];
   int n = values (pname, v);
-  int scaled = pname == GL_COLOR_CLEAR_VALUE || pname == GL_BLEND_COLOR || pname == GL_DEPTH_CLEAR_VALUE || pname == GL_DEPTH_RANGE;
-  for (int i = 0; i < n; i++) data[i] = scaled ? (GLint) (v[i] * 2147483647.0) : (GLint) (int64_t) (v[i] < 0 ? v[i] - 0.5 : v[i] + 0.5);
+  for (int i = 0; i < n; i++) data[i] = (GLint) nearest (scaled (pname) ? v[i] * INT32_MAX : v[i], INT32_MAX);
 }
 GL_APICALL void GL_APIENTRY glGetInteger64v (GLenum pname, GLint64 *data) {
   double v[64];
   int n = values (pname, v);
-  for (int i = 0; i < n; i++) data[i] = (GLint64) (v[i] < 0 ? v[i] - 0.5 : v[i] + 0.5);
+  for (int i = 0; i < n; i++) data[i] = (GLint64) nearest (scaled (pname) ? v[i] * INT32_MAX : v[i], INT64_MAX);
 }
 GL_APICALL void GL_APIENTRY glGetFloatv (GLenum pname, GLfloat *data) {
   double v[64];
@@ -83,7 +91,7 @@ GL_APICALL void GL_APIENTRY glGetBooleanv (GLenum pname, GLboolean *data) {
 static int indexed (GLenum pname, GLuint index, double *v) { return orivon_gl_get (GET_INDEXED, pname, index, 0, NULL, 0, v, 1, NULL, 0); }
 GL_APICALL void GL_APIENTRY glGetIntegeri_v (GLenum target, GLuint index, GLint *data) {
   double v;
-  if (indexed (target, index, &v) == 1) *data = (GLint) v;
+  if (indexed (target, index, &v) == 1) *data = (GLint) nearest (v, INT32_MAX);
 }
 GL_APICALL void GL_APIENTRY glGetInteger64i_v (GLenum target, GLuint index, GLint64 *data) {
   double v;
@@ -139,7 +147,7 @@ GL_APICALL const GLubyte *GL_APIENTRY glGetStringi (GLenum name, GLuint index) {
 #define ONE(kind, a, b, c) orivon_gl_get (kind, a, b, c, NULL, 0, &v, 1, NULL, 0) == 1
 GL_APICALL GLboolean GL_APIENTRY glIsEnabled (GLenum cap) {
   double v = 0;
-  if (orivon_gl_kept_get (cap, &v) == 1) return v != 0;
+  if (orivon_gl_kept_is_cap (cap) && orivon_gl_kept_get (cap, &v) == 1) return v != 0;
   return (ONE (GET_IS_ENABLED, cap, 0, 0)) && v != 0;
 }
 /* Asked once for a framebuffer, until a call that can change the answer (core.c). */
@@ -170,7 +178,7 @@ GL_APICALL void GL_APIENTRY glGetFramebufferAttachmentParameteriv (GLenum target
 }
 GL_APICALL void GL_APIENTRY glGetTexParameteriv (GLenum target, GLenum pname, GLint *params) {
   double v;
-  if (ONE (GET_TEX_PARAM, target, pname, 0)) *params = (GLint) v;
+  if (ONE (GET_TEX_PARAM, target, pname, 0)) *params = (GLint) nearest (v, INT32_MAX);
 }
 GL_APICALL void GL_APIENTRY glGetTexParameterfv (GLenum target, GLenum pname, GLfloat *params) {
   double v;
@@ -178,7 +186,7 @@ GL_APICALL void GL_APIENTRY glGetTexParameterfv (GLenum target, GLenum pname, GL
 }
 GL_APICALL void GL_APIENTRY glGetSamplerParameteriv (GLuint sampler, GLenum pname, GLint *params) {
   double v;
-  if (ONE (GET_SAMPLER_PARAM, sampler, pname, 0)) *params = (GLint) v;
+  if (ONE (GET_SAMPLER_PARAM, sampler, pname, 0)) *params = (GLint) nearest (v, INT32_MAX);
 }
 GL_APICALL void GL_APIENTRY glGetSamplerParameterfv (GLuint sampler, GLenum pname, GLfloat *params) {
   double v;

@@ -39,6 +39,7 @@ GL_APICALL void GL_APIENTRY glBufferSubData (GLenum target, GLintptr offset, GLs
   struct orivon_buffer *b = bound (target);
   if (!b) return;
   if (offset < 0 || size < 0 || offset + size > b->size) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  if (b->map) { orivon_gl_error (GL_INVALID_OPERATION); return; }
   if (!size || !data) return;
   if (b->shadow) memcpy (b->shadow + offset, data, (size_t) size);
   uint32_t words[2] = { target, (uint32_t) offset };
@@ -49,7 +50,9 @@ GL_APICALL void *GL_APIENTRY glMapBufferRange (GLenum target, GLintptr offset, G
   struct orivon_buffer *b = bound (target);
   if (!b) return NULL;
   if (offset < 0 || length < 0 || offset + length > b->size || (access & ~0x3fu)) { orivon_gl_error (GL_INVALID_VALUE); return NULL; }
-  if (b->map || !length || !(access & (GL_MAP_READ_BIT | GL_MAP_WRITE_BIT))) { orivon_gl_error (GL_INVALID_OPERATION); return NULL; }
+  GLbitfield unread = GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_UNSYNCHRONIZED_BIT;
+  if (b->map || !length || !(access & (GL_MAP_READ_BIT | GL_MAP_WRITE_BIT)) || ((access & GL_MAP_READ_BIT) && (access & unread))
+      || ((access & GL_MAP_FLUSH_EXPLICIT_BIT) && !(access & GL_MAP_WRITE_BIT))) { orivon_gl_error (GL_INVALID_OPERATION); return NULL; }
   if (!(b->map = calloc (1, (size_t) length))) { orivon_gl_error (GL_OUT_OF_MEMORY); return NULL; }
   b->map_offset = offset, b->map_length = length, b->map_access = access;
   /* What is not invalidated is what the buffer holds: unmapping writes the whole range back. */
@@ -66,6 +69,19 @@ GL_APICALL void *GL_APIENTRY glMapBufferRange (GLenum target, GLintptr offset, G
   }
   return b->map;
 }
+
+#ifndef ORIVON_DESKTOP_GL
+GL_APICALL GLboolean GL_APIENTRY glUnmapBuffer (GLenum target);
+GL_APICALL void GL_APIENTRY glGetBufferPointerv (GLenum target, GLenum pname, void **params);
+/* GL_OES_mapbuffer: the whole buffer, to be written, and what is not written stays. */
+GL_APICALL void *GL_APIENTRY glMapBufferOES (GLenum target, GLenum access) {
+  if (access != 0x88B9 /* GL_WRITE_ONLY_OES */) { orivon_gl_error (GL_INVALID_ENUM); return NULL; }
+  struct orivon_buffer *b = bound (target);
+  return b ? glMapBufferRange (target, 0, b->size, GL_MAP_WRITE_BIT) : NULL;
+}
+GL_APICALL GLboolean GL_APIENTRY glUnmapBufferOES (GLenum target) { return glUnmapBuffer (target); }
+GL_APICALL void GL_APIENTRY glGetBufferPointervOES (GLenum target, GLenum pname, void **params) { glGetBufferPointerv (target, pname, params); }
+#endif
 
 static void flush_range (GLenum target, struct orivon_buffer *b, GLintptr offset, GLsizeiptr length) {
   if (!length) return;
@@ -93,7 +109,9 @@ GL_APICALL GLboolean GL_APIENTRY glUnmapBuffer (GLenum target) {
 
 GL_APICALL void GL_APIENTRY glGetBufferPointerv (GLenum target, GLenum pname, void **params) {
   struct orivon_buffer *b = bound (target);
-  if (b && pname == GL_BUFFER_MAP_POINTER) *params = b->map;
+  if (!b) return;
+  if (pname == GL_BUFFER_MAP_POINTER) *params = b->map;
+  else orivon_gl_error (GL_INVALID_ENUM);
 }
 static int buffer_param (GLenum target, GLenum pname, GLint64 *v) {
   struct orivon_buffer *b = bound (target);
@@ -105,6 +123,7 @@ static int buffer_param (GLenum target, GLenum pname, GLint64 *v) {
     case GL_BUFFER_ACCESS_FLAGS: *v = b->map ? b->map_access : 0; return 1;
     case GL_BUFFER_MAP_LENGTH: *v = b->map ? b->map_length : 0; return 1;
     case GL_BUFFER_MAP_OFFSET: *v = b->map ? b->map_offset : 0; return 1;
+    case 0x88BB /* GL_BUFFER_ACCESS_OES */: *v = 0x88B9; return 1;
     default: orivon_gl_error (GL_INVALID_ENUM); return 0;
   }
 }

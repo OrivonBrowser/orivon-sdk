@@ -6,7 +6,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ui=$here/../..
 deps=$1; out=$(mkdir -p "$2" && cd "$2" && pwd)
-ORIVON_DEPS=${deps%/fork} bash "$ui/libs/x11-runtime.sh" "$out/runtime" > /dev/null
+ORIVON_KEYMAPS=none ORIVON_DEPS=${deps%/fork} bash "$ui/libs/x11-runtime.sh" "$out/runtime" > /dev/null
 rm -rf "$out/files" "$out/runtime/xkm"; mkdir -p "$out/files/bin" "$out/runtime/xkm"; cp -r "$out/runtime" "$out/files/x11"; cp "$deps/bin/xeyes" "$out/files/bin/"
 mapfile -t env < <(cd "$ui" && node --input-type=module -e "import { environment } from './serve/x11.js'; for (const [k, v] of Object.entries(environment)) console.log('--env\n' + k + '=' + v)")
 printf '[{"type":"sleep","ms":10000},{"type":"sleep","ms":10000},{"type":"sleep","ms":10000},{"type":"sleep","ms":10000},{"type":"expect","text":"END-OF-KEYMAPS","limit":19000},{"type":"sleep","ms":500}]' > "$out/steps.json"

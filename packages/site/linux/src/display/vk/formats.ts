@@ -1,6 +1,6 @@
 // VkFormat and the other numbers of Vulkan, as WebGPU names.
 
-export interface Format { gpu: GPUTextureFormat, bytes: number, block: number, depth?: boolean, stencil?: boolean, sample: 'float' | 'uint' | 'sint' }
+export interface Format { gpu: GPUTextureFormat, bytes: number, block: number, depth?: boolean, stencil?: boolean, /** Its alpha reads as one. */ opaque?: boolean, sample: 'float' | 'uint' | 'sint' }
 
 const f = (gpu: GPUTextureFormat, bytes: number, block = 1): Format => ({
   gpu, bytes, block, sample: gpu.endsWith('uint') ? 'uint' : gpu.endsWith('sint') ? 'sint' : 'float',
@@ -24,7 +24,7 @@ export const FORMATS: ReadonlyMap<number, Format> = new Map<number, Format>([
   [133, f('bc1-rgba-unorm', 8, 4)], [134, f('bc1-rgba-unorm-srgb', 8, 4)], [135, f('bc2-rgba-unorm', 16, 4)], [136, f('bc2-rgba-unorm-srgb', 16, 4)],
   [137, f('bc3-rgba-unorm', 16, 4)], [138, f('bc3-rgba-unorm-srgb', 16, 4)], [139, f('bc4-r-unorm', 8, 4)], [140, f('bc4-r-snorm', 8, 4)], [141, f('bc5-rg-unorm', 16, 4)], [142, f('bc5-rg-snorm', 16, 4)],
   // Without alpha the views are swizzled to one (gpu/vk/device.c).
-  [131, f('bc1-rgba-unorm', 8, 4)], [132, f('bc1-rgba-unorm-srgb', 8, 4)], [144, f('bc6h-rgb-float', 16, 4)],
+  [131, { ...f('bc1-rgba-unorm', 8, 4), opaque: true }], [132, { ...f('bc1-rgba-unorm-srgb', 8, 4), opaque: true }], [144, f('bc6h-rgb-float', 16, 4)],
   [143, f('bc6h-rgb-ufloat', 16, 4)], [145, f('bc7-rgba-unorm', 16, 4)], [146, f('bc7-rgba-unorm-srgb', 16, 4)],
 ])
 

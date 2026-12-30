@@ -9,8 +9,8 @@
   "include": ["src/**/*.ts", "tests/**/*.ts"],
   // These run inside a built checkout of the browser, or against a program's own host.
   "exclude": [
-    "tests/xwm/host.ts", "tests/gtk/run-wasm.ts", "tests/orivon",
+    "tests/xwm/host.ts", "tests/gtk/run-wasm.ts", "tests/orivon", "tests/probes/life/*.e2e.ts",
     // These need Playwright: `npm run test:linux`.
-    "tests/render", "tests/hostile", "tests/page/browser.test.ts", "tests/page/headful.test.ts", "tests/page/own.test.ts", "tests/sound/tab.ts", "tests/sound/in-tab.ts"
+    "tests/render", "tests/hostile", "tests/page/browser.test.ts", "tests/page/headful.test.ts", "tests/page/own.test.ts", "tests/page/folder-linux.test.ts", "tests/sound/tab.ts", "tests/sound/in-tab.ts"
   ]
 }

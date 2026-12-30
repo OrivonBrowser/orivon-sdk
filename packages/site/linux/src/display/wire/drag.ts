@@ -10,11 +10,13 @@ import type { Surface } from './surface.js'
 type Dragged = Offered & { actions: number, resource?: Resource }
 
 interface Under { hit: { x: number, y: number, part: string } | undefined, surface: Surface | undefined }
-interface Target { surface: Surface, offers: Resource[], accepted: string | null, actions: number, preferred: number, chosen: number }
+interface Target { surface: Surface, offers: Resource[], accepted: string | null, actions: number, preferred: number, chosen: number, dropped: boolean, finished: boolean }
 
 export class Drag {
   private going: { source: Dragged | undefined, origin: Client | undefined, dropped?: () => void } | undefined
   private target: Target | undefined
+  /** The action the person asks for with a key held: Shift moves, Control copies. */
+  private forced = 0
 
   private readonly server: Server
   private readonly devices: (client: Client) => Resource[]
@@ -36,6 +38,23 @@ export class Drag {
     pointer.enter(undefined)
     if (finger !== undefined) this.server.seat.touch.drag(finger)
     this.going = { source, origin: origin.resource.client }
+    this.forced = 0
+    // A key held before the drag began counts, not only one pressed during it.
+    this.modifiers(this.server.seat.keyboard.depressed)
+    // The pointer may have gone on since the press: what is under it is told now, not at its next move. It is entered,
+    // then moved over: a program answers the move with what it takes.
+    if (finger !== undefined) return
+    const now = (performance.timeOrigin + performance.now()) >>> 0
+    this.motion(now, pointer.under())
+    this.motion(now, pointer.under())
+  }
+
+  modifiers (depressed: number): void {
+    this.forced = (depressed & 1) !== 0 ? 2 : (depressed & 4) !== 0 ? 1 : 0
+    const source = this.going?.source
+    if (this.target === undefined || source === undefined || this.target.dropped) return
+    this.choose(this.target, source)
+    this.ready()
   }
 
   motion (time: number, under: Under): void {
@@ -55,7 +74,7 @@ export class Drag {
 
   private enter (surface: Surface, x: number, y: number): void {
     const source = this.going?.source
-    const target: Target = { surface, offers: [], accepted: null, actions: 0, preferred: 0, chosen: 0 }
+    const target: Target = { surface, offers: [], accepted: null, actions: 0, preferred: 0, chosen: 0, dropped: false, finished: false }
     this.target = target
     const serial = this.server.serial()
     for (const device of this.devices(surface.resource.client)) {
@@ -73,6 +92,16 @@ export class Drag {
   }
 
   private implement (offer: Resource, target: Target, source: Dragged): void {
+    // Given up after the drop, unfinished: the source is told, or it would wait for ever.
+    offer.onDestroy(() => {
+      // A program with two data devices has an offer on each: the other may still be reading.
+      target.offers = target.offers.filter(other => other !== offer)
+      if (target.offers.length > 0) return
+      if (!target.dropped || target.finished || source.resource?.alive !== true) return
+      target.finished = true
+      if (offer.version < 3) wlDataSourceSend.dndFinished(source.resource)
+      else source.cancel()
+    })
     offer.implement<WlDataOfferRequests>({
       accept: (_serial, type) => {
         if (this.target !== target) return
@@ -87,11 +116,14 @@ export class Drag {
       },
       destroy: () => {},
       finish: () => {
+        if (!target.dropped) throw offer.error(wlDataOfferError.invalidFinish, 'nothing was dropped yet')
         if (target.accepted === null) throw offer.error(wlDataOfferError.invalidFinish, 'nothing was accepted')
+        target.finished = true
         if (source.resource !== undefined) wlDataSourceSend.dndFinished(source.resource)
       },
       setActions: (actions, preferred) => {
         if ((actions & ~7) !== 0) throw offer.error(wlDataOfferError.invalidActionMask, `actions ${actions}`)
+        if (preferred !== 0 && ((preferred & (preferred - 1)) !== 0 || (preferred & actions) === 0)) throw offer.error(wlDataOfferError.invalidAction, `preferred ${preferred} of ${actions}`)
         target.actions = actions
         target.preferred = preferred
         this.choose(target, source)
@@ -102,7 +134,8 @@ export class Drag {
 
   private choose (target: Target, source: Dragged): void {
     const both = source.actions & target.actions
-    const chosen = (both & target.preferred) !== 0 ? target.preferred : both & -both
+    const forced = (both & this.forced) !== 0 ? this.forced : 0
+    const chosen = forced || ((both & target.preferred) !== 0 ? target.preferred : both & -both)
     if (chosen === target.chosen) return
     target.chosen = chosen
     for (const offer of target.offers) wlDataOfferSend.action(offer, chosen)
@@ -125,8 +158,11 @@ export class Drag {
     const source = going.source
     const taken = target !== undefined && (source === undefined || (target.accepted !== null && ((source.resource?.version ?? 3) < 3 || target.chosen !== 0)))
     if (taken) {
+      target.dropped = true
       for (const device of this.devices(target.surface.resource.client)) wlDataDeviceSend.drop(device)
       if (source?.resource !== undefined) wlDataSourceSend.dndDropPerformed(source.resource)
+      // As a compositor does when its grab ends: the pointer is no longer over the target, whose offer stays good.
+      for (const device of this.devices(target.surface.resource.client)) wlDataDeviceSend.leave(device)
     } else {
       this.leave()
       source?.cancel()
@@ -144,6 +180,7 @@ export class Drag {
   external (offered: Offered, under: Under, done: () => void = () => {}): void {
     if (this.going !== undefined || under.surface === undefined) return
     this.going = { source: { ...offered, actions: 1 }, origin: undefined }
+    this.forced = 0
     this.motion(0, under)
     // Some toolkits answer a move, not the entry (GTK 3): the pointer "moves" where it is until the drop or the end.
     let time = 0

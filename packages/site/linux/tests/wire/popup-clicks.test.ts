@@ -1,7 +1,9 @@
 // Presses, releases, the wheel and drags while a popup with a grab opens and closes: none goes to a popup its program
 // has already destroyed, the order stays, and none is eaten by a popup that was never shown.
 import { describe, expect, it } from 'vitest'
-import type { Program } from './program.js'
+import * as core from '../../src/display/wire/gen/core.js'
+import { Program } from './program.js'
+import { window } from './scene.js'
 import { type Input, after, completions, lift, press } from './popup.js'
 
 const at = (kind: 'move' | 'down' | 'up', x: number, y: number): Input => ({ type: 'pointer', kind, x, y, button: 0, time: 1 })
@@ -119,5 +121,41 @@ describe('a press beside a popup that was asked for', () => {
     await after(300)
     await program.settle()
     expect(program.of('popup_done')).toHaveLength(1)
+  })
+})
+
+describe('a popup that grabs and is never shown', () => {
+  it('keeps the pointer from no other program', async () => {
+    const { server } = await completions(false)
+    const other = new Program(server)
+    const scene = await window(other)
+    other.request(scene.seat, 'get_pointer', { new: core.wlPointer })
+    await other.settle()
+    const made = server.windows.all.at(-1)
+    expect(made?.surface.resource.client).not.toBe(server.windows.all[0]?.surface.resource.client)
+    server.input(at('move', (made?.x ?? 0) + 5, (made?.y ?? 0) + 5))
+    server.input(at('down', (made?.x ?? 0) + 5, (made?.y ?? 0) + 5))
+    server.input(at('up', (made?.x ?? 0) + 5, (made?.y ?? 0) + 5))
+    await other.settle()
+    expect(other.of('button')).toHaveLength(2)
+  })
+})
+
+describe('a window that asks for the keyboard while its own menu has it', () => {
+  it('gets it when the menu closes', async () => {
+    const { server, program, close } = await completions()
+    await window(program)
+    const dialog = server.windows.all.filter(w => w.role === 'toplevel').at(-1)
+    await program.settle()
+    close()
+    await program.settle()
+    expect(server.seat.keyboard.window).toBe(dialog)
+  })
+
+  it('and the menu\'s parent gets it where nothing asked', async () => {
+    const { server, program, close } = await completions()
+    close()
+    await program.settle()
+    expect(server.seat.keyboard.window).toBe(server.windows.all[0])
   })
 })

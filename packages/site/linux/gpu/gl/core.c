@@ -64,8 +64,22 @@ static int certain (uint16_t op) {
   }
 }
 
+/* EGL's, where the program has a window: told before the window's framebuffer is first drawn or read in a frame. */
+void (*orivon_gl_first_draw) (void);
+static int frames (uint16_t op) {
+  switch (op) {
+    case OP_glDrawArrays: case OP_glDrawArraysInstanced: case OP_glDrawElements: case OP_glDrawElementsInstanced: case OP_glClear:
+    case OP_glClearBufferfv: case OP_glClearBufferiv: case OP_glClearBufferuiv: case OP_glClearBufferfi: return GL_FRAMEBUFFER_BINDING;
+    case OP_glBlitFramebuffer: return GL_FRAMEBUFFER_BINDING;
+    case OP_glReadPixels: case OP_glCopyTexImage2D: case OP_glCopyTexSubImage2D: return GL_READ_FRAMEBUFFER_BINDING;
+    default: return 0;
+  }
+}
+
 static uint32_t *record (struct orivon_context *ctx, uint16_t op, uint16_t flags, uint32_t bytes) {
   if (!orivon_gl_ring) return NULL;
+  double bound = 1;
+  if (ctx && orivon_gl_first_draw && frames (op) && orivon_gl_kept_get ((GLenum) frames (op), &bound) == 1 && bound == 0) orivon_gl_first_draw ();
   pthread_mutex_lock (&lock);
   if (orivon_gl_ctx && reshapes (op)) orivon_gl_ctx->share->fb_generation++;
   if (ctx && !certain (op)) ctx->doubt = 1;

@@ -1,0 +1,106 @@
+--- a/src/gl/getter.c	2026-12-29 13:28:19.653704032 +0000
++++ b/src/gl/getter.c	2026-12-29 13:59:11.804968279 +0000
+@@ -273,8 +273,19 @@
+ 
+ #define TOP(A) (glstate->A->stack+(glstate->A->top*16))
+ 
++#ifndef GL_CURRENT_RASTER_POSITION
++#define GL_CURRENT_RASTER_POSITION 0x0B07
++#define GL_CURRENT_RASTER_POSITION_VALID 0x0B08
++#endif
++#ifndef GL_BLEND_COLOR
++#define GL_BLEND_COLOR 0x8005
++#endif
++
+ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+     switch (pname) {
++        case GL_CURRENT_RASTER_POSITION_VALID:
++            *params = 1;
++            break;
+         case GL_MAJOR_VERSION:
+             *params = globals4es.gl/10;
+             break;
+@@ -844,6 +855,12 @@
+             for (dummy=0; dummy<4; dummy++)
+                 params[dummy]=glstate->color[dummy];
+             break;
++        case GL_CURRENT_RASTER_POSITION:
++            params[0] = glstate->raster.rPos.x;
++            params[1] = glstate->raster.rPos.y;
++            params[2] = glstate->raster.rPos.z;
++            params[3] = 1;
++            break;
+         case GL_CURRENT_SECONDARY_COLOR:
+             for (dummy=0; dummy<4; dummy++)
+                 params[dummy]=glstate->secondary[dummy];
+@@ -914,6 +931,12 @@
+         case GL_CURRENT_COLOR:
+             memcpy(params, glstate->color, 4*sizeof(GLfloat));
+             break;
++        case GL_CURRENT_RASTER_POSITION:
++            params[0] = glstate->raster.rPos.x;
++            params[1] = glstate->raster.rPos.y;
++            params[2] = glstate->raster.rPos.z;
++            params[3] = 1;
++            break;
+         case GL_CURRENT_SECONDARY_COLOR:
+             memcpy(params, glstate->secondary, 4*sizeof(GLfloat));
+             break;
+@@ -992,6 +1015,12 @@
+             memcpy(tmp, glstate->color, 4*sizeof(GLfloat));
+             for(int i=0; i<4; i++) params[i] = tmp[i];
+             break;
++        case GL_CURRENT_RASTER_POSITION:
++            params[0] = glstate->raster.rPos.x;
++            params[1] = glstate->raster.rPos.y;
++            params[2] = glstate->raster.rPos.z;
++            params[3] = 1;
++            break;
+         case GL_CURRENT_SECONDARY_COLOR:
+             memcpy(tmp, glstate->secondary, 4*sizeof(GLfloat));
+             for(int i=0; i<4; i++) params[i] = tmp[i];
+@@ -1016,10 +1045,13 @@
+             params[0] = glstate->depth.Near;
+             params[1] = glstate->depth.Far;
+             break;
+-        default:
++        default: {
+             errorGL();
+             gles_glGetFloatv(pname, tmp);
+-            params[0] = tmp[0];
++            const int n = (pname==GL_COLOR_CLEAR_VALUE || pname==GL_BLEND_COLOR || pname==GL_VIEWPORT || pname==GL_SCISSOR_BOX)?4:
++                (pname==GL_MAX_VIEWPORT_DIMS || pname==GL_ALIASED_LINE_WIDTH_RANGE)?2:1;
++            for(int i=0; i<n; i++) params[i] = tmp[i];
++        }
+     }
+ }
+ AliasExport(void,glGetDoublev,,(GLenum pname, GLdouble *params));
+--- a/src/gl/raster.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/raster.c	2026-12-29 13:58:23.914706811 +0000
+@@ -37,9 +37,11 @@
+     GLfloat w2, h2;
+     w2=glstate->raster.viewport.width/2.0f;
+     h2=glstate->raster.viewport.height/2.0f;
+-    glstate->raster.rPos.x = transl[0]*w2+w2;
+-    glstate->raster.rPos.y = transl[1]*h2+h2;
+-    glstate->raster.rPos.z = transl[2];
++    // to window coordinates: by w first, and the depth as glWindowPos gives it
++    GLfloat w = transl[3]!=0.0f?transl[3]:1.0f;
++    glstate->raster.rPos.x = transl[0]/w*w2+w2;
++    glstate->raster.rPos.y = transl[1]/w*h2+h2;
++    glstate->raster.rPos.z = transl[2]/w*0.5f+0.5f;
+ }
+ #if !defined(NO_EGL) && !defined(NOX11)
+ void refreshMainFBO();
+--- a/src/gl/texenv.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/texenv.c	2026-12-29 13:58:23.915722865 +0000
+@@ -636,7 +636,8 @@
+ 	}
+     if(target==GL_TEXTURE_ENV && pname==GL_TEXTURE_ENV_COLOR) {
+         GLfloat p[4];
+-        p[0] = param[0]; p[1] = param[1]; p[2] = param[2]; p[3] = param[3];
++        // a colour of integers spreads over [-1,1]
++        for(int i=0; i<4; i++) p[i] = (2.0*param[i]+1.0)/4294967295.0;
+         DBG(printf("Color=%d/%d/%d/%d\n", param[0], param[1], param[2], param[3]);)
+         gl4es_glTexEnvfv(target, pname, p);
+     } else

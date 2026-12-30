@@ -1,0 +1,22 @@
+Athena's and Motif's vendor shells replace libXt's: shared libraries on Linux let them, a static link stops at the
+two definitions where -lXt comes first.
+
+--- a/src/Vendor.c	2021-01-24 14:47:39.000000000 +0000
++++ b/src/Vendor.c	2026-12-29 12:08:25.538081853 +0000
+@@ -82,7 +82,7 @@
+ #endif
+ 
+ /* *INDENT-OFF* */
+-externaldef(vendorshellclassrec)
++externaldef(vendorshellclassrec) __attribute__((weak))
+ VendorShellClassRec vendorShellClassRec = {
+     {
+      /* superclass            */ (WidgetClass) &wmShellClassRec,
+@@ -138,6 +138,6 @@
+ /* *INDENT-ON* */
+ 
+ #if !defined(AIXSHLIB) || !defined(SHAREDCODE)
+-externaldef(vendorshellwidgetclass)
++externaldef(vendorshellwidgetclass) __attribute__((weak))
+ WidgetClass vendorShellWidgetClass = (WidgetClass) (&vendorShellClassRec);
+ #endif

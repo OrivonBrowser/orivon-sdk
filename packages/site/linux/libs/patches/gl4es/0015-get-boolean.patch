@@ -1,0 +1,33 @@
+--- a/src/gl/getter.c	2026-12-29 13:59:11.804968279 +0000
++++ b/src/gl/getter.c	2026-12-29 14:00:26.464912422 +0000
+@@ -1,3 +1,4 @@
++#include <math.h>
+ #include <gl4eshint.h>
+ #include "../glx/hardext.h"
+ #include "debug.h"
+@@ -964,6 +965,15 @@
+ }
+ AliasExport(void,glGetFloatv,,(GLenum pname, GLfloat *params));
+ 
++// what OpenGL ES has no booleans of (matrices, colours, the fixed pipeline) is asked as floats
++void APIENTRY_GL4ES gl4es_glGetBooleanv(GLenum pname, GLboolean *params) {
++    GLfloat values[16];
++    for(int i=0; i<16; i++) values[i] = NAN;
++    gl4es_glGetFloatv(pname, values);
++    for(int i=0; i<16 && !isnan(values[i]); i++) params[i] = values[i]!=0.0f;
++}
++AliasExport(void,glGetBooleanv,,(GLenum pname, GLboolean *params));
++
+ void APIENTRY_GL4ES gl4es_glGetDoublev(GLenum pname, GLdouble *params) {
+     DBG(printf("glGetDoublev(%s, %p)\n", PrintEnum(pname), params);)
+     GLfloat tmp[4*4];
+--- a/src/gl/wrap/skips.h	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/wrap/skips.h	2026-12-29 14:00:26.465318035 +0000
+@@ -60,6 +60,7 @@
+ #define skip_glGetPointerv
+ #define skip_glGetIntegerv
+ #define skip_glGetFloatv
++#define skip_glGetBooleanv
+ #define skip_glGetString
+ #define skip_glGetLightfv
+ #define skip_glGetMaterialfv

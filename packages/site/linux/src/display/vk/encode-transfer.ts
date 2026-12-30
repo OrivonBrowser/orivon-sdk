@@ -1,7 +1,9 @@
 // The commands that copy, blit, fill and clear outside a render pass.
 
+import { finite } from './pass.ts'
 import type { ByteCopy } from './bytes.ts'
-import type { Buffer, Image, Objects } from './objects.ts'
+import { align, type Buffer, type Image, type Objects } from './objects.ts'
+import { texelOf } from './texel-of.ts'
 import type { Resolver } from './resolve.ts'
 import { bufferToImage, imageToBuffer, region, type Blitter, type Frame } from './transfer.ts'
 import { CMD, fail, type Reader } from './wire.ts'
@@ -42,7 +44,9 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
           const [sm, sl, sx, sy, sz, dm, dl, dx, dy, dz, width, height, depth, layers, aspect] = r.list(15) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
           const side = (image: Image, mip: number, x: number, y: number, z: number, layer: number): GPUTexelCopyTextureInfo =>
             ({ texture: image.gpu, mipLevel: mip, origin: { x, y, z: image.dim === '3d' ? z : layer }, aspect: src.format.depth !== true ? 'all' : aspect === 4 ? 'stencil-only' : aspect === 2 && src.format.stencil === true ? 'depth-only' : 'all' })
-          frame.encoder().copyTextureToTexture(side(src, sm, sx, sy, sz, sl), side(dst, dm, dx, dy, dz, dl), { width, height, depthOrArrayLayers: src.dim === '3d' ? depth : layers })
+          const extent = { width, height, depthOrArrayLayers: src.dim === '3d' ? depth : layers }
+          if (bare(src) === bare(dst)) frame.encoder().copyTextureToTexture(side(src, sm, sx, sy, sz, sl), side(dst, dm, dx, dy, dz, dl), extent)
+          else reinterpret(frame, src, side(src, sm, sx, sy, sz, sl), dst, side(dst, dm, dx, dy, dz, dl), extent)
         }
         return
       }
@@ -110,6 +114,27 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
     }
 }
 
+const bare = (image: Image): string => image.format.gpu.replace('-srgb', '')
+
+/** vkCmdCopyImage between formats of one texel size: WebGPU copies between like formats alone, so the bytes go
+ * through a buffer. A block of the compressed side is a texel of the other. */
+function reinterpret (frame: Frame, src: Image, from: GPUTexelCopyTextureInfo, dst: Image, to: GPUTexelCopyTextureInfo, extent: GPUExtent3DDictStrict): void {
+  const a = src.format, b = dst.format
+  if (a.bytes !== b.bytes || a.depth === true || b.depth === true || a.stencil === true || b.stencil === true) return frame.log('a copy between images of formats that do not match')
+  const across = Math.ceil(extent.width / a.block), down = Math.ceil((extent.height ?? 1) / a.block), layers = extent.depthOrArrayLayers ?? 1
+  if (across === 0 || down === 0 || layers === 0) return
+  const bytesPerRow = align(across * a.bytes, 256)
+  const length = bytesPerRow * down * layers
+  if (length > MAX_REINTERPRET) return frame.log('a copy of more than 256 MiB between images of two formats')
+  frame.spend(length / 1024)
+  const temp = frame.device.createBuffer({ size: length, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST })
+  frame.scratch.push(temp)
+  const buffer = { buffer: temp, bytesPerRow, rowsPerImage: down }
+  frame.encoder().copyTextureToBuffer(from, buffer, { width: across * a.block, height: down * a.block, depthOrArrayLayers: layers })
+  frame.encoder().copyBufferToTexture(buffer, to, { width: across * b.block, height: down * b.block, depthOrArrayLayers: layers })
+}
+const MAX_REINTERPRET = 2 ** 28
+
 function fromData (frame: Frame, buffer: Buffer, offset: number, data: Uint8Array): void {
   if (data.length === 0) return
   const temp = frame.device.createBuffer({ size: data.length, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
@@ -119,6 +144,35 @@ function fromData (frame: Frame, buffer: Buffer, offset: number, data: Uint8Arra
   frame.encoder().copyBufferToBuffer(temp, 0, buffer.gpu, offset, data.length)
 }
 
+/** The most of a cleared level that is made at once. */
+const PIECE = 1 << 22
+
+/** A clear of an image no pass can have: the colour's own bytes, written to every texel. */
+function writeClear (frame: Frame, image: Image, words: Uint32Array, baseMip: number, mips: number, baseLayer: number, layers: number): void {
+  const texel = texelOf(image.format.gpu, words)
+  if (texel === undefined) return frame.log('a clear of an image that cannot be drawn to')
+  if (mips > image.mips || layers > image.layers) fail('a clear past the image')
+  frame.flush()
+  for (let m = baseMip; m < baseMip + mips; m++) {
+    const width = Math.max(1, image.width >> m), height = Math.max(1, image.height >> m)
+    const depth = image.dim === '3d' ? Math.max(1, image.depth >> m) : layers
+    const row = width * texel.length
+    frame.spend(row * height * depth / 1024)
+    // Written a piece at a time: a whole level of a large image would be as much memory again in this Worker.
+    const rows = Math.min(height, Math.max(1, Math.floor(PIECE / row)))
+    const slices = rows === height ? Math.min(depth, Math.max(1, Math.floor(PIECE / (row * height)))) : 1
+    const data = new Uint8Array(row * rows * slices)
+    data.set(texel)
+    for (let at = texel.length; at < data.length; at *= 2) data.copyWithin(at, 0, Math.min(at, data.length - at))
+    for (let z = 0; z < depth; z += slices) {
+      for (let y = 0; y < height; y += rows) {
+        frame.device.queue.writeTexture({ texture: image.gpu, mipLevel: m, origin: { x: 0, y, z: (image.dim === '3d' ? 0 : baseLayer) + z } }, data,
+          { bytesPerRow: row, rowsPerImage: rows }, { width, height: Math.min(rows, height - y), depthOrArrayLayers: Math.min(slices, depth - z) })
+      }
+    }
+  }
+}
+
 function clear (frame: Frame, objects: Objects, color: boolean, r: Reader): void {
   const image = objects.images.get(r.u32())
   const words = color ? new Uint32Array(r.list(4)) : undefined
@@ -126,16 +180,21 @@ function clear (frame: Frame, objects: Objects, color: boolean, r: Reader): void
   const stencil = color ? 0 : r.u32()
   const aspect = color ? 0 : r.u32()
   const [baseMip, mips, baseLayer, layers] = r.list(4) as [number, number, number, number]
-  if ((image.gpu.usage & GPUTextureUsage.RENDER_ATTACHMENT) === 0 || image.dim === '3d') return frame.log('a clear of an image that cannot be drawn to')
+  if ((image.gpu.usage & GPUTextureUsage.RENDER_ATTACHMENT) === 0) {
+    if (words === undefined) return frame.log('a clear of an image that cannot be drawn to')
+    return writeClear(frame, image, words, baseMip, mips, baseLayer, layers)
+  }
   if (mips > image.mips || layers > image.layers) fail('a clear past the image')
-  frame.spend(mips * layers)
+  // A 3D image has one layer, whose slices are drawn one by one.
+  const slices = (m: number): number => image.dim === '3d' ? Math.max(1, image.depth >> m) : layers
+  frame.spend(mips * slices(baseMip))
   for (let m = baseMip; m < baseMip + mips; m++) {
-    for (let l = baseLayer; l < baseLayer + layers; l++) {
-      const view = image.gpu.createView({ dimension: '2d', baseMipLevel: m, mipLevelCount: 1, baseArrayLayer: l, arrayLayerCount: 1 })
+    for (let l = baseLayer; l < baseLayer + slices(m); l++) {
+      const view = image.dim === '3d' ? image.gpu.createView({ dimension: '3d', baseMipLevel: m, mipLevelCount: 1 }) : image.gpu.createView({ dimension: '2d', baseMipLevel: m, mipLevelCount: 1, baseArrayLayer: l, arrayLayerCount: 1 })
       const descriptor: GPURenderPassDescriptor = { colorAttachments: [] }
       if (words !== undefined) {
         const value = image.format.sample === 'uint' ? words : image.format.sample === 'sint' ? new Int32Array(words.buffer) : new Float32Array(words.buffer)
-        descriptor.colorAttachments = [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [...value] as [number, number, number, number] }]
+        descriptor.colorAttachments = [{ view, ...(image.dim === '3d' ? { depthSlice: l } : {}), loadOp: 'clear', storeOp: 'store', clearValue: [...value].map(v => finite(v)) as [number, number, number, number] }]
       } else {
         const attachment: GPURenderPassDepthStencilAttachment = { view }
         if (image.format.depth !== true && image.format.gpu.startsWith('depth')) attachment.depthReadOnly = true

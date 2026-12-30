@@ -37,6 +37,17 @@ static int attribute (const struct orivon_config *c, EGLint name, EGLint *v) {
   return 1;
 }
 
+/* The values eglChooseConfig takes for the attributes that are not numbers. */
+static int value_of (EGLint name, EGLint want) {
+  if (want == EGL_DONT_CARE) return 1;
+  switch (name) {
+    case EGL_BIND_TO_TEXTURE_RGB: case EGL_BIND_TO_TEXTURE_RGBA: case EGL_NATIVE_RENDERABLE: return want == EGL_FALSE || want == EGL_TRUE;
+    case EGL_COLOR_BUFFER_TYPE: return want == EGL_RGB_BUFFER || want == EGL_LUMINANCE_BUFFER;
+    case EGL_TRANSPARENT_TYPE: return want == EGL_NONE || want == EGL_TRANSPARENT_RGB;
+    default: return 1;
+  }
+}
+
 static const struct orivon_config *config_of (EGLConfig config) {
   const struct orivon_config *c = config;
   return c >= orivon_configs && c < orivon_configs + ORIVON_CONFIGS ? c : NULL;
@@ -53,7 +64,7 @@ EGLAPI EGLBoolean EGLAPIENTRY eglGetConfigs (EGLDisplay dpy, EGLConfig *configs,
   if (!orivon_egl_check (dpy)) return EGL_FALSE;
   if (!count) return orivon_egl_fail (EGL_BAD_PARAMETER);
   if (!configs) { *count = ORIVON_CONFIGS; return EGL_TRUE; }
-  int n = size < ORIVON_CONFIGS ? size : ORIVON_CONFIGS;
+  int n = size < 0 ? 0 : size < ORIVON_CONFIGS ? size : ORIVON_CONFIGS;
   for (int i = 0; i < n; i++) configs[i] = (EGLConfig) &orivon_configs[i];
   *count = n;
   return EGL_TRUE;
@@ -85,23 +96,29 @@ EGLAPI EGLBoolean EGLAPIENTRY eglChooseConfig (EGLDisplay dpy, const EGLint *lis
     int ok = 1;
     for (const EGLint *a = list; a && *a != EGL_NONE; a += 2) {
       EGLint name = a[0], want = a[1], have;
+      /* An attribute said twice: the last one counts. */
+      const EGLint *later = a + 2;
+      while (*later != EGL_NONE && *later != name) later += 2;
+      if (*later != EGL_NONE) continue;
+      if (name == EGL_MATCH_NATIVE_PIXMAP) continue;
+      if (!attribute (c, name, &have) || !value_of (name, want)) return orivon_egl_fail (EGL_BAD_ATTRIBUTE);
       if (want == EGL_DONT_CARE) continue;
-      if (!attribute (c, name, &have)) return orivon_egl_fail (EGL_BAD_ATTRIBUTE);
       if (name == EGL_RED_SIZE || name == EGL_GREEN_SIZE || name == EGL_BLUE_SIZE || name == EGL_ALPHA_SIZE) {
         asked[name == EGL_RED_SIZE ? 0 : name == EGL_GREEN_SIZE ? 1 : name == EGL_BLUE_SIZE ? 2 : 3] = want > 0;
         ok = ok && have >= want;
-      } else if (name == EGL_BUFFER_SIZE || name == EGL_DEPTH_SIZE || name == EGL_STENCIL_SIZE || name == EGL_SAMPLES || name == EGL_SAMPLE_BUFFERS)
+      } else if (name == EGL_BUFFER_SIZE || name == EGL_DEPTH_SIZE || name == EGL_STENCIL_SIZE || name == EGL_SAMPLES || name == EGL_SAMPLE_BUFFERS ||
+                 name == EGL_LUMINANCE_SIZE || name == EGL_ALPHA_MASK_SIZE)
         ok = ok && have >= want;
       else if (name == EGL_SURFACE_TYPE || name == EGL_RENDERABLE_TYPE || name == EGL_CONFORMANT)
         ok = ok && (have & want) == want;
-      else if (name == EGL_LEVEL || name == EGL_CONFIG_ID || name == EGL_CONFIG_CAVEAT || name == EGL_COLOR_BUFFER_TYPE || name == EGL_NATIVE_RENDERABLE || name == EGL_TRANSPARENT_TYPE)
+      else if (name != EGL_MAX_PBUFFER_WIDTH && name != EGL_MAX_PBUFFER_HEIGHT && name != EGL_MAX_PBUFFER_PIXELS && name != EGL_NATIVE_VISUAL_ID)
         ok = ok && have == want;
     }
     if (ok) found[n++] = c;
   }
   qsort (found, (size_t) n, sizeof *found, order);
   if (configs) {
-    if (n > size) n = size;
+    if (n > size) n = size < 0 ? 0 : size;
     for (int i = 0; i < n; i++) configs[i] = (EGLConfig) found[i];
   }
   *count = n;

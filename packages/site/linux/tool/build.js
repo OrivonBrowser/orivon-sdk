@@ -5,10 +5,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { autogen } from './autogen.js'
+import { configureAndMake } from './configure.js'
 import { kindFor, proOf, setsOf, systemOf } from './detect.js'
 import { LinuxError } from './errors.js'
 import { ensureKit } from './kit.js'
-import { addLibs, pkgEnv } from './libs.js'
+import { addLibs, pkgEnv, setsMark } from './libs.js'
 import { locked } from './lock.js'
 import { choose, programs } from './product.js'
 import { need, run } from './run.js'
@@ -40,9 +42,46 @@ export function readProject (dir, { libs, kind, program, configure = [], env = p
   if (unknown !== undefined) throw new LinuxError(`there is no set "${unknown}": ${Object.keys(SETS).join(', ')}`)
   const chosen = kind ?? env.ORIVON_BUILD ?? kindFor(sets)
   if (chosen !== 'fork' && chosen !== 'eh') throw new LinuxError(`there is no build "${chosen}": fork or eh`)
+  const lacking = sets.filter((name) => !(/** @type {string[]} */ (SETS[/** @type {keyof typeof SETS} */ (name)].kinds)).includes(chosen))
+  // Silently skipped, a set of the other build shows as a header the compiler cannot find. One the developer asked for,
+  // or a build kind they chose, is said at once; one only detected is left out with a line.
+  if (lacking.length > 0) {
+    const words = `the set "${lacking.join('", "')}" is not made for the ${chosen} build (GTK, SDL and X11 need fork, Qt needs eh)`
+    if (libs !== undefined || kind !== undefined || env.ORIVON_BUILD !== undefined) throw new LinuxError(`${words}: change "linux.build.kind" or ORIVON_BUILD, or leave the set out`)
+    say(`linux: ${words}: it is left out`)
+  }
   let name = basename(dir)
   try { name = JSON.parse(read(join(dir, 'package.json')) || '{}').name ?? name } catch { /* the folder's name */ }
-  return { dir, system, libs: sets, kind: chosen, name: String(name).toLowerCase().replace(/[^a-z0-9-]+/g, '-'), program, configure: [...configure], say }
+  return { dir, system, libs: sets.filter((name) => !lacking.includes(name)), kind: chosen, name: String(name).toLowerCase().replace(/[^a-z0-9-]+/g, '-'), program, configure: [...configure], say }
+}
+
+/**
+ * A project's Makefile may strip what it built by name, and this computer's strip refuses WebAssembly. The site is stripped
+ * anyway, so such a file is left alone; anything else goes on to the computer's strip.
+ */
+export const STRIP = `#!/bin/sh
+out=
+previous=
+for arg in "$@"; do
+  [ "$previous" = -o ] && out=$arg
+  previous=$arg
+done
+for file in "$@"; do
+  if [ "$file" != "$out" ] && [ -f "$file" ] && [ "$(head -c 4 "$file" | od -An -tx1 | tr -d ' ')" = 0061736d ]; then
+    # \`-o\` names where the stripped file is to be: the next line of a Makefile looks for it there.
+    [ -z "$out" ] || cp "$file" "$out"
+    exit
+  fi
+done
+PATH=$(echo "$PATH" | tr ':' '\\n' | grep -v '/build/orivon-bin$' | tr '\\n' ':') exec strip "$@"
+`
+
+/**
+ * Where a build looks for programs: the compiler, the project's own, the libraries' scripts (sdl2-config and its like) and
+ * the tools of this computer that a set brings, as Qt's lrelease, which a project may call by name.
+ */
+export function buildPath (/** @type {string} */ kit, /** @type {string} */ prefix, /** @type {string} */ dir, /** @type {string | undefined} */ path) {
+  return [join(kit, 'bin'), join(dir, 'node_modules/.bin'), join(prefix, 'bin'), join(prefix, 'host/linux-x64/bin'), path ?? ''].join(delimiter)
 }
 
 /** The environment in which the project's own build finds the compiler and the libraries. */
@@ -53,8 +92,10 @@ async function buildEnv (/** @type {Project} */ project, /** @type {NodeJS.Proce
   const kit = await ensureKit({ say, env: base })
   await addLibs(libs, { kind, say, env: base, dir })
   const shown = pkgEnv(kind, kit, base, dir)
-  // sdl2-config and its like: scripts that answer for the added libraries.
-  const path = [join(kit, 'bin'), join(dir, 'node_modules/.bin'), join(shown.ORIVON_PREFIX, 'bin'), base.PATH ?? ''].join(delimiter)
+  const own = join(dir, 'build/orivon-bin')
+  mkdirSync(own, { recursive: true })
+  writeFileSync(join(own, 'strip'), STRIP, { mode: 0o755 })
+  const path = `${own}${delimiter}${buildPath(kit, shown.ORIVON_PREFIX, dir, base.PATH)}`
   // Every library here is static: a program links what a .pc file calls private too, which --static alone lists.
   return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
 }
@@ -87,9 +128,9 @@ async function compile (project, env) {
   const out = join(dir, 'build/orivon')
   const stage = join(dir, 'build/orivon-stage')
   // What was configured with another compiler, other libraries or other arguments is configured again.
-  const stamp = JSON.stringify([env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, ['qt', 'sdl'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
+  const stamp = JSON.stringify([env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, setsMark(String(env.ORIVON_PREFIX), project.libs), ['qt', 'sdl'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
   if (system !== 'make') {
-    if (existsSync(out) && read(join(out, '.orivon-configured')) !== stamp) rmSync(out, { recursive: true, force: true })
+    if (existsSync(out) && read(join(out, '.orivon-configured')) !== stamp) for (const old of [out, `${out}-src`]) rmSync(old, { recursive: true, force: true })
     mkdirSync(out, { recursive: true })
     writeFileSync(join(out, '.orivon-configured'), stamp)
   }
@@ -107,23 +148,21 @@ async function compile (project, env) {
     const more = qt ? [`-DQT_HOST_PATH=${join(String(env.ORIVON_PREFIX), 'host/linux-x64')}`, `-DCMAKE_PROJECT_INCLUDE=${join(HERE, 'cmake/qt-wayland.cmake')}`] : []
     const sdl = project.libs.some((name) => name.startsWith('sdl'))
     const toolchain = qt ? join(HERE, 'cmake/qt.cmake') : sdl ? join(HERE, 'cmake/sdl.cmake') : join(String(env.ORIVON_KIT), 'share/orivon.cmake')
-    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
+    // CMake's FindVulkan carries no link flags, and SDL opens Vulkan by its soname: the driver linked in answers that only with these.
+    if (sdl && project.libs.includes('vulkan')) more.push('-DORIVON_VULKAN=ON')
+    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
     await run('cmake', ['--build', out, '--parallel', '2'], { env, say })
     return { out, install: () => run('cmake', ['--install', out], { env: { ...env, DESTDIR: stage }, say }) }
   }
   if (system === 'configure') {
     if (!existsSync(join(dir, 'configure')) || unexpanded(join(dir, 'configure'))) {
       need(['autoreconf', ...autotoolsOf(read(join(dir, 'configure.ac')))], env)
-      // NOCONFIGURE is what such a script reads so as not to configure for this computer.
-      const [command, args] = existsSync(join(dir, 'autogen.sh')) ? ['sh', ['autogen.sh']] : ['autoreconf', ['-fi']]
-      await run(/** @type {string} */ (command), /** @type {string[]} */ (args), { cwd: dir, env: { ...env, NOCONFIGURE: '1' }, say })
+      await autogen(dir, { env, say })
       const macro = unexpanded(join(dir, 'configure'))
       if (macro !== undefined) throw new LinuxError(`configure.ac uses a macro that is not installed (${macro}): install the package that brings it, then build again`)
     }
-    mkdirSync(out, { recursive: true })
-    if (!existsSync(join(out, 'Makefile'))) await run('orivon-configure', ['../../configure', `--prefix=${PREFIX}`, ...configure], { cwd: out, env, say, log: () => read(join(out, 'config.log')) })
-    await run('make', ['-j2'], { cwd: out, env, say })
-    return { out, install: () => run('make', [`DESTDIR=${stage}`, 'install'], { cwd: out, env, say }) }
+    const built = await configureAndMake(dir, { args: [`--prefix=${PREFIX}`, ...configure], out, env, say, log: (from) => read(join(from, 'config.log')) })
+    return { out: built, install: () => run('make', [`DESTDIR=${stage}`, 'install'], { cwd: built, env, say }) }
   }
   if (system === 'qmake') {
     const pros = proOf(dir)
@@ -134,49 +173,63 @@ async function compile (project, env) {
       // What Qt's plugins need in turn: D-Bus, and OpenSSL for TLS, which qmake learns only where the plugin has a .prl.
       const last = [QT_LAST, ...[['libdbus-1.a', '-ldbus-1'], ['libssl.a', '-lssl -lcrypto']].filter(([file]) => existsSync(join(String(env.ORIVON_PREFIX), 'lib', String(file)))).map(([, flags]) => flags)].join(' ')
       // -after: what a static Qt needs comes last on the link line, after what the project names.
-      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
+      // Shared Qt loads the portal's platform theme when the session names it; a static one links it in, as cmake/qt-wayland.cmake does.
+      const theme = existsSync(join(String(env.ORIVON_PREFIX), 'plugins/platformthemes/libqxdgdesktopportal.a')) ? ['QTPLUGIN.platformthemes+=qxdgdesktopportal'] : []
+      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', ...theme, ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
     }
     await run('make', ['-j2'], { cwd: out, env, say })
     return { out }
   }
+  const mark = join(dir, 'build/.orivon-configured')
+  const marked = () => { mkdirSync(join(dir, 'build'), { recursive: true }); writeFileSync(mark, stamp) }
   if (OWN_CROSS.test(['GNUmakefile', 'makefile', 'Makefile'].map((name) => read(join(dir, name))).join('\n'))) {
     // Such a Makefile keeps paths of the libraries it was run with: with others, it starts again.
-    const mark = join(dir, 'build/.orivon-configured')
     if (existsSync(mark) && read(mark) !== stamp) await run('make', ['clean'], { cwd: dir, env, say })
-    mkdirSync(join(dir, 'build'), { recursive: true })
-    writeFileSync(mark, stamp)
+    marked()
     await run('make', ['-j2', ...configure], { cwd: dir, env, say })
     return { out: join(dir, 'program'), own: true }
   }
   // A Makefile often says `pkg-config` where a build system takes $(PKG_CONFIG): that name answers for the kit's libraries too.
+  // Make does not see a library that changed: with another stamp than the last build's, everything is made again.
+  const again = read(mark) === stamp ? [] : ['-B']
   const shim = mkdtempSync(join(tmpdir(), 'pkg-config-'))
   try {
     writeFileSync(join(shim, 'pkg-config'), `#!/bin/sh\nPATH='${(env.PATH ?? '').replaceAll("'", "'\\''")}' exec orivon-pkg-config --static "$@"\n`, { mode: 0o755 })
-    await run('make', ['-j2', 'CC=orivon-cc', 'CXX=orivon-c++', 'AR=orivon-ar', 'RANLIB=orivon-ranlib', 'PKG_CONFIG=orivon-pkg-config --static', ...configure], { cwd: dir, env: { ...env, PATH: [shim, env.PATH ?? ''].join(delimiter) }, say })
+    await run('make', ['-j2', 'CC=orivon-cc', 'CXX=orivon-c++', 'AR=orivon-ar', 'RANLIB=orivon-ranlib', 'PKG_CONFIG=orivon-pkg-config --static', ...again, ...configure], { cwd: dir, env: { ...env, PATH: [shim, env.PATH ?? ''].join(delimiter) }, say })
+    marked()
   } finally {
     rmSync(shim, { recursive: true, force: true })
   }
   return { out: dir }
 }
 
-/** What `install` put below the prefix's share/ is what the program reads while running: program/share. */
+/**
+ * What the install staged below a share/ into `to`: the program's own prefix, and the libraries' prefix, where a project
+ * puts what it asks pkg-config the folder of (Xt programs their app-defaults).
+ */
+export function collectShare (/** @type {string} */ stage, /** @type {string | undefined} */ libraries, /** @type {string} */ to) {
+  rmSync(to, { recursive: true, force: true })
+  // Read by a desktop's menus and software centre, never by the program.
+  const unread = /\/(applications|metainfo|appdata|man|doc|bash-completion|dbus-1)(\/|$)/
+  for (const from of [join(stage, PREFIX, 'share'), ...(libraries === undefined ? [] : [join(stage, libraries, 'share')])]) {
+    if (existsSync(from)) cpSync(from, to, { recursive: true, dereference: true, filter: (path) => !unread.test(path.slice(from.length)) })
+  }
+}
+
+/** What `install` put below a share/ is what the program reads while running: program/share. */
 async function data (/** @type {Project} */ project, /** @type {() => Promise<unknown>} */ install, /** @type {NodeJS.ProcessEnv} */ env) {
   const stage = join(project.dir, 'build/orivon-stage')
   rmSync(stage, { recursive: true, force: true })
   await install()
-  const from = join(stage, PREFIX, 'share')
   const to = join(project.dir, 'program/share')
-  rmSync(to, { recursive: true, force: true })
-  if (!existsSync(from)) return false
-  // Read by a desktop's menus and software centre, never by the program.
-  const unread = /\/(applications|metainfo|appdata|man|doc|bash-completion|dbus-1)(\/|$)/
-  cpSync(from, to, { recursive: true, dereference: true, filter: (path) => !unread.test(path.slice(from.length)) })
+  collectShare(stage, env.ORIVON_PREFIX, to)
+  if (!existsSync(to)) return false
   const schemas = join(to, 'glib-2.0/schemas')
   if (existsSync(schemas) && readdirSync(schemas).some((file) => file.endsWith('.gschema.xml'))) {
     need(['glib-compile-schemas'], env)
     await run('glib-compile-schemas', [schemas], { env, say: project.say })
   }
-  return existsSync(to) && readdirSync(to).length > 0
+  return readdirSync(to).length > 0
 }
 
 /**
@@ -200,7 +253,7 @@ export async function buildProgram (dir, options) {
     let chosen = choose(found, project.program, project.name)
     // A project may put its program outside the build folder: the path then names it.
     if (chosen === undefined && project.program !== undefined && existsSync(resolve(at, project.program))) chosen = resolve(at, project.program)
-    if (chosen === undefined) throw new LinuxError(found.length === 0 ? `the build made no program in ${out}: where the project puts it elsewhere, name the file ("linux.build.program" in orivon.json)` : `the build made ${found.length} programs: name one ("linux.build.program" in orivon.json): ${found.join(', ')}`)
+    if (chosen === undefined) throw new LinuxError(noChoice(out, found, project.program))
     const name = basename(chosen).replace(/\.wasm$/, '')
     const program = `program/${name}.wasm`
     mkdirSync(join(at, 'program'), { recursive: true })
@@ -209,6 +262,13 @@ export async function buildProgram (dir, options) {
     project.say(`linux: ${program} is built (${Math.round((Date.now() - started) / 1000)} s)`)
     return withData ? { program, files: 'program/share' } : { program }
   })
+}
+
+/** Why none of the programs a build made was taken. */
+export function noChoice (/** @type {string} */ out, /** @type {string[]} */ found, /** @type {string | undefined} */ asked) {
+  if (found.length === 0) return `the build made no program in ${out}: where the project puts it elsewhere, name the file ("linux.build.program" in orivon.json)`
+  if (asked !== undefined) return `the build made no program "${asked}" ("linux.build.program" in orivon.json), only: ${found.join(', ')}`
+  return `the build made ${found.length} programs: name one ("linux.build.program" in orivon.json): ${found.join(', ')}`
 }
 
 /** `make linux`: the same source for this computer. */

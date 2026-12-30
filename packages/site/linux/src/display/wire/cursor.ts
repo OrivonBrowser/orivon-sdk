@@ -82,6 +82,8 @@ export class Cursors {
           queueMicrotask(() => { this.show() })
         },
       }, error)
+      // A destroyed cursor surface leaves no cursor, as on Linux.
+      surface.resource.onDestroy(() => { if (this.window?.surface === surface) this.shell('none') })
     }
     this.hotspot = { x: hotspotX, y: hotspotY }
     if (this.window?.surface !== surface) {

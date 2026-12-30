@@ -1,0 +1,7 @@
+#version 450
+layout(local_size_x=1) in;
+layout(set=0,binding=0) uniform U { vec3 a; } u;
+layout(set=0,binding=1,std430) buffer S { vec3 v; } s;
+layout(set=0,binding=2,std430) buffer R { uint n; vec4 r[]; } r;
+layout(set=0,binding=3,std430) buffer T { float f[3]; } t;
+void main(){ s.v = u.a; r.r[0] = vec4(t.f[0]); }

@@ -65,7 +65,7 @@ static void linears(void) {
   vkt_run(c);
   fprintf(stderr, "linear part: %08x\n", sum(&to));
   c = vkt_begin();
-  VkClearColorValue grey = { .float32 = { 0.25f, 0.5f, 0.75f, 1 } };
+  VkClearColorValue grey = { .float32 = { 0.25f, 0.6f, 0.75f, 1 } }; /* no channel halfway between two levels: cards round a tie either way */
   VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
   vkCmdClearColorImage(c, to.i, VK_IMAGE_LAYOUT_GENERAL, &grey, 1, &all);
   vkt_run(c);
@@ -133,6 +133,11 @@ static void constant_alpha(void) {
 }
 
 /* Copies from and to offsets that are not multiples of 4, as 16-bit indices are laid. */
+/* What a transfer wrote is there for the next one: Linux's drivers run unordered transfers in any order. */
+static void after_transfer(VkCommandBuffer c) {
+  VkMemoryBarrier m = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT };
+  vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &m, 0, 0, 0, 0);
+}
 static void odd_copies(void) {
   uint8_t bytes[64];
   for (int i = 0; i < 64; i++) bytes[i] = (uint8_t)(i + 1);
@@ -142,7 +147,9 @@ static void odd_copies(void) {
   VkCommandBuffer c = vkt_begin();
   VkBufferCopy regions[3] = { { 3, 1, 11 }, { 2, 22, 2 }, { 8, 40, 7 } }, all = { 0, 0, 64 };
   vkCmdFillBuffer(c, card.b, 0, 64, 0xaaaaaaaau);
+  after_transfer(c);
   vkCmdCopyBuffer(c, from.b, card.b, 3, regions);
+  after_transfer(c);
   vkCmdCopyBuffer(c, card.b, back.b, 1, &all);
   vkt_run(c);
   fprintf(stderr, "odd copies:");

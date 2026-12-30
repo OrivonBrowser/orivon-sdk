@@ -38,6 +38,8 @@ export interface Service {
   readonly unique: string
   readonly objects: ObjectTree
   signal: (path: string, iface: string, member: string, signature: string, values: readonly Value[], destination?: string) => void
+  /** A call to a program that asks for no reply. */
+  call: (destination: string, path: string, iface: string, member: string, signature: string, values: readonly Value[]) => void
 }
 
 export class Bus {
@@ -85,6 +87,9 @@ export class Bus {
       signal: (path, iface, member, signature, values, destination) => {
         const message: Message = { type: SIGNAL, flags: NO_REPLY_EXPECTED, serial: ++this.serial, path, interface: iface, member, sender: unique, files: 0, ...body(signature, values), ...(destination === undefined ? {} : { destination }) }
         this.publish(message, [])
+      },
+      call: (destination, path, iface, member, signature, values) => {
+        this.publish({ type: METHOD_CALL, flags: NO_REPLY_EXPECTED, serial: ++this.serial, path, interface: iface, member, sender: unique, destination, files: 0, ...body(signature, values) }, [])
       }
     }
     this.services.set(unique, service)
@@ -152,6 +157,8 @@ export class Bus {
   private becomeMonitor (connection: Connection, rules: Rule[]): void {
     // The reply goes first: from then on the connection only listens.
     queueMicrotask(() => {
+      // Gone since it asked: listed now, nothing would ever take it off the list.
+      if (!this.all.has(connection)) return
       this.names.drop(connection.unique)
       this.nameSignal('NameLost', connection.unique, connection.unique)
       // It has no name from here on, and nothing is addressed to it.
@@ -197,7 +204,9 @@ export class Bus {
     }
   }
 
-  private watch (message: Message): void {
+  private watch (seen: Message): void {
+    // A monitor is given no descriptor, so it is not told of any: its library would end the connection.
+    const message = seen.files === 0 ? seen : { ...seen, files: 0 }
     for (const monitor of this.monitors) {
       const args = argsOf(message)
       if (monitor.monitor?.length === 0 || monitor.monitor?.some((rule) => matches(rule, message, args, (name) => this.ownerOf(name)))) monitor.deliver(message, [])
@@ -311,7 +320,7 @@ export class Bus {
       done()
     }
     try {
-      // A broken body ends the connection, as a broken header does.
+      // Arguments too many to be read as values end the connection, as a broken message does.
       if (message.signature !== '') bodyOf(message)
     } catch (error) {
       done()

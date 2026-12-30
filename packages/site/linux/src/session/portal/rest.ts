@@ -2,7 +2,9 @@
 
 import type { Iface } from '../bus/object.js'
 import type { SessionHost } from '../host.js'
-import { OTHER, SUCCESS, type Options, type Requests } from './request.js'
+import type { Service } from '../bus/bus.js'
+import { Variant, type Value } from '../wire/values.js'
+import { OTHER, PORTAL_PATH, SUCCESS, type Options, type Requests } from './request.js'
 
 const IDLE = 8
 
@@ -46,5 +48,32 @@ export function proxyResolver (): Iface {
     name: 'org.freedesktop.portal.ProxyResolver',
     properties: { version: { signature: 'u', get: () => 1 } },
     methods: { Lookup: { in: 's', out: 'as', run: () => [['direct://']] } }
+  }
+}
+
+const NETWORK = 'org.freedesktop.portal.NetworkMonitor'
+/** The portal's numbers: 1 the computer only, 4 the whole network. */
+const LOCAL = 1
+const FULL = 4
+
+/** GLib takes a portal that is not there for no network, and programs then say they are offline. */
+export function networkMonitor (service: Service, host: SessionHost): Iface {
+  const online = (): boolean => host.network?.online() ?? true
+  host.network?.onChange(() => { service.signal(PORTAL_PATH, NETWORK, 'changed', '', []) })
+  return {
+    name: NETWORK,
+    properties: { version: { signature: 'u', get: () => 3 } },
+    signals: { changed: '' },
+    methods: {
+      GetStatus: {
+        in: '', out: 'a{sv}', run: () => [new Map<Value, Value>([
+          ['available', new Variant('b', online())], ['metered', new Variant('b', false)], ['connectivity', new Variant('u', online() ? FULL : LOCAL)]
+        ])]
+      },
+      GetAvailable: { in: '', out: 'b', run: () => [online()] },
+      GetMetered: { in: '', out: 'b', run: () => [false] },
+      GetConnectivity: { in: '', out: 'u', run: () => [online() ? FULL : LOCAL] },
+      CanReach: { in: 'su', out: 'b', run: () => [online()] }
+    }
   }
 }

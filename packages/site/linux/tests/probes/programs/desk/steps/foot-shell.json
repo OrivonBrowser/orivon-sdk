@@ -1,0 +1,5 @@
+[{"type":"sleep","ms":5000},{"type":"shot","name":"first"},
+{"type":"type","text":"echo $((6*7)) | cat; ls /usr/bin; pwd; for i in 1 2 3; do echo n$i; done"},{"type":"key","key":"Enter"},{"type":"sleep","ms":2500},{"type":"shot","name":"cmd"},
+{"type":"type","text":"echo alpha bravo charlie > /tmp/f && cat /tmp/f | tr a-z A-Z; false; echo $?"},{"type":"key","key":"Enter"},{"type":"sleep","ms":2000},{"type":"shot","name":"pipes"},
+{"type":"type","text":"sleep 30"},{"type":"key","key":"Enter"},{"type":"sleep","ms":1500},{"type":"key","key":"Control+c"},{"type":"sleep","ms":1000},{"type":"type","text":"echo interrupted $?"},{"type":"key","key":"Enter"},{"type":"sleep","ms":1500},{"type":"shot","name":"ctrlc"},
+{"type":"resize","width":500,"height":400},{"type":"sleep","ms":1500},{"type":"shot","name":"resized"},{"type":"type","text":"exit"},{"type":"key","key":"Enter"},{"type":"ended","limit":10000}]

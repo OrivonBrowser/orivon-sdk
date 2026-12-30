@@ -47,7 +47,11 @@ export class Output {
 
   resize (width: number, height: number, scale: number): void {
     Object.assign(this, { width: Math.round(width), height: Math.round(height), scale })
-    for (const resource of this.logical) this.describeLogical(resource)
+    for (const resource of this.logical) {
+      this.describeLogical(resource)
+      // Before version 3 the change ends with its own done; since then with the wl_output's.
+      if (resource.version < 3) zxdgOutputV1Send.done(resource)
+    }
     for (const resource of this.objects) this.describe(resource)
   }
 
@@ -92,8 +96,10 @@ export class Output {
 
   presented (feedback: Resource, time: number): void {
     for (const output of this.resourcesOf(feedback.client)) wpPresentationFeedbackSend.syncOutput(feedback, output)
-    const seconds = Math.floor(time / 1000)
-    wpPresentationFeedbackSend.presented(feedback, Math.floor(seconds / 2 ** 32), seconds >>> 0, Math.floor((time % 1000) * 1e6), this.refresh, 0, this.frames >>> 0, 1)
+    // The frame's time counts from this Worker's start; a program's CLOCK_MONOTONIC counts from the time origin's zero.
+    const stamp = performance.timeOrigin + Math.max(time, performance.now())
+    const seconds = Math.floor(stamp / 1000)
+    wpPresentationFeedbackSend.presented(feedback, Math.floor(seconds / 2 ** 32), seconds >>> 0, Math.floor((stamp % 1000) * 1e6), this.refresh, 0, this.frames >>> 0, 1)
   }
 }
 

@@ -7,6 +7,7 @@ import { doomed, uniformLocation } from './calls-program.ts'
 import { askedLocation } from './aliasing.ts'
 import { rangeAsked } from './blocks.ts'
 import { swizzleOf } from './swizzle.ts'
+import { sourceOf } from './derivatives.ts'
 import { extensionsFor } from './extensions.ts'
 
 export interface Answer { numbers: number[], text?: string }
@@ -29,7 +30,12 @@ function numbers (c: Ctx, v: unknown): number[] {
 
 
 const linked = (gl: WebGL2RenderingContext, p: WebGLProgram): number => gl.getProgramParameter(p, gl.LINK_STATUS) === true ? 1 : 0
-const size = (s: string | null): number => s === null || s === '' ? 0 : s.length + 1
+/** A string's length as GL counts it: bytes, with the one that ends it; none is 0. */
+// The browser's info log may end in a NUL of its own, which the program's copy of it stops at.
+export const size = (s: string | null): number => {
+  const text = s?.split('\0')[0] ?? ''
+  return text === '' ? 0 : new TextEncoder().encode(text).length + 1
+}
 
 function programParameter (c: Ctx, program: WebGLProgram, pname: number): number[] {
   const gl = c.gl
@@ -39,7 +45,8 @@ function programParameter (c: Ctx, program: WebGLProgram, pname: number): number
   if (pname === 0x8b8a) return [longest(gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) as number, i => gl.getActiveAttrib(program, i)?.name)]
   if (pname === 0x8c76) return [longest(gl.getProgramParameter(program, gl.TRANSFORM_FEEDBACK_VARYINGS) as number, i => gl.getTransformFeedbackVarying(program, i)?.name)]
   if (pname === 0x8a35) return [longest(gl.getProgramParameter(program, gl.ACTIVE_UNIFORM_BLOCKS) as number, i => gl.getActiveUniformBlockName(program, i) ?? '')]
-  if (pname === 0x8741 || pname === 0x87fe) return [0]
+  // PROGRAM_BINARY_LENGTH and PROGRAM_BINARY_RETRIEVABLE_HINT: WebGL has no program binaries.
+  if (pname === 0x8741 || pname === 0x8257) return [0]
   return numbers(c, gl.getProgramParameter(program, pname))
 }
 
@@ -51,6 +58,15 @@ export function getCalls (t: Table, reply: Reply): void {
       reply(answer)
     },
   }
+}
+
+/** Which buffer is read or drawn, where the program's framebuffer is 0: WebGL may say BACK for every draw buffer, and a surface with a framebuffer of its own says COLOR_ATTACHMENT0. */
+function ofDefault (c: Ctx, pname: number): number[] | undefined {
+  const gl = c.gl, read = pname === gl.READ_BUFFER, surface = read ? c.read : c.draw
+  const bound: unknown = gl.getParameter(read ? gl.READ_FRAMEBUFFER_BINDING : gl.DRAW_FRAMEBUFFER_BINDING)
+  if (bound !== null && bound !== surface?.back?.fbo) return undefined
+  if (!read && pname !== gl.DRAW_BUFFER0) return [gl.NONE]
+  return gl.getParameter(pname) === gl.NONE ? [gl.NONE] : [gl.BACK]
 }
 
 const restart = (c: Ctx): number => c.state.get(OP.glEnable * 0x400000 + 0x8d69)?.op === OP.glEnable ? 1 : 0
@@ -65,6 +81,9 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
       if (x === 0x86a3) return { numbers: Array.from(gl.getParameter(x) as ArrayLike<number>) }
       if (x === 0x86a2) return one((gl.getParameter(gl.COMPRESSED_TEXTURE_FORMATS) as Uint32Array).length)
       const v: unknown = gl.getParameter(x)
+      // WebGL takes VENDOR and its like here; OpenGL ES gives a number for none of them.
+      if (typeof v === 'string') { c.fail(gl.INVALID_ENUM); return { numbers: [] } }
+      if (x === gl.READ_BUFFER || (x >= gl.DRAW_BUFFER0 && x <= gl.DRAW_BUFFER15)) return { numbers: ofDefault(c, x) ?? numbers(c, v) }
       // A surface with a framebuffer of its own is framebuffer 0 to the program.
       if ((x === gl.FRAMEBUFFER_BINDING || x === gl.READ_FRAMEBUFFER_BINDING) && v !== null && (v === c.draw?.back?.fbo || v === c.read?.back?.fbo)) return one(0)
       return { numbers: numbers(c, v) }
@@ -78,7 +97,7 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
     case GET.SHADER: {
       const s = c.shader(x)
       if (y === 0x8b80 && doomed.has(s)) return one(1)
-      if (y === 0x8b88) { const src = gl.getShaderSource(s) ?? ''; return { numbers: [size(src)], text: src } }
+      if (y === 0x8b88) { const src = sourceOf(gl, s); return { numbers: [size(src)], text: src } }
       if (y === 0x8b84) return one(size(gl.getShaderInfoLog(s)))
       return { numbers: numbers(c, gl.getShaderParameter(s, y)) }
     }
@@ -122,6 +141,7 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
       return s === null ? { numbers: [] } : { numbers: numbers(c, gl.getSamplerParameter(s, y)) }
     }
     case GET.INTERNALFORMAT: {
+      if (z !== gl.SAMPLES && z !== 0x9380) { c.fail(gl.INVALID_ENUM); return { numbers: [] } }
       const samples = gl.getInternalformatParameter(x, y, gl.SAMPLES) as Int32Array | null
       if (samples === null) return { numbers: [] }
       return { numbers: z === 0x9380 ? [samples.length] : Array.from(samples) }

@@ -3,8 +3,9 @@
 import type { MemoryView, PassedFile, SentFile, ToHost } from '../../seams.js'
 import type { Reads } from '../../reads.js'
 import { Auth } from '../wire/auth.js'
-import { parseMessage, serialize, type Message } from '../wire/message.js'
+import { parseMessage, serialize, SIGNAL, type Message } from '../wire/message.js'
 import { WireError } from '../wire/signature.js'
+import { validate } from '../wire/values.js'
 import { MAX_COPIED, MAX_QUEUED, release } from './files.js'
 import type { Peer } from './peer.js'
 import type { Rule } from './match.js'
@@ -94,11 +95,17 @@ export class Connection implements Peer {
     while (!this.gone && !this.reading) {
       const next = this.stream.next()
       if (next === undefined) return
-      this.one(parseMessage(next))
+      const message = parseMessage(next)
+      // A kind of message of a later protocol is passed over, as the specification says.
+      if (message.type <= SIGNAL) this.one(message)
+      // Its descriptors are its own: left, they would be taken for the next message's.
+      else this.releaseFiles(this.files.splice(0, message.files))
     }
   }
 
   private one (message: Message): void {
+    // The whole body, before anyone is given it: a library that is handed a broken one ends its own connection.
+    validate(message.signature, message.body, message.little)
     if (message.files > this.files.length) throw new WireError('a message names more descriptors than came')
     const files = this.files.splice(0, message.files)
     const unmapped = files.flatMap((file) => file.kind === 'memory' && file.views.length === 0 && file.size > 0 ? [file] : [])

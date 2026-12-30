@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { gamepads, type GamepadSource, type Pad } from '../../src/page/input/gamepad.js'
-import { changes, identity, modelOf, slotOf } from '../../src/page/input/gamepad-map.js'
+import { changes, identity, modelOf, released, slotOf } from '../../src/page/input/gamepad-map.js'
 
 const button = (value = 0): { pressed: boolean, value: number } => ({ pressed: value > 0.5, value })
 const pad = (over: Partial<Pad> = {}): Pad => ({ id: 'Pad (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => button()), axes: [0, 0, 0, 0], ...over })
@@ -101,5 +101,14 @@ describe('gamepads', () => {
     expect(seen.at(-1)).toEqual({ type: 'remove' })
     pads.close()
     controller.abort()
+  })
+})
+
+describe('a pad unplugged while held', () => {
+  it('lets its buttons go first, and says nothing of its sticks', () => {
+    const told = new Map<number, number>()
+    changes(told, modelOf(pad()).read(pad({ buttons: pad().buttons.map((one, i) => i === 2 ? button(1) : one), axes: [1, 0, 0, 0] })))
+    expect([...released(told)!]).toEqual([1, 0x133, 0])
+    expect(released(told)).toBeUndefined()
   })
 })

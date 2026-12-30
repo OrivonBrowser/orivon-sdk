@@ -58,7 +58,7 @@ export function driverInterfaces (bus: BusView): Iface[] {
         in: 'su', out: 'u', run: (call) => {
           const [name, flags] = call.args as [string, number]
           requestable(name)
-          if (bus.names.held(call.sender) >= MAX_NAMES) throw limitsExceeded('too many names')
+          if (bus.names.held(call.sender) >= MAX_NAMES && !bus.names.queue(name).includes(call.sender)) throw limitsExceeded('too many names')
           return [bus.names.request(name, call.sender, flags)]
         }
       },
@@ -119,7 +119,10 @@ export function driverInterfaces (bus: BusView): Iface[] {
         ])]
       },
       GetAdtAuditSessionData: { in: 's', out: 'ay', run: () => { throw new DBusError('AdtAuditDataUnknown', 'no audit data') } },
-      GetConnectionSELinuxSecurityContext: { in: 's', out: 'ay', run: () => { throw new DBusError('SELinuxSecurityContextUnknown', 'no SELinux context') } }
+      GetConnectionSELinuxSecurityContext: { in: 's', out: 'ay', run: () => { throw new DBusError('SELinuxSecurityContextUnknown', 'no SELinux context') } },
+      GetConnectionAppArmorSecurityContext: { in: 's', out: 's', run: () => { throw new DBusError('AppArmorSecurityContextUnknown', 'no AppArmor context') } },
+      // There is no configuration file to read again.
+      ReloadConfig: { in: '', out: '', run: () => [] }
     },
     properties: {
       // Header fields the bus does not know are not passed on (message.ts).

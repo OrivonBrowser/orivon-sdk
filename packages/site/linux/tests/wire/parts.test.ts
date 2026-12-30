@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { place as placeSurface } from '../../src/display/render/geometry.js'
 import { bufferDamage } from '../../src/display/wire/damage.js'
 import { type Rules, place } from '../../src/display/wire/positioner.js'
 import { subtract } from '../../src/display/wire/region.js'
@@ -12,9 +13,18 @@ describe('damage', () => {
     expect(bufferDamage(one, [], buffer, { ...plain, scale: 2 })).toEqual([{ x: 20, y: 40, width: 60, height: 60 }])
   })
 
-  it('is turned as the buffer is', () => {
-    // A buffer turned by 90 degrees shows the surface's (x, y) at (height - y, x), the surface being 100x200.
-    expect(bufferDamage(one, [], buffer, { ...plain, transform: 1 })).toEqual([{ x: 140, y: 10, width: 40, height: 30 }])
+  it('is turned as the picture is drawn, for every transform', () => {
+    const [x, y, w, h] = [10, 20, 30, 40]
+    for (let transform = 0; transform < 8; transform++) {
+      const size = (transform & 1) === 1 ? { width: 100, height: 200 } : { width: 200, height: 100 }
+      // The renderer's own map from a pixel of the surface to the pixel of the buffer it shows.
+      const content = { kind: 'bitmap', bitmap: null as unknown as ImageBitmap, ...buffer } as const
+      const map = placeSurface({ id: 1, content, damage: [], scale: 1, transform, size, input: undefined, opaque: [], below: [], above: [] }, 0, 0, 1)!.map
+      const at = (sx: number, sy: number): [number, number] => [map.a * sx + map.b * sy + map.c, map.d * sx + map.e * sy + map.f]
+      const [p, q] = [at(x, y), at(x + w, y + h)]
+      const want = { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), width: Math.abs(q[0] - p[0]), height: Math.abs(q[1] - p[1]) }
+      expect(bufferDamage(one, [], buffer, { ...plain, transform }), `transform ${transform}`).toEqual([want])
+    }
   })
 
   it('follows a source rectangle and a destination size', () => {
@@ -31,6 +41,11 @@ describe('a region', () => {
 })
 
 describe('a positioner', () => {
+  it('flips with the offset as it was given', () => {
+    const rules: Rules = { width: 100, height: 50, anchorRect: { x: 250, y: 10, width: 10, height: 10 }, anchor: 8, gravity: 8, adjustment: 4, offset: { x: 5, y: 0 }, reactive: false }
+    expect(place(rules, { x: 0, y: 0, width: 300, height: 300 }).x).toBe(155)
+  })
+
   const rules: Rules = { width: 100, height: 50, anchorRect: { x: 90, y: 0, width: 10, height: 10 }, anchor: 8, gravity: 8, adjustment: 0, offset: { x: 0, y: 0 }, reactive: false }
   const bounds = { x: 0, y: 0, width: 150, height: 40 }
 

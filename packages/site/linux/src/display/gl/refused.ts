@@ -31,5 +31,12 @@ export function refusedCalls (t: Table, say: (what: string) => void): Table {
   before(OP.glBlendFuncSeparate, blend([[0, 1]]))
   for (const op of [OP.glDrawArrays, OP.glDrawArraysInstanced, OP.glDrawElements, OP.glDrawElementsInstanced])
     before(op, c => { if (facesDiffer(c)) say('front and back stencil references or masks that differ are not supported: WebGL refuses the draw') })
+  // ETC2 is part of OpenGL ES 3.0; most desktop cards give WebGL none. The format is the third word of the whole-image calls.
+  for (const op of [OP.glCompressedTexImage2D, OP.glCompressedTexImage3D]) {
+    before(op, (c, word) => {
+      if (word(2) >= 0x9270 && word(2) <= 0x9279 && c.gl.getExtension('WEBGL_compressed_texture_etc') === null)
+        say('glCompressedTexImage: ETC2 and EAC textures are not supported on this graphics card: WebGL offers none')
+    })
+  }
   return t
 }

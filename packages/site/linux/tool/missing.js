@@ -1,5 +1,7 @@
 // What a failed configure or build lacked, said by the name of the package: ours, or Ubuntu's for a tool of this computer.
 
+import { SETS } from './sets.js'
+
 /** Programs run while building, by the Ubuntu package that holds them. */
 export const TOOLS = {
   make: 'make', cmake: 'cmake', meson: 'meson', ninja: 'ninja-build', 'pkg-config': 'pkg-config', autoreconf: 'autoconf automake libtool',
@@ -10,9 +12,25 @@ export const TOOLS = {
 
 /** Libraries a program commonly asks for that no set holds. */
 const ABSENT = {
+  'gtk\\+-(wayland-)?2\\.0': 'GTK 2 (the libraries hold GTK 3 and 4: where the project builds with either, ask for 3 in "linux.build.configure", as ["--enable-gtk3"])',
   'qt5|Qt5.*': 'Qt 5 (the libraries hold Qt 6 only)', 'gtksourceview-.*': 'GtkSourceView (libs/gtksourceview.sh builds it)',
-  'libadwaita-1': 'libadwaita', 'sdl3?_(image|mixer|ttf|net)|SDL3_(image|mixer|ttf|net)|SDL2_net': 'this SDL add-on library',
+  'libadwaita-1': 'libadwaita', 'sdl3?_(image|mixer|ttf|net)|SDL3_(image|mixer|ttf|net)': 'this SDL add-on library',
   libcurl: 'libcurl', openssl: 'OpenSSL', 'gstreamer.*': 'GStreamer'
+}
+
+/** The sets whose headers a program names by folder. */
+const HEADERS = [[/^X11\//, 'x11'], [/^X11\/Xm\//, 'x11'], [/^Xm\//, 'x11'], [/^SDL2\//, 'sdl2'], [/^SDL3\//, 'sdl3'], [/^SDL(_\w+)?\.h$/, 'sdl2'], [/^gtk\//, 'gtk3" or "gtk4'], [/^vulkan\//, 'vulkan'], [/^(EGL|GLES[23]?)\//, 'gl'], [/^GL\//, 'libgl'], [/^(Qt\w*\/|Q[A-Z]\w*$)/, 'qt6']]
+
+/** @param {string} header */
+function headerLine (header) {
+  // GTK here has the Wayland backend alone, as on a Linux built without X11.
+  if (/^gdk\/(gdkx|x11\/)/.test(header)) return `${header}: GTK here draws with Wayland only, so it has no X11 parts. The program needs a build without them`
+  const owner = HEADERS.find(([pattern]) => pattern.test(header))
+  const only = owner === undefined ? undefined : SETS[/** @type {keyof typeof SETS} */ (owner[1])]?.kinds
+  const kind = only?.length === 1 ? ` (a set of the ${only[0]} build only)` : ''
+  return owner === undefined
+    ? `${header}: a header no added library has. Add the library that owns it, or configure the program without that part`
+    : `${header}: a header of the set "${owner[1]}"${kind}: add it ("linux.build.libs" in orivon.json, or npx orivon-sdk linux libs add <set>)`
 }
 
 const set = (sets) => (name) => sets[name]
@@ -42,9 +60,9 @@ export function explain (log, provides = {}) {
   for (const [, , name] of log.matchAll(/(?:^|\n)([^\n]*?): line \d+: ([\w.-]+): command not found/g)) add(name, tool(name))
   // A configure tries headers of other systems and goes on: only a build's own compile says one is missing.
   const built = /^configure: (?:error|exit)/m.test(log) ? '' : log
-  for (const [, header] of built.matchAll(/fatal error: '([^']+)' file not found/g)) add(header, `${header}: a header no added library has. Add the library that owns it, or configure the program without that part`)
+  for (const [, header] of built.matchAll(/fatal error: '([^']+)' file not found/g)) add(header, headerLine(header))
   for (const [, name] of log.matchAll(/configure: error: ([\w.+-]+) (?:is )?(?:required|not found)/g)) if (TOOLS[name] !== undefined) add(name, tool(name))
   // The C library's own names appear where a configure only tries the compiler.
-  for (const [, name] of log.matchAll(/unable to find library -l([\w.+-]+)/g)) if (!/^(c|m|dl|rt|pthread|util|resolv)$/.test(name)) add(name, `lib${name}: ${library(name)}`)
+  for (const [, name] of log.matchAll(/unable to find library -l([\w.+-]+)/g)) if (!/^(c|m|dl|rt|pthread|util|resolv|c\+\+|c\+\+abi|stdc\+\+)$/.test(name)) add(name, `lib${name}: ${library(name)}`)
   return [...found.values()]
 }

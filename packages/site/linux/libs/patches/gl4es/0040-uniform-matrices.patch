@@ -1,0 +1,175 @@
+OpenGL 2.1's glUniformMatrix2x3fv to 4x3fv, and the uniform types of OpenGL ES 3.
+
+diff --git a/src/gl/gl_lookup.c b/src/gl/gl_lookup.c
+index e79c31a..a915e6e 100644
+--- a/src/gl/gl_lookup.c
++++ b/src/gl/gl_lookup.c
+@@ -846,6 +846,12 @@ void* APIENTRY_GL4ES gl4es_GetProcAddress(const char *name) {
+     _ARB(glUniformMatrix2fv);
+     _ARB(glUniformMatrix3fv);
+     _ARB(glUniformMatrix4fv);
++    _EX(glUniformMatrix2x3fv);
++    _EX(glUniformMatrix3x2fv);
++    _EX(glUniformMatrix2x4fv);
++    _EX(glUniformMatrix4x2fv);
++    _EX(glUniformMatrix3x4fv);
++    _EX(glUniformMatrix4x3fv);
+     _ARB(glGetObjectParameterfv);
+     _ARB(glGetObjectParameteriv);
+     _ARB(glGetInfoLog);
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index 98b5614..a6eeb65 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -6,6 +6,34 @@
+ #include "loader.h"
+ #include "matvec.h"
+ 
++#ifndef GL_SAMPLER_3D
++#define GL_SAMPLER_3D 0x8B5F
++#endif
++#ifndef GL_SAMPLER_2D_SHADOW
++#define GL_SAMPLER_2D_SHADOW 0x8B62
++#endif
++#ifndef GL_SAMPLER_CUBE_SHADOW
++#define GL_SAMPLER_CUBE_SHADOW 0x8DC5
++#endif
++#ifndef GL_FLOAT_MAT2x3
++#define GL_FLOAT_MAT2x3 0x8B65
++#endif
++#ifndef GL_FLOAT_MAT2x4
++#define GL_FLOAT_MAT2x4 0x8B66
++#endif
++#ifndef GL_FLOAT_MAT3x2
++#define GL_FLOAT_MAT3x2 0x8B67
++#endif
++#ifndef GL_FLOAT_MAT3x4
++#define GL_FLOAT_MAT3x4 0x8B68
++#endif
++#ifndef GL_FLOAT_MAT4x2
++#define GL_FLOAT_MAT4x2 0x8B69
++#endif
++#ifndef GL_FLOAT_MAT4x3
++#define GL_FLOAT_MAT4x3 0x8B6A
++#endif
++
+ //#define DEBUG
+ #ifdef DEBUG
+ #define DBG(a) a
+@@ -33,6 +61,16 @@ int uniformsize(GLenum type) {
+         GOM(GL_FLOAT, GLfloat);
+         GO(GL_SAMPLER_2D, GLint, 1);
+         GO(GL_SAMPLER_CUBE , GLint, 1);
++        GO(GL_SAMPLER_3D, GLint, 1);
++        GO(GL_SAMPLER_2D_SHADOW, GLint, 1);
++        GO(GL_SAMPLER_CUBE_SHADOW, GLint, 1);
++    // OpenGL ES 3 matrices
++        GO(GL_FLOAT_MAT2x3, GLfloat, 6);
++        GO(GL_FLOAT_MAT3x2, GLfloat, 6);
++        GO(GL_FLOAT_MAT2x4, GLfloat, 8);
++        GO(GL_FLOAT_MAT4x2, GLfloat, 8);
++        GO(GL_FLOAT_MAT3x4, GLfloat, 12);
++        GO(GL_FLOAT_MAT4x3, GLfloat, 12);
+     // Need other types?
+     }
+     return 0;
+@@ -50,6 +88,12 @@ int is_uniform_float(GLenum type) {
+         case GL_FLOAT_MAT2:
+         case GL_FLOAT_MAT3:
+         case GL_FLOAT_MAT4:
++        case GL_FLOAT_MAT2x3:
++        case GL_FLOAT_MAT3x2:
++        case GL_FLOAT_MAT2x4:
++        case GL_FLOAT_MAT4x2:
++        case GL_FLOAT_MAT3x4:
++        case GL_FLOAT_MAT4x3:
+             return 1;
+     }
+     return 0;
+@@ -66,6 +110,9 @@ int is_uniform_int(GLenum type) {
+         case GL_BOOL_VEC4:
+         case GL_SAMPLER_2D:
+         case GL_SAMPLER_CUBE:
++        case GL_SAMPLER_3D:
++        case GL_SAMPLER_2D_SHADOW:
++        case GL_SAMPLER_CUBE_SHADOW:
+             return 1;
+     }
+     return 0;
+@@ -75,6 +122,12 @@ int is_uniform_matrix(GLenum type) {
+         case GL_FLOAT_MAT2:
+         case GL_FLOAT_MAT3:
+         case GL_FLOAT_MAT4:
++        case GL_FLOAT_MAT2x3:
++        case GL_FLOAT_MAT3x2:
++        case GL_FLOAT_MAT2x4:
++        case GL_FLOAT_MAT4x2:
++        case GL_FLOAT_MAT3x4:
++        case GL_FLOAT_MAT4x3:
+             return 1;
+     }
+     return 0;
+@@ -831,3 +884,48 @@ AliasExport(void,glProgramUniform4iv,EXT,(GLuint program, GLint location, GLsize
+ AliasExport(void,glProgramUniformMatrix2fv,EXT,(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value));
+ AliasExport(void,glProgramUniformMatrix3fv,EXT,(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value));
+ AliasExport(void,glProgramUniformMatrix4fv,EXT,(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value));
++
++// The non-square matrices of OpenGL 2.1: OpenGL ES 3 has them, and takes them column by column as they are kept here.
++static void uniform_rect(GLenum type, int columns, int rows, void (*send)(GLint, GLsizei, GLboolean, const GLfloat*),
++                         GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
++    FLUSH_BEGINEND;
++    if (glstate->list.active) gl4es_flush();
++    GLuint program = glstate->glsl->program;
++    CHECK_PROGRAM(void, program);
++    APPLY_PROGRAM(program, glprogram);
++    if (location==-1) { noerrorShim(); return; }
++    if (count<0) { errorShim(GL_INVALID_VALUE); return; }
++    khint_t k = kh_get(uniformlist, glprogram->uniform, location);
++    if (k==kh_end(glprogram->uniform)) { errorShim(GL_INVALID_OPERATION); return; }
++    uniform_t *m = kh_value(glprogram->uniform, k);
++    if (m->type!=type || !send) { errorShim(GL_INVALID_OPERATION); return; }
++    if (count>m->size) count = m->size;
++    int n = columns*rows;
++    char *cached = (char*)glprogram->cache.cache + m->cache_offs;
++    if (transpose) {
++        GLfloat *v = (GLfloat*)malloc(sizeof(GLfloat)*n*count);
++        for (int e=0; e<count; e++)
++            for (int c=0; c<columns; c++)
++                for (int r=0; r<rows; r++)
++                    v[e*n+c*rows+r] = value[e*n+r*columns+c];
++        memcpy(cached, v, sizeof(GLfloat)*n*count);
++        free(v);
++    } else
++        memcpy(cached, value, sizeof(GLfloat)*n*count);
++    send(m->id, count, GL_FALSE, (const GLfloat*)cached);
++    errorGL();
++}
++typedef void (APIENTRY_GLES *rect_PTR)(GLint, GLsizei, GLboolean, const GLfloat*);
++#define RECT(T, C, R) \
++typedef rect_PTR glUniformMatrix##T##fv_PTR; \
++void APIENTRY_GL4ES gl4es_glUniformMatrix##T##fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { \
++    LOAD_GLES2(glUniformMatrix##T##fv); \
++    uniform_rect(GL_FLOAT_MAT##T, C, R, gles_glUniformMatrix##T##fv, location, count, transpose, value); \
++} \
++AliasExport(void,glUniformMatrix##T##fv,,(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value));
++RECT(2x3, 2, 3)
++RECT(3x2, 3, 2)
++RECT(2x4, 2, 4)
++RECT(4x2, 4, 2)
++RECT(3x4, 3, 4)
++RECT(4x3, 4, 3)
+diff --git a/src/gl/uniform.h b/src/gl/uniform.h
+index 6b4cccf..23f531d 100644
+--- a/src/gl/uniform.h
++++ b/src/gl/uniform.h
+@@ -78,4 +78,10 @@ void APIENTRY_GL4ES gl4es_glProgramUniformMatrix3fv(GLuint program, GLint locati
+ void APIENTRY_GL4ES gl4es_glProgramUniformMatrix4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ 
+ 
++void APIENTRY_GL4ES gl4es_glUniformMatrix2x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void APIENTRY_GL4ES gl4es_glUniformMatrix3x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void APIENTRY_GL4ES gl4es_glUniformMatrix2x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void APIENTRY_GL4ES gl4es_glUniformMatrix4x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void APIENTRY_GL4ES gl4es_glUniformMatrix3x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void APIENTRY_GL4ES gl4es_glUniformMatrix4x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ #endif // _GL4ES_UNIFORM_H_

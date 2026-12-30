@@ -1,5 +1,5 @@
 // Written by gpu/protocol.mjs. Do not edit.
 export const PROTOCOL = {
-  gl: { made: 1798472889, sum: '074568c6' },
-  vk: { made: 1798472889, sum: '5d37ded9' }
+  gl: { made: 1798570580, sum: '9aa19898' },
+  vk: { made: 1798570580, sum: '20dc3a58' }
 }

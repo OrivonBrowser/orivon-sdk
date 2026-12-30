@@ -56,7 +56,8 @@ export interface Renderer {                                          // the rend
   onFrame: (time: number) => void                             // once a drawn frame, never while the tab is hidden
 }
 export type InputEvent =                                             // the page sends it, the Wayland server turns it into wl_seat
-  | { type: 'pointer', kind: 'move' | 'down' | 'up' | 'leave' | 'cancel', x: number, y: number, button: number, time: number }
+  // `locked`: the browser had the pointer locked, so x and y are movement added up and no place.
+  | { type: 'pointer', kind: 'move' | 'down' | 'up' | 'leave' | 'cancel', x: number, y: number, button: number, time: number, locked?: boolean }
   | { type: 'wheel', x: number, y: number, dx: number, dy: number, steps: boolean, time: number }
   | { type: 'touch', kind: 'down' | 'move' | 'up' | 'cancel', id: number, x: number, y: number, time: number }
   | { type: 'key', down: boolean, code: number, time: number }   // evdev key code
@@ -64,6 +65,8 @@ export type InputEvent =                                             // the page
   | { type: 'keymap', text: string }                          // XKB keymap text of the person's layout
   | { type: 'text', kind: 'preedit' | 'commit', text: string, cursor: number }
   | { type: 'focus', on: boolean }
+  | { type: 'touchscreen' }                                   // the computer has one: the seat says it has touch
+  | { type: 'unlocked' }                                      // the browser took the pointer lock away (Escape)
 export interface ClipboardLink {                                     // between wire and page; types are MIME types
   offered (types: string[], read: (type: string) => Promise<Uint8Array>): void       // a program copied
   outside: { types: string[], read: (type: string) => Promise<Uint8Array> } | undefined

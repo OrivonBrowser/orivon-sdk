@@ -16,13 +16,19 @@ export interface XWindow {
   facts: Facts | undefined
   maximized: boolean
   fullscreen: boolean
+  /** Put away by its program: unlisted on the canvas, still a client. */
+  iconic: boolean
+  /** UnmapNotify events still to come for unmaps of the manager's own. */
+  ours: number
+  /** The server said it is gone; its record waits for its turn to be forgotten. */
+  destroyed: boolean
   /** Where it was before it filled the canvas. */
   floating: Rect | undefined
   shown: boolean
 }
 
 export const newWindow = (id: number, override: boolean, rect: Rect): XWindow =>
-  ({ id, override, rect, surface: undefined, mapped: false, facts: undefined, maximized: false, fullscreen: false, floating: undefined, shown: false })
+  ({ id, override, rect, surface: undefined, mapped: false, facts: undefined, maximized: false, fullscreen: false, iconic: false, ours: 0, destroyed: false, floating: undefined, shown: false })
 
 const MENU_TYPES = ['_NET_WM_WINDOW_TYPE_MENU', '_NET_WM_WINDOW_TYPE_DROPDOWN_MENU', '_NET_WM_WINDOW_TYPE_POPUP_MENU', '_NET_WM_WINDOW_TYPE_TOOLTIP',
   '_NET_WM_WINDOW_TYPE_COMBO', '_NET_WM_WINDOW_TYPE_DND', '_NET_WM_WINDOW_TYPE_NOTIFICATION'] as const
@@ -30,16 +36,22 @@ const MENU_TYPES = ['_NET_WM_WINDOW_TYPE_MENU', '_NET_WM_WINDOW_TYPE_DROPDOWN_ME
 /** Menus, tooltips and the like: no frame, no keyboard of their own, placed where the program puts them. */
 export const isPopup = (w: XWindow, atoms: Atoms): boolean => w.override || (w.facts?.types.some(t => MENU_TYPES.some(name => atoms[name] === t)) ?? false)
 
-export function isDecorated (w: XWindow, atoms: Atoms): boolean {
-  if (isPopup(w, atoms) || w.maximized || w.fullscreen || w.facts?.bare === true) return false
+/** Whether the window is of a kind that has a frame, filling the canvas or not. */
+export function isFramable (w: XWindow, atoms: Atoms): boolean {
+  if (isPopup(w, atoms) || w.facts?.bare === true) return false
   return !(w.facts?.types.includes(atoms._NET_WM_WINDOW_TYPE_SPLASH) ?? false)
 }
 
+export const isDecorated = (w: XWindow, atoms: Atoms): boolean =>
+  isFramable(w, atoms) && !w.fullscreen && !(w.maximized && w.rect.y < TITLE_HEIGHT)
+
 /** Whether a window may be the one that fills the canvas: a normal one that can be any size and belongs to none. */
-export function mayFill (w: XWindow, atoms: Atoms): boolean {
+export function mayFill (w: XWindow, atoms: Atoms, canvas: { width: number, height: number }): boolean {
   const facts = w.facts
   if (facts === undefined || w.override || facts.transientFor !== undefined) return false
   if (facts.max.width > 0 && facts.max.width === facts.min.width && facts.max.height === facts.min.height) return false
+  // A window that cannot be as large as the canvas floats: stretched past its own maximum it would be drawn wrong.
+  if ((facts.max.width > 0 && facts.max.width < canvas.width) || (facts.max.height > 0 && facts.max.height < canvas.height)) return false
   return facts.types.length === 0 || facts.types.includes(atoms._NET_WM_WINDOW_TYPE_NORMAL)
 }
 

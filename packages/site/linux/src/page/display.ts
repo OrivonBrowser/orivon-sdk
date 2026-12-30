@@ -9,6 +9,8 @@ import { sessionEnvironment } from '../session/session.js'
 import { sessionService } from '../session/page/service.js'
 import { appOf } from './app.js'
 import { PATHS, PROGRAM_ENV } from './env.js'
+import { askBeforeLeaving } from './leaving.js'
+import { lines } from './lines.js'
 import { ownFiles } from './own-files.js'
 import { gpuQuestion } from './gpu-ask.js'
 import { soundService } from '../sound/service.ts'
@@ -19,7 +21,7 @@ import { textField } from './input/text.js'
 import type { FromDisplay, ToDisplay } from './protocol.js'
 import { minimizedRow } from './minimized.js'
 import { watchSize } from './size.js'
-import { ended, statusOf } from './status.js'
+import { ended, loading, statusOf } from './status.js'
 
 /** A service of the page besides the display, listening at a path of its own for every program. */
 export interface Service {
@@ -56,6 +58,11 @@ export interface DisplayOptions {
    */
   sound?: boolean
   store?: Store
+  /**
+   * The browser asks before the tab is reloaded or closed while a program runs: it is ended with what it had not saved.
+   * On unless false, and never on a page `orivon-sdk start` reloads after a change.
+   */
+  askBeforeLeaving?: boolean
   /** How a dropped file or folder is named to the program, in place of the way the page has of its own. */
   own?: (handle: object) => Promise<string>
 }
@@ -108,6 +115,9 @@ const PROGRAMS = '/orivon-linux/orivon-programs/'
 // place in the app's virtual files, which no Worker starts from.
 export const WORKER = '/orivon-linux/display.js'
 const TAIL = 2000
+
+// The page's programs, counted over all its displays: a program's number names its X display, whose socket is the page's.
+let programs = 0
 
 export async function openDisplay (options: DisplayOptions = {}): Promise<Display> {
   if (globalThis.crossOriginIsolated !== true) {
@@ -221,12 +231,13 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       if (Object.keys(drop.text).length > 0) tell({ type: 'drop', x, y, uris: [], text: drop.text })
       return
     }
-    droppedUris(drop, own, async (files) => await storeDropped(files, options.store ?? appStore, taken)).then((uris) => { tell({ type: 'drop', x, y, uris }) }, (error: unknown) => {
+    const refused = (error: unknown): void => {
       const code = (error as { code?: string }).code
       const hint = code === 'EACCES' || code === 'EPERM' ? ' (a site needs "fs" among its capabilities for that)' : ''
       const line = `dropped files could not be given to the program${hint}: ${error instanceof Error ? error.message : String(error)}`
       if (!refusals.has(line) && refusals.size < 16) { refusals.add(line); warn(line) }
-    })
+    }
+    droppedUris(drop, own, async (files) => await storeDropped(files, options.store ?? appStore, taken), refused).then((uris) => { tell({ type: 'drop', x, y, uris }) }, refused)
   }, { signal })
 
   let keyboardOf: number | undefined
@@ -260,17 +271,22 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
   const sound = options.sound === false || (options.services ?? []).some((s) => s.path === PATHS.pulse) ? undefined : soundService(PATHS.pulse)
   const services: readonly Service[] = [...(options.services ?? []), ...(bus ? [sessionService()] : []), ...(sound === undefined ? [] : [sound])]
   const children = new Set<ChildProcess>()
+  // A browser asks only where the person has pressed into the page, so an untouched one is left at once.
+  if (options.askBeforeLeaving !== false) askBeforeLeaving(window, () => children.size > 0, signal)
   const pads = gamepads(signal)
-  let programs = 0
+  // A program started on a closed display would have nowhere to draw, and nothing would end it.
+  const open = (): void => { if (signal.aborted) throw new Error('the display was closed') }
 
   const display: Display = {
     element,
     canvas,
     async start () {
+      open()
       const app = await appOf()
       return display.spawn(app.program, app.args, app.options)
     },
     spawn (program, args, { sha256, gzip, gzipOnly, argv0, files, packs, ahead, env, cwd }) {
+      open()
       const id = ++programs
       const sockets: { path: string, port: MessagePort }[] = []
       const socket = (path: string, give: (port: MessagePort) => void): void => {
@@ -291,18 +307,23 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
         inPage: { sha256, ...(gzip === undefined ? {} : { gzip }), ...(gzipOnly === true ? { gzipOnly } : {}), ...(files === undefined ? {} : { files }), ...(packs === undefined ? {} : { packs }), ...(ahead === undefined ? {} : { ahead }), sockets, devices: pads.devices(id) }
       } as SpawnOptions)
       children.add(child)
-      const name = program.slice(program.lastIndexOf('/') + 1)
+      // The name the program reads as its own: a site's file is `app.wasm` whatever was built.
+      const name = argv0 ?? program.slice(program.lastIndexOf('/') + 1)
+      // A large program takes a while to arrive and compile, over an empty canvas.
+      const arriving = loading(element, name)
+      child.on('spawn', arriving)
       let tail = ''
-      child.stdout?.on('data', (chunk: unknown) => { console.log(String(chunk).replace(/\n$/, '')) })
-      child.stderr?.on('data', (chunk: unknown) => {
-        const said = String(chunk)
-        tail = (tail + said).slice(-TAIL)
-        console.warn(said.replace(/\n$/, ''))
-      })
+      const out = lines((text) => { console.log(text) })
+      const err = lines((text) => { console.warn(text) })
+      child.stdout?.on('data', (chunk: unknown) => { out.push(chunk) })
+      child.stderr?.on('data', (chunk: unknown) => { tail = (tail + err.push(chunk)).slice(-TAIL) })
       let done = false
       const over = (line: string, loud: boolean): void => {
         if (done) return
         done = true
+        out.end()
+        err.end()
+        arriving()
         children.delete(child)
         tell({ type: 'ended', program: id })
         pads.ended(id)
@@ -318,7 +339,7 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
     },
     close () {
       for (const child of children) child.kill('SIGKILL')
-      away(time(performance.now()))
+      away(performance.now())
       pads.close()
       controller.abort()
       tell({ type: 'close' })

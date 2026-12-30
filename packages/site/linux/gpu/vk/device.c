@@ -1,6 +1,7 @@
 /* The device, its one queue, and memory, buffers, images, views and samplers. WebGPU has no memory objects:
  * a buffer or an image is one of the card's, and host-visible memory is a block of the program's own that is
  * sent, or written back, around the submits that use it. */
+#include <stdio.h>
 #include "ovk.h"
 
 #define NEW(type, out) struct type *self = calloc(1, sizeof *self); if (!self) return VK_ERROR_OUT_OF_HOST_MEMORY
@@ -15,20 +16,18 @@ OVK VkResult VKAPI_CALL vkCreateDevice(VkPhysicalDevice gpu, const VkDeviceCreat
   vkEnumerateDeviceExtensionProperties(gpu, 0, &n, ext);
   for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
     for (have = 0; have < n && strcmp(info->ppEnabledExtensionNames[i], ext[have].extensionName); have++) {}
-    if (have == n) return VK_ERROR_EXTENSION_NOT_PRESENT;
+    if (have == n) { fprintf(stderr, "orivon vulkan: not offered: %s (this is Vulkan 1.1 over WebGPU)\n", info->ppEnabledExtensionNames[i]); return VK_ERROR_EXTENSION_NOT_PRESENT; }
   }
-  if (info->pEnabledFeatures) {
-    VkPhysicalDeviceFeatures can;
-    vkGetPhysicalDeviceFeatures(gpu, &can);
-    const VkBool32 *want = (const VkBool32 *)info->pEnabledFeatures, *yes = (const VkBool32 *)&can;
-    for (size_t i = 0; i < sizeof can / sizeof *want; i++)
-      if (want[i] && !yes[i]) return VK_ERROR_FEATURE_NOT_PRESENT;
-  }
+  if (!ovk_features_offered(gpu, info)) return VK_ERROR_FEATURE_NOT_PRESENT;
   NEW(VkDevice_T, out);
   self->magic = self->queue.magic = OVK_MAGIC;
   self->queue.device = self;
   self->id = ovk_new_id();
   self->gpu = gpu;
+  for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
+    self->swapchain |= !strcmp(info->ppEnabledExtensionNames[i], VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+    self->maintenance1 |= !strcmp(info->ppEnabledExtensionNames[i], VK_KHR_MAINTENANCE_1_EXTENSION_NAME);
+  }
   uint32_t status[1] = { 1 }, words[2] = { self->id, gpu->index };
   if (ovk_call(OP_DEVICE, words, 2, status, sizeof status) != VK_SUCCESS || status[0]) {
     free(self);
@@ -69,6 +68,7 @@ OVK void VKAPI_CALL vkFreeMemory(VkDevice device, VkDeviceMemory memory, const V
   (void)device; (void)a;
   struct ovk_memory *m = OVK_OBJECT(ovk_memory, memory);
   if (!m) return;
+  ovk_unbound(m);
   free(m->map);
   free(m);
 }
@@ -89,11 +89,33 @@ OVK VkResult VKAPI_CALL vkFlushMappedMemoryRanges(VkDevice d, uint32_t n, const 
 OVK VkResult VKAPI_CALL vkInvalidateMappedMemoryRanges(VkDevice d, uint32_t n, const VkMappedMemoryRange *r) { (void)d; (void)n; (void)r; return VK_SUCCESS; }
 OVK void VKAPI_CALL vkGetDeviceMemoryCommitment(VkDevice d, VkDeviceMemory m, VkDeviceSize *bytes) { (void)d; (void)m; *bytes = 0; }
 
+/* What the buffers and images hold on the card. The display ends the connection of a program that makes more than
+ * 2 GiB (shaders and texel views among it), where a driver says it has no more: so it is said here, before. */
+#define CARD_BYTES (((uint64_t)1 << 31) - (128u << 20))
+static uint64_t card_bytes;
+static int card_take(uint64_t bytes) {
+  if (bytes <= CARD_BYTES && __atomic_add_fetch(&card_bytes, bytes, __ATOMIC_RELAXED) <= CARD_BYTES) return 1;
+  if (bytes <= CARD_BYTES) __atomic_sub_fetch(&card_bytes, bytes, __ATOMIC_RELAXED);
+  return 0;
+}
+static void card_give(uint64_t bytes) { __atomic_sub_fetch(&card_bytes, bytes, __ATOMIC_RELAXED); }
+
+static uint64_t image_bytes(const struct ovk_image *i) {
+  uint32_t bytes = ovk_format_bytes(i->info.format);
+  /* A compressed format's bytes are those of a block of 4 by 4. */
+  uint32_t block = i->info.format >= VK_FORMAT_BC1_RGB_UNORM_BLOCK && i->info.format <= VK_FORMAT_BC7_SRGB_BLOCK ? 4 : 1;
+  uint64_t size = (uint64_t)((i->info.extent.width + block - 1) / block) * ((i->info.extent.height + block - 1) / block)
+                  * i->info.extent.depth * i->info.arrayLayers * i->info.samples * (bytes ? bytes : 4);
+  if (i->info.mipLevels > 1) size += size / 2;
+  return size;
+}
+
 /* ---- buffers ---- */
 OVK VkResult VKAPI_CALL vkCreateBuffer(VkDevice device, const VkBufferCreateInfo *info, const VkAllocationCallbacks *a, VkBuffer *out) {
   (void)a;
   if (info->size > (VkDeviceSize)ovk_hello.max_buffer_mib << 20) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
   NEW(ovk_buffer, out);
+  if (!card_take(info->size)) { free(self); return VK_ERROR_OUT_OF_DEVICE_MEMORY; }
   self->id = ovk_new_id();
   self->size = info->size;
   self->usage = info->usage;
@@ -107,7 +129,9 @@ OVK void VKAPI_CALL vkDestroyBuffer(VkDevice device, VkBuffer buffer, const VkAl
   (void)a; (void)device;
   struct ovk_buffer *b = OVK_OBJECT(ovk_buffer, buffer);
   if (!b) return;
+  ovk_unbound(b);
   ovk_send(OP_DESTROY, &b->id, 1);
+  card_give(b->size);
   ovk_buffer_free(b);
 }
 OVK void VKAPI_CALL vkGetBufferMemoryRequirements(VkDevice device, VkBuffer buffer, VkMemoryRequirements *r) {
@@ -135,6 +159,7 @@ OVK VkResult VKAPI_CALL vkBindBufferMemory(VkDevice device, VkBuffer buffer, VkD
   if (offset + b->size > m->size) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
   b->memory = m;
   b->offset = offset;
+  ovk_bound(b, m, offset, b->size);
   return VK_SUCCESS;
 }
 OVK VkResult VKAPI_CALL vkBindBufferMemory2(VkDevice d, uint32_t n, const VkBindBufferMemoryInfo *i) {
@@ -155,6 +180,7 @@ OVK VkResult VKAPI_CALL vkCreateImage(VkDevice device, const VkImageCreateInfo *
   self->id = ovk_new_id();
   self->info = *info;
   self->info.pNext = 0;
+  if (!card_take(image_bytes(self))) { free(self); return VK_ERROR_OUT_OF_DEVICE_MEMORY; }
   if (info->tiling == VK_IMAGE_TILING_LINEAR) self->pitch = (info->extent.width * ovk_format_bytes(info->format) + 255) & ~255u;
   uint32_t w[11] = { self->id, info->imageType, info->format, info->extent.width, info->extent.height, info->extent.depth,
                      info->mipLevels, info->arrayLayers, info->samples, info->usage, info->flags };
@@ -165,17 +191,13 @@ OVK VkResult VKAPI_CALL vkCreateImage(VkDevice device, const VkImageCreateInfo *
 OVK void VKAPI_CALL vkDestroyImage(VkDevice d, VkImage image, const VkAllocationCallbacks *a) {
   (void)d; (void)a;
   struct ovk_image *i = OVK_OBJECT(ovk_image, image);
-  if (i) ovk_linear_free(i);
+  if (i) { card_give(image_bytes(i)); ovk_unbound(i); ovk_linear_free(i); }
   DESTROY_ID(ovk_image, image);
 }
 OVK void VKAPI_CALL vkGetImageMemoryRequirements(VkDevice device, VkImage image, VkMemoryRequirements *r) {
   (void)device;
   struct ovk_image *i = OVK_OBJECT(ovk_image, image);
-  uint32_t bytes = ovk_format_bytes(i->info.format);
-  uint64_t size = (uint64_t)i->info.extent.width * i->info.extent.height * i->info.extent.depth * i->info.arrayLayers
-                  * i->info.samples * (bytes ? bytes : 4);
-  if (i->info.mipLevels > 1) size += size / 2;
-  if (i->pitch) size = (uint64_t)i->pitch * i->info.extent.height;
+  uint64_t size = i->pitch ? (uint64_t)i->pitch * i->info.extent.height : image_bytes(i);
   r->size = (size + 255) & ~(uint64_t)255;
   r->alignment = 256;
   r->memoryTypeBits = i->pitch ? 3 : 1;
@@ -185,7 +207,9 @@ OVK void VKAPI_CALL vkGetImageMemoryRequirements2(VkDevice d, const VkImageMemor
   memory_requirements2(r);
 }
 OVK VkResult VKAPI_CALL vkBindImageMemory(VkDevice d, VkImage i, VkDeviceMemory m, VkDeviceSize o) {
-  (void)d;
+  VkMemoryRequirements need;
+  vkGetImageMemoryRequirements(d, i, &need);
+  ovk_bound(OVK_OBJECT(ovk_image, i), OVK_OBJECT(ovk_memory, m), o, need.size);
   ovk_linear_bind(OVK_OBJECT(ovk_image, i), OVK_OBJECT(ovk_memory, m), o);
   return VK_SUCCESS;
 }
@@ -237,12 +261,18 @@ OVK void VKAPI_CALL vkDestroyImageView(VkDevice d, VkImageView view, const VkAll
 static uint32_t bits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 OVK VkResult VKAPI_CALL vkCreateSampler(VkDevice device, const VkSamplerCreateInfo *i, const VkAllocationCallbacks *a, VkSampler *out) {
   (void)device; (void)a;
+  if (i->addressModeU == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER || i->addressModeV == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER
+      || i->addressModeW == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)
+    OVK_UNSUPPORTED("CLAMP_TO_BORDER: the edge texel is read where the border colour would be");
+  if (i->mipLodBias != 0) OVK_UNSUPPORTED("mipLodBias");
   NEW(ovk_object, out);
   self->id = ovk_new_id();
-  uint32_t w[12] = { self->id, i->magFilter, i->minFilter, i->mipmapMode, i->addressModeU, i->addressModeV, i->addressModeW,
-                     i->compareEnable, i->compareOp, bits(i->unnormalizedCoordinates ? 0 : i->minLod),
-                     bits(i->maxLod > 32 ? 32 : i->maxLod), i->anisotropyEnable ? (uint32_t)i->maxAnisotropy : 1 };
-  ovk_send(OP_SAMPLER, w, 12);
+  /* WebGPU has no sampler by texels. Programs make one for texelFetch, which reads through none (ncnn does at its
+   * start), so it is made; a draw that samples through it is left out by the display. */
+  uint32_t w[13] = { self->id, i->magFilter, i->minFilter, i->mipmapMode, i->addressModeU, i->addressModeV, i->addressModeW,
+                     i->compareEnable, i->compareOp, bits(i->minLod),
+                     bits(i->maxLod > 32 ? 32 : i->maxLod), i->anisotropyEnable ? (uint32_t)i->maxAnisotropy : 1, i->unnormalizedCoordinates };
+  ovk_send(OP_SAMPLER, w, 13);
   *out = OVK_HANDLE(VkSampler, self);
   return VK_SUCCESS;
 }

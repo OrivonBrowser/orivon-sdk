@@ -9,7 +9,7 @@ import type { XdgSurface } from './xdg.js'
 export class Popup {
   private rect = { x: 0, y: 0, width: 0, height: 0 }
   private grabbing = false
-  private done = false
+  done = false
 
   readonly xdg: XdgSurface
   readonly resource: Resource
@@ -71,6 +71,8 @@ export class Popup {
   }
 
   map (): Window | undefined {
+    // "If the parent is a grabbing popup which has already been dismissed, this popup will be immediately dismissed."
+    if (this.parent.child instanceof Popup && this.parent.child.done) this.dismiss()
     const over = this.parent.window
     if (over === undefined || this.done) return undefined
     const window = this.xdg.server.windows.create(this.xdg.surface, 'popup', over)
@@ -109,9 +111,10 @@ export class Grabs {
   private list: Popup[] = []
   add (popup: Popup): void { this.list.push(popup) }
   remove (popup: Popup): void { this.list = this.list.filter(p => p !== popup) }
-  get top (): Popup | undefined { return this.list.at(-1) }
-  /** Whether the person can see any of them. */
-  get shown (): boolean { return this.list.some(p => p.xdg.window !== undefined) }
+  /** The newest that was not told it is done. */
+  get top (): Popup | undefined { return this.list.findLast(p => !p.done) }
+  /** The newest the person can see: its program alone has the pointer. One that is never shown holds nothing. */
+  get holder (): Popup | undefined { return this.list.findLast(p => !p.done && p.xdg.window !== undefined) }
   /** The newest popup of the same program, or `popup` itself. */
   topmost (popup: Popup): Popup { return this.list.filter(p => p.resource.client === popup.resource.client).at(-1) ?? popup }
   dismissAll (): void {

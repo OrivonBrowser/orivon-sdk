@@ -1,8 +1,8 @@
 // Match rules: which signals (and, for a monitor, which messages) a connection asked for.
 
-import { bodyOf, type Message } from '../wire/message.js'
-import { isBusName, isInterfaceName, isMemberName, isObjectPath } from '../wire/signature.js'
-import type { Value } from '../wire/values.js'
+import type { Message } from '../wire/message.js'
+import { isBusName, isInterfaceName, isMemberName, isObjectPath, parseSignature } from '../wire/signature.js'
+import { stringArgs } from '../wire/values.js'
 
 const TYPES: Record<string, number> = { method_call: 1, method_return: 2, error: 3, signal: 4 }
 export const MAX_RULE = 1024
@@ -73,13 +73,21 @@ export function parseRule (text: string): Rule {
 }
 
 /** The arguments a rule may look at, read once a message. */
-export function argsOf (message: Message): () => readonly Value[] {
-  let values: readonly Value[] | undefined
-  return () => values ??= message.signature === '' ? [] : bodyOf(message)
+export function argsOf (message: Message): () => readonly (string | undefined)[] {
+  let values: readonly (string | undefined)[] | undefined
+  return () => values ??= stringArgs(message.signature, message.body, message.little)
+}
+
+/** A message is held against every rule: its signature is read once. */
+const signatures = new WeakMap<Message, ReturnType<typeof parseSignature>>()
+function typesOf (message: Message): ReturnType<typeof parseSignature> {
+  let types = signatures.get(message)
+  if (types === undefined) signatures.set(message, types = parseSignature(message.signature))
+  return types
 }
 
 /** `owner`: the unique name that owns a well-known one. */
-export function matches (rule: Rule, message: Message, args: () => readonly Value[], owner: (name: string) => string | undefined): boolean {
+export function matches (rule: Rule, message: Message, args: () => readonly (string | undefined)[], owner: (name: string) => string | undefined): boolean {
   if (rule.type !== undefined && rule.type !== message.type) return false
   if (rule.sender !== undefined && rule.sender !== message.sender && owner(rule.sender) !== message.sender) return false
   // A rule may name the receiver by either of its names, and so may the message.
@@ -94,7 +102,8 @@ export function matches (rule: Rule, message: Message, args: () => readonly Valu
   }
   for (const { index, value, kind } of rule.args) {
     const arg = args()[index]
-    if (typeof arg !== 'string') return false
+    // Only a path is ever compared as one.
+    if (arg === undefined || (kind !== 'path' && typesOf(message)[index]?.code !== 's')) return false
     if (kind === 'equal') { if (arg !== value) return false }
     else if (kind === 'namespace') { if (arg !== value && !arg.startsWith(`${value}.`)) return false }
     else if (arg !== value && !(value.endsWith('/') && arg.startsWith(value)) && !(arg.endsWith('/') && value.startsWith(arg))) return false

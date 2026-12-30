@@ -32,15 +32,37 @@ const server = createServer((req, res) => {
   res.end(file())
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
-const executablePath = process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined)
-const browser = await chromium.launch({
+// ORIVON=<built browser checkout> runs the page in a tab of Orivon instead, on whatever card Orivon itself takes.
+async function inOrivon () {
+  const lib = await import('../orivon/lib/browser.mjs')
+  const kit = await lib.tools()
+  const on = await lib.startBrowser(kit, { flags: (process.env.ORIVON_FLAGS ?? '').split(' ').filter(Boolean) })
+  const stop = lib.answering(kit, on, 'allow', [])
+  const url = `http://127.0.0.1:${server.address().port}/`
+  await on.chrome.click('#address')
+  await on.chrome.fill('#address', url)
+  await on.chrome.press('#address', 'Enter')
+  let tab
+  await kit.waitFor(async () => (tab = lib.tabView(kit, on, url)) !== undefined, 30000)
+  await tab.waitForFunction(() => typeof window.run === 'function')
+  return { page: tab, close: async () => { await stop(); await on.close() } }
+}
+async function inChromium () {
+  const executablePath = process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined)
+  const browser = await chromium.launch({
   ...(executablePath ? { executablePath } : {}),
   // Without the last three a headless Chromium loses its GPU instance when a WebGPU canvas is used.
-  args: ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--ignore-gpu-blocklist'],
+  // CARD=1 draws on the machine's own card (with LAVAPIPE naming that card's Vulkan for the native side), else in software.
+  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--ignore-gpu-blocklist', ...(process.env.CARD === '1'
+    ? ['--use-webgpu-adapter=default', '--use-vulkan=native', '--use-angle=gl-egl']
+    : ['--enable-unsafe-swiftshader', '--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader', '--use-angle=vulkan'])],
 })
-const page = await browser.newPage()
+  const page = await browser.newPage()
+  await page.goto(`http://127.0.0.1:${server.address().port}/`)
+  return { page, close: () => browser.close() }
+}
+const { page, close } = await (process.env.ORIVON === undefined ? inChromium() : inOrivon())
 page.on('console', m => { if (!m.text().startsWith('Failed to load resource')) console.log('  console:', m.text()) })
-await page.goto(`http://127.0.0.1:${server.address().port}/`)
 
 function pictures (bytes) {
   const found = {}
@@ -176,6 +198,6 @@ for (const name of names) {
   console.log(`  ${ok ? 'PASS' : 'FAIL'}`)
   if (!ok) failed++
 }
-await browser.close()
+await close()
 server.close()
 process.exit(failed ? 1 : 0)

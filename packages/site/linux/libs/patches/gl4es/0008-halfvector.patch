@@ -1,0 +1,12 @@
+--- a/src/gl/fpe.c	2026-12-29 12:08:36.886393120 +0000
++++ b/src/gl/fpe.c	2026-12-29 12:07:59.396453117 +0000
+@@ -1240,7 +1240,8 @@
+                     tmp[2]+=1.f;
+                     vector4_normalize(tmp);
+                 }
+-                GoUniformfv(glprogram, glprogram->builtin_lights[i].halfVector, 1, 1, tmp);
++                tmp[3] = 1.0f;
++                GoUniformfv(glprogram, glprogram->builtin_lights[i].halfVector, 4, 1, tmp);
+                }
+                GoUniformfv(glprogram, glprogram->builtin_lights[i].spotDirection, 3, 1, glstate->light.lights[i].spotDirection);
+                GoUniformfv(glprogram, glprogram->builtin_lights[i].spotExponent, 1, 1, &glstate->light.lights[i].spotExponent);

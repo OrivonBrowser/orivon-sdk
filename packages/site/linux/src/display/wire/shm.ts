@@ -8,6 +8,8 @@ import type { Resource } from './object.js'
 import type { Server } from './server.js'
 
 const ARGB = 0, XRGB = 1
+/** A side of a decoder's frame. A buffer of the program's memory is bounded by its pool alone, as with libwayland:
+ * refusing a large one would end Xwayland, and every X program with it; one too large for the card is not drawn. */
 const MAX_SIDE = 16384
 /** Bytes a pixel takes, by wl_shm format. */
 const DEPTH = new Map([[ARGB, 4], [XRGB, 4], [0x34324241, 4], [0x34324258, 4], [0x36314752, 2], [0x34324752, 3], [0x34324742, 3], [0x30335241, 4], [0x30335258, 4], [0x30334241, 4], [0x30334258, 4], [0x48344241, 8], [0x48344258, 8]])
@@ -16,7 +18,7 @@ export class Buffer {
   private uses = 0
   private uploads = 0
   private gone = false
-  private destroyed = false
+  private dead = false
   /** The graphics connection that drew it, for a frame. */
   drawnBy: number | undefined
 
@@ -42,8 +44,11 @@ export class Buffer {
     this.dropped = dropped
     this.load = load
     resource.implement<WlBufferRequests>({ destroy: () => {} }, this)
-    resource.onDestroy(() => { this.gone = true; this.destroyed = true; this.check() })
+    resource.onDestroy(() => { this.gone = true; this.dead = true; this.check() })
   }
+
+  /** The program destroyed it: its bytes may be anything from now on. */
+  get destroyed (): boolean { return this.dead }
 
   content (): Content | undefined { return this.make() }
 
@@ -53,7 +58,7 @@ export class Buffer {
   unused (later?: (release: () => void) => void): void {
     if (--this.uses === 0 && this.uploads > 0) {
       if (later === undefined) this.release()
-      else later(() => { if (this.uses === 0 && this.uploads > 0 && !this.destroyed) this.release() })
+      else later(() => { if (this.uses === 0 && this.uploads > 0 && !this.dead) this.release() })
     }
     this.check()
   }
@@ -89,7 +94,7 @@ class Pool {
       createBuffer: (id, offset, width, height, stride, format) => {
         const depth = DEPTH.get(format)
         if (depth === undefined || !formats.includes(format)) throw resource.error(wlShmError.invalidFormat, `format 0x${format.toString(16)}`)
-        if (offset < 0 || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE || stride < width * depth || offset + stride * height > this.size) {
+        if (offset < 0 || width <= 0 || height <= 0 || stride < width * depth || offset + stride * height > this.size) {
           throw resource.error(wlShmError.invalidStride, `a buffer of ${width}x${height}, stride ${stride}, at ${offset} of ${this.size}`)
         }
         // A file the program wrote and never mapped has no view: its bytes are asked for at each attach.
@@ -131,8 +136,12 @@ export function shm (server: Server, resource: Resource): void {
   const formats = [...new Set([ARGB, XRGB, ...server.formats])]
   resource.implement<WlShmRequests>({
     createPool: (id, fd, size) => {
-      const file = size > 0 ? resource.client.memoryFile(fd) : undefined
-      if (file === undefined) throw resource.error(wlShmError.invalidFd, 'the pool needs a memory file and a size')
+      if (size <= 0) {
+        resource.client.discard(fd)
+        throw resource.error(wlShmError.invalidStride, `a pool of ${size} bytes`)
+      }
+      const file = resource.client.memoryFile(fd)
+      if (file === undefined) throw resource.error(wlShmError.invalidFd, 'the pool needs a memory file')
       new Pool(id, file, size, formats)
     },
     release: () => {},

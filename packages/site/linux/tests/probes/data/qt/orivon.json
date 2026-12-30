@@ -1,0 +1,11 @@
+{
+  "linux": {
+    "program": "program/hello.wasm",
+    "build": {
+      "libs": [
+        "qt6"
+      ],
+      "kind": "eh"
+    }
+  }
+}

@@ -1,0 +1,147 @@
+--- a/src/gl/queries.c
++++ b/src/gl/queries.c
+@@ -57,6 +57,33 @@
+ }
+ 
+ 
++/* WebGL2 answers whether any sample passed, never how many. A query that passed is told as every pixel of the
++ * viewport, so that a program that draws what was seen draws it, whatever its threshold. */
++#define OCCLUSION(t) ((t)==GL_SAMPLES_PASSED || (t)==GL_ANY_SAMPLES_PASSED || (t)==GL_ANY_SAMPLES_PASSED_CONSERVATIVE)
++
++typedef void (APIENTRY_GLES *es_gen_t)(GLsizei, GLuint *);
++typedef void (APIENTRY_GLES *es_del_t)(GLsizei, const GLuint *);
++typedef void (APIENTRY_GLES *es_begin_t)(GLenum, GLuint);
++typedef void (APIENTRY_GLES *es_end_t)(GLenum);
++typedef void (APIENTRY_GLES *es_get_t)(GLuint, GLenum, GLuint *);
++#define ES(type, name) ((type)proc_address(gles, #name))
++
++static GLuint occlusion_result(glquery_t *q, GLenum pname) {
++    GLuint value = 0;
++    if(q->es) ES(es_get_t, glGetQueryObjectuiv)(q->es, pname, &value);
++    if(pname==GL_QUERY_RESULT_AVAILABLE) return value;
++    if(!value) return 0;
++    if(q->target!=GL_SAMPLES_PASSED) return GL_TRUE;
++    static bool said = false;
++    if(!said) {
++        said = true;
++        SHUT_LOGE("LIBGL: glBeginQuery(GL_SAMPLES_PASSED): samples cannot be counted here; a query that passed any reports the size of the viewport\n");
++    }
++    GLint view[4];
++    gl4es_glGetIntegerv(GL_VIEWPORT, view);
++    return (GLuint)view[2]*(GLuint)view[3];
++}
++
+ void del_querie(GLuint querie) {
+     khint_t k;
+     khash_t(queries) *list = glstate->queries.querylist;
+@@ -66,6 +93,8 @@
+         s = kh_value(list, k);
+         kh_del(queries, list, k);
+     }
++    if(s && s->es)
++        ES(es_del_t, glDeleteQueries)(1, &s->es);
+     if(s)
+         free(s);
+ }
+@@ -146,6 +175,11 @@
+ 			errorShim(GL_INVALID_ENUM);
+ 			return;
+ 	}
++    if(OCCLUSION(target)) {
++        if(!query->es) ES(es_gen_t, glGenQueries)(1, &query->es);
++        ES(es_begin_t, glBeginQuery)(target==GL_SAMPLES_PASSED?GL_ANY_SAMPLES_PASSED:target, query->es);
++    }
++    query->id = id;
+     query->target = target;
+     query->num = 0;
+ 	query->active = 1;
+@@ -172,6 +206,8 @@
+ 			errorShim(GL_INVALID_ENUM);
+ 			return;
+ 	}
++    if(OCCLUSION(query->target))
++        ES(es_end_t, glEndQuery)(query->target==GL_SAMPLES_PASSED?GL_ANY_SAMPLES_PASSED:query->target);
+     query->active = 0;
+ 	query->start = (get_clock() - glstate->queries.start) - query->start;
+ 	noerrorShim();
+@@ -179,20 +215,14 @@
+ 
+ void APIENTRY_GL4ES gl4es_glGetQueryiv(GLenum target, GLenum pname, GLint* params) {
+     FLUSH_BEGINEND;
+-
+ 	glquery_t *q = find_query_target(target);
+-	if(!q) {
+-		errorShim(GL_INVALID_OPERATION);
+-		return;
+-	}
+-
+ 	noerrorShim();
+ 	switch (pname) {
+ 		case GL_CURRENT_QUERY:
+-			*params = (q->target==GL_TIME_ELAPSED)?q->start:q->num;
++			*params = q?(GLint)q->id:0;
+ 			break;
+ 		case GL_QUERY_COUNTER_BITS:
+-			*params = (q->target==GL_TIME_ELAPSED)?32:0;	//no counter...
++			*params = 32;
+ 			break;
+ 		default:
+ 			errorShim(GL_INVALID_ENUM);
+@@ -207,6 +237,11 @@
+ 		errorShim(GL_INVALID_OPERATION);
+ 		return;
+ 	}
++    if(OCCLUSION(query->target) && (pname==GL_QUERY_RESULT_AVAILABLE || pname==GL_QUERY_RESULT || pname==GL_QUERY_RESULT_NO_WAIT)) {
++        noerrorShim();
++        *params = occlusion_result(query, pname==GL_QUERY_RESULT_AVAILABLE?pname:GL_QUERY_RESULT);
++        return;
++    }
+     switch (pname) {
+     	case GL_QUERY_RESULT_AVAILABLE:
+     		*params = GL_TRUE;//GL_FALSE;
+@@ -231,6 +266,11 @@
+ 		return;
+ 	}
+ 
++    if(OCCLUSION(query->target) && (pname==GL_QUERY_RESULT_AVAILABLE || pname==GL_QUERY_RESULT || pname==GL_QUERY_RESULT_NO_WAIT)) {
++        noerrorShim();
++        *params = occlusion_result(query, pname==GL_QUERY_RESULT_AVAILABLE?pname:GL_QUERY_RESULT);
++        return;
++    }
+     switch (pname) {
+     	case GL_QUERY_RESULT_AVAILABLE:
+     		*params = GL_TRUE;//GL_FALSE;
+@@ -279,6 +319,11 @@
+ 		return;
+ 	}
+ 
++    if(OCCLUSION(query->target) && (pname==GL_QUERY_RESULT_AVAILABLE || pname==GL_QUERY_RESULT || pname==GL_QUERY_RESULT_NO_WAIT)) {
++        noerrorShim();
++        *params = occlusion_result(query, pname==GL_QUERY_RESULT_AVAILABLE?pname:GL_QUERY_RESULT);
++        return;
++    }
+     switch (pname) {
+     	case GL_QUERY_RESULT_AVAILABLE:
+     		*params = GL_TRUE;//GL_FALSE;
+@@ -304,6 +349,11 @@
+ 		return;
+ 	}
+ 
++    if(OCCLUSION(query->target) && (pname==GL_QUERY_RESULT_AVAILABLE || pname==GL_QUERY_RESULT || pname==GL_QUERY_RESULT_NO_WAIT)) {
++        noerrorShim();
++        *params = occlusion_result(query, pname==GL_QUERY_RESULT_AVAILABLE?pname:GL_QUERY_RESULT);
++        return;
++    }
+     switch (pname) {
+     	case GL_QUERY_RESULT_AVAILABLE:
+     		*params = GL_TRUE;//GL_FALSE;
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -357,6 +357,7 @@
+     int num;
+     int active;
+     GLuint start;
++    GLuint es;      // the query underneath, of an occlusion target
+ } glquery_t;
+ 
+ KHASH_MAP_DECLARE_INT(queries, glquery_t *)

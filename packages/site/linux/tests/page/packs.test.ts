@@ -85,7 +85,7 @@ describe('a built site', () => {
     expect(byName['music.ogg'].in).toBeUndefined()
     expect(byName.one.url).toBeUndefined()
     expect(app.ahead).toEqual([pack.path])
-    expect(findings.some((each: any) => each.what.includes('2 small files are in 1 packs'))).toBe(true)
+    expect(findings.some((each: any) => each.what.includes('2 small files are in 1 pack') && !each.what.includes('1 packs'))).toBe(true)
   })
 
   it('gives the program the environment orivon.json names, and says when it takes a name of the page', async () => {

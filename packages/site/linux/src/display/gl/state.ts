@@ -69,11 +69,12 @@ notes.set(OP.glBindBufferRange, (c, a) => {
   const s = c.state.get(OP.glBindBufferBase * 0x400000 + which)
   if (s !== undefined) { s.op = OP.glBindBufferRange; s.words = Uint32Array.from([a.u(0), a.u(1), a.u(2), a.u(3), a.u(4)]) }
 })
+// The feedback object comes back before the buffers, which are bound into it.
 for (const op of [OP.glBindFramebuffer, OP.glBindRenderbuffer, OP.glBindTransformFeedback])
   notes.set(op, (c, a) => {
     const target = a.u(0)
     if (op === OP.glBindFramebuffer && target !== 0x8d40 && target !== 0x8ca8 && target !== 0x8ca9) return
-    if (op === OP.glBindFramebuffer && target === 0x8d40) { keep(c, op, 0x8ca8, [0x8ca8, a.u(1)], [0x8ca8, 0]); keep(c, op, 0x8ca9, [0x8ca9, a.u(1)], [0x8ca9, 0]) } else keep(c, op, target, [target, a.u(1)], [target, 0])
+    if (op === OP.glBindFramebuffer && target === 0x8d40) { keep(c, op, 0x8ca8, [0x8ca8, a.u(1)], [0x8ca8, 0]); keep(c, op, 0x8ca9, [0x8ca9, a.u(1)], [0x8ca9, 0]) } else keep(c, op, target, [target, a.u(1)], [target, 0], op === OP.glBindTransformFeedback ? RANK.early : RANK.plain)
   })
 for (const op of [OP.glVertexAttrib1f, OP.glVertexAttrib2f, OP.glVertexAttrib3f, OP.glVertexAttrib4f, OP.glVertexAttrib1fv, OP.glVertexAttrib2fv, OP.glVertexAttrib3fv, OP.glVertexAttrib4fv, OP.glVertexAttribI4i, OP.glVertexAttribI4ui, OP.glVertexAttribI4iv, OP.glVertexAttribI4uiv])
   notes.set(op, (c, a) => {

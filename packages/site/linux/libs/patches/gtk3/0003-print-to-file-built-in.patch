@@ -1,0 +1,65 @@
+A static program loads no module, so the print dialog listed no printer, "Print to File" included: the file backend
+is built into libgtk.
+
+--- a/gtk/gtkprintbackend.c
++++ b/gtk/gtkprintbackend.c
+@@ -249,6 +249,39 @@
+   return NULL;
+ }
+ 
++/* A static program loads no module: the backend that prints to a file is part of the library. */
++void             pb_module_init   (GTypeModule *module);
++GtkPrintBackend *pb_module_create (void);
++
++typedef struct { GTypeModule parent; } GtkPrintBuiltin;
++typedef struct { GTypeModuleClass parent; } GtkPrintBuiltinClass;
++static GType gtk_print_builtin_get_type (void);
++G_DEFINE_TYPE (GtkPrintBuiltin, gtk_print_builtin, G_TYPE_TYPE_MODULE)
++
++static gboolean builtin_load (GTypeModule *module) { pb_module_init (module); return TRUE; }
++static void builtin_unload (GTypeModule *module) {}
++static void gtk_print_builtin_init (GtkPrintBuiltin *module) {}
++static void
++gtk_print_builtin_class_init (GtkPrintBuiltinClass *klass)
++{
++  G_TYPE_MODULE_CLASS (klass)->load = builtin_load;
++  G_TYPE_MODULE_CLASS (klass)->unload = builtin_unload;
++}
++
++static GtkPrintBackend *
++create_file_backend (void)
++{
++  static GTypeModule *module = NULL;
++
++  if (module == NULL)
++    {
++      module = g_object_new (gtk_print_builtin_get_type (), NULL);
++      g_type_module_use (module);
++    }
++
++  return pb_module_create ();
++}
++
+ static GtkPrintBackend *
+ _gtk_print_backend_create (const gchar *backend_name)
+ {
+@@ -258,6 +291,9 @@
+   GtkPrintBackendModule *pb_module;
+   GtkPrintBackend *pb;
+ 
++  if (strcmp (backend_name, "file") == 0)
++    return create_file_backend ();
++
+   for (l = loaded_backends; l != NULL; l = l->next)
+     {
+       pb_module = l->data;
+--- a/gtk/meson.build
++++ b/gtk/meson.build
+@@ -652,6 +652,7 @@
+   'gtkprintoperation-portal.c',
+   'gtkprintunixdialog.c',
+   'gtkprintbackend.c',
++  '../modules/printbackends/file/gtkprintbackendfile.c',
+   'gtksearchenginetracker.c',
+ )
+ 

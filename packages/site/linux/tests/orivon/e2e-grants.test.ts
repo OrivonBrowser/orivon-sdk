@@ -3,7 +3,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
-import { answerPrompt, browser, closeElectronApp, delay, open, previewSite, siteBuilt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, delay, open, previewSite, siteBuilt, waitFor, type Browser } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -48,16 +48,14 @@ describe.skipIf(!siteBuilt('keep') || !siteBuilt('mic'))('what a program was all
     const on = await browser(['--use-fake-device-for-media-stream'])
     const site = await previewSite('mic')
     try {
-      const page = await open(on, site.url)
-      await delay(1500)
-      // A browser asks only after a press of the person.
-      await page.mouse.click(300, 300)
-      await answerPrompt(on, 'Allow', 30_000)
+      const asked: { question?: string } = {}
+      await open(on, site.url, asked)
+      expect(asked.question ?? '').toMatch(/microphone/i)
       await delay(1500)
       const shown = await listed(on)
-      console.log(`microphone:\n  popover: ${shown.popover}\n  sites: ${shown.sites}`)
+      console.log(`microphone:\n  popover: ${shown.popover}\n  web3sites: ${shown.web3sites}`)
       expect(shown.popover).toMatch(/microphone/i)
-      expect(shown.sites).toContain('127.0.0.1')
+      expect(shown.web3sites).toContain(new URL(site.url).host)
     } finally {
       site.close()
       await closeElectronApp(on.app)

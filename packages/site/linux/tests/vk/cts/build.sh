@@ -9,7 +9,7 @@ if [ ! -d "$out/cts" ]; then
   git clone -q https://github.com/KhronosGroup/VK-GL-CTS "$out/cts"
   git -C "$out/cts" checkout -q "$COMMIT"
   (cd "$out/cts" && python3 external/fetch_sources.py)
-  python3 "$here/reduce.py" "$out/cts"
+  python3 "$here/${CTS_REDUCE:-reduce.py}" "$out/cts"
   git -C "$out/cts" apply "$here/wasi.patch"
 fi
 for side in "$@"; do

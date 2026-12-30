@@ -1,0 +1,83 @@
+--- a/src/gl/glstate.c	2026-12-29 12:22:38.636094267 +0000
++++ b/src/gl/glstate.c	2026-12-29 12:21:49.180038176 +0000
+@@ -9,6 +9,8 @@
+ #include "loader.h"
+ #include "oldprogram.h"
+ 
++GLuint gl4es_zero_cube = 0;   // what stands for cube map 0
++
+ glstate_t *glstate = NULL;
+ 
+ glstate_t default_glstate = {0};
+@@ -243,6 +245,16 @@
+         tex->type = GL_UNSIGNED_BYTE;
+         tex->inter_format = GL_RGBA;
+         tex->inter_type = GL_UNSIGNED_BYTE;
++        // WebGL has no texture object 0: it is given one underneath
++        LOAD_GLES(glGenTextures);
++        LOAD_GLES(glBindTexture);
++        gles_glGenTextures(1, &tex->glname);
++        gles_glBindTexture(GL_TEXTURE_2D, tex->glname);
++        glstate->actual_tex2d[0] = tex->glname;
++        // a cube map cannot share a WebGL texture with the 2D one
++        if(!gl4es_zero_cube)
++            gles_glGenTextures(1, &gl4es_zero_cube);
++        gles_glBindTexture(GL_TEXTURE_CUBE_MAP, gl4es_zero_cube);
+         // now bind that texture on all unit
+         for (int itarget=0; itarget<ENABLED_TEXTURE_LAST; ++itarget)
+             for (int i=0; i<MAX_TEX; ++i)
+--- a/src/gl/glstate.h	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/glstate.h	2026-12-29 12:22:06.061731795 +0000
+@@ -134,4 +134,6 @@
+ } glstate_t;
+ 
+ 
++extern GLuint gl4es_zero_cube;   // what stands for cube map 0
++
+ #endif // _GL4ES_GLSTATE_H_
+--- a/src/gl/texture_params.c	2026-12-29 12:22:38.641207142 +0000
++++ b/src/gl/texture_params.c	2026-12-29 12:22:06.041142396 +0000
+@@ -31,6 +31,7 @@
+ #ifdef TEXSTREAM
+ #include <EGL/egl.h>
+ #include <EGL/eglext.h>
++
+ #endif
+ 
+ static int inline nlevel(int size, int level) {
+@@ -205,7 +206,7 @@
+             case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+             case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+             case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+-                gles_glBindTexture(target, tex?tex->glname:0);
++                gles_glBindTexture(target, tex && tex!=glstate->texture.zero?tex->glname:gl4es_zero_cube);
+                 break;
+             case GL_TEXTURE_1D:
+             case GL_TEXTURE_2D:
+--- a/src/gl/getter.c	2024-05-04 15:35:02.000000000 +0000
++++ b/src/gl/getter.c	2026-12-29 12:12:25.861891945 +0000
+@@ -445,19 +445,19 @@
+             *params=64;	// fake, no limit in fact
+             break;
+         case GL_TEXTURE_BINDING_1D:
+-            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX1D]?glstate->texture.bound[glstate->texture.active][ENABLED_TEX1D]->glname:0;
++            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX1D] && glstate->texture.bound[glstate->texture.active][ENABLED_TEX1D]!=glstate->texture.zero?glstate->texture.bound[glstate->texture.active][ENABLED_TEX1D]->glname:0;
+             break;
+         case GL_TEXTURE_BINDING_2D:
+-            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX2D]?glstate->texture.bound[glstate->texture.active][ENABLED_TEX2D]->glname:0;
++            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX2D] && glstate->texture.bound[glstate->texture.active][ENABLED_TEX2D]!=glstate->texture.zero?glstate->texture.bound[glstate->texture.active][ENABLED_TEX2D]->glname:0;
+             break;
+         case GL_TEXTURE_BINDING_3D:
+-            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D]?glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D]->glname:0;
++            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D] && glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D]!=glstate->texture.zero?glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D]->glname:0;
+             break;
+         case GL_TEXTURE_BINDING_RECTANGLE_ARB:
+-            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEXTURE_RECTANGLE]?glstate->texture.bound[glstate->texture.active][ENABLED_TEXTURE_RECTANGLE]->glname:0;
++            *params=glstate->texture.bound[glstate->texture.active][ENABLED_TEXTURE_RECTANGLE] && glstate->texture.bound[glstate->texture.active][ENABLED_TEXTURE_RECTANGLE]!=glstate->texture.zero?glstate->texture.bound[glstate->texture.active][ENABLED_TEXTURE_RECTANGLE]->glname:0;
+             break;
+         case GL_TEXTURE_BINDING_CUBE_MAP:
+-            *params=glstate->texture.bound[glstate->texture.active][ENABLED_CUBE_MAP]?glstate->texture.bound[glstate->texture.active][ENABLED_CUBE_MAP]->glname:0;
++            *params=glstate->texture.bound[glstate->texture.active][ENABLED_CUBE_MAP] && glstate->texture.bound[glstate->texture.active][ENABLED_CUBE_MAP]!=glstate->texture.zero?glstate->texture.bound[glstate->texture.active][ENABLED_CUBE_MAP]->glname:0;
+             break;
+         case  GL_ARRAY_BUFFER_BINDING:
+             *params=(glstate->vao->vertex)?glstate->vao->vertex->buffer:0;

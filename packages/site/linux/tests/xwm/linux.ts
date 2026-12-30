@@ -49,7 +49,10 @@ const shell: XwmShell = {
   canvas: () => canvas,
   show: window => { shown.set(window.id, window) },
   hide: id => { shown.delete(id) },
+  iconify: () => {},
+  retitle: () => {},
   activate: id => { activated.push(id) },
+  raise: () => {},
   fullscreen: () => {},
   grab: () => {},
   report: text => { console.log(`report: ${text}`) },
@@ -89,7 +92,8 @@ async function main (): Promise<void> {
   const info = (await run('xwininfo', ['-name', 'eyes'], { env })).stdout
   check(info.includes('Width: 200') && info.includes(`Absolute upper-left X:  ${second?.rect.x}`), 'the program is where the window manager says')
   const ewmh = (await run('xprop', ['-root', '_NET_ACTIVE_WINDOW', '_NET_SUPPORTING_WM_CHECK'], { env })).stdout
-  check(ewmh.includes(`0x${second?.id.toString(16)}`), `the newest window is active (${ewmh.split('\n')[0]})`)
+  // xeyes says it takes no input (WM_HINTS), so the terminal stays the active one.
+  check(ewmh.includes(`0x${first?.id.toString(16)}`), `a window that takes no input does not become the active one (${ewmh.split('\n')[0]})`)
 
   // A dialog, and a menu that maps by itself.
   const own = await client()

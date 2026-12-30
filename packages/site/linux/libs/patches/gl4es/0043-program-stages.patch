@@ -1,0 +1,434 @@
+A program's one stage beside the fixed pipeline's other: the two agree on names, follow the enabled textures and fog, and share uniforms of every type.
+
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index 4d54c13..6e8b92a 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -1,3 +1,4 @@
++#include "uniform_es3.h"
+ #include "../glx/hardext.h"
+ #include "array.h"
+ #include "debug.h"
+@@ -591,6 +592,84 @@ program_t* APIENTRY_GL4ES fpe_CustomShader_DefaultVertex(program_t* glprogram, f
+     return fpe->glprogram;
+ }
+ 
++// The fixed pipeline's fragment stage after a program's own vertex stage, made again for what is enabled now.
++program_t* APIENTRY_GL4ES fpe_CustomShader_DefaultFragment(program_t* glprogram, fpe_state_t* state_vertex)
++{
++    // state is not empty and glprogram already has some cache (it may be empty, but kh'thingy is initialized)
++    // TODO: what if program is composed of more then 1 vertex or fragment shader?
++    fpe_fpe_t *fpe = fpe_GetCache((fpe_cache_t*)glprogram->fpe_cache, state_vertex, 0);
++    if(fpe->glprogram==NULL) {
++        GLint status;
++        fpe->vert = gl4es_glCreateShader(GL_VERTEX_SHADER);
++        gl4es_glShaderSource(fpe->vert, 1, fpe_CustomVertexShader(glprogram->last_vert->source, state_vertex, 0), NULL);
++        gl4es_glCompileShader(fpe->vert);
++        gl4es_glGetShaderiv(fpe->vert, GL_COMPILE_STATUS, &status);
++        if(status!=GL_TRUE) {
++            char buff[1000];
++            gl4es_glGetShaderInfoLog(fpe->vert, 1000, NULL, buff);
++            printf("LIBGL: FPE Default Fragment program: vertex shader compile failed: %s\n", buff);
++            return glprogram;   // fallback to non-customized custom program..
++        }
++        fpe->frag = gl4es_glCreateShader(GL_FRAGMENT_SHADER);
++        gl4es_glShaderSource(fpe->frag, 1, fpe_FragmentShader(glprogram->default_need, state_vertex), NULL);
++        gl4es_glCompileShader(fpe->frag);
++        gl4es_glGetShaderiv(fpe->frag, GL_COMPILE_STATUS, &status);
++        if(status!=GL_TRUE) {
++            char buff[1000];
++            gl4es_glGetShaderInfoLog(fpe->frag, 1000, NULL, buff);
++            printf("LIBGL: FPE Default Fragment shader compile failed: %s\n", buff);
++            return glprogram;   // fallback to non-customized custom program..
++        }
++        fpe->prog = gl4es_glCreateProgram();
++        gl4es_glAttachShader(fpe->prog, fpe->vert);
++        gl4es_glAttachShader(fpe->prog, fpe->frag);
++        // re-run the BindAttribLocation if any
++        {
++            attribloc_t *al;
++            LOAD_GLES2(glBindAttribLocation);   // using real one to avoid overwriting of attribloc...
++            kh_foreach_value(glprogram->attribloc, al,
++                gles_glBindAttribLocation(fpe->prog, al->index, al->name);
++            );
++        }
++        gl4es_glLinkProgram(fpe->prog);
++        gl4es_glGetProgramiv(fpe->prog, GL_LINK_STATUS, &status);
++        if(status!=GL_TRUE) {
++            char buff[1000];
++            gl4es_glGetProgramInfoLog(fpe->prog, 1000, NULL, buff);
++            printf("LIBGL: FPE Custom Program with Default Vertex link failed: %s\n", buff);
++            return glprogram;   // fallback to non-customized custom program..
++        }
++        // now find the program
++        khint_t k_program;
++        {
++            khash_t(programlist) *programs = glstate->glsl->programs;
++            k_program = kh_get(programlist, programs, fpe->prog);
++            if (k_program != kh_end(programs))
++                fpe->glprogram = kh_value(programs, k_program);
++        }
++        // adjust the uniforms to point to father cache...
++        {
++            khash_t(uniformlist) *father_uniforms = glprogram->uniform;
++            khash_t(uniformlist) *uniforms = fpe->glprogram->uniform;
++            uniform_t *m, *n;
++            khint_t k;
++            kh_foreach(uniforms, k, m,
++                if(!m->builtin) {
++                    n = findUniform(father_uniforms, m->name);
++                    if(n) {
++                        m->parent_offs = n->cache_offs;
++                        m->parent_size = n->cache_size;
++                    }
++                }
++            )
++        }
++        // all done
++        DBG(printf("creating FPE Custom Program : %d(%p)\n", fpe->prog, fpe->glprogram);)
++    }
++
++    return fpe->glprogram;
++}
++
+ void APIENTRY_GL4ES fpe_SyncUniforms(uniformcache_t *cache, program_t* glprogram) {
+     //TODO: Optimize this...
+     khash_t(uniformlist) *uniforms = glprogram->uniform;
+@@ -610,6 +689,8 @@ void APIENTRY_GL4ES fpe_SyncUniforms(uniformcache_t *cache, program_t* glprogram
+                     break;
+                 case GL_SAMPLER_2D:
+                 case GL_SAMPLER_CUBE:
++                case GL_SAMPLER_3D:
++                case GL_SAMPLER_2D_SHADOW:
+                 case GL_INT:
+                 case GL_INT_VEC2:
+                 case GL_INT_VEC3:
+@@ -629,6 +710,14 @@ void APIENTRY_GL4ES fpe_SyncUniforms(uniformcache_t *cache, program_t* glprogram
+                 case GL_FLOAT_MAT4:
+                     GoUniformMatrix4fv(glprogram, m->id, 1, false, (GLfloat*)((uintptr_t)cache->cache+m->parent_offs));
+                     break;
++                case GL_FLOAT_MAT2x3:
++                case GL_FLOAT_MAT3x2:
++                case GL_FLOAT_MAT2x4:
++                case GL_FLOAT_MAT4x2:
++                case GL_FLOAT_MAT3x4:
++                case GL_FLOAT_MAT4x3:
++                    gl4es_glProgramUniformRect(glprogram, m->id, m->type, (GLfloat*)((uintptr_t)cache->cache+m->parent_offs));
++                    break;
+                 default:
+                     printf("LIBGL: Warning, sync uniform on father/son program with unknown uniform type %s\n", PrintEnum(m->type));
+             }
+@@ -1042,7 +1131,7 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+     LOAD_GLES2(glVertexAttrib4fv);
+     LOAD_GLES2(glUseProgram);
+     // update texture state for fpe only
+-    if(glstate->fpe_bound_changed && !glstate->glsl->program) {
++    if(glstate->fpe_bound_changed && (!glstate->glsl->program || glstate->glsl->glprogram->default_fragment)) {
+         for(int i=0; i<glstate->fpe_bound_changed; i++) {
+             glstate->fpe_state->texture[i].texformat = 0;
+             glstate->fpe_state->texture[i].texadjust = 0;
+@@ -1085,6 +1174,13 @@ void realize_glenv(int ispoint, int first, int count, GLenum type, const void* i
+                 glprogram->fpe_cache = fpe_NewCache();
+             glprogram = fpe_CustomShader_DefaultVertex(glprogram, &vertex_state);    // fetch from cache if exist or create it
+             program = glprogram->id;
++        } else if(glprogram->default_fragment) {
++            fpe_state_t fragment_state;
++            fpe_ReleventState_DefaultVertex(&fragment_state, glstate->fpe_state, glprogram->default_need);
++            if(!glprogram->fpe_cache)
++                glprogram->fpe_cache = fpe_NewCache();
++            glprogram = fpe_CustomShader_DefaultFragment(glprogram, &fragment_state);
++            program = glprogram->id;
+         } else if(!fpe_IsEmpty(&state))
+         {
+             // need to create a new program for that...
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index 2276362..c67a796 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -826,7 +826,7 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+     int secondary = is_default?((state->colorsum && !(lighting && light_separate)) || fpe_texenvSecondary(state)):need->need_secondary;
+     int alpha_test = state->alphatest;
+     int alpha_func = state->alphafunc;
+-    int fog = is_default?state->fog:need->need_fogcoord;
++    int fog = is_default?state->fog:(state->fog && need->need_fogcoord);
+     int fogsource = state->fogsource;
+     int fogmode = state->fogmode;
+     int fogdist = state->fogdist;
+@@ -842,6 +842,8 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+     const char* fogp = hardext.highp?"highp":"mediump";
+ 
+ 
++    if(!shad_cap) shad_cap = 1024;
++    if(!shad) shad = (char*)malloc(shad_cap);
+     strcpy(shad, fpeshader_signature);
+ 
+     // check texture streaming and texturing
+@@ -866,13 +868,23 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+         ShadAppend(buff);
+         headers+=gl4es_countline(buff);
+     }
+-    ShadAppend("varying vec4 Color;\n");
++    if(!is_default) {
++        // The vertex stage is the program's own: it writes OpenGL's names, not the ones of the stage made here.
++        const char* own = need->need_color ? "#define Color gl_Color\n#define BackColor gl_Color\n" : "#define Color vec4(1.0)\n#define BackColor vec4(1.0)\n";
++        ShadAppend(own);
++        headers += 2;
++        if(need->need_secondary) {
++            ShadAppend("#define SecColor gl_SecondaryColor\n#define SecBackColor gl_SecondaryColor\n");
++            headers += 2;
++        }
++    } else
++        ShadAppend("varying vec4 Color;\n");
+     headers++;
+-    if(twosided) {
++    if(twosided && is_default) {
+         ShadAppend("varying vec4 BackColor;\n");
+         headers++;
+     }
+-    if(light_separate || secondary) {
++    if((light_separate || secondary) && is_default) {
+         ShadAppend("varying vec4 SecColor;\n");
+         headers++;
+         if(twosided) {
+@@ -885,7 +897,9 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+         ShadAppend("varying mediump float FogF;\n");
+         headers++;
+         #else   // pixel fog
+-        if(fogsource==FPE_FOG_SRC_COORD) {
++        if(!is_default) {
++            strcpy(buff, "#define FogSrc gl_FogFragCoord\n");
++        } else if(fogsource==FPE_FOG_SRC_COORD) {
+             sprintf(buff, "varying %s float FogSrc;\n", fogp);
+         } else switch(fogdist) {
+             case FPE_FOG_DIST_RADIAL: sprintf(buff, "varying %s vec3 FogSrc;\n", fogp); break;
+@@ -913,7 +927,10 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+             if(t && !need->need_texs&(1<<i))
+                 t = 0;
+         if(t) {
+-            sprintf(buff, "varying %s _gl4es_TexCoord_%d;\n", texvecsize[t-1], i);
++            if(is_default)
++                sprintf(buff, "varying %s _gl4es_TexCoord_%d;\n", texvecsize[t-1], i);
++            else
++                sprintf(buff, "#define _gl4es_TexCoord_%d gl_TexCoord[%d].%s\n", i, i, t==1?"stpq":t==4?"stp":"st");
+             ShadAppend(buff);
+             sprintf(buff, "uniform %s _gl4es_TexSampler_%d;\n", texsampler[t-1], i);
+             ShadAppend(buff);
+diff --git a/src/gl/glsl_es3.c b/src/gl/glsl_es3.c
+index 7424bd2..d699892 100644
+--- a/src/gl/glsl_es3.c
++++ b/src/gl/glsl_es3.c
+@@ -37,29 +37,29 @@ const char *glsl_es_name(const char *name, char *to, size_t size) {
+ // The sampling functions of GLSL 1.20, each made of OpenGL ES 3's. `%s` is the sampler.
+ typedef struct { const char *name, *sampler, *params, *body; int bias; } sample_t;
+ static const sample_t samples[] = {
+-    {"texture2D", "sampler2D", "vec2 c", "texture(%s, c)", 1},
+-    {"texture2DProj", "sampler2D", "vec3 c", "textureProj(%s, c)", 1},
+-    {"texture2DProj", "sampler2D", "vec4 c", "textureProj(%s, c)", 1},
++    {"texture2D", "sampler2D", "vec2 c", "texture(%s, c%b)", 1},
++    {"texture2DProj", "sampler2D", "vec3 c", "textureProj(%s, c%b)", 1},
++    {"texture2DProj", "sampler2D", "vec4 c", "textureProj(%s, c%b)", 1},
+     {"texture2DLod", "sampler2D", "vec2 c, float l", "textureLod(%s, c, l)", 0},
+     {"texture2DProjLod", "sampler2D", "vec3 c, float l", "textureProjLod(%s, c, l)", 0},
+     {"texture2DProjLod", "sampler2D", "vec4 c, float l", "textureProjLod(%s, c, l)", 0},
+     {"texture2DGrad", "sampler2D", "vec2 c, vec2 x, vec2 y", "textureGrad(%s, c, x, y)", 0},
+     {"texture2DProjGrad", "sampler2D", "vec3 c, vec2 x, vec2 y", "textureProjGrad(%s, c, x, y)", 0},
+     {"texture2DProjGrad", "sampler2D", "vec4 c, vec2 x, vec2 y", "textureProjGrad(%s, c, x, y)", 0},
+-    {"textureCube", "samplerCube", "vec3 c", "texture(%s, c)", 1},
++    {"textureCube", "samplerCube", "vec3 c", "texture(%s, c%b)", 1},
+     {"textureCubeLod", "samplerCube", "vec3 c, float l", "textureLod(%s, c, l)", 0},
+     {"textureCubeGrad", "samplerCube", "vec3 c, vec3 x, vec3 y", "textureGrad(%s, c, x, y)", 0},
+-    {"texture1D", "sampler2D", "float c", "texture(%s, vec2(c, 0.5))", 1},
+-    {"texture1DProj", "sampler2D", "vec2 c", "texture(%s, vec2(c.x / c.y, 0.5))", 1},
+-    {"texture1DProj", "sampler2D", "vec4 c", "texture(%s, vec2(c.x / c.w, 0.5))", 1},
++    {"texture1D", "sampler2D", "float c", "texture(%s, vec2(c, 0.5)%b)", 1},
++    {"texture1DProj", "sampler2D", "vec2 c", "texture(%s, vec2(c.x / c.y, 0.5)%b)", 1},
++    {"texture1DProj", "sampler2D", "vec4 c", "texture(%s, vec2(c.x / c.w, 0.5)%b)", 1},
+     {"texture1DLod", "sampler2D", "float c, float l", "textureLod(%s, vec2(c, 0.5), l)", 0},
+-    {"texture3D", "sampler3D", "vec3 c", "texture(%s, c)", 1},
+-    {"texture3DProj", "sampler3D", "vec4 c", "textureProj(%s, c)", 1},
++    {"texture3D", "sampler3D", "vec3 c", "texture(%s, c%b)", 1},
++    {"texture3DProj", "sampler3D", "vec4 c", "textureProj(%s, c%b)", 1},
+     {"texture3DLod", "sampler3D", "vec3 c, float l", "textureLod(%s, c, l)", 0},
+-    {"shadow2D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, c)), 1.0)", 1},
+-    {"shadow2DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(textureProj(%s, c)), 1.0)", 1},
+-    {"shadow1D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, vec3(c.x, 0.5, c.z))), 1.0)", 1},
+-    {"shadow1DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(texture(%s, vec3(c.x / c.w, 0.5, c.z / c.w))), 1.0)", 1},
++    {"shadow2D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, c%b)), 1.0)", 1},
++    {"shadow2DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(textureProj(%s, c%b)), 1.0)", 1},
++    {"shadow1D", "sampler2DShadow", "vec3 c", "vec4(vec3(texture(%s, vec3(c.x, 0.5, c.z)%b)), 1.0)", 1},
++    {"shadow1DProj", "sampler2DShadow", "vec4 c", "vec4(vec3(texture(%s, vec3(c.x / c.w, 0.5, c.z / c.w)%b)), 1.0)", 1},
+     {"texture2DRect", "sampler2D", "vec2 c", "texture(%s, c / vec2(textureSize(%s, 0)))", 0},
+     {"texture2DRectProj", "sampler2D", "vec3 c", "texture(%s, c.xy / c.z / vec2(textureSize(%s, 0)))", 0},
+     {"texture2DRectProj", "sampler2D", "vec4 c", "texture(%s, c.xy / c.w / vec2(textureSize(%s, 0)))", 0},
+@@ -86,7 +86,7 @@ static void helper(glsl_buf_t *out, const sample_t *f, const char *name, const c
+         else add(out, " return ");
+         for (const char *b = f->body; *b;) {
+             if (b[0] == '%' && b[1] == 's') { add(out, sampler); b += 2; }
+-            else if (bias && !strcmp(b, ")")) { add(out, ", b)"); ++b; }
++            else if (b[0] == '%' && b[1] == 'b') { if (bias) add(out, ", b"); b += 2; }
+             else glsl_put(out, b++, 1);
+         }
+         add(out, ";\n");
+@@ -168,6 +168,7 @@ char *glsl_essl300(const char *source, int vertex) {
+         int called = *past_space(at) == '(', s, mine = 0;
+         for (int i = 0; i < nown; ++i) mine |= eq(t, own[i]);
+         if (mine && called) { add(&body, "gl4es_own_"); glsl_put(&body, t.s, t.n); }
++        else if (eq(t, "invariant") && !vertex && strncmp(past_space(at), "gl_", 3)) continue;
+         else if (eq(t, "attribute")) add(&body, "in");
+         else if (eq(t, "varying")) add(&body, vertex ? "out" : "in");
+         else if (eq(t, "gl_FragColor")) { add(&body, "gl4es_FragColor"); fragcolor = 1; }
+diff --git a/src/gl/program.h b/src/gl/program.h
+index eb37fc9..c334dad 100644
+--- a/src/gl/program.h
++++ b/src/gl/program.h
+@@ -202,7 +202,7 @@ typedef struct {
+     int             act_tu; // actual (can be different from req)
+ } texunit_t;
+ 
+-typedef struct {
++typedef struct program_s {
+     GLuint          id;     // internal id of the shader
+     int             linked;
+     int             deleted;   // while in use
+diff --git a/src/gl/shaderconv.c b/src/gl/shaderconv.c
+index e263692..d2d9ceb 100644
+--- a/src/gl/shaderconv.c
++++ b/src/gl/shaderconv.c
+@@ -1,5 +1,6 @@
+ #include "shaderconv.h"
+ 
++#include <ctype.h>
+ #include <stdio.h>
+ #include "../glx/hardext.h"
+ #include "debug.h"
+@@ -478,6 +479,15 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         if(typed) { free(plain); plain = typed; }
+         if(pBuffer!=pEntry) free(pBuffer);
+         pBuffer = plain;
++        // gl_TexCoord declared anew with its size: the declaration made below stands in its place.
++        for(char* at = pBuffer; (at = strstr(at, "gl_TexCoord")) != NULL; at += 11) {
++          char* start = at;
++          while(start>pBuffer && start[-1]!=';' && start[-1]!='\n') --start;
++          while(isspace((unsigned char)*start)) ++start;
++          char* end = strchr(at, ';');
++          if(end && !strncmp(start, "varying", 7) && !memchr(start, ',', end-start))
++            memset(start, ' ', end+1-start);
++        }
+       }
+     }
+     // now comment all line starting with precision...
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index a6eeb65..514daee 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -5,34 +5,9 @@
+ #include "glstate.h"
+ #include "loader.h"
+ #include "matvec.h"
++#include "program.h"
++#include "uniform_es3.h"
+ 
+-#ifndef GL_SAMPLER_3D
+-#define GL_SAMPLER_3D 0x8B5F
+-#endif
+-#ifndef GL_SAMPLER_2D_SHADOW
+-#define GL_SAMPLER_2D_SHADOW 0x8B62
+-#endif
+-#ifndef GL_SAMPLER_CUBE_SHADOW
+-#define GL_SAMPLER_CUBE_SHADOW 0x8DC5
+-#endif
+-#ifndef GL_FLOAT_MAT2x3
+-#define GL_FLOAT_MAT2x3 0x8B65
+-#endif
+-#ifndef GL_FLOAT_MAT2x4
+-#define GL_FLOAT_MAT2x4 0x8B66
+-#endif
+-#ifndef GL_FLOAT_MAT3x2
+-#define GL_FLOAT_MAT3x2 0x8B67
+-#endif
+-#ifndef GL_FLOAT_MAT3x4
+-#define GL_FLOAT_MAT3x4 0x8B68
+-#endif
+-#ifndef GL_FLOAT_MAT4x2
+-#define GL_FLOAT_MAT4x2 0x8B69
+-#endif
+-#ifndef GL_FLOAT_MAT4x3
+-#define GL_FLOAT_MAT4x3 0x8B6A
+-#endif
+ 
+ //#define DEBUG
+ #ifdef DEBUG
+@@ -929,3 +904,19 @@ RECT(2x4, 2, 4)
+ RECT(4x2, 4, 2)
+ RECT(3x4, 3, 4)
+ RECT(4x3, 4, 3)
++void gl4es_glProgramUniformRect(struct program_s *glprogram, GLint location, GLenum type, const GLfloat *value) {
++    khint_t k = kh_get(uniformlist, glprogram->uniform, location);
++    if (k==kh_end(glprogram->uniform)) return;
++    uniform_t *m = kh_value(glprogram->uniform, k);
++    memcpy((char*)glprogram->cache.cache + m->cache_offs, value, uniformsize(type));
++    rect_PTR send = NULL;
++    switch (type) {
++        case GL_FLOAT_MAT2x3: { LOAD_GLES2(glUniformMatrix2x3fv); send = gles_glUniformMatrix2x3fv; } break;
++        case GL_FLOAT_MAT3x2: { LOAD_GLES2(glUniformMatrix3x2fv); send = gles_glUniformMatrix3x2fv; } break;
++        case GL_FLOAT_MAT2x4: { LOAD_GLES2(glUniformMatrix2x4fv); send = gles_glUniformMatrix2x4fv; } break;
++        case GL_FLOAT_MAT4x2: { LOAD_GLES2(glUniformMatrix4x2fv); send = gles_glUniformMatrix4x2fv; } break;
++        case GL_FLOAT_MAT3x4: { LOAD_GLES2(glUniformMatrix3x4fv); send = gles_glUniformMatrix3x4fv; } break;
++        case GL_FLOAT_MAT4x3: { LOAD_GLES2(glUniformMatrix4x3fv); send = gles_glUniformMatrix4x3fv; } break;
++    }
++    if (send) send(m->id, 1, GL_FALSE, value);
++}
+diff --git a/src/gl/uniform.h b/src/gl/uniform.h
+index 23f531d..9494eaa 100644
+--- a/src/gl/uniform.h
++++ b/src/gl/uniform.h
+@@ -78,10 +78,12 @@ void APIENTRY_GL4ES gl4es_glProgramUniformMatrix3fv(GLuint program, GLint locati
+ void APIENTRY_GL4ES gl4es_glProgramUniformMatrix4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ 
+ 
++struct program_s;
+ void APIENTRY_GL4ES gl4es_glUniformMatrix2x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ void APIENTRY_GL4ES gl4es_glUniformMatrix3x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ void APIENTRY_GL4ES gl4es_glUniformMatrix2x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ void APIENTRY_GL4ES gl4es_glUniformMatrix4x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ void APIENTRY_GL4ES gl4es_glUniformMatrix3x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
+ void APIENTRY_GL4ES gl4es_glUniformMatrix4x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value);
++void gl4es_glProgramUniformRect(struct program_s *glprogram, GLint location, GLenum type, const GLfloat *value);
+ #endif // _GL4ES_UNIFORM_H_
+diff --git a/src/gl/uniform_es3.h b/src/gl/uniform_es3.h
+new file mode 100644
+index 0000000..4cf4a21
+--- /dev/null
++++ b/src/gl/uniform_es3.h
+@@ -0,0 +1,31 @@
++// Uniform types of OpenGL ES 3, which the headers of this library lack.
++#ifndef UNIFORM_ES3_H
++#define UNIFORM_ES3_H
++#ifndef GL_SAMPLER_3D
++#define GL_SAMPLER_3D 0x8B5F
++#endif
++#ifndef GL_SAMPLER_2D_SHADOW
++#define GL_SAMPLER_2D_SHADOW 0x8B62
++#endif
++#ifndef GL_SAMPLER_CUBE_SHADOW
++#define GL_SAMPLER_CUBE_SHADOW 0x8DC5
++#endif
++#ifndef GL_FLOAT_MAT2x3
++#define GL_FLOAT_MAT2x3 0x8B65
++#endif
++#ifndef GL_FLOAT_MAT2x4
++#define GL_FLOAT_MAT2x4 0x8B66
++#endif
++#ifndef GL_FLOAT_MAT3x2
++#define GL_FLOAT_MAT3x2 0x8B67
++#endif
++#ifndef GL_FLOAT_MAT3x4
++#define GL_FLOAT_MAT3x4 0x8B68
++#endif
++#ifndef GL_FLOAT_MAT4x2
++#define GL_FLOAT_MAT4x2 0x8B69
++#endif
++#ifndef GL_FLOAT_MAT4x3
++#define GL_FLOAT_MAT4x3 0x8B6A
++#endif
++#endif

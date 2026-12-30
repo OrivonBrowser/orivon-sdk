@@ -1,0 +1,13 @@
+--- a/src/particles/qquickimageparticle.cpp
++++ b/src/particles/qquickimageparticle.cpp
+@@ -1216,6 +1216,10 @@
+             engine = context->engine();
+         }
+         image->pix.load(engine, context->resolvedUrl(image->source));
++        // A source that loads in another thread, as data: and network ones do, asks for a frame when it is in:
++        // nothing else does, and the nodes were never made where it took more than one frame.
++        if (image->pix.isLoading())
++            image->pix.connectFinished(this, SLOT(update()));
+     };
+ 
+ 

@@ -1,6 +1,7 @@
 // What the Worker holds for a program: a WebGL2 context for each share group, its objects by the program's names,
 // and the program's own contexts, whose state is put on that one context when they are made current.
-import { Budget, PAGE } from '../budget.ts'
+import { Budget, PAGE, PROGRAM } from '../budget.ts'
+import { extensionsFor } from './extensions.ts'
 import { releaseAll } from './memory.ts'
 import type { Saved } from './state.ts'
 
@@ -17,6 +18,8 @@ export interface Surface {
   id: number, width: number, height: number, window: boolean
   /** Its own framebuffer where it is not the canvas's drawing buffer. */
   back?: { fbo: WebGLFramebuffer, color: WebGLRenderbuffer, depth: WebGLRenderbuffer, width: number, height: number, group: Group }
+  /** The share group that last drew to it. */
+  drawn?: Group
 }
 
 /** The browser gave no context, or one that is lost already: worth asking again. */
@@ -53,9 +56,23 @@ export class Group {
   private static live = 0
   private over = false
 
+  /** No further WebGL context can be had. */
+  static get full (): boolean { return Group.live >= LIMITS.groups || (Group.live > 0 && budget.programFull('contexts')) }
+
+  /** The group a further context that shares nothing goes into, where no WebGL context is left: one whose drawing buffer
+   *  has what it asked for, else the first. Every object name is the program's own, so no two contexts meet on one. */
+  static join (attributes: Attributes, groups: Iterable<Group>): Group | undefined {
+    const all = [...new Set(groups)].filter(g => !g.lost)
+    return all.find(g => (['alpha', 'depth', 'stencil', 'samples'] as const).every(k => g.attributes[k] >= attributes[k])) ?? all[0]
+  }
+
   constructor (attributes: Attributes) {
     if (Group.live >= LIMITS.groups) throw new Error(`eglCreateContext: ${LIMITS.groups} WebGL contexts are in use, which is all a browser keeps for one program`)
-    if (!budget.take('contexts', 1)) throw new Error(`eglCreateContext: the programs of this page hold ${PAGE.contexts} WebGL contexts, which is all they get together`)
+    if (!budget.take('contexts', 1)) {
+      throw new Error(budget.programFull('contexts')
+        ? `eglCreateContext: the processes of this program hold ${PROGRAM.contexts} WebGL contexts, which is all one program gets`
+        : `eglCreateContext: the programs of this page hold ${PAGE.contexts} WebGL contexts, which is all they get together`)
+    }
     this.attributes = attributes
     this.canvas = new OffscreenCanvas(1, 1)
     const gl = this.canvas.getContext('webgl2', {
@@ -64,6 +81,8 @@ export class Group {
     })
     if (gl === null || gl.isContextLost()) { budget.give('contexts', 1); throw new NoContext('WebGL2 is not available here, so there is no OpenGL ES') }
     this.gl = gl
+    // WebGL turns an extension on only when it is asked for, and a program need not ask what it may use.
+    extensionsFor(gl)
     this.objects = Object.fromEntries(KINDS.map(k => [k, new Map<number, object>()])) as Record<Kind, Map<number, object>>
     this.canvas.addEventListener('webglcontextlost', () => { this.lost = true })
     Group.live++

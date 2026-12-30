@@ -96,9 +96,11 @@ build_plugins () {
   # The command of one plug-in, with every plug-in's objects in place of its own and the libraries of all four.
   local others=; for entry in $PLUGINS; do others="$others $(link_of "$dir" "${entry#*:}" | tr ' ' '\n' | grep -E '\.a$' | tr '\n' ' ')"; done
   libs=$(echo "$libs" | sed "s| plug-ins/file-jpeg/file-jpeg\.p/[^ ]*\.o||g; s|-o plug-ins/file-jpeg/file-jpeg|-o ../plugins.wasm|")
-  in_wasm "$dir" "cd build && export HOSTRUN_ROOT='$dir' && wasixcc -O1 -c ../plugins.c -o ../plugins.o && WASIXCC_RUN_WASM_OPT=yes $libs ../plugins.o $all -Wl,--start-group $others -Wl,--end-group -lc++ -lc++abi" > "$dir/plink.log" 2>&1 ||
+  # As in build_app: a plug-in's dialogs draw GIMP's own pictures, which a shared libgimpwidgets carries on Linux.
+  local pictures=; for n in gimp_tool_cursors gimp_color_picker_cursors gimp_icon_pixbufs; do pictures="$pictures -Wl,-u,${n}_get_resource"; done
+  in_wasm "$dir" "cd build && export HOSTRUN_ROOT='$dir' && wasixcc -O1 -c ../plugins.c -o ../plugins.o && WASIXCC_RUN_WASM_OPT=yes $libs $pictures ../plugins.o $all -Wl,--start-group $others -Wl,--end-group -lc++ -lc++abi" > "$dir/plink.log" 2>&1 ||
     { first_errors "$dir/plink.log"; return 1; }
-  cp "$dir/plugins.wasm" "$PROG_OUT/programs/gimp-plugins.wasm" && ship "$PROG_OUT/programs/gimp-plugins.wasm"
+  mkdir -p "$PROG_OUT/programs" && cp "$dir/plugins.wasm" "$PROG_OUT/programs/gimp-plugins.wasm" && ship "$PROG_OUT/programs/gimp-plugins.wasm"
 }
 data () { bash "$HERE_GIMP/data.sh" "$DIST" "$LDEPS" "$PROG_OUT/programs" && site_files "$PROG_OUT/programs/gimp.files"; }
 # What a site's "files" names: one folder called usr, so that the program's compiled-in paths hold. The plugin brings the

@@ -87,9 +87,16 @@ export async function startSound (options: SoundOptions): Promise<Sound> {
       const source = context.createMediaStreamSource(stream)
       source.connect(node)
       mic = { stream, source }
+      // Unplugged or switched off: the stream stays silent for good, where a daemon moves the program to another source.
+      stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+        if (mic?.stream !== stream) return
+        stopMic()
+        if (wanted) void record(true)
+      })
       tell({ type: 'microphone', granted: true, latency: (stream.getAudioTracks()[0]?.getSettings() as { latency?: number } | undefined)?.latency ?? 0.02 })
-    } catch {
-      tell({ type: 'microphone', granted: false, latency: 0 })
+    } catch (error) {
+      // A computer with no microphone refused nothing: the console says which it was.
+      tell({ type: 'microphone', granted: false, latency: 0, missing: (error as { name?: string }).name === 'NotFoundError' })
     }
   }
 

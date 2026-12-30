@@ -1,0 +1,35 @@
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 059482d..f13bfae 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -606,6 +606,16 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+                     break;
+             }
+             break;
++        case 0x0BB0:    // GL_ATTRIB_STACK_DEPTH
++            *params=glstate->stack?glstate->stack->len:0;
++            break;
++        case 0x0BB1:    // GL_CLIENT_ATTRIB_STACK_DEPTH
++            *params=glstate->clientStack?glstate->clientStack->len:0;
++            break;
++        case 0x0D35:    // GL_MAX_ATTRIB_STACK_DEPTH
++        case 0x0D3B:    // GL_MAX_CLIENT_ATTRIB_STACK_DEPTH
++            *params=16;
++            break;
+         case GL_LIST_BASE:
+             *params=glstate->list.base;
+             break;
+diff --git a/src/gl/stack.c b/src/gl/stack.c
+index 1a6d555..0b4c537 100644
+--- a/src/gl/stack.c
++++ b/src/gl/stack.c
+@@ -29,6 +29,9 @@ void APIENTRY_GL4ES gl4es_glPushAttrib(GLbitfield mask) {
+         glstate->stack = (glstack_t *)malloc(STACK_SIZE * sizeof(glstack_t));
+         glstate->stack->len = 0;
+         glstate->stack->cap = STACK_SIZE;
++    } else if (glstate->stack->len >= 16) {     // GL_MAX_ATTRIB_STACK_DEPTH, as Mesa
++        errorShim(GL_STACK_OVERFLOW);
++        return;
+     } else if (glstate->stack->len == glstate->stack->cap) {
+         glstate->stack->cap += STACK_SIZE;
+         glstate->stack = (glstack_t *)realloc(glstate->stack, glstate->stack->cap * sizeof(glstack_t));

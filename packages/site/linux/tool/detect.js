@@ -54,7 +54,7 @@ function buildFiles (/** @type {string} */ dir, depth = 0) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (depth < 2 && !/^(\.|build|node_modules|dist|program|subprojects|orivon-libs|tests?|po|data)/.test(entry.name)) text += buildFiles(join(dir, entry.name), depth + 1)
-    } else if (/^(meson\.build|CMakeLists\.txt|configure\.(ac|in)|Makefile(\.(am|common|linux))?|makefile|GNUmakefile)$|\.cmake$/.test(entry.name)) text += readFileSync(join(dir, entry.name), 'utf8')
+    } else if (/^(meson\.build|CMakeLists\.txt|configure\.(ac|in)|Makefile(\.(am|common|linux))?|makefile|GNUmakefile)$|\.(cmake|mk)$/.test(entry.name)) text += readFileSync(join(dir, entry.name), 'utf8')
   }
   return text
 }
@@ -67,6 +67,14 @@ export function setsOf (/** @type {string} */ dir) {
   const older = { gtk3: 'gtk4', sdl2: 'sdl3' }
   const chosen = sets.filter((name) => !sets.includes(older[name] ?? ''))
   return chosen.length > 0 ? chosen : ['base']
+}
+
+/** The older toolkit a project asks for and no set holds, where it names no newer one: Qt 5 or GTK 2. */
+export function olderOf (/** @type {string} */ dir) {
+  const text = buildFiles(dir).replace(/^\s*#.*$/gm, '')
+  if (/find_package\s*\(\s*Qt5\b|\bQt5(Core|Gui|Widgets|Quick)\b|\bqt5_(add|wrap)_/.test(text) && !/Qt6|QT_VERSION_MAJOR|NAMES[^)]*Qt6/i.test(text)) return 'Qt 5'
+  if (/\bgtk\+-2\.0\b|AM_PATH_GTK_2_0/.test(text) && !/gtk\+-(wayland-)?3\.0|\bgtk4\b/.test(text)) return 'GTK 2'
+  return undefined
 }
 
 /** Qt needs C++ exceptions; the C toolkits need fork(). */

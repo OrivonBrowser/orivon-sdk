@@ -21,6 +21,7 @@ class Program extends RingWriter {
 }
 
 const UNIFORM = 0x8a11, OF_GREEN = [0, 1, 0, 1], OF_RED = [1, 0, 0, 1]
+const RED = '255,0,0,255'
 /** A program that draws in the first four floats of a uniform block, which goes on with `rest`. */
 function painted (rest: string): Program {
   const p = new Program()
@@ -87,13 +88,15 @@ export const cases: Case[] = [
     const error = new Float64Array(p.memory.buffer, RING.REPLY_AT + 8, 1)[0]
     p.connection.close(); return error
   }],
-  ['a fifth share group is refused and the first four go on', `${GREEN} refused`, async () => {
+  ['a fifth context that shares nothing joins an earlier one and both draw', `${GREEN} ${RED} shares`, async () => {
     const p = new Program()
     for (let id = 1; id <= 5; id++) p.context(id)
     await p.done()
-    const fifth = p.said.some(t => t.includes('4 WebGL contexts')) ? 'refused' : 'made'
+    const fifth = p.said.some(t => t.includes('shares the objects')) ? 'shares' : p.said.join(' ')
+    p.current(5); p.clear(1, 0)
+    const red = await p.pixel()
     p.current(1); p.clear(0, 1)
-    const seen = await p.pixel(); p.connection.close(); return `${seen} ${fifth}`
+    const green = await p.pixel(); p.connection.close(); return `${green} ${red} ${fifth}`
   }],
   ['images past the bound of the card are refused with GL_OUT_OF_MEMORY, and fit again once deleted', `0 ${0x505} 0`, async () => {
     const p = new Program()

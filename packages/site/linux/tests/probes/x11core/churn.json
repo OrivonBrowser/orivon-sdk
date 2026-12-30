@@ -1,0 +1,1 @@
+[{"type":"expect","text":"# s1","limit":120000},{"type":"sleep","ms":1500},{"type":"shot","name":"after"},{"type":"expect","text":"# failed","limit":30000}]

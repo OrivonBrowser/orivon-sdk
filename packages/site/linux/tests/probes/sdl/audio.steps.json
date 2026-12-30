@@ -1,0 +1,1 @@
+[{"type":"expect","text":"press","limit":60000},{"type":"click","x":100,"y":100},{"type":"expect","text":"hide","limit":30000},{"type":"hide"},{"type":"sleep","ms":4500},{"type":"show"},{"type":"expect","text":"bye","limit":60000}]

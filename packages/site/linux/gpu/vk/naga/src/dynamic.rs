@@ -77,18 +77,22 @@ impl Dynamic {
             self.values.insert(i.args[1], Many { ids, index: many.index });
             return Ok(true);
         }
-        // Image instructions name the image as their third word.
+        // Image instructions name the image as their third word; a sampled image names its sampler as the fourth.
         let image = matches!(i.op, SAMPLED_IMAGE | IMAGE | 87..=98 | 103..=107);
-        let Some(many) = image.then(|| self.values.get(&i.args[2]).cloned()).flatten() else {
+        let at = if i.op == SAMPLED_IMAGE && i.args.get(3).is_some_and(|a| self.values.contains_key(a)) { 3 } else { 2 };
+        let Some(many) = image.then(|| self.values.get(&i.args[at]).cloned()).flatten() else {
             return Ok(false);
         };
+        if at == 3 && self.values.contains_key(&i.args[2]) {
+            return Err("an image and a sampler both picked from arrays by values the shader works out".into());
+        }
         let results: Vec<u32> = many
             .ids
             .iter()
             .map(|&element| {
                 let mut one = i.clone();
                 one.args[1] = m.fresh();
-                one.args[2] = element;
+                one.args[at] = element;
                 out.push(one.clone());
                 one.args[1]
             })

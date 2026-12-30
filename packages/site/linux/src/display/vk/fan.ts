@@ -1,5 +1,5 @@
 // Triangle fans, which WebGPU has not, drawn as lists through an index buffer: triangle i of a fan is its
-// vertices i + 1, i + 2 and 0.
+// vertices i + 1, i + 2 and 0. With primitive restart the largest index begins another fan.
 
 const INDEXED = `
 struct P { first: u32, count: u32, wide: u32, unused: u32 }
@@ -18,10 +18,28 @@ fn at(i: u32) -> u32 {
   dst[3u * i + 2u] = at(p.first);
 }`
 
+// Where each fan begins depends on the indices before: one invocation reads them in order. The places left over in
+// the list stay zero, triangles of no size.
+const RESTARTED = INDEXED.slice(0, INDEXED.indexOf('@compute')) + `
+@compute @workgroup_size(1) fn main() {
+  let restart = select(0xffffu, 0xffffffffu, p.wide != 0u);
+  var start = 0u;
+  var made = 0u;
+  for (var i = 0u; i < p.count; i++) {
+    let v = at(p.first + i);
+    if (v == restart) { start = i + 1u; continue; }
+    if (i < start + 2u) { continue; }
+    dst[made] = at(p.first + i - 1u);
+    dst[made + 1u] = v;
+    dst[made + 2u] = at(p.first + start);
+    made += 3u;
+  }
+}`
+
 export class Fans {
   private readonly device: GPUDevice
   private plain: { gpu: GPUBuffer, vertices: number } | undefined
-  private pipeline: GPUComputePipeline | undefined
+  private readonly pipelines: (GPUComputePipeline | undefined)[] = []
 
   constructor (device: GPUDevice) {
     this.device = device
@@ -41,17 +59,17 @@ export class Fans {
   }
 
   /** The list of an indexed fan, made on the card by `encoder`. */
-  indexed (encoder: GPUCommandEncoder, source: GPUBuffer, first: number, count: number, wide: boolean, scratch: (GPUBuffer | GPUTexture)[]): GPUBuffer {
-    this.pipeline ??= this.device.createComputePipeline({ layout: 'auto', compute: { module: this.device.createShaderModule({ code: INDEXED }) } })
+  indexed (encoder: GPUCommandEncoder, source: GPUBuffer, first: number, count: number, wide: boolean, restart: boolean, scratch: (GPUBuffer | GPUTexture)[]): GPUBuffer {
+    const pipeline = (this.pipelines[restart ? 1 : 0] ??= this.device.createComputePipeline({ layout: 'auto', compute: { module: this.device.createShaderModule({ code: restart ? RESTARTED : INDEXED }) } }))
     const out = this.device.createBuffer({ size: (count - 2) * 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX })
     const uniform = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
     new Uint32Array(uniform.getMappedRange()).set([first, count, wide ? 1 : 0])
     uniform.unmap()
     scratch.push(out, uniform)
     const pass = encoder.beginComputePass()
-    pass.setPipeline(this.pipeline)
-    pass.setBindGroup(0, this.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [source, out, uniform].map((buffer, binding) => ({ binding, resource: { buffer } })) }))
-    pass.dispatchWorkgroups(Math.ceil((count - 2) / 64))
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [source, out, uniform].map((buffer, binding) => ({ binding, resource: { buffer } })) }))
+    pass.dispatchWorkgroups(restart ? 1 : Math.ceil((count - 2) / 64))
     pass.end()
     return out
   }

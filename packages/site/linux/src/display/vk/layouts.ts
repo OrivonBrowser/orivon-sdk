@@ -6,7 +6,7 @@ import type { Binding, EntryPoint, Translated } from './naga.ts'
 import type { LayoutBinding } from './objects.ts'
 import { fail, PUSH_BINDING, PUSH_BYTES } from './wire.ts'
 
-export interface Entry { binding: number, type: Binding['type'], dynamic: boolean, vk: number, element: number, unfilterable: boolean, layout: GPUBindGroupLayoutEntry }
+export interface Entry { binding: number, type: Binding['type'], dynamic: boolean, vk: number, element: number, unfilterable: boolean, size: number, layout: GPUBindGroupLayoutEntry }
 export interface Group { key: string, layout: GPUBindGroupLayout, entries: Entry[] }
 export interface Stage { translated: Translated, entry: EntryPoint, visibility: number }
 
@@ -67,7 +67,7 @@ export class Layouts {
 
   private group (entries: Entry[]): Group {
     entries.sort((a, b) => a.binding - b.binding)
-    const key = JSON.stringify(entries.map(e => e.layout))
+    const key = JSON.stringify(entries.map(e => [e.layout, e.size]))
     let layout = this.made.get(key)
     if (layout === undefined) {
       layout = this.device.createBindGroupLayout({ entries: entries.map(e => e.layout) })
@@ -86,6 +86,7 @@ export class Layouts {
         const known = group.get(b.binding)
         if (known !== undefined) {
           known.layout.visibility |= visibility
+          known.size = Math.max(known.size, b.size ?? 0)
           continue
         }
         const push = b.group === 0 && b.binding === PUSH_BINDING
@@ -93,7 +94,9 @@ export class Layouts {
         if (!push && place === undefined) fail(`the shader uses set ${b.group} binding ${b.binding >> 1}, which the pipeline layout has not`)
         const type = place?.declared.type
         const dynamic = push || type === 8 || type === 9
-        const plain = b.type === 'sampler' ? unfilterable.has(`${b.group}.${b.binding - 1}`) : unfilterable.has(`${b.group}.${b.binding}`)
+        // An integer texture is never filtered, and WebGPU wants its sampler bound as one that does not.
+        const integer = b.type === 'sampler' && translated.bindings.some(t => t.group === b.group && t.binding === b.binding - 1 && (t.sample === 'uint' || t.sample === 'sint'))
+        const plain = b.type === 'sampler' ? integer || unfilterable.has(`${b.group}.${b.binding - 1}`) : unfilterable.has(`${b.group}.${b.binding}`)
         group.set(b.binding, {
           binding: b.binding,
           type: b.type,
@@ -101,6 +104,7 @@ export class Layouts {
           vk: place?.declared.binding ?? 0,
           element: place?.element ?? 0,
           unfilterable: plain,
+          size: b.size ?? 0,
           layout: { ...describe(b, dynamic, push, plain), binding: b.binding, visibility },
         })
       }

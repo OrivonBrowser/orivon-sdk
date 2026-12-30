@@ -1,7 +1,7 @@
 #!/bin/bash
 # gtk-data.sh <prefix of the built libraries> <out folder>: what a GTK program reads at its start and no page has: a keyboard
 # layout for the keymap GTK makes before the display sends its own, the compiled settings schemas, the icon theme with its
-# icons drawn as PNG (no SVG reader is linked), and the list of file types. The folder is what a plugin serves as
+# icons drawn as PNG (the files are read by every GTK program without an SVG reader's help), GTK 3's dark theme by name, and the list of file types. The folder is what a plugin serves as
 # /orivon/app/gtk. Needs this machine's glib-compile-schemas, gtk-update-icon-cache, gtk4-encode-symbolic-svg (or GTK 3's), rsvg-convert
 # and xkbcli.
 set -eu
@@ -41,11 +41,11 @@ for f in "$icons"/Adwaita/symbolic/*/*.svg "$icons"/Adwaita/symbolic-up-to-32/*/
   context=$(basename "$(dirname "$f")"); mkdir -p "$out/share/icons/Adwaita/16x16/$context"
   "$encode" -o "$out/share/icons/Adwaita/16x16/$context" "$f" 16x16 > /dev/null
 done
-# GTK 3 draws a bullet (in password entries) from an SVG of its own, which nothing here can read: a disc under its name.
+# GTK 3 draws a bullet (in password entries) from an SVG of its own: a disc under its name is here as PNG.
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="4" fill="#222222"/></svg>' > "$work/bullet-symbolic.svg"
 mkdir -p "$out/share/icons/Adwaita/16x16/actions"
 "$encode" -o "$out/share/icons/Adwaita/16x16/actions" "$work/bullet-symbolic.svg" 16x16 > /dev/null
-# The full-colour icons of Adwaita 47 are SVG only, and no SVG reader is linked: drawn once here.
+# The full-colour icons of Adwaita 47 are SVG only, and PNG costs less than reading them: drawn once here.
 for f in "$icons"/Adwaita/scalable/*/*.svg; do
   [ -f "$f" ] || continue
   dir=$out/share/icons/Adwaita/scalable/$(basename "$(dirname "$f")"); mkdir -p "$dir"
@@ -59,6 +59,11 @@ done
   for d in "$out"/share/icons/Adwaita/scalable/*; do [ ! -d "$d" ] || printf '\n[scalable/%s]\nSize=128\nType=Scalable\nMinSize=17\nMaxSize=512\n' "$(basename "$d")"; done
 } > "$out/share/icons/Adwaita/index.theme"
 gtk-update-icon-cache -f -q "$out/share/icons/Adwaita"
+
+# GTK 3 is told the theme Adwaita-dark when the person's appearance is dark, and has the dark sheet built in under
+# Adwaita alone: the name Linux's desktops install it by.
+mkdir -p "$out/share/themes/Adwaita-dark/gtk-3.0"
+echo '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");' > "$out/share/themes/Adwaita-dark/gtk-3.0/gtk.css"
 
 [ ! -f "$prefix/share/mime/mime.cache" ] || { mkdir -p "$out/share/mime"; cp "$prefix/share/mime/mime.cache" "$out/share/mime/"; }
 echo "gtk data: $(find "$out" -type f | wc -l) files, $(du -sh "$out" | cut -f1)"

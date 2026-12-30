@@ -89,7 +89,8 @@ export function aheadList (/** @type {string} */ text, /** @type {Set<string>} *
 
 // Regular, bold, italic and bold italic of both faces: a terminal or a toolkit that finds no bold face draws plain text.
 export const FONTS = ['Sans', 'SansMono'].flatMap((face) => ['', '-Bold', '-Oblique', '-BoldOblique'].map((style) => `DejaVu${face}${style}.ttf`))
-// "Sans Serif" is what Qt asks for: without a rule, whichever font fontconfig lists first answers.
+// A name no rule knows is answered by whichever font fontconfig lists first, which may be a serif the site added. So
+// "Sans", GTK's own default, and "Sans Serif", Qt's, are aliased, and any other unknown name ends in sans-serif.
 /** Where the program sees the fonts and the cache of them: the paths libs/fc-cache.sh makes a cache for. */
 export const FONT_DIR = '/usr/share/fonts'
 export const CACHE_DIR = '/var/cache/fontconfig'
@@ -100,7 +101,8 @@ export const CONFIG = `<?xml version="1.0"?>
   <dir>${FONT_DIR}</dir>
   <cachedir>${CACHE_DIR}</cachedir>
   <cachedir>/tmp/fontconfig</cachedir>
-${[['sans-serif', 'DejaVu Sans'], ['Sans Serif', 'DejaVu Sans'], ['serif', 'DejaVu Sans'], ['monospace', 'DejaVu Sans Mono']]
+  <match target="pattern">${['sans-serif', 'serif', 'monospace'].map((name) => `<test qual="all" name="family" compare="not_eq"><string>${name}</string></test>`).join('')}<edit name="family" mode="append_last"><string>sans-serif</string></edit></match>
+${[['sans-serif', 'DejaVu Sans'], ['sans', 'DejaVu Sans'], ['Sans Serif', 'DejaVu Sans'], ['serif', 'DejaVu Sans'], ['monospace', 'DejaVu Sans Mono']]
     .map(([name, family]) => `  <alias binding="same"><family>${name}</family><prefer><family>${family}</family></prefer></alias>`).join('\n')}
 </fontconfig>
 `

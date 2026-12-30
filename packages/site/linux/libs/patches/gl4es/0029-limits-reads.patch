@@ -1,0 +1,245 @@
+diff --git a/src/gl/const.h b/src/gl/const.h
+index 4807700..1817d22 100644
+--- a/src/gl/const.h
++++ b/src/gl/const.h
+@@ -434,6 +434,9 @@
+ #define GL_POLYGON_STIPPLE       0x0B42
+ #define GL_EDGE_FLAG             0x0B43
+ #define GL_CURRENT_INDEX         0x0B01
++#ifndef GL_STENCIL_INDEX
++#define GL_STENCIL_INDEX         0x1901
++#endif
+ #ifndef GL_LIST_BASE
+ #define GL_LIST_MODE             0x0B30
+ #define GL_LIST_BASE             0x0B32
+diff --git a/src/gl/enable.c b/src/gl/enable.c
+index 869488c..3261af8 100644
+--- a/src/gl/enable.c
++++ b/src/gl/enable.c
+@@ -1,4 +1,5 @@
+ #include "gl4es.h"
++#include "logs.h"
+ #include "glstate.h"
+ #include "init.h"
+ #include "loader.h"
+@@ -106,6 +107,10 @@ static void proxy_glEnable(GLenum cap, bool enable, void (APIENTRY_GLES *next)(G
+     }
+ #endif
+ 
++    if (enable && (cap==GL_COLOR_LOGIC_OP || cap==0x0BF1 /* GL_INDEX_LOGIC_OP */))
++        SAY_ONCE("glLogicOp: WebGL 2 has no logic operations, drawing replaces the pixel");
++    if (enable && cap==GL_POLYGON_STIPPLE)
++        SAY_ONCE("GL_POLYGON_STIPPLE is not drawn: polygons are filled whole");
+     switch (cap) {
+         GO(GL_AUTO_NORMAL, auto_normal);
+         proxy_GOFPE(GL_ALPHA_TEST, alpha_test,glstate->fpe_state->alphatest=enable);
+diff --git a/src/gl/framebuffers.c b/src/gl/framebuffers.c
+index b585f3b..12a5c72 100644
+--- a/src/gl/framebuffers.c
++++ b/src/gl/framebuffers.c
+@@ -1526,6 +1526,15 @@ void APIENTRY_GL4ES gl4es_glDrawBuffers(GLsizei n, const GLenum *bufs) {
+     memcpy(glstate->fbo.fbo_draw->drawbuff, bufs, n*sizeof(GLenum));
+     noerrorShim();
+ }
++void APIENTRY_GL4ES gl4es_glDrawBuffer(GLenum mode) {
++    FLUSH_BEGINEND;
++    // OpenGL ES knows the window's one buffer as GL_BACK, and takes the list form alone.
++    if(mode!=GL_NONE && !glstate->fbo.fbo_draw->id)
++        mode = GL_BACK;
++    gl4es_glDrawBuffers(1, &mode);
++}
++AliasExport(void,glDrawBuffer,,(GLenum mode));
++
+ void APIENTRY_GL4ES gl4es_glNamedFramebufferDrawBuffers(GLuint framebuffer, GLsizei n, const GLenum *bufs) {
+     if(n<0 || n>hardext.maxdrawbuffers) {
+         errorShim(GL_INVALID_VALUE);
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index f13bfae..6893303 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -606,6 +606,9 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+                     break;
+             }
+             break;
++        case GL_POLYGON_MODE:
++            params[0] = params[1] = glstate->polygon_mode?glstate->polygon_mode:GL_FILL;
++            break;
+         case 0x0BB0:    // GL_ATTRIB_STACK_DEPTH
+             *params=glstate->stack?glstate->stack->len:0;
+             break;
+diff --git a/src/gl/listdraw.c b/src/gl/listdraw.c
+index e5e3fc9..fe0be87 100644
+--- a/src/gl/listdraw.c
++++ b/src/gl/listdraw.c
+@@ -261,7 +261,14 @@ int fill_lineIndices(modeinit_t *modes, int length, GLenum mode, GLushort* indic
+                 }
+                 break;
+             case GL_TRIANGLE_FAN:
+-                if(mode_init==GL_QUAD_STRIP) {
++                if(mode_init==GL_QUADS && len==4) {
++                    // a lone quad is drawn as a fan: its outline has no diagonal
++                    if (len-i==4) {
++                        for (int j=0; j<4; j++) {
++                            ind_line[k++] = ind(i+j); ind_line[k++] = ind(i+(j+1)%4);
++                        }
++                    }
++                } else if(mode_init==GL_QUAD_STRIP) {
+                     // first 4 points is a quad, then 2 points per new quad
+                     if (len>3) {
+                         ind_line[k++] = ind(i+0); ind_line[k++] = ind(i+1);
+diff --git a/src/gl/logs.h b/src/gl/logs.h
+index 08e6124..4b9bc40 100644
+--- a/src/gl/logs.h
++++ b/src/gl/logs.h
+@@ -5,6 +5,9 @@
+ #include "init.h"
+ #include "attributes.h"
+ //----------------------------------------------------------------------------
++// What WebGL 2 cannot do is said once on the console, by the name a developer knows.
++#define SAY_ONCE(...) do { static int said = 0; if(!said) { said = 1; printf("LIBGL: " __VA_ARGS__); printf("\n"); fflush(stdout); } } while(0)
++
+ void LogPrintf_NoPrefix(const char *fmt,...);
+ void LogFPrintf(FILE *fp,const char *fmt,...);
+ EXPORT void LogPrintf(const char *fmt,...);
+diff --git a/src/gl/pixel.c b/src/gl/pixel.c
+index 59bed72..02b2b4a 100644
+--- a/src/gl/pixel.c
++++ b/src/gl/pixel.c
+@@ -831,8 +831,9 @@ bool pixel_convert(const GLvoid *src, GLvoid **dst,
+     GLsizei dst_stride = pixel_sizeof(dst_format, dst_type);
+     if (*dst == src || *dst == NULL)
+         *dst = malloc(dst_size);
+-    uintptr_t src_pos = widthalign((uintptr_t)src, align);
+-    uintptr_t dst_pos = widthalign((uintptr_t)*dst, align);
++    // the alignment is of the rows, never of the pointers a program gives
++    uintptr_t src_pos = (uintptr_t)src;
++    uintptr_t dst_pos = (uintptr_t)*dst;
+     // fast optimized loop for common conversion cases first...
+     // TODO: Rewrite that with some Macro, it's obviously doable to simplify the reading (and writing) of all this
+     // simple BGRA <-> RGBA / UNSIGNED_BYTE 
+diff --git a/src/gl/pointsprite.c b/src/gl/pointsprite.c
+index 0b3c1cf..8b10e21 100644
+--- a/src/gl/pointsprite.c
++++ b/src/gl/pointsprite.c
+@@ -99,10 +99,8 @@ void APIENTRY_GL4ES gl4es_glPointParameterfv(GLenum pname, const GLfloat * param
+                 return;
+             }
+             if(glstate->fpe_state) {
+-                if(*params==GL_LOWER_LEFT)
+-                    glstate->fpe_state->pointsprite_upper = 0;
+-                else
+-                    glstate->fpe_state->pointsprite_upper = 1;
++                // the flag turns gl_PointCoord round, which already counts from the upper left
++                glstate->fpe_state->pointsprite_upper = (*params==GL_LOWER_LEFT)?1:0;
+             }
+             glstate->pointsprite.coordOrigin = *params;
+             break;
+diff --git a/src/gl/texenv.c b/src/gl/texenv.c
+index 0293e50..ff5b932 100644
+--- a/src/gl/texenv.c
++++ b/src/gl/texenv.c
+@@ -1,4 +1,5 @@
+ #include "texenv.h"
++#include "logs.h"
+ 
+ #include "../glx/hardext.h"
+ #include "debug.h"
+@@ -45,6 +46,8 @@ void APIENTRY_GL4ES gl4es_glTexEnvf(GLenum target, GLenum pname, GLfloat param)
+                     return;
+                 FLUSH_BEGINEND;
+                 glstate->texenv[tmu].filter.lod_bias = param;
++                if(param)
++                    SAY_ONCE("GL_TEXTURE_LOD_BIAS is not applied");
+             } else {
+                 errorShim(GL_INVALID_ENUM);
+                 return;
+diff --git a/src/gl/texture_3d.c b/src/gl/texture_3d.c
+index e80a1f1..ba6669b 100644
+--- a/src/gl/texture_3d.c
++++ b/src/gl/texture_3d.c
+@@ -1,4 +1,5 @@
+ #include "texture.h"
++#include "logs.h"
+ 
+ #include "../glx/hardext.h"
+ #include "../glx/streaming.h"
+@@ -27,6 +28,8 @@
+ void APIENTRY_GL4ES gl4es_glTexImage3D(GLenum target, GLint level, GLint internalFormat,
+                   GLsizei width, GLsizei height, GLsizei depth, GLint border,
+                   GLenum format, GLenum type, const GLvoid *data) {
++    if (depth>1)
++        SAY_ONCE("glTexImage3D: 3D textures are not there, the first slice alone is used");
+ 
+     // TODO: maybe too naive to force GL_TEXTURE_2D here?
+     gl4es_glTexImage2D(GL_TEXTURE_3D, level, internalFormat, width, height,
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 6c642c1..671ea5e 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -1,4 +1,5 @@
+ #include "texture.h"
++#include "logs.h"
+ 
+ #include "../glx/hardext.h"
+ #include "../glx/streaming.h"
+@@ -265,8 +266,10 @@ GLenum get_texture_min_filter(gltexture_t* texture, glsampler_t* sampler)
+ GLenum get_texture_wrap(GLenum wrap, gltexture_t* texture)
+ {
+     switch (wrap) {
+-    case GL_CLAMP:
+     case GL_CLAMP_TO_BORDER:
++        SAY_ONCE("GL_CLAMP_TO_BORDER: WebGL 2 has no border colour, the edge texel is used");
++        // fall through
++    case GL_CLAMP:
+         wrap = GL_CLAMP_TO_EDGE;
+         break;
+     case GL_REPEAT:
+diff --git a/src/gl/texture_read.c b/src/gl/texture_read.c
+index a12600f..840f688 100644
+--- a/src/gl/texture_read.c
++++ b/src/gl/texture_read.c
+@@ -1,4 +1,5 @@
+ #include "texture.h"
++#include "logs.h"
+ 
+ #include "../glx/hardext.h"
+ #include "../glx/streaming.h"
+@@ -180,6 +181,11 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei
+         return;	// never in list
+     }
+     if (glstate->raster.bm_drawing) bitmap_flush();
++    if (format==GL_DEPTH_COMPONENT || format==GL_STENCIL_INDEX || format==GL_DEPTH_STENCIL) {
++        SAY_ONCE("glReadPixels: WebGL 2 cannot read back depth or stencil");
++        errorShim(GL_INVALID_OPERATION);
++        return;
++    }
+     LOAD_GLES(glReadPixels);
+     errorGL();
+     GLvoid* dst = data;
+@@ -202,6 +208,14 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei
+         use_bgra = 1;   // if IMPLEMENTATION_READ is BGRA, then use it as it's probably faster then RGBA.
+     GLvoid *pixels = malloc(width*height*4);
+     gles_glReadPixels(x, y, width, height, use_bgra?GL_BGRA:GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    // OpenGL reads a luminance as the sum of red, green and blue.
++    if (format==GL_LUMINANCE || format==GL_LUMINANCE_ALPHA) {
++        unsigned char* p = (unsigned char*)pixels;
++        for (int i=0; i<width*height; ++i, p+=4) {
++            const int sum = p[0]+p[1]+p[2];
++            p[0] = p[1] = p[2] = sum>255?255:sum;
++        }
++    }
+     if (! pixel_convert(pixels, &dst, width, height,
+                         use_bgra?GL_BGRA:GL_RGBA, GL_UNSIGNED_BYTE, format, type, 0,glstate->texture.pack_align)) {
+         LOGE("ReadPixels error: (%s, UNSIGNED_BYTE -> %s, %s )\n",
+diff --git a/src/gl/wrap/glstub.c b/src/gl/wrap/glstub.c
+index 34684a1..cb94e84 100644
+--- a/src/gl/wrap/glstub.c
++++ b/src/gl/wrap/glstub.c
+@@ -30,7 +30,6 @@ STUB(void glBlendFuncSeparatei(GLuint buf, GLenum srcRGB, GLenum dstRGB, GLenum
+ STUB(void,glClearAccum,(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha));
+ //STUB(void,glColorMaterial,(GLenum face, GLenum mode));
+ STUB(void,glCopyPixels,(GLint x, GLint y, GLsizei width, GLsizei height, GLenum type));
+-STUB(void,glDrawBuffer,(GLenum mode));
+ void APIENTRY_GL4ES gl4es_glEdgeFlag(GLboolean flag) {
+     glstate->edge_flag = flag?GL_TRUE:GL_FALSE;
+ }

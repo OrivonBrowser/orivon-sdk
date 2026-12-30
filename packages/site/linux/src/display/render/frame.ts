@@ -14,7 +14,7 @@ export interface FramePart { part: 'title' | 'edge' | 'close', edges?: number, b
 
 /** Whether the window gets a frame: none when it has its own, or fills the canvas. */
 export function framed (window: WindowState, width: number, height: number, canvas: { width: number, height: number }): boolean {
-  if (window.role !== 'toplevel' || !window.decorated || window.maximized || window.fullscreen) return false
+  if (window.role !== 'toplevel' || !window.decorated || window.fullscreen) return false
   return !(window.x <= 0 && window.y <= 0 && window.x + width >= canvas.width && window.y + height >= canvas.height)
 }
 

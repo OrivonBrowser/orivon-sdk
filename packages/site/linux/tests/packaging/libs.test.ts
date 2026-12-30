@@ -1,14 +1,14 @@
 // The library archives as a developer meets them: packed from a prefix, added by the command, refused when changed.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SETS, withNeeds } from '../../tool/sets.js'
-import { addLibs, listLibs } from '../../tool/libs.js'
+import { addLibs, copyData, listLibs, setsMark } from '../../tool/libs.js'
 import { sourcesOf } from '../../libs/pack/licences.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -40,6 +40,11 @@ beforeAll(() => {
   put('lib/libEGL.a', 'egl')
   put('lib/libold.a', 'written over')
   put('lib/pkgconfig/egl.pc', `prefix=${prefix}\nlibdir=\${prefix}/lib\nLibs: -L${prefix}/lib -lEGL\n`)
+  // A program for the web, which no archive holds, under a second name; and a script under one.
+  put('bin/pacat', '\0asm')
+  symlinkSync('pacat', join(prefix, 'bin/paplay'))
+  put('bin/gl-script', '#!/bin/sh\n')
+  symlinkSync('gl-script', join(prefix, 'bin/gl-other'))
   execFileSync('node', [join(root, 'libs/pack/pack.mjs'), 'gl', 'eh', '--prefix', prefix, '--before', join(work, 'before'), '--out', out], { stdio: 'pipe' })
   mkdirSync(project)
   // The base set stands in as already added.
@@ -74,6 +79,31 @@ describe('libs add', () => {
     expect(listLibs(env).find((each: { name: string }) => each.name === 'gl')).toMatchObject({ added: ['eh'] })
   })
 
+  it('holds no name that leads to a program left out', () => {
+    const packed = execFileSync('tar', ['-tf', join(out, 'orivon-linux-libs-gl-eh.tar.xz')]).toString().split('\n')
+    expect(packed.filter((path) => path.startsWith('./bin/') && path !== './bin/').sort()).toEqual(['./bin/gl-other', './bin/gl-script'])
+  })
+
+  it('takes this version of a set that a kept folder holds from another, whichever set is named', async () => {
+    const at = join(project, 'orivon-libs/eh')
+    const record = (): { sha256?: string } => JSON.parse(readFileSync(join(at, 'set-gl.json'), 'utf8'))
+    await add(out)
+    const sum = record().sha256
+    expect(sum).toMatch(/^[0-9a-f]{64}$/)
+    expect(await add(out)).toEqual([])
+    const mark = setsMark(at, ['gl'])
+    // As a version that wrote no sum left it, with a library that is not this one's.
+    writeFileSync(join(at, 'set-gl.json'), JSON.stringify({ name: 'gl', kind: 'eh', needs: ['base'] }))
+    writeFileSync(join(at, 'lib/libEGL.a'), 'old egl')
+    expect(setsMark(at, ['gl'])).not.toEqual(mark)
+    const said: string[] = []
+    await addLibs(['base'], { kind: 'eh', from: out, env, list: list(), say: (line: string) => { said.push(line) } })
+    expect(said.join()).toContain('renewed gl (eh)')
+    expect(readFileSync(join(at, 'lib/libEGL.a'), 'utf8')).toBe('egl')
+    expect(record().sha256).toBe(sum)
+    expect(setsMark(at, ['gl'])).toEqual(mark)
+  })
+
   it('refuses an archive that is not the one the package was made with', async () => {
     rmSync(join(project, 'orivon-libs/eh/set-gl.json'))
     const changed = join(work, 'changed')
@@ -81,5 +111,15 @@ describe('libs add', () => {
     writeFileSync(join(changed, 'orivon-linux-libs-gl-eh.tar.xz'), 'not it')
     await expect(add(changed)).rejects.toThrow('SHA-256')
     expect(existsSync(join(project, 'orivon-libs/eh/set-gl.json'))).toBe(false)
+  })
+})
+
+describe('a set that is not there', () => {
+  it('is refused by name for a kind of build it has none of', async () => {
+    await expect(addLibs(['x11'], { kind: 'eh', env, say: () => {} })).rejects.toThrow('x11 has no eh build')
+  })
+  it('gives no data in silence', async () => {
+    await expect(copyData(['gtk3'], join(work, 'data'), undefined, env)).rejects.toThrow('gtk3 is not added for the fork build')
+    await expect(copyData(['base'], join(work, 'data'), 'fork', env)).rejects.toThrow('base is not added')
   })
 })

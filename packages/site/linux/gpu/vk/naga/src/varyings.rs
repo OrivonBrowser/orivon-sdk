@@ -11,6 +11,7 @@ const RETURN: u16 = 253;
 const DEC_LOCATION: u32 = 30;
 const CLASS_OUTPUT: u32 = 3;
 const CLASS_PRIVATE: u32 = 6;
+const MEMBER_DECORATE: u16 = 72;
 /// The most locations there are.
 const MOST: u32 = 64;
 
@@ -26,10 +27,18 @@ struct Leaf {
     kind: u32,
     into: u32,
     path: Vec<u32>,
+    decorated: Marks,
 }
 
-/// Each number or vector in `kind`, as (the indices that lead to it, its type).
-fn leaves(m: &Module, kind: u32, path: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, u32)>) -> Result<(), String> {
+/// What a struct member is decorated with, which its variable must carry: (decoration, operands).
+type Marks = Vec<Vec<u32>>;
+
+fn marks(m: &Module, of: u32, member: u32) -> Marks {
+    m.all(MEMBER_DECORATE, 3).filter(|d| d.args[0] == of && d.args[1] == member).map(|d| d.args[2..].to_vec()).collect()
+}
+
+/// Each number or vector in `kind`, as (the indices that lead to it, its type, its decorations).
+fn leaves(m: &Module, kind: u32, path: &mut Vec<u32>, inherited: &Marks, out: &mut Vec<(Vec<u32>, u32, Marks)>) -> Result<(), String> {
     let found = m.code.iter().find(|i| matches!(i.op, TYPE_ARRAY | TYPE_MATRIX | TYPE_STRUCT) && i.args.first() == Some(&kind));
     let members: Vec<u32> = match found {
         None => Vec::new(),
@@ -41,14 +50,19 @@ fn leaves(m: &Module, kind: u32, path: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, u
         Some(_) => Vec::new(),
     };
     if found.is_none() {
-        out.push((path.clone(), kind));
+        out.push((path.clone(), kind, inherited.clone()));
     }
+    let is_struct = found.is_some_and(|i| i.op == TYPE_STRUCT);
     for (k, member) in members.into_iter().enumerate() {
         if out.len() > MOST as usize || path.len() > 4 {
             return Err("an input or output of more locations than there are".into());
         }
         path.push(k as u32);
-        leaves(m, member, path, out)?;
+        let mut own = inherited.clone();
+        if is_struct {
+            own.extend(marks(m, kind, k as u32));
+        }
+        leaves(m, member, path, &own, out)?;
         path.pop();
     }
     Ok(())
@@ -64,7 +78,7 @@ fn split(m: &mut Module) -> Result<Vec<Split>, String> {
     for (pointer, old, class) in found {
         let Some(pointee) = m.all(TYPE_POINTER, 3).find(|i| i.args[0] == pointer).map(|i| i.args[2]) else { continue };
         let mut all = Vec::new();
-        leaves(m, pointee, &mut Vec::new(), &mut all)?;
+        leaves(m, pointee, &mut Vec::new(), &Vec::new(), &mut all)?;
         if all.len() == 1 && all[0].0.is_empty() {
             continue;
         }
@@ -75,20 +89,28 @@ fn split(m: &mut Module) -> Result<Vec<Split>, String> {
         let int = m.declare(TYPE_INT, &[32, 0], 0);
         let mut made = Vec::new();
         let mut variables = vec![inst(VARIABLE, &[whole, old, CLASS_PRIVATE])];
-        for (path, kind) in all {
+        for (path, kind, decorated) in all {
             let one = m.declare(TYPE_POINTER, &[class, kind], 0);
             let into = m.declare(TYPE_POINTER, &[CLASS_PRIVATE, kind], 0);
             let path = path.iter().map(|&k| m.declare(CONSTANT, &[int, k], 1)).collect();
             let part = m.fresh();
             variables.push(inst(VARIABLE, &[one, part, class]));
-            made.push(Leaf { part, kind, into, path });
+            made.push(Leaf { part, kind, into, path, decorated });
         }
         let end = m.functions_at();
         m.code.splice(end..end, variables);
         let first = m.code.iter().position(|i| i.op == DECORATE).ok_or("lost a decoration")?;
         let mut decorations = Vec::new();
-        for (k, leaf) in made.iter().enumerate() {
-            decorations.push(inst(DECORATE, &[leaf.part, DEC_LOCATION, location + k as u32]));
+        let mut next = location;
+        for leaf in &made {
+            let at = leaf.decorated.iter().find(|d| d[0] == DEC_LOCATION && d.len() > 1).map_or(next, |d| d[1]);
+            next = at + 1;
+            decorations.push(inst(DECORATE, &[leaf.part, DEC_LOCATION, at]));
+            for d in leaf.decorated.iter().filter(|d| d[0] != DEC_LOCATION) {
+                let mut args = vec![leaf.part];
+                args.extend(d);
+                decorations.push(Inst { op: DECORATE, args });
+            }
             for d in &kept {
                 let mut d = d.clone();
                 d.args[0] = leaf.part;

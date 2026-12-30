@@ -8,9 +8,12 @@ import { CMD, ERR, LIMIT, NONE } from '../../src/sound/server/protocol.ts'
 import { decode } from '../../src/sound/server/formats.ts'
 import type { FromHost, ToHost } from '../../src/seams.ts'
 import type { ToWorklet } from '../../src/sound/messages.ts'
-import { Random } from './random.ts'
+import { Random, seeds } from './random.ts'
+import { grown, held } from './held.ts'
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 8)
+const SEEDS = seeds(8)
+// What the server has warned of, and what stands for the page, are no program's.
+const KEPT = /warned|outside/
 const servers: SoundServer[] = []
 afterEach(() => { for (const s of servers.splice(0)) s.close() })
 
@@ -32,9 +35,9 @@ class Program {
   readonly closed = new Set<number>()
   private readonly port: { onmessage: ((e: MessageEvent) => void) | null, postMessage: (m: ToHost) => void }
 
-  constructor (server: SoundServer) {
+  constructor (server: SoundServer, program?: number) {
     this.port = { onmessage: null, postMessage: m => { this.hear(m) } }
-    server.connect(this.port as unknown as MessagePort)
+    server.connect(this.port as unknown as MessagePort, program)
   }
 
   tell (data: FromHost): void { this.port.onmessage?.({ data } as MessageEvent) }
@@ -75,12 +78,13 @@ function playback (random: Random | undefined, over: Partial<{ format: number, c
 
 describe('random bytes', () => {
   it('end connections, and never the server', { timeout: 600000 }, async () => {
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    for (const seed of SEEDS) {
       const random = new Random(seed)
       const { server } = stand()
       const bystander = new Program(server)
       bystander.greet(1)
-      const fuzzer = new Program(server)
+      const before = held(server, KEPT)
+      const fuzzer = new Program(server, 2)
       let connection = 0
       const commands = Object.values(CMD)
       for (let round = 0; round < 1500; round++) {
@@ -113,6 +117,8 @@ describe('random bytes', () => {
       bystander.command(1, CMD.serverInfo, 77)
       expect(bystander.code(1, 77), `seed ${seed}`).toBe(0)
       expect(bystander.closed.size).toBe(0)
+      server.ended(2)
+      expect(grown(before, held(server, KEPT)), `seed ${seed} leaves`).toEqual([])
     }
   })
 })

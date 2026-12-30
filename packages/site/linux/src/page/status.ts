@@ -8,6 +8,19 @@ export interface Status {
   link (text: string, href: string): void
 }
 
+const LOADING = { position: 'absolute', left: '0', right: '0', top: '45%', textAlign: 'center', font: '13px/1.4 monospace', color: '#999', pointerEvents: 'none' }
+
+/** Says `Loading <name>` in the middle of `container` if the returned call has not been made within `after` ms. */
+export function loading (container: HTMLElement, name: string, after = 800): () => void {
+  const line = container.ownerDocument.createElement('div')
+  Object.assign(line.style, LOADING)
+  line.setAttribute('role', 'progressbar')
+  line.setAttribute('aria-label', `Loading ${name}`)
+  line.textContent = `Loading ${name} ...`
+  const timer = setTimeout(() => { container.append(line) }, after)
+  return () => { clearTimeout(timer); line.remove() }
+}
+
 /** How an exit reads: by its signal, or by its code. */
 export const ended = (name: string, code: number | null, signal: string | null): string =>
   signal === null ? `${name} ended with exit code ${code ?? 'unknown'}` : `${name} was ended by ${signal}`

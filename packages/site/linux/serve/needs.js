@@ -2,6 +2,7 @@
 // What a program can ever ask for, read from its module, so that a site does not carry what none of it can use.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { calls } from './calls.js'
 import { walk } from './files.js'
 import { imports } from './imports.js'
 
@@ -37,9 +38,31 @@ export function anyModule (program, folder, test) {
   })
 }
 
+const RECORDING = ['pa_simple_read', 'pa_stream_connect_record', 'snd_pcm_readi', 'snd_pcm_readn']
+
 /**
- * Whether the program records sound, by the names it was built with: the simple API's read is linked only where a program
- * calls it. SDL links the other calls that record into every program that only plays, so it says so in "linux.microphone".
+ * Whether the program records sound, by what it calls: the recording calls are in every program linked with the sound
+ * libraries. SDL links the others into every program that only plays, so it says so in "linux.microphone". A module that
+ * cannot be read, or one that only names such a call without having the function, counts by the name alone.
  */
-export const records = (/** @type {Buffer} */ program) => program.includes('pa_simple_read') ||
-  (!program.includes('SDL_Init') && (program.includes('pa_stream_connect_record') || program.includes('snd_pcm_readi')))
+export function records (/** @type {Buffer} */ program) {
+  const named = RECORDING.filter((name) => program.includes(name))
+  if (named.length === 0) return false
+  const sdl = program.includes('SDL_Init')
+  const byName = () => named.includes('pa_simple_read') || (!sdl && named.length > 0)
+  let found
+  try {
+    found = calls(program, (name) => RECORDING.includes(name) || name === 'snd_pcm_open')
+  } catch {
+    return byName()
+  }
+  const has = new Map([...found.names].map(([index, name]) => [name, index]))
+  if (named.some((name) => !has.has(name))) return byName()
+  const from = (/** @type {string} */ name) => [...(found.callers.get(has.get(name) ?? -1) ?? [])].map((index) => found.names.get(index) ?? '')
+  if (from('pa_simple_read').length > 0) return true
+  if (sdl) return false
+  // The simple API's opening reaches the record stream whichever way it was asked to open, and so does ALSA's own
+  // plugin for PulseAudio, a function of no name, in every program that has ALSA.
+  const own = from('pa_stream_connect_record').filter((name) => !name.startsWith('pa_simple_new')).length
+  return from('snd_pcm_readi').length + from('snd_pcm_readn').length > 0 || own > (has.has('snd_pcm_open') ? 1 : 0)
+}

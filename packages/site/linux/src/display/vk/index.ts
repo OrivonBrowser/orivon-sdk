@@ -6,10 +6,12 @@ import { allowedGpu, hello, type Source } from './adapter.ts'
 import { ByteCopy } from './bytes.ts'
 import { choose, deviceOf, tryAll, type Chooser, type Choice, type Probe } from './choose.ts'
 import { Clearer } from './clear.ts'
+import { Copies } from './alias.ts'
 import { Fans } from './fan.ts'
 import { storedKeep, type Keep } from './keep.ts'
 import { Resolver } from './resolve.ts'
-import { PushRing, type Shared } from './commands.ts'
+import type { Shared } from './commands.ts'
+import { PushRing } from './push.ts'
 import { ProgramMemory } from './memory.ts'
 import { OtherBuild, type Translator } from './naga.ts'
 import { Objects } from './objects.ts'
@@ -40,6 +42,8 @@ export interface VkOptions {
 }
 
 interface Ready { card: number, device: GPUDevice, shared: Shared, pipelines: Pipelines, queue: Queue, swapchains: Swapchains }
+
+const MAX_PIPELINES = 16384
 
 export class VkConnection {
   private readonly options: VkOptions
@@ -166,6 +170,8 @@ export class VkConnection {
   }
 
   private leave (): void {
+    this.state?.shared.copies.drop()
+    this.objects.spare = undefined
     this.state?.device.destroy()
     this.state = undefined
     this.made.clear()
@@ -210,7 +216,8 @@ export class VkConnection {
       report()
     })
     device.addEventListener('uncapturederror', e => { this.once(e.error.message) })
-    const shared: Shared = { device, objects: this.objects, pipelines: this.made, push: new PushRing(device), blitter: new Blitter(device), bytes: new ByteCopy(device), clearer: new Clearer(device), resolver: new Resolver(device), fans: new Fans(device), ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() }
+    const shared: Shared = { device, objects: this.objects, pipelines: this.made, push: new PushRing(device), blitter: new Blitter(device), bytes: new ByteCopy(device), clearer: new Clearer(device), resolver: new Resolver(device), fans: new Fans(device), copies: new Copies(device, this.objects), ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() }
+    this.objects.spare = () => { shared.copies.drop() }
     this.devices.add(id)
     this.state = {
       card: index,
@@ -303,7 +310,11 @@ export class VkConnection {
       case OP.computePipeline: {
         const id = r.u32()
         const { pipelines } = this.ready()
-        if (this.made.size >= 4096) fail('more than 4096 pipelines')
+        // A bound of the display's own: a program is told there is no more, and keeps its connection.
+        if (this.made.size >= MAX_PIPELINES) {
+          this.once(`more than ${MAX_PIPELINES} pipelines at once: no more are made`)
+          return new Uint32Array([VK.outOfDeviceMemory >>> 0, 0])
+        }
         let stores: number[] = []
         const status = await this.attempt(async () => {
           const made = op === OP.computePipeline ? await pipelines.compute(r) : await pipelines.graphics(r)

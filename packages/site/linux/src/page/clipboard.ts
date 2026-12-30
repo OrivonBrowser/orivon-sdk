@@ -57,8 +57,11 @@ export function clipboardOf (options: ClipboardOptions): {
   let own: string | undefined
   /** The picture of a copy that had no text: all that tells it from a newer one. */
   let picture: Blob | undefined
+  /** The newest copy of a program is not on the browser's clipboard yet, and the person has not left since: what a paste finds there is older. */
+  let unwritten = false
+  let newest = 0
 
-  const write = async (types: readonly string[]): Promise<void> => {
+  const write = async (types: readonly string[], copy: number): Promise<void> => {
     const parts: Record<string, Promise<Blob>> = {}
     let text = ''
     for (const wanted of OUT) {
@@ -66,6 +69,8 @@ export function clipboardOf (options: ClipboardOptions): {
       if (source === undefined) continue
       parts[wanted] = options.read(source).then((bytes) => {
         if (bytes === undefined || bytes.length > MOST_CLIPBOARD) throw new Error(`no ${wanted} to copy`)
+        // A slower copy never lands over a newer one.
+        if (copy !== newest) throw new Error('a newer copy was made')
         if (wanted === 'text/plain') text = new TextDecoder().decode(bytes)
         return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: wanted })
       })
@@ -74,15 +79,19 @@ export function clipboardOf (options: ClipboardOptions): {
     // A copy of kinds no page may write replaces what was there all the same.
     if (Object.keys(parts).length === 0) parts['text/plain'] = Promise.resolve(new Blob([''], { type: 'text/plain' }))
     await navigator.clipboard.write([new ClipboardItem(parts)])
+    if (copy !== newest) return
+    unwritten = false
     own = text
     picture = text === '' ? await parts['image/png'] : undefined
   }
 
   return {
     offered (types) {
-      const attempt = async (): Promise<void> => { await write(types) }
+      const copy = ++newest
+      unwritten = true
+      const attempt = async (): Promise<void> => { await write(types, copy) }
       pending = undefined
-      void attempt().catch(() => { pending = attempt })
+      void attempt().catch(() => { if (copy === newest) pending = attempt })
     },
     gesture () {
       const attempt = pending
@@ -93,12 +102,14 @@ export function clipboardOf (options: ClipboardOptions): {
         options.warn(`what the program copied could not be put on the clipboard: ${error instanceof Error ? error.message : String(error)}`)
       })
     },
-    away () { pending = undefined },
-    ended () { own = undefined },
+    away () { pending = undefined; unwritten = false },
+    ended () { own = undefined; unwritten = false },
     async paste (event) {
       const data = event.clipboardData
       if (data === null) return
       event.preventDefault()
+      // The browser's clipboard still holds what was there before the program's copy, which would replace it.
+      if (unwritten) return
       // The event's data is only there while it is handled: all of it is asked for before the first wait.
       const strings = ['text/plain', 'text/html'].map((type) => ({ type, text: data.getData(type) })).filter((one) => one.text !== '')
       const files = [...data.files].filter((file) => file.type !== '' && file.size <= MOST_CLIPBOARD)

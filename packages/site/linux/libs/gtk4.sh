@@ -41,7 +41,7 @@ demo_handlers () {
 vulkan_libraries () {
   [ "${GTK_VULKAN:-disabled}" = disabled ] || { need wasm vulkan-headers && { [ -f "$DEPS/lib/libvulkan.a" ] || bash "$LIBS/../gpu/vk/build.sh" "$KIND" "$DEPS"; }; }
 }
-wasm () { need wasm glib cairo pango fribidi harfbuzz gdk-pixbuf graphene libepoxy libpng tiff libjpeg-turbo xkbcommon wayland wayland-protocols fontconfig libdrm && egl_libraries && vulkan_libraries && { meson_wasm_build $OPTS -Df16c=disabled -Dbuild-testsuite=false || install_static; } && demo_handlers; }
+wasm () { need wasm glib cairo pango fribidi harfbuzz gdk-pixbuf librsvg graphene libepoxy libpng tiff libjpeg-turbo xkbcommon wayland wayland-protocols fontconfig libdrm && egl_libraries && vulkan_libraries && { meson_wasm_build $OPTS -Df16c=disabled -Dbuild-testsuite=false || install_static; } && demo_handlers; }
 test_linux () { weston_tests; }
 test_host () { meson_tests wasm; }
 fetch_step () { meson_fetch && without_export_names "$(tree_of)"; }

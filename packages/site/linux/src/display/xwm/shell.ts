@@ -23,11 +23,19 @@ export interface XWindowState {
 
 export interface XwmShell {
   canvas: () => { width: number, height: number }
+  /** A window that is none of this X server's fills the canvas: one of these floats over it. */
+  covered?: () => boolean
   /** The window is there, or one of its facts changed. */
   show: (window: XWindowState) => void
   hide: (id: number) => void
+  /** Its program put it away: it is not drawn, and the person can bring it back (`XwmControls.restore`). */
+  iconify: (id: number, title: string, appId: string) => void
+  /** A window that is put away has a new title. */
+  retitle: (id: number, title: string, appId: string) => void
   /** Put it on top and give it the keyboard. */
   activate: (id: number) => void
+  /** Put it on top; the keyboard stays where it is. */
+  raise: (id: number) => void
   fullscreen: (on: boolean) => void
   /** The program asked to be dragged or resized with the pointer: xdg_toplevel's edge bits, 0 to move. */
   grab: (id: number, edges: number) => void
@@ -41,6 +49,8 @@ export interface XwmControls {
   focus: (id: number | undefined) => void
   /** The close button of its title bar. */
   close: (id: number) => void
+  /** The person brought back a window its program had put away. */
+  restore: (id: number) => void
   drop?: (id: number, offers: ReadonlyMap<string, string>, at: { x: number, y: number }) => void
   move: (id: number, x: number, y: number) => void
   resize: (id: number, width: number, height: number) => void

@@ -164,7 +164,7 @@ export const buildRecordUnreadable = (reason: string): string => `is not a recor
 export const buildUnfinished = 'says the last orivon-sdk build put the out folder in place and did not finish: run orivon-sdk build again'
 /** The finding is about the out folder, which `build` removes to put the built site in its place: it removes only a folder a build made. */
 export const buildSiteNotBuilt = (record: string): string => `holds files and no orivon-sdk build made it (${record} does not name it): build replaces this folder with the built site, so move it away or remove it, or name another out in orivon.json`
-export const buildManifestSource = 'manifest from orivon.json and package.json'
+export const buildManifestSource = 'manifest from orivon.json, package.json and the plugins (another version of orivon-sdk changes it too)'
 export const buildOutputFolder = (name: string): string => `build output ${name}`
 export const buildGateMode = 'gate mode in orivon.json'
 export const buildGateAddress = 'gate address in orivon.json'

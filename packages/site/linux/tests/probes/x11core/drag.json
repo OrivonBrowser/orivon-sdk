@@ -1,0 +1,2 @@
+[{"type":"expect","text":"# s1","limit":90000},{"type":"sleep","ms":1500},{"type":"move","x":200,"y":200},{"type":"sleep","ms":500},{"type":"down"},{"type":"sleep","ms":500},
+{"type":"move","x":300,"y":200},{"type":"sleep","ms":300},{"type":"move","x":500,"y":200},{"type":"sleep","ms":800},{"type":"up"},{"type":"expect","text":"# failed","limit":30000}]

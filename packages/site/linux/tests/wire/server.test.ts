@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as core from '../../src/display/wire/gen/core.js'
 import * as shell from '../../src/display/wire/gen/shell.js'
 import * as surfaceTables from '../../src/display/wire/gen/surface.js'
@@ -79,6 +79,58 @@ describe('surfaces', () => {
     expect(fault(program)?.slice(0, 2)).toEqual([scene.pool, core.wlShmError.invalidStride])
   })
 
+  it('keeps a window that fills the canvas on it when the canvas shrinks', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    server.resize(3840, 2400, 1)
+    await window(program)
+    await program.settle()
+    expect(renderer.list[0]).toMatchObject({ x: 1888, y: 1168 })
+    server.resize(800, 600, 1)
+    await program.settle()
+    expect(renderer.list[0]).toMatchObject({ x: 368, y: 268 })
+  })
+
+  it('puts a window as large as the canvas in its corner, though its program draws nothing new', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    server.resize(128, 96, 1)
+    await window(program)
+    await program.settle()
+    expect(renderer.list[0]).toMatchObject({ x: 32, y: 16 })
+    server.resize(64, 64, 1)
+    await program.settle()
+    expect(renderer.list[0]).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('restacks subsurfaces only when the parent commits', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    const scene = await window(program, ['wl_subcompositor'])
+    const child = (): { surface: number, sub: number } => {
+      const surface = program.request(scene.compositor, 'create_surface', { new: core.wlSurface })
+      const sub = program.request(scene.globals.wl_subcompositor as number, 'get_subsurface', { new: core.wlSubsurface }, surface, scene.surface)
+      program.request(sub, 'set_desync')
+      program.request(surface, 'attach', scene.buffer, 0, 0)
+      program.request(surface, 'commit')
+      return { surface, sub }
+    }
+    const first = child(), second = child()
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    const order = (): number[] => renderer.surfaces.get(1)!.above.map(c => c.surface)
+    expect(order()).toEqual([2, 3])
+    program.request(second.sub, 'place_below', first.surface)
+    // A third child that appears makes the parent told anew, with the order as it still is.
+    child()
+    await program.settle()
+    expect(order()).toEqual([2, 3, 4])
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect(order()).toEqual([3, 2, 4])
+    expect(program.of('error')).toEqual([])
+  })
+
   it('sends frame callbacks only with a drawn frame, and none while hidden', async () => {
     const { server, renderer } = start()
     const program = new Program(server)
@@ -96,6 +148,8 @@ describe('surfaces', () => {
     renderer.frame(32)
     await program.settle()
     expect(done()).toBe(1)
+    // The time is on the clock a program reads as CLOCK_MONOTONIC.
+    expect(program.of('done').find(e => e.id === callback)?.args[0]).toBe((performance.timeOrigin + 32) >>> 0)
   })
 
   it('keeps a synchronized subsurface until the parent commits', async () => {
@@ -157,3 +211,100 @@ describe('a program that ends', () => {
     expect(renderer.surfaces.size).toBe(0)
   })
 })
+
+describe('a destroyed buffer', () => {
+  it('keeps what was shown: damage reads nothing of it again', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    const scene = await window(program)
+    const states = vi.spyOn(renderer, 'surface')
+    program.request(scene.buffer, 'destroy')
+    program.request(scene.surface, 'damage_buffer', 0, 0, 64, 64)
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect(states.mock.calls.map(call => call[0].damage)).toEqual([[]])
+  })
+
+  it('attached and destroyed before the commit leaves no content, as in Weston', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    const scene = await window(program)
+    const next = program.request(scene.pool, 'create_buffer', { new: core.wlBuffer }, 0, 64, 64, 256, 0)
+    const states = vi.spyOn(renderer, 'surface')
+    program.request(scene.surface, 'attach', next, 0, 0)
+    program.request(next, 'destroy')
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect(states.mock.calls.at(-1)?.[0].content).toBeUndefined()
+    expect(fault(program)).toBeUndefined()
+  })
+
+  it('by a synchronized child after its commit is still shown at the parent\'s', async () => {
+    const { server, renderer } = start()
+    const program = new Program(server)
+    const scene = await window(program, ['wl_subcompositor'])
+    const child = program.request(scene.compositor, 'create_surface', { new: core.wlSurface })
+    program.request(scene.globals.wl_subcompositor as number, 'get_subsurface', { new: core.wlSubsurface }, child, scene.surface)
+    const next = program.request(scene.pool, 'create_buffer', { new: core.wlBuffer }, 0, 64, 64, 256, 0)
+    program.request(child, 'attach', next, 0, 0)
+    program.request(child, 'commit')
+    program.request(next, 'destroy')
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect([...renderer.surfaces.values()].filter(s => s.content !== undefined)).toHaveLength(2)
+    expect(fault(program)).toBeUndefined()
+  })
+})
+
+describe('frame callbacks that nothing answers', () => {
+  it('do not end a program that commits on a timer while nothing is drawn', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await window(program)
+    for (let i = 0; i < 5000; i++) {
+      program.request(scene.surface, 'frame', { new: core.wlCallback })
+      program.request(scene.surface, 'commit')
+      if (i % 100 === 99) await program.settle()
+    }
+    await program.settle()
+    expect(fault(program)).toBeUndefined()
+  })
+})
+
+describe('a broken argument', () => {
+  // The codes libwayland's server gives: an argument or a new id that cannot be read is invalid_method (1).
+  it('is told as libwayland tells it', async () => {
+    const cases: ((p: Program, s: Awaited<ReturnType<typeof window>>) => void)[] = [
+      (p, s) => { p.request(s.surface, 'attach', 66, 0, 0) },
+      (p, s) => { p.request(s.surface, 'attach', s.compositor, 0, 0) },
+      (p) => { p.request(1, 'sync', 1) }
+    ]
+    for (const broken of cases) {
+      const program = new Program(start().server)
+      broken(program, await window(program))
+      await program.settle()
+      expect(fault(program)?.slice(0, 2)).toEqual([1, 1])
+    }
+  })
+})
+
+describe('a buffer that is no whole multiple of its scale', () => {
+  it('is let through for a surface that has no role yet, which may become the cursor', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await window(program)
+    const surface = program.request(scene.compositor, 'create_surface', { new: core.wlSurface })
+    const odd = program.request(scene.pool, 'create_buffer', { new: core.wlBuffer }, 0, 63, 63, 252, 0)
+    program.request(surface, 'set_buffer_scale', 2)
+    program.request(surface, 'attach', odd, 0, 0)
+    program.request(surface, 'commit')
+    await program.settle()
+    expect(fault(program)).toBeUndefined()
+    program.request(scene.surface, 'set_buffer_scale', 2)
+    program.request(scene.surface, 'attach', odd, 0, 0)
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect(fault(program)).toBeDefined()
+  })
+})
+

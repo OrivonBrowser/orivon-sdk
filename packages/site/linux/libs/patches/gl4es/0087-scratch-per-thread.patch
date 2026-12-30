@@ -1,0 +1,114 @@
+The scratch of the shader being made and of the quads' indices is each thread's own: threads with a context each
+wrote and freed one another's.
+
+diff --git a/src/gl/drawing.c b/src/gl/drawing.c
+index 881979a..ff030f7 100644
+--- a/src/gl/drawing.c
++++ b/src/gl/drawing.c
+@@ -738,10 +738,10 @@ void APIENTRY_GL4ES gl4es_glDrawArrays(GLenum mode, GLint first, GLsizei count)
+     } else {
+         if (mode==GL_QUADS) {
+             // TODO: move those static in glstate
+-            static GLushort *indices = NULL;
+-            static int indcnt = 0;
+-            static int indfirst = 0;
+-            static int indflat = 0;
++            static __thread GLushort *indices = NULL;
++            static __thread int indcnt = 0;
++            static __thread int indfirst = 0;
++            static __thread int indflat = 0;
+             // Flat colours come from a quad's fourth vertex, which both its triangles then end with.
+             const int flat = glstate->shademodel==GL_FLAT;
+             int realfirst = ((first%4)==0)?0:first;
+@@ -852,10 +852,10 @@ void APIENTRY_GL4ES gl4es_glMultiDrawArrays(GLenum mode, const GLint *firsts, co
+         } else {
+             if (mode==GL_QUADS) {
+                 // TODO: move those static in glstate
+-                static GLushort *indices = NULL;
+-                static int indcnt = 0;
+-                static int indfirst = 0;
+-                static int indflat = 0;
++                static __thread GLushort *indices = NULL;
++                static __thread int indcnt = 0;
++                static __thread int indfirst = 0;
++                static __thread int indflat = 0;
+                 // Flat colours come from a quad's fourth vertex, which both its triangles then end with.
+                 const int flat = glstate->shademodel==GL_FLAT;
+                 int realfirst = ((first%4)==0)?0:first;
+@@ -1380,10 +1380,10 @@ void APIENTRY_GL4ES gl4es_glDrawArraysInstanced(GLenum mode, GLint first, GLsize
+     } else {
+         if (mode==GL_QUADS) {
+             // TODO: move those static in glstate
+-            static GLushort *indices = NULL;
+-            static int indcnt = 0;
+-            static int indfirst = 0;
+-            static int indflat = 0;
++            static __thread GLushort *indices = NULL;
++            static __thread int indcnt = 0;
++            static __thread int indfirst = 0;
++            static __thread int indflat = 0;
+             // Flat colours come from a quad's fourth vertex, which both its triangles then end with.
+             const int flat = glstate->shademodel==GL_FLAT;
+             int realfirst = ((first%4)==0)?0:first;
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index 0a6bb37..422a386 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -15,10 +15,10 @@
+ 
+ const char* fpeshader_signature = "// FPE_Shader generated\n";
+ 
+-static char* shad = NULL;
+-static int shad_cap = 0;
++static __thread char* shad = NULL;
++static __thread int shad_cap = 0;
+ 
+-static int comments = 1;
++static __thread int comments = 1;
+ 
+ #define ShadAppend(S) shad = gl4es_append(shad, &shad_cap, S)
+ 
+@@ -37,7 +37,7 @@ const char texcoordxy[] = {'x', 'y', 'z', 'w'};
+ const char* gl4es_alphaRefSource = "uniform float _gl4es_AlphaRef;\n";
+ 
+ const char* fpe_texenvSrc(int src, int tmu, int twosided) {
+-    static char buff[200];
++    static __thread char buff[200];
+     switch(src) {
+         case FPE_SRC_TEXTURE:
+             sprintf(buff, "texColor%d", tmu);
+@@ -115,8 +115,8 @@ int fpe_texenvSecondary(fpe_state_t* state) {
+ }
+ 
+ char* fpe_packed64(uint64_t x, int s, int k) {
+-    static char buff[8][65];
+-    static int idx = 0;
++    static __thread char buff[8][65];
++    static __thread int idx = 0;
+ 
+     idx&=7;
+     uint64_t mask = (1L<<k)-1L;
+@@ -132,8 +132,8 @@ char* fpe_packed64(uint64_t x, int s, int k) {
+     return buff[idx++];
+ }
+ char* fpe_packed(int x, int s, int k) {
+-    static char buff[8][33];
+-    static int idx = 0;
++    static __thread char buff[8][33];
++    static __thread int idx = 0;
+ 
+     idx&=7;
+     int mask = (1<<k)-1;
+diff --git a/src/gl/string_utils.c b/src/gl/string_utils.c
+index fb04824..35f0b39 100644
+--- a/src/gl/string_utils.c
++++ b/src/gl/string_utils.c
+@@ -200,7 +200,7 @@ char* gl4es_next_line(char* pBuffer) {
+ }
+ 
+ const char* gl4es_get_next_str(char* pBuffer) {
+-    static char buff[100] = {0};
++    static __thread char buff[100] = {0};
+     buff[0] = '\0';
+     if(!pBuffer) return NULL;
+     char* p1 = gl4es_next_str(pBuffer);

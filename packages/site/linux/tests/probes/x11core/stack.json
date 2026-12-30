@@ -1,0 +1,4 @@
+[{"type":"expect","text":"# s1","limit":90000},{"type":"sleep","ms":1000},{"type":"shot","name":"s1"},{"type":"click","x":320,"y":240},
+{"type":"expect","text":"# s2","limit":30000},{"type":"sleep","ms":1000},{"type":"shot","name":"s2"},{"type":"click","x":320,"y":240},
+{"type":"expect","text":"# s3","limit":30000},{"type":"sleep","ms":1000},{"type":"shot","name":"s3"},{"type":"click","x":320,"y":240},
+{"type":"expect","text":"# s4","limit":30000},{"type":"sleep","ms":1500},{"type":"shot","name":"row"},{"type":"expect","text":"# failed","limit":30000}]

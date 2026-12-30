@@ -4,7 +4,7 @@
 // orivon-shim's: a copy of the library gets them when a site asks for it.
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild-wasm'
 import { cacheBase } from './downloads.js'
@@ -12,7 +12,8 @@ import { LinuxError } from './errors.js'
 import { locked } from './lock.js'
 import { shimAt } from './shim.js'
 
-const BUILT = fileURLToPath(new URL('../dist/', import.meta.url))
+// A counting build (the tests') never stands where an ordinary build would take it for its own.
+const BUILT = fileURLToPath(new URL(process.env.ORIVON_LINUX_COVERAGE === '1' ? '../dist-coverage/' : '../dist/', import.meta.url))
 const BUNDLE = new URL('../build/bundle.js', import.meta.url)
 /** What a program that can start no other never runs. */
 const PROGRAMS = ['dash.wasm.gzip', 'toybox.wasm.gzip', 'LICENSE.dash.txt', 'LICENSE.toybox.txt']
@@ -23,7 +24,7 @@ export async function builtDir () {
     return BUILT
   }
   const { freshBundle } = await import(BUNDLE.href)
-  await locked(join(BUILT, '../.dist.lock'), async () => { await freshBundle(BUILT) })
+  await locked(join(BUILT, `../.${basename(BUILT)}.lock`), async () => { await freshBundle(BUILT) })
   return BUILT
 }
 

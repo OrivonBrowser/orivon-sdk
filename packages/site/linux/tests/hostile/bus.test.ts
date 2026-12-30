@@ -9,9 +9,12 @@ import { MAX_ELEMENTS, unmarshal } from '../../src/session/wire/values.js'
 import { MessageStream } from '../../src/session/bus/stream.js'
 import type { FromHost, ToHost } from '../../src/seams.js'
 import { Client } from '../session/client.js'
-import { Random } from './random.js'
+import { grown, held } from './held.js'
+import { Random, seeds } from './random.js'
 
-const SEEDS = Number(process.env.FUZZ_SEEDS ?? 8)
+const SEEDS = seeds(8)
+// The browser's own objects, and the listeners told of a connection's end.
+const KEPT = /services|gone/
 const DBUS = 'org.freedesktop.DBus'
 const PATH = '/org/freedesktop/DBus'
 const bus = (): Bus => new Bus({ report: () => {} })
@@ -35,13 +38,16 @@ function mangled (random: Random, serial: number): Uint8Array {
 
 describe('random bytes', () => {
   it('end connections, and never the bus', { timeout: 600000 }, async () => {
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    for (const seed of SEEDS) {
       const random = new Random(seed)
       const b = bus()
       const bystander = await new Client(b).hello()
+      const before = held(b, KEPT)
+      const all: Client[] = []
       let fuzzer = await new Client(b).hello()
+      all.push(fuzzer)
       for (let round = 0; round < 600; round++) {
-        if (fuzzer.closed) fuzzer = await new Client(b).hello()
+        if (fuzzer.closed) all.push(fuzzer = await new Client(b).hello())
         const bytes = mangled(random, round + 1)
         const cut = random.chance(30) ? random.below(bytes.length) : bytes.length
         fuzzer.write(bytes.subarray(0, cut))
@@ -49,6 +55,9 @@ describe('random bytes', () => {
         if (random.chance(3)) { fuzzer.tell({ type: 'close', connection: fuzzer.id }); fuzzer.closed = true }
       }
       expect(await ping(bystander), `seed ${seed}`).toEqual([])
+      for (const one of all) one.tell({ type: 'close', connection: one.id })
+      await ping(bystander)
+      expect(grown(before, held(b, KEPT)), `seed ${seed} leaves`).toEqual([])
     }
   })
 

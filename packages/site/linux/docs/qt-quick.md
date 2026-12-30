@@ -9,10 +9,21 @@ Weston, but for the pointer.
 WebGL2, which the display needs anyway, and no extension of it. There is no card in the measures below: headless
 Chromium draws WebGL with SwiftShader.
 
-A window is an OpenGL context of its own, and a program has four that share nothing (`LIMITS.groups`), so the fifth
-window aborts with `eglCreateContext: 4 WebGL contexts are in use`. A program with more sets
-`Qt::AA_ShareOpenGLContexts` before it makes its `QGuiApplication` (its windows then share one WebGL context), or runs
-with `QT_QUICK_BACKEND=software`. A page's programs have sixteen together (`PAGE.contexts`).
+A window is an OpenGL context of its own. A browser keeps four WebGL contexts for one program, so from the fifth
+context that shares nothing on, a context shares the objects of an earlier one (said once on the console) and the
+program goes on: every object name is the program's own, so no two contexts meet on one. A page's programs have
+sixteen WebGL contexts together (`PAGE.contexts`).
+
+## ShaderEffect and other modules
+
+`find_package(Qt6 COMPONENTS ShaderTools)` and `qt_add_shaders` work as on Linux: the shaders are compiled on the
+computer that builds, and nothing of Qt Shader Tools is linked into the program.
+
+The set has no plugin for WebP pictures. The Imagine style's `BusyIndicator` and indeterminate `ProgressBar` are
+animated WebP files, so they draw nothing and print `Error Reading Animated Image File`; the other styles have both.
+A program's own `.webp` picture does not load either.
+
+Qt is built without Vulkan: a program started with `QSG_RHI_BACKEND=vulkan` says so and ends.
 
 ## Measures
 

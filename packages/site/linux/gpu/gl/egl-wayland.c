@@ -142,11 +142,6 @@ EGLBoolean orivon_wayland_swap (struct orivon_surface *s) {
   window->dx = window->dy = 0;
   wl_display_flush (w->display);
   wl_display_dispatch_queue_pending (w->display, w->queue);
-  /* A resize asked during the frame takes hold for the next one, as with any EGL. */
-  if (window->width != s->width || window->height != s->height) {
-    orivon_wayland_size (window, &s->width, &s->height);
-    orivon_egl_size (s);
-  }
   return EGL_TRUE;
 }
 
@@ -155,5 +150,6 @@ void orivon_wayland_drop (struct orivon_surface *s) {
     if (s->frame[i]) wl_callback_destroy (s->frame[i]), s->frame[i] = NULL;
   uint32_t *w = orivon_gl_record_plain (OP_DestroySurface, 0, 4);
   if (w) w[0] = s->id, orivon_gl_end ();
+  orivon_egl_forget_surface (s);
   free (s);
 }

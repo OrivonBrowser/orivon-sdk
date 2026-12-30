@@ -1,0 +1,12 @@
+--- a/src/quickvectorimage/qquickvectorimage.cpp
++++ b/src/quickvectorimage/qquickvectorimage.cpp
+@@ -35,7 +35,8 @@
+     \section1 QML Types
+ */
+ 
+-Q_LOGGING_CATEGORY(lcQuickVectorImage, "qt.quick.vectorimage", QtWarningMsg)
++// The generator library, linked into the same program, defines it: two definitions do not link statically.
++Q_DECLARE_LOGGING_CATEGORY(lcQuickVectorImage)
+ 
+ void QQuickVectorImagePrivate::setSource(const QUrl &source)
+ {

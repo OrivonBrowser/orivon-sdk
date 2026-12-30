@@ -72,6 +72,7 @@ GL_APICALL void GL_APIENTRY glGetProgramiv (GLuint program, GLenum pname, GLint 
 }
 GL_APICALL void GL_APIENTRY glGetAttachedShaders (GLuint program, GLsizei max, GLsizei *count, GLuint *shaders) {
   double v[8];
+  if (max < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
   int n = orivon_gl_get (GET_ATTACHED_SHADERS, program, 0, 0, NULL, 0, v, 8, NULL, 0), i = 0;
   for (; i < n && i < max; i++) shaders[i] = (GLuint) v[i];
   if (count) *count = i;
@@ -91,15 +92,24 @@ static GLint location_of (uint32_t kind, GLuint program, const GLchar *name) {
   unsigned h = program + kind;
   for (const char *s = name; *s; s++) h = h * 31 + (unsigned char) *s;
   struct orivon_location **bucket = &c->share->locations[h % 64];
-  for (struct orivon_location *l = *bucket; l; l = l->next)
-    if (l->kind == kind && l->program == program && !strcmp (l->name, name)) return l->location;
+  pthread_mutex_lock (&orivon_gl_names);
+  struct orivon_location *found = *bucket;
+  while (found && !(found->kind == kind && found->program == program && !strcmp (found->name, name))) found = found->next;
+  GLint known = found ? found->location : 0;
+  pthread_mutex_unlock (&orivon_gl_names);
+  if (found) return known;
   double v[2] = { -1, 0 };
   if (orivon_gl_get (kind, program, 0, 0, name, strlen (name), v, 2, NULL, 0) != 2) return -1;
   GLint location = (GLint) v[0];
   if (v[1] == 0) return location; /* not linked: the question is an error each time */
   orivon_gl_kept_linked (program);
   struct orivon_location *l = malloc (sizeof *l + strlen (name) + 1);
-  if (l) l->kind = kind, l->program = program, l->location = location, strcpy (l->name, name), l->next = *bucket, *bucket = l;
+  if (l) {
+    l->kind = kind, l->program = program, l->location = location, strcpy (l->name, name);
+    pthread_mutex_lock (&orivon_gl_names);
+    l->next = *bucket, *bucket = l;
+    pthread_mutex_unlock (&orivon_gl_names);
+  }
   return location;
 }
 GL_APICALL GLint GL_APIENTRY glGetAttribLocation (GLuint program, const GLchar *name) { return location_of (GET_ATTRIB_LOCATION, program, name); }

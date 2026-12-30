@@ -2,12 +2,16 @@
 // wrote its answers ahead on a pipe or in a file.
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
+import { waitingForAnswer } from './words/init.ts'
 
 export interface Prompter {
   /** The line that answers `question`, or undefined once the input has ended and no line is left. */
   ask(question: string): Promise<string | undefined>
   close(): void
 }
+
+/** How long a pipe may stay silent before its question is shown: a shell that left it open waits for ever otherwise. */
+const SILENT_MS = 3000
 
 export function createPrompter (input: Readable, output: Writable): Prompter {
   // Line editing is for a real terminal; a pipe is read as plain lines and nothing is echoed back by the reader.
@@ -44,8 +48,14 @@ export function createPrompter (input: Readable, output: Writable): Prompter {
         lines.setPrompt(question)
         lines.prompt()
       }
+      let shown = false
+      const late = terminal ? undefined : setTimeout(() => {
+        shown = true
+        output.write(waitingForAnswer(question))
+      }, SILENT_MS)
       const line = await nextLine()
-      if (line !== undefined && !terminal) output.write(`${question}${line}\n`)
+      clearTimeout(late)
+      if (line !== undefined && !terminal) output.write(shown ? `${line}\n` : `${question}${line}\n`)
       return line
     },
     close: () => lines.close()

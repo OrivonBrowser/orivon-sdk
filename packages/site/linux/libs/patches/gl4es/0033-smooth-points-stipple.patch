@@ -1,0 +1,97 @@
+diff --git a/src/gl/fpe.c b/src/gl/fpe.c
+index d94a84e..5b4e3b3 100644
+--- a/src/gl/fpe.c
++++ b/src/gl/fpe.c
+@@ -40,7 +40,7 @@ void APIENTRY_GL4ES fpe_ReleventState_DefaultVertex(fpe_state_t *dest, fpe_state
+ {
+     // filter out some non relevant state (like texture stuff if texture is disabled)
+     memcpy(dest, src, sizeof(fpe_state_t));
+-    dest->shade_flat = 0;
++    dest->shade_flat = dest->point_smooth = 0;
+     // alpha test
+     if(!dest->alphatest) {
+         dest->alphafunc = FPE_ALWAYS;
+@@ -148,7 +148,7 @@ void APIENTRY_GL4ES fpe_ReleventState(fpe_state_t *dest, fpe_state_t *src, int f
+     memcpy(dest, src, sizeof(fpe_state_t));
+     // flat colours are asked of the fixed pipeline's own shaders alone
+     if(!fixed)
+-        dest->shade_flat = 0;
++        dest->shade_flat = dest->point_smooth = 0;
+     // alpha test
+     if(!dest->alphatest) {
+         dest->alphafunc = FPE_ALWAYS;
+@@ -370,6 +370,7 @@ void APIENTRY_GL4ES fpe_oldprogram(fpe_state_t* state) {
+ void APIENTRY_GL4ES fpe_program(int ispoint) {
+     glstate->fpe_state->point = ispoint;
+     glstate->fpe_state->shade_flat = glstate->shademodel==GL_FLAT;
++    glstate->fpe_state->point_smooth = ispoint && glstate->enable.point_smooth;
+     fpe_state_t state;
+     fpe_ReleventState(&state, glstate->fpe_state, 1);
+     if(glstate->fpe==NULL || memcmp(&glstate->fpe->state, &state, sizeof(fpe_state_t))) {
+diff --git a/src/gl/fpe.h b/src/gl/fpe.h
+index a657be3..34c0050 100644
+--- a/src/gl/fpe.h
++++ b/src/gl/fpe.h
+@@ -196,6 +196,7 @@ typedef struct fpe_state_s {
+     unsigned int alphatest:1;            // alpha test
+     unsigned int twosided:1;             // lightmodel: two sided
+     unsigned int shade_flat:1;           // glShadeModel(GL_FLAT)
++    unsigned int point_smooth:1;         // GL_POINT_SMOOTH: round points
+     unsigned int color_material:1;       // color material enabled
+     unsigned int cm_front_mode:3;        // front color material mode
+     unsigned int cm_back_mode:3;         // back color material mode
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index 0dff3b4..3e1155e 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -963,6 +963,8 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+     //*** initial color
+     sprintf(buff, "vec4 fColor = %s;\n", twosided?"(gl_FrontFacing)?Color:BackColor":"Color");
+     ShadAppend(buff);
++    if(point && state->point_smooth)
++        ShadAppend("if(length(gl_PointCoord-0.5)>0.5) discard;\n");
+ 
+     //*** apply textures
+     if(texturing && (!point || pointsprite) ) {
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index b6bd25f..3e98852 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -70,6 +70,7 @@ typedef struct glstate_s {
+     float               planes[MAX_CLIP_PLANES][4];
+     pointsprite_t       pointsprite;
+     linestipple_t       linestipple;
++    GLubyte             polygon_stipple[128];   // kept to be told; not drawn
+     GLenum              shademodel;
+     GLfloat             color_index;    // kept to be told: there is no colour index visual
+     GLboolean           edge_flag;
+diff --git a/src/gl/wrap/glstub.c b/src/gl/wrap/glstub.c
+index ade39a8..73611ef 100644
+--- a/src/gl/wrap/glstub.c
++++ b/src/gl/wrap/glstub.c
+@@ -38,7 +38,11 @@ void APIENTRY_GL4ES gl4es_glIndexf(GLfloat c) {
+     glstate->color_index = c;
+ }
+ AliasExport(void,glIndexf,,(GLfloat c));
+-STUB(void,glPolygonStipple,(const GLubyte *mask));
++void APIENTRY_GL4ES gl4es_glPolygonStipple(const GLubyte *mask) {
++    if(mask)
++        memcpy(glstate->polygon_stipple, mask, 128);
++}
++AliasExport(void,glPolygonStipple,,(const GLubyte *mask));
+ STUB(void,glReadBuffer,(GLenum mode));
+ //STUB(void glSecondaryColor3f(GLfloat r, GLfloat g, GLfloat b));
+ STUB(void,glColorTable,(GLenum target, GLenum internalformat, GLsizei width, GLenum format, GLenum type, const GLvoid *table));
+@@ -58,7 +62,11 @@ STUB(void,glIndexMask,(GLuint mask));
+ //STUB(void,glGetPixelMapuiv,(GLenum map, GLuint *data));
+ //STUB(void,glGetPixelMapusv,(GLenum map, GLushort *data));
+ STUB(void,glClearIndex,(GLfloat c));
+-STUB(void,glGetPolygonStipple,(GLubyte *pattern));
++void APIENTRY_GL4ES gl4es_glGetPolygonStipple(GLubyte *pattern) {
++    if(pattern)
++        memcpy(pattern, glstate->polygon_stipple, 128);
++}
++AliasExport(void,glGetPolygonStipple,,(GLubyte *pattern));
+ STUB(void,glFeedbackBuffer,(GLsizei size, GLenum type, GLfloat *buffer));
+ void APIENTRY_GL4ES gl4es_glEdgeFlagv(GLboolean *flag) {
+     gl4es_glEdgeFlag(*flag);

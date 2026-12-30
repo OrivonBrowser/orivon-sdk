@@ -90,15 +90,15 @@ void orivon_gl_kept_learn (GLenum pname, const double *v, int n) {
   if (orivon_gl_ctx && n == 4 && (pname == GL_VIEWPORT || pname == GL_SCISSOR_BOX)) put (orivon_gl_ctx, pname, 4, v);
 }
 
+pthread_mutex_t orivon_gl_names = PTHREAD_MUTEX_INITIALIZER;
 struct orivon_name *orivon_gl_named (GLuint id, int make) {
   struct orivon_context *c = orivon_gl_ctx;
   if (!c || !id) return NULL;
-  struct orivon_name **at = &c->share->names[id % 64];
-  for (struct orivon_name *n = *at; n; n = n->next)
-    if (n->id == id) return n;
-  if (!make) return NULL;
-  struct orivon_name *n = calloc (1, sizeof *n);
-  if (n) n->id = id, n->next = *at, *at = n;
+  struct orivon_name **at = &c->share->names[id % 64], *n;
+  pthread_mutex_lock (&orivon_gl_names);
+  for (n = *at; n && n->id != id; n = n->next) ;
+  if (!n && make && (n = calloc (1, sizeof *n))) n->id = id, n->next = *at, *at = n;
+  pthread_mutex_unlock (&orivon_gl_names);
   return n;
 }
 void orivon_gl_kept_linked (GLuint program) {
@@ -124,10 +124,14 @@ void orivon_gl_kept_deleted (uint32_t kind, GLuint name) {
   if (n && (kind == IS_TEXTURE || kind == IS_SYNC)) n->target = 0;
 }
 
-static void capability (GLenum cap, int on) {
+int orivon_gl_kept_is_cap (GLenum pname) {
   for (size_t i = 0; i < sizeof caps / sizeof *caps; i++)
-    if (caps[i] == cap) { one (cap, on); return; }
-  doubt ();
+    if (caps[i] == pname) return 1;
+  return 0;
+}
+static void capability (GLenum cap, int on) {
+  if (orivon_gl_kept_is_cap (cap)) one (cap, on);
+  else doubt ();
 }
 void orivon_gl_track_Enable (GLenum cap) { capability (cap, 1); }
 void orivon_gl_track_Disable (GLenum cap) { capability (cap, 0); }

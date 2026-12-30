@@ -1,7 +1,9 @@
 // The bind groups of a draw or a dispatch, from the sets bound and the pipeline's layout.
 
+import type { Use } from './alias.ts'
+import { overlaps, type Range } from './scope.ts'
 import type { Shared } from './commands.ts'
-import { slot, IDENTITY, type Set, type Write } from './objects.ts'
+import { slot, IDENTITY, type Image, type Set, type Write } from './objects.ts'
 import type { Group, Entry } from './layouts.ts'
 import type { Textures } from './pipelines.ts'
 import { texels } from './texel.ts'
@@ -22,6 +24,43 @@ function offsetOf (bound: Bound, entry: Entry): number {
   }
   return bound.offsets[at + entry.element] ?? 0
 }
+
+export type Written = Range
+
+/** The levels and layers the bound images of one kind reach: 'sampled' is all that is only read. */
+export function imagesOf (groups: Group[], sets: (Bound | undefined)[], kind: 'sampled' | 'stored'): Written[] {
+  return groups.flatMap((group, g) => group.entries.flatMap((e): Written[] => {
+    const access = e.layout?.storageTexture?.access
+    const stored = access === 'write-only' || access === 'read-write'
+    const sampled = e.type === 'texture' || access === 'read-only'
+    if (kind === 'stored' ? !stored : !sampled) return []
+    const view = sets[g]?.set.writes.get(slot(e.vk, e.element))?.view
+    if (view === undefined) return []
+    const { baseMipLevel = 0, mipLevelCount = 1, baseArrayLayer = 0, arrayLayerCount = 1, aspect } = view.desc
+    return [{ image: view.image, mip: baseMipLevel, mips: mipLevelCount, layer: baseArrayLayer, layers: arrayLayerCount, aspect: aspect === 'stencil-only' ? 'stencil' : view.image.format?.depth === true ? 'depth' : view.image.format?.stencil === true ? 'stencil' : undefined }]
+  }))
+}
+
+/** Why WebGPU would refuse a draw or a dispatch for its images, if it would: a level and layer written as storage
+ *  is neither read nor bound for writing a second time, and one the pass draws to is not read. */
+export function imageClash (groups: Group[], sets: (Bound | undefined)[], attached: Written[] = []): string | undefined {
+  const sampled = imagesOf(groups, sets, 'sampled'), stored = imagesOf(groups, sets, 'stored')
+  const meets = (a: Written[], b: Written[]): boolean => a.some(x => b.some(y => overlaps(x, y)))
+  if (meets(sampled, attached)) return 'reads an attachment its pass writes'
+  if (meets(stored, attached)) return 'writes as storage an image its pass draws to'
+  if (meets(stored, sampled)) return 'reads an image level it also writes'
+  if (stored.some((x, i) => stored.some((y, j) => j > i && overlaps(x, y)))) return 'writes one image level through two bindings'
+  return undefined
+}
+
+/** Whether a texture of a draw is what its pass writes (an input attachment also written, a feedback loop):
+ *  WebGPU refuses the whole submit for it. Another level or layer of the same image may be read. */
+export function feedsBack (groups: Group[], sets: (Bound | undefined)[], written: Written[]): boolean {
+  return imagesOf(groups, sets, 'sampled').some(r => written.some(w => overlaps(r, w)))
+}
+
+/** The levels and layers a dispatch writes as storage images. */
+export const storedImages = (groups: Group[], sets: (Bound | undefined)[]): Written[] => imagesOf(groups, sets, 'stored')
 
 /** What the bound textures ask of the pipeline: which cannot be filtered, and which views swizzle. */
 export function texturesOf (shared: Shared, groups: Group[], sets: (Bound | undefined)[]): Textures {
@@ -49,8 +88,26 @@ export interface Binder {
   push: () => { gpu: GPUBuffer, offset: number }
 }
 
-/** False when a set the pipeline needs is not bound or not written. */
-export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEncoder, groups: Group[], sets: (Bound | undefined)[]): boolean {
+/** The buffers a draw or a dispatch binds, and the bytes of each. */
+export function usesOf (groups: Group[], sets: (Bound | undefined)[]): Use[] {
+  return groups.flatMap((group, g) => group.entries.flatMap((e): Use[] => {
+    const bound = sets[g]
+    const type = e.type
+    const write = bound?.set.writes.get(slot(e.vk, e.element))
+    if (type !== 'uniform' && type !== 'storage' && type !== 'read-only-storage') return []
+    // The push constants have a buffer of their own.
+    if (bound === undefined || write?.buffer === undefined || (g === 0 && e.binding === PUSH_BINDING)) return []
+    const range = rangeOf(e, write)
+    // A dynamic offset may leave less of the buffer than the binding takes: the bytes that exist are what is used.
+    const offset = Math.min(range.offset + (e.dynamic ? offsetOf(bound, e) : 0), range.buffer.size)
+    const size = Math.min(range.size, range.buffer.size - offset)
+    return [{ at: `${g}.${e.binding}`, buffer: range.buffer, offset, size, type, least: e.size, ...(size < range.size ? { bound: range.size } : {}) }]
+  }))
+}
+
+/** False when a set the pipeline needs is not bound or not written. `moved` names, by "group.binding", the buffers
+ *  read from a copy that stands for the bytes (alias.ts). */
+export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEncoder, groups: Group[], sets: (Bound | undefined)[], moved?: ReadonlyMap<string, GPUBufferBinding>): boolean {
   return groups.every((group, g) => {
     const bound = sets[g]
     const offsets: number[] = []
@@ -60,9 +117,9 @@ export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEnco
       if (g === 0 && entry.binding === PUSH_BINDING) {
         push = b.push()
         offsets.push(push.offset)
-      } else offsets.push(bound === undefined ? 0 : offsetOf(bound, entry))
+      } else offsets.push(bound === undefined || moved?.has(`${g}.${entry.binding}`) === true ? 0 : offsetOf(bound, entry))
     }
-    const made = groupOf(b, group, g, bound, push?.gpu)
+    const made = groupOf(b, group, g, bound, push?.gpu, moved)
     if (made === undefined) return false
     pass.setBindGroup(g, made, offsets)
     return true
@@ -72,16 +129,34 @@ export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEnco
 function resourceOf (b: Binder, e: Entry, write: Write | undefined): GPUBindingResource | undefined {
   const { objects } = b.shared
   if (write === undefined) return undefined
+  if (e.type === 'sampler' && write.sampler?.byTexels === true) {
+    b.frame.log('not supported: sampling through a sampler of unnormalizedCoordinates: the draw is left out')
+    return undefined
+  }
   if (e.type === 'sampler') return write.sampler && (e.unfilterable ? objects.nearest(write.sampler) : write.sampler.gpu)
   if (write.texels !== undefined) return texels(b.frame, write.texels)
-  if (e.type === 'texture' || e.type === 'storage-texture') return write.view && objects.textureView(write.view, true)
+  if (e.type === 'texture' || e.type === 'storage-texture') {
+    // A view of another shape than the shader reads (a 1D image kept as 2D) would cost the whole submit.
+    const wanted = e.layout.texture?.viewDimension ?? e.layout.storageTexture?.viewDimension
+    if (write.view !== undefined && wanted !== undefined && write.view.desc.dimension !== undefined && write.view.desc.dimension !== wanted) {
+      b.frame.log(`a ${write.view.desc.dimension} image view where the shader reads ${wanted} is left out with its draw`)
+      return undefined
+    }
+    return write.view && (e.type === 'storage-texture' ? objects.storageView(write.view) : objects.textureView(write.view, true))
+  }
   if (write.buffer === undefined) return undefined
-  // WGSL rounds a uniform block's size up to 16; a program's buffer ends where the block does.
-  const to = e.type === 'uniform' ? 16 : 4
-  return { buffer: write.buffer.gpu, offset: write.offset, size: Math.min(Math.ceil(write.size / to) * to, write.buffer.gpu.size - write.offset) }
+  return rangeOf(e, write)
 }
 
-function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, push: GPUBuffer | undefined): GPUBindGroup | undefined {
+/** The bytes bound. WGSL rounds a uniform block's size up to 16, and a block that holds a vector of three or
+ *  four to 16 too, where a program's range ends with the last member: the buffers are made long enough (objects.ts). */
+export function rangeOf (e: Entry, write: Write): { buffer: GPUBuffer, offset: number, size: number } {
+  const { gpu } = must(write.buffer, 'buffer')
+  const to = e.type === 'uniform' ? 16 : 4
+  return { buffer: gpu, offset: write.offset, size: Math.min(Math.max(Math.ceil(write.size / to) * to, e.size), gpu.size - write.offset) }
+}
+
+function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, push: GPUBuffer | undefined, moved?: ReadonlyMap<string, GPUBufferBinding>): GPUBindGroup | undefined {
   const { device, ids, empty, pushOnly, counter } = b.shared
   if (group.entries.length === 0) {
     let none = empty.get(group.layout)
@@ -89,19 +164,23 @@ function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, 
     return none
   }
   if (push !== undefined && !ids.has(push)) ids.set(push, ++counter.value)
+  const copies = group.entries.map(e => moved?.get(`${g}.${e.binding}`))
   const key = `${group.key}|${push === undefined ? '' : ids.get(push)}`
   const cache = bound?.set.groups ?? pushOnly
-  // A texel buffer's texture is filled again in each submit that binds it.
-  const fresh = group.entries.some(e => e.type === 'texture' && bound?.set.writes.get(slot(e.vk, e.element))?.texels !== undefined)
+  // A texel buffer's texture is filled again in each submit that binds it. A group that reads a copy is not kept: it
+  // would keep a copy alive that was dropped.
+  const fresh = copies.some(c => c !== undefined) || group.entries.some(e => e.type === 'texture' && bound?.set.writes.get(slot(e.vk, e.element))?.texels !== undefined)
   const cached = fresh ? undefined : cache.get(key)
   if (cached !== undefined) return cached
   const entries: GPUBindGroupEntry[] = []
-  for (const e of group.entries) {
+  for (const [i, e] of group.entries.entries()) {
     if (g === 0 && e.binding === PUSH_BINDING) {
       entries.push({ binding: e.binding, resource: { buffer: must(push, 'push buffer'), size: PUSH_BYTES } })
       continue
     }
-    const resource = resourceOf(b, e, bound?.set.writes.get(slot(e.vk, e.element)))
+    const write = bound?.set.writes.get(slot(e.vk, e.element))
+    const copy = copies[i]
+    const resource = copy === undefined ? resourceOf(b, e, write) : copy
     if (resource === undefined) {
       b.frame.log(`a draw with nothing written at set ${g} binding ${e.vk}`)
       return undefined
@@ -109,6 +188,6 @@ function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, 
     entries.push({ binding: e.binding, resource })
   }
   const made = device.createBindGroup({ layout: group.layout, entries })
-  cache.set(key, made)
+  if (!copies.some(c => c !== undefined)) cache.set(key, made)
   return made
 }

@@ -4,7 +4,7 @@ import type { Client } from './client.js'
 import { Drag } from './drag.js'
 import {
   type WlDataDeviceManagerRequests, type WlDataDeviceRequests, type WlDataOfferRequests, type WlDataSourceRequests,
-  wlDataDevice, wlDataDeviceSend, wlDataDeviceError, wlDataOffer, wlDataOfferSend, wlDataSourceSend,
+  wlDataDevice, wlDataDeviceSend, wlDataDeviceError, wlDataOffer, wlDataOfferSend, wlDataOfferError, wlDataSourceSend, wlDataSourceError,
 } from './gen/core.js'
 import {
   type ZwpPrimarySelectionDeviceManagerV1Requests, type ZwpPrimarySelectionDeviceV1Requests, type ZwpPrimarySelectionOfferV1Requests,
@@ -78,7 +78,9 @@ export class Data {
     return new Promise((resolve, reject) => {
       const parts: Uint8Array[] = []
       let size = 0
-      const timer = setTimeout(() => { finish(new Error('the program did not finish writing the clipboard')) }, 10000)
+      // Ten seconds with nothing written: however long the whole takes, a program that goes on writing is not cut.
+      const idle = (): ReturnType<typeof setTimeout> => setTimeout(() => { finish(new Error('the program did not finish writing the clipboard')) }, 10000)
+      let timer = idle()
       const finish = (error?: Error): void => {
         clearTimeout(timer)
         // The writer learns that no one reads any more.
@@ -92,6 +94,8 @@ export class Data {
       }
       channel.port1.onmessage = ({ data }: { data: unknown }) => {
         if (!(data instanceof Uint8Array)) { finish(); return }
+        clearTimeout(timer)
+        timer = idle()
         parts.push(data)
         size += data.byteLength
         // The writer holds its program until the bytes are said to be taken.
@@ -114,8 +118,9 @@ export class Data {
       accept: () => {},
       receive: (type, fd) => { this.receive(offer.client, offered, type, fd) },
       destroy: () => {},
-      finish: () => {},
-      setActions: () => {},
+      // Only a drag is finished or has actions.
+      finish: () => { throw offer.error(wlDataOfferError.invalidFinish, 'the offer is no drag') },
+      setActions: actions => { if ((actions & ~7) !== 0) throw offer.error(wlDataOfferError.invalidActionMask, `actions ${actions}`) },
     })
     wlDataDeviceSend.dataOffer(device, offer)
     for (const type of offered.types) wlDataOfferSend.offer(offer, type)
@@ -149,7 +154,12 @@ export class Data {
         id.implement<WlDataSourceRequests>({
           offer: type => { source.offer(type) },
           destroy: () => {},
-          setActions: actions => { source.actions = actions },
+          setActions: actions => {
+            if ((actions & ~7) !== 0) throw id.error(wlDataSourceError.invalidActionMask, `actions ${actions}`)
+            if (source.actionsSet) throw id.error(wlDataSourceError.invalidActionMask, 'the actions were set before')
+            source.actionsSet = true
+            source.actions = actions
+          },
         }, source)
         id.onDestroy(() => { this.clipboard.gone(source); this.drags.gone(source) })
       },
@@ -163,8 +173,9 @@ export class Data {
               () => id.error(wlDataDeviceError.role, 'the icon surface has another role'))
           },
           setSelection: (source, serial) => {
-            if (!this.allowed(serial, id.client)) return
             const made = sourceOf(source)
+            if (made?.actionsSet === true) throw made.resource.error(wlDataSourceError.invalidSource, 'a source for dragging is no selection')
+            if (!this.allowed(serial, id.client)) return
             // A program sets its current source again after adding a type (GTK does, for SAVE_TARGETS): only another use is an error.
             if (made?.used === true && this.clipboard.current !== made) throw id.error(wlDataDeviceError.usedSource ?? 1, 'the source was used before')
             if (made !== undefined) made.used = true
@@ -207,6 +218,7 @@ export class Data {
     }, under, done)
   }
 
+  modifiers (depressed: number): void { this.drags.modifiers(depressed) }
   get dragging (): boolean { return this.drags.active }
   dragMotion (time: number, under: Parameters<Drag['motion']>[1]): void { this.drags.motion(time, under) }
   drop (): void { this.drags.drop() }

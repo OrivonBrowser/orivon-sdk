@@ -3,7 +3,7 @@ import type { FromHost, ToHost } from '../../seams.ts'
 
 export type ToDecoder =
   /** `takes`: the display tries a probe's frame in the context that composes (else the decoder makes one of its own). */
-  | { type: 'start', translatorUrl: string, highs: number[], budget: SharedArrayBuffer, slot: number, takes: boolean }
+  | { type: 'start', translatorUrl: string, highs: number[], budget: SharedArrayBuffer, slot: number, program: number, takes: boolean }
   /** The answer to 'probe': whether the frame's colour arrived, null where the context cannot tell. */
   | { type: 'probed', id: number, arrived: boolean | null }
   /** A message of the program's socket. */

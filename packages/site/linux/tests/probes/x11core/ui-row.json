@@ -1,0 +1,1 @@
+[{"type": "expect", "text": "# ready", "limit": 60000}, {"type": "click", "x": 300, "y": 250}, {"type": "sleep", "ms": 500}, {"type": "key", "key": "i"}, {"type": "sleep", "ms": 3000}, {"type": "shot", "name": "away"}, {"type": "click", "x": 30, "y": 585}, {"type": "sleep", "ms": 3000}, {"type": "shot", "name": "back"}]

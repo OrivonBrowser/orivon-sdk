@@ -115,11 +115,11 @@ export class SoundServer {
     this.changed()
   }
 
-  microphone (granted: boolean, latency: number): void {
+  microphone (granted: boolean, latency: number, missing = false): void {
     this.deniedAt = granted ? -Infinity : performance.now()
     this.micLatency = latency
     if (granted) return
-    this.warn('Recording: the microphone was refused; record streams are ended')
+    this.warn(`Recording: ${missing ? 'this computer has no microphone' : 'the microphone was refused'}; record streams are ended`)
     for (const c of this.connections.values()) c.killRecords()
     this.changed()
   }

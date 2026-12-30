@@ -1,0 +1,30 @@
+A program reads rectangle, one-dimensional and cube textures: the unit's texture of that kind is bound and given its parameters, with nothing enabled.
+
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index e6c032a..422ced0 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -903,10 +903,10 @@ void realize_textures(int drawing) {
+             tgt = ENABLED_CUBE_MAP;
+ 
+         // A program enables nothing: what its sampler2D reads is what the unit holds, of the kinds kept as 2D.
+-        if(!tmp && glstate->glsl->program && !glstate->texture.bound[i][tgt]->glname) {
+-            if(glstate->texture.bound[i][ENABLED_TEXTURE_RECTANGLE]->glname)
++        if(!tmp && glstate->glsl->program && !glstate->texture.bound[i][tgt]->texture) {
++            if(glstate->texture.bound[i][ENABLED_TEXTURE_RECTANGLE]->texture)
+                 tgt = ENABLED_TEXTURE_RECTANGLE;
+-            else if(glstate->texture.bound[i][ENABLED_TEX1D]->glname)
++            else if(glstate->texture.bound[i][ENABLED_TEX1D]->texture)
+                 tgt = ENABLED_TEX1D;
+         }
+ 
+@@ -975,6 +975,9 @@ void realize_textures(int drawing) {
+             }
+         }
+         realize_1texture(target, i, tex, glstate->samplers.sampler[i]);
++        // A cube map is bound at once, and a program's samplerCube reads it with nothing enabled: its parameters too.
++        if(glstate->glsl->program && tgt!=ENABLED_CUBE_MAP && glstate->texture.bound[i][ENABLED_CUBE_MAP]->texture)
++            realize_1texture(GL_TEXTURE_CUBE_MAP, i, glstate->texture.bound[i][ENABLED_CUBE_MAP], glstate->samplers.sampler[i]);
+     }
+     glstate->bound_changed = 0;
+ }

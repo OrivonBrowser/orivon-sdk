@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appOf } from '../../src/page/app.js'
 import { clipboardOf, sourceOf } from '../../src/page/clipboard.js'
-import { safeName, storeDropped } from '../../src/page/drop.js'
+import { droppedUris, safeName, storeDropped } from '../../src/page/drop.js'
 import { modifiersOf } from '../../src/page/input/modifiers.js'
 import { wheelOf } from '../../src/page/input/pointer.js'
 import { ended } from '../../src/page/status.js'
@@ -71,6 +71,20 @@ describe('a dropped file', () => {
   })
 })
 
+describe('several things dropped at once', () => {
+  it('gives the files though a folder among them cannot be given, and says so', async () => {
+    const drop = { text: {}, files: [new File(['a'], 'a'), new File([], 'folder')], handles: [Promise.resolve({ name: 'a' }), Promise.resolve({ name: 'folder' })] }
+    const own = async (handle: object): Promise<string> => {
+      if ((handle as { name: string }).name === 'folder') throw new Error('no folder')
+      return '/orivon/picked/1/a'
+    }
+    const refused: unknown[] = []
+    expect(await droppedUris(drop, own, async () => [], (error) => { refused.push(error) })).toEqual(['file:///orivon/picked/1/a'])
+    expect(refused).toHaveLength(1)
+    await expect(droppedUris({ ...drop, files: drop.files.slice(1), handles: drop.handles.slice(1) }, own, async () => [])).rejects.toThrow('no folder')
+  })
+})
+
 describe('a copy the browser refused', () => {
   afterEach(() => { vi.unstubAllGlobals() })
   it('is written at the next press, but not after the person was elsewhere', async () => {
@@ -97,6 +111,50 @@ describe('a copy the browser refused', () => {
   })
 })
 
+describe('a copy not yet on the browser\'s clipboard', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  const paste = (text: string): ClipboardEvent =>
+    ({ preventDefault: () => {}, clipboardData: { getData: (type: string) => type === 'text/plain' ? text : '', files: [] } }) as unknown as ClipboardEvent
+  const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+  class Item {
+    readonly parts: Record<string, Promise<Blob>>
+    constructor (parts: Record<string, Promise<Blob>>) { this.parts = parts }
+  }
+
+  it('is not replaced by what was there before, and a slower copy never lands over a newer one', async () => {
+    vi.stubGlobal('ClipboardItem', Item)
+    const written: string[] = []
+    let refused = true
+    vi.stubGlobal('navigator', { clipboard: { write: async ([item]: Item[]) => {
+      if (refused) throw new Error('refused')
+      written.push(await (await (item as Item).parts['text/plain'] as Blob).text())
+    } } })
+    const outside: unknown[] = []
+    let slow = (_: Uint8Array): void => {}
+    let held = false
+    const read = async (): Promise<Uint8Array> => held ? await new Promise((resolve) => { slow = resolve }) : new TextEncoder().encode('new')
+    const clipboard = clipboardOf({ read, outside: (items) => { outside.push(items) }, warn: () => {} })
+    clipboard.offered(['text/plain'])
+    await turn()
+    await clipboard.paste(paste('stale'))
+    expect(outside).toEqual([])
+    refused = false
+    held = true
+    clipboard.offered(['text/plain'])
+    const first = slow
+    held = false
+    clipboard.offered(['text/plain'])
+    await turn()
+    first(new TextEncoder().encode('old'))
+    await turn()
+    expect(written).toEqual(['new'])
+    clipboard.away()
+    await clipboard.paste(paste('from elsewhere'))
+    expect(outside).toHaveLength(1)
+  })
+})
+
 describe('the Worker', () => {
   it('keeps what came before the server was made, in order, and says what could not start', async () => {
     const said: unknown[] = []
@@ -117,5 +175,25 @@ describe('the Worker', () => {
     bad.onmessage?.({ data: { type: 'start' } } as MessageEvent)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(said).toEqual([{ type: 'error', message: 'no WebGL2' }])
+  })
+})
+
+describe('a long name among copies', () => {
+  it('is cut between characters, to the 255 bytes a file name may have', () => {
+    for (const name of [`a${'\u{1F600}'.repeat(101)}.txt`, `${'\u{6F22}'.repeat(120)}.txt`]) {
+      const safe = safeName(name, new Set())
+      expect(() => encodeURIComponent(safe)).not.toThrow()
+      expect(new TextEncoder().encode(safe).length).toBeLessThanOrEqual(255)
+      expect(safe.endsWith('.txt')).toBe(true)
+    }
+  })
+})
+
+describe('many files the person still holds', () => {
+  it('are all given, since none is copied; copies are bounded', async () => {
+    const files = Array.from({ length: 150 }, (_, n) => new File(['x'], `${n}.jpg`))
+    const drop = { text: {}, files, handles: files.map((file) => Promise.resolve({ name: file.name })) }
+    expect(await droppedUris(drop, async (handle) => `/orivon/picked/1/${(handle as File).name}`, async () => [])).toHaveLength(150)
+    await expect(droppedUris({ ...drop, handles: files.map(async () => null) }, undefined, async (rest) => await storeDropped(rest, async () => {}, new Set()))).rejects.toThrow('at most 100 files')
   })
 })

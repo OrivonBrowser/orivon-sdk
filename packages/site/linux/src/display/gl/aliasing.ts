@@ -4,6 +4,7 @@
 import { OP } from './gen/ops.ts'
 import type { Ctx, Say } from './group.ts'
 import type { Table } from './wire.ts'
+import { integerPointer, pointer } from './pointer.ts'
 
 /** The first location a second name may take: matrices take up to four each, from here down. */
 const HIGH = 12
@@ -56,8 +57,8 @@ function copy (gl: WebGL2RenderingContext, from: number, to: number): void {
   const size = get(gl.VERTEX_ATTRIB_ARRAY_SIZE) as number, type = get(gl.VERTEX_ATTRIB_ARRAY_TYPE) as number
   const stride = get(gl.VERTEX_ATTRIB_ARRAY_STRIDE) as number, offset = gl.getVertexAttribOffset(from, gl.VERTEX_ATTRIB_ARRAY_POINTER)
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-  if (get(gl.VERTEX_ATTRIB_ARRAY_INTEGER) === true) gl.vertexAttribIPointer(to, size, type, stride, offset)
-  else gl.vertexAttribPointer(to, size, type, get(gl.VERTEX_ATTRIB_ARRAY_NORMALIZED) === true, stride, offset)
+  if (get(gl.VERTEX_ATTRIB_ARRAY_INTEGER) === true) integerPointer(gl, to, size, type, stride, offset)
+  else pointer(gl, to, size, type, get(gl.VERTEX_ATTRIB_ARRAY_NORMALIZED) === true, stride, offset)
   gl.bindBuffer(gl.ARRAY_BUFFER, was)
   gl.enableVertexAttribArray(to)
 }

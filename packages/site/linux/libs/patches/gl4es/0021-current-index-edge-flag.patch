@@ -1,0 +1,96 @@
+diff --git a/src/gl/const.h b/src/gl/const.h
+index fc6a1bd..7731888 100644
+--- a/src/gl/const.h
++++ b/src/gl/const.h
+@@ -433,6 +433,7 @@
+ #define GL_POLYGON_SMOOTH        0x0B41
+ #define GL_POLYGON_STIPPLE       0x0B42
+ #define GL_EDGE_FLAG             0x0B43
++#define GL_CURRENT_INDEX         0x0B01
+ #define GL_CULL_FACE             0x0B44
+ #define GL_CULL_FACE_MODE        0x0B45
+ #define GL_FRONT_FACE            0x0B46
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 3c75baf..2e6ae19 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -604,6 +604,12 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+                     break;
+             }
+             break;
++        case GL_CURRENT_INDEX:
++            *params=glstate->color_index;
++            break;
++        case GL_EDGE_FLAG:
++            *params=glstate->edge_flag;
++            break;
+         case GL_SHADE_MODEL:
+             *params=glstate->shademodel;
+             break;
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index 7be1787..51e11f5 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -331,6 +331,8 @@ void* NewGLState(void* shared_glstate, int es2only) {
+         glstate->raster.raster_scale[i] = 1.0f;
+     // ShadeModel
+     glstate->shademodel = GL_SMOOTH;
++    glstate->color_index = 1.0f;
++    glstate->edge_flag = GL_TRUE;
+     // TexEnv
+     for (int i=0; i<hardext.maxtex; i++) {
+         glstate->texenv[i].env.mode = GL_MODULATE;
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 165108e..b6bd25f 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -71,6 +71,8 @@ typedef struct glstate_s {
+     pointsprite_t       pointsprite;
+     linestipple_t       linestipple;
+     GLenum              shademodel;
++    GLfloat             color_index;    // kept to be told: there is no colour index visual
++    GLboolean           edge_flag;
+     GLenum              alphafunc;
+     GLfloat             alpharef;
+     GLenum              logicop;
+diff --git a/src/gl/wrap/glstub.c b/src/gl/wrap/glstub.c
+index 2fdf305..34684a1 100644
+--- a/src/gl/wrap/glstub.c
++++ b/src/gl/wrap/glstub.c
+@@ -5,6 +5,8 @@
+ #include <string.h>
+ #include "../attributes.h"
+ #include "../init.h"
++#include "../glstate.h"
++#include "../gl4es.h"
+ 
+ #define STUB(ret, def, args)\
+ ret APIENTRY_GL4ES gl4es_ ## def args {\
+@@ -29,8 +31,14 @@ STUB(void,glClearAccum,(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
+ //STUB(void,glColorMaterial,(GLenum face, GLenum mode));
+ STUB(void,glCopyPixels,(GLint x, GLint y, GLsizei width, GLsizei height, GLenum type));
+ STUB(void,glDrawBuffer,(GLenum mode));
+-STUB(void,glEdgeFlag,(GLboolean flag));
+-STUB(void,glIndexf,(GLfloat c));
++void APIENTRY_GL4ES gl4es_glEdgeFlag(GLboolean flag) {
++    glstate->edge_flag = flag?GL_TRUE:GL_FALSE;
++}
++AliasExport(void,glEdgeFlag,,(GLboolean flag));
++void APIENTRY_GL4ES gl4es_glIndexf(GLfloat c) {
++    glstate->color_index = c;
++}
++AliasExport(void,glIndexf,,(GLfloat c));
+ STUB(void,glPolygonStipple,(const GLubyte *mask));
+ STUB(void,glReadBuffer,(GLenum mode));
+ //STUB(void glSecondaryColor3f(GLfloat r, GLfloat g, GLfloat b));
+@@ -49,6 +57,9 @@ STUB(void,glIndexMask,(GLuint mask));
+ STUB(void,glClearIndex,(GLfloat c));
+ STUB(void,glGetPolygonStipple,(GLubyte *pattern));
+ STUB(void,glFeedbackBuffer,(GLsizei size, GLenum type, GLfloat *buffer));
+-STUB(void,glEdgeFlagv,(GLboolean *flag));
++void APIENTRY_GL4ES gl4es_glEdgeFlagv(GLboolean *flag) {
++    gl4es_glEdgeFlag(*flag);
++}
++AliasExport(void,glEdgeFlagv,,(GLboolean *flag));
+ //STUB(void glIndexPointer(GLenum  type,  GLsizei  stride,  const GLvoid *  pointer));
+ #undef STUB

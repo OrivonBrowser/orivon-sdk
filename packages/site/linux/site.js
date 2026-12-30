@@ -17,7 +17,7 @@ import { measure } from './serve/measure.js'
 import * as words from './serve/words.js'
 import * as x11 from './serve/x11.js'
 import { builtDir, libraryFolder, pageFolder } from './tool/pages.js'
-import { ensureRuntime } from './tool/runtime.js'
+import { ensureRuntime, ensureX11Runtime } from './tool/runtime.js'
 import { SETS } from './tool/sets.js'
 
 export { carried }
@@ -123,8 +123,10 @@ async function build (app, ready) {
   /** @type {string | undefined} */
   let held = app.runtime
   const runtime = async () => (held ??= await ensureRuntime({ say: (line) => { process.stderr.write(`${line}\n`) } }))
-  const forX = x11.needsX(bytes) ? x11.runtime(join(await runtime(), 'x11')) : undefined
-  if (x11.needsX(bytes) && forX === undefined) return { findings: [problem('orivon.json', words.noRuntime('the X server'))] }
+  const wantsX = x11.wanted(bytes, folder)
+  const xFolder = async () => app.runtime === undefined ? ensureX11Runtime({ say: (line) => { process.stderr.write(`${line}\n`) } }) : join(app.runtime, 'x11')
+  const forX = wantsX ? x11.runtime(await xFolder()) : undefined
+  if (wantsX && forX === undefined) return { findings: [problem('orivon.json', words.noRuntime('the X server'))] }
   // A program the rewriting cannot read is served as it was built: its start says what is wrong with it. One that an X
   // server runs is a file of that family, so it is only made small.
   const small = kind === 'unread' ? bytes : strip(bytes)
@@ -241,7 +243,8 @@ async function build (app, ready) {
   const recorded = existsSync(list) ? aheadList(readFileSync(list, 'utf8'), new Set(given.map((file) => file.path))) : []
   const kept = options.alone.map(pattern)
   const below = folder === undefined ? '' : `${APP}/${basename(folder)}/`
-  const laid = packed(given, { ahead: recorded, alone: (path) => below !== '' && path.startsWith(below) && kept.some((one) => one.test(path.slice(below.length))) })
+  // A core font of the X server is fetched when a program opens it, never beside others in a pack.
+  const laid = packed(given, { ahead: recorded, alone: (path) => path.startsWith(x11.CORE_FONTS) || below !== '' && path.startsWith(below) && kept.some((one) => one.test(path.slice(below.length))) })
   const assetsOf = (/** @type {string} */ path, /** @type {Uint8Array} */ content) => {
     const { entry, assets } = servedFile(path, content, app.address)
     for (const [name, part] of assets) served[name] = part

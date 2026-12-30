@@ -1,4 +1,6 @@
-# Qt is linked in, so every program names the platform it draws through; a project written for a shared Qt names none.
+# Qt is linked in, so every program names the plugins it starts with; a project written for a shared Qt names none.
+# Shared Qt would load them when asked: the platform it draws through, and the portal's platform theme, which the
+# session names in QT_QPA_PLATFORMTHEME (the person's dark setting, the file chooser).
 # Run once the project's own files have been read.
 function(_orivon_qt_wayland dir)
   get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
@@ -6,6 +8,9 @@ function(_orivon_qt_wayland dir)
     get_target_property(type ${target} TYPE)
     if(type STREQUAL "EXECUTABLE")
       qt_import_plugins(${target} INCLUDE Qt6::QWaylandIntegrationPlugin)
+      if(TARGET Qt6::QXdgDesktopPortalThemePlugin)
+        qt_import_plugins(${target} INCLUDE Qt6::QXdgDesktopPortalThemePlugin)
+      endif()
     endif()
   endforeach()
   get_property(below DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)

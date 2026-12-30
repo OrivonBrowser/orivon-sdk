@@ -1,4 +1,4 @@
-// The socket named by ORIVON_GPU, as the display Worker sees it: each program that connects gets a decoder Worker of its
+// The socket named by ORIVON_GPU, as the display Worker sees it: each process that connects gets a decoder Worker of its
 // own (decoder/), its messages are passed on, and the frames that come back go to the Wayland server.
 
 import type { FromHost, ToHost } from '../seams.js'
@@ -18,6 +18,8 @@ export interface Kept {
   /** `gone` is called once a commit has taken the frame, or newer ones have pushed it out. */
   set: (token: number, bitmap: ImageBitmap, gone: () => void) => void
   watch: (high: number, told: (quiet: boolean) => void) => () => void
+  /** Closes the frames of `high` that nothing took. */
+  discard?: (high: number) => void
 }
 
 export interface DecoderWorker {
@@ -42,6 +44,8 @@ export interface GpuOptions {
 /** How long a decoder with no connection is kept: a program looks for a device more than once as it starts. */
 export const LINGER_MS = 1000
 const END_MS = 2000
+/** The processes of one program that draw at once: each has a Worker, one of the page's SLOTS. */
+export const DECODERS_A_PROGRAM = 4
 
 interface Decoder {
   worker: DecoderWorker
@@ -51,14 +55,23 @@ interface Decoder {
   connections: Set<number>
   linger?: ReturnType<typeof setTimeout> | undefined
   over: boolean
+  /** Ends the Worker at once, and gives back its slot and what it held. */
+  finish: () => void
+  port: Port
 }
+
+/** A port is a program with all it started: they share its sockets. Each process among them has a decoder of its
+ *  own. `index` names the program in the shared counts while it has a Worker. */
+interface Port { decoders: Map<number, Decoder>, pids: Map<number, number>, index?: number | undefined, running: number }
 
 export function gpuSockets (options: GpuOptions): Gpu {
   const { frames, log, gpu = () => (navigator as Navigator & { gpu?: GPU }).gpu } = options
   const spawn = options.spawn ?? ((url: string): DecoderWorker => new Worker(url, { type: 'module', name: 'gpu' }))
   const budget = new SharedArrayBuffer(BYTES)
   const slots = new Set<number>()
-  const decoders = new Map<MessagePort, Decoder>()
+  const ports = new Map<MessagePort, Port>()
+  const workers = new Set<Decoder>()
+  const indexes = new Set<number>()
   const programs = new Map<number, MessagePort[]>()
   const highs = (d: Decoder): number[] => Array.from({ length: HIGHS }, () => {
     const high = tokenHigh()
@@ -66,24 +79,17 @@ export function gpuSockets (options: GpuOptions): Gpu {
     return high
   })
 
-  const drop = (port: MessagePort, d: Decoder, now: boolean): void => {
+  const drop = (d: Decoder, now: boolean): void => {
     if (d.over) return
     d.over = true
     clearTimeout(d.linger)
-    decoders.delete(port)
+    for (const own of ports.values()) for (const [pid, each] of own.decoders) if (each === d) own.decoders.delete(pid)
     for (const stop of d.watched.values()) stop()
-    let done = false
-    const finish = (): void => {
-      if (done) return
-      done = true
-      d.worker.terminate()
-      Budget.reclaim(budget, d.slot)
-      slots.delete(d.slot)
-    }
-    if (now) { finish(); return }
+    for (const high of d.highs) frames.discard?.(high)
+    if (now) { d.finish(); return }
     // It gives its contexts and devices back itself; one that is stuck is ended from here.
-    const timer = setTimeout(finish, END_MS)
-    d.worker.onmessage = event => { if (event.data.type === 'ended') { clearTimeout(timer); finish() } }
+    const timer = setTimeout(() => { d.finish() }, END_MS)
+    d.worker.onmessage = event => { if (event.data.type === 'ended') { clearTimeout(timer); d.finish() } }
     d.worker.postMessage({ type: 'end' })
   }
 
@@ -92,8 +98,12 @@ export function gpuSockets (options: GpuOptions): Gpu {
       case 'host': {
         const sent: ToHost = message.message
         if (sent.type === 'close') {
-          d.connections.delete(sent.connection)
-          if (d.connections.size === 0) d.linger = setTimeout(() => { drop(port, d, false) }, LINGER_MS)
+          // A connection may be said to close twice: one timer, set by the close that took the last one away.
+          d.port.pids.delete(sent.connection)
+          if (d.connections.delete(sent.connection) && d.connections.size === 0) {
+            clearTimeout(d.linger)
+            d.linger = setTimeout(() => { drop(d, false) }, LINGER_MS)
+          }
         }
         port.postMessage(sent)
         break
@@ -119,37 +129,84 @@ export function gpuSockets (options: GpuOptions): Gpu {
     }
   }
 
-  const start = (port: MessagePort): Decoder | undefined => {
+  /** Makes room where a Worker is only kept: one that is ending, else one with no connection, of `own` or of any. */
+  const makeRoom = (own?: Port): void => {
+    const gone = [...workers].find(d => (own === undefined || d.port === own) && (d.over || d.connections.size === 0))
+    if (gone === undefined) return
+    if (gone.over) gone.finish()
+    else drop(gone, true)
+  }
+
+  const start = (port: MessagePort, pid: number): Decoder | undefined => {
+    const own = ports.get(port)
+    if (own === undefined) return undefined
+    while (own.running >= DECODERS_A_PROGRAM) {
+      const before = own.running
+      makeRoom(own)
+      if (own.running === before) { log(`orivon-gl: ${DECODERS_A_PROGRAM} processes of one program use the graphics card at once, which is all one program gets`); return undefined }
+    }
+    if (slots.size >= SLOTS) makeRoom()
     let slot = 0
     while (slots.has(slot)) slot++
-    if (slot >= SLOTS) { log(`orivon-gl: ${SLOTS} programs use the graphics card at once, which is all a page holds`); return undefined }
+    if (slot >= SLOTS) { log(`orivon-gl: ${SLOTS} processes use the graphics card at once, which is all a page holds`); return undefined }
     let worker: DecoderWorker
     try { worker = spawn(options.workerUrl) } catch (error) {
       log(`orivon-gl: no Worker for a program's graphics: ${String(error)}`)
       return undefined
     }
     slots.add(slot)
-    const d: Decoder = { worker, slot, highs: new Set(), watched: new Map(), connections: new Set(), over: false }
-    decoders.set(port, d)
+    let index = own.index
+    if (index === undefined) {
+      index = 0
+      while (indexes.has(index)) index++
+      indexes.add(own.index = index)
+    }
+    own.running++
+    const program = index
+    let done = false
+    const d: Decoder = {
+      worker, slot, highs: new Set(), watched: new Map(), connections: new Set(), over: false, port: own,
+      finish () {
+        if (done) return
+        done = true
+        worker.terminate()
+        Budget.reclaim(budget, slot, program)
+        slots.delete(slot)
+        workers.delete(d)
+        if (--own.running === 0) { indexes.delete(program); own.index = undefined }
+      },
+    }
+    workers.add(d)
+    own.decoders.set(pid, d)
     worker.onmessage = event => { heard(port, d, event.data) }
     worker.onerror = event => {
       log(`orivon-gl: a program's graphics Worker failed: ${event.message || 'it did not load'}`)
       for (const connection of d.connections) port.postMessage({ type: 'close', connection } satisfies ToHost)
-      drop(port, d, true)
+      drop(d, true)
     }
-    worker.postMessage({ type: 'start', translatorUrl: options.translatorUrl, highs: highs(d), budget, slot, takes: options.takes !== undefined })
+    worker.postMessage({ type: 'start', translatorUrl: options.translatorUrl, highs: highs(d), budget, slot, program, takes: options.takes !== undefined })
     return d
   }
 
   const receive = (port: MessagePort, message: FromHost): void => {
-    let d = decoders.get(port)
+    const own = ports.get(port)
+    if (own === undefined) return
+    // About a memory file, which any of them may hold.
+    if (message.type === 'mapped' || message.type === 'resized' || message.type === 'bytes') {
+      for (const d of own.decoders.values()) d.worker.postMessage({ type: 'from', message })
+      return
+    }
     const files = message.type === 'data' ? message.files : []
+    if (message.type === 'open') own.pids.set(message.connection, message.pid)
+    const pid = own.pids.get(message.connection)
+    let d = pid === undefined ? undefined : own.decoders.get(pid)
     if (message.type === 'open') {
-      d ??= start(port)
-      if (d === undefined) { port.postMessage({ type: 'close', connection: message.connection } satisfies ToHost); return }
+      d ??= start(port, message.pid)
+      if (d === undefined) { own.pids.delete(message.connection); port.postMessage({ type: 'close', connection: message.connection } satisfies ToHost); return }
       clearTimeout(d.linger)
       d.connections.add(message.connection)
     }
+    if (message.type === 'close') own.pids.delete(message.connection)
     if (d === undefined) {
       for (const f of files) {
         if (f.kind === 'pipe') f.port.close()
@@ -162,8 +219,8 @@ export function gpuSockets (options: GpuOptions): Gpu {
 
   const ended = (program: number): void => {
     for (const port of programs.get(program) ?? []) {
-      const d = decoders.get(port)
-      if (d !== undefined) drop(port, d, false)
+      for (const d of [...ports.get(port)?.decoders.values() ?? []]) drop(d, false)
+      ports.delete(port)
       port.close()
     }
     programs.delete(program)
@@ -171,6 +228,7 @@ export function gpuSockets (options: GpuOptions): Gpu {
 
   return {
     connect (port, program) {
+      ports.set(port, { decoders: new Map(), pids: new Map(), running: 0 })
       port.onmessage = (event: MessageEvent<FromHost>) => { receive(port, event.data) }
       programs.set(program, [...programs.get(program) ?? [], port])
     },

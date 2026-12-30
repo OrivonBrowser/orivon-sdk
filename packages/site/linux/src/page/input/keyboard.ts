@@ -3,7 +3,7 @@
 
 import type { InputEvent } from '../../seams.js'
 import { evdevCode } from './evdev.js'
-import { keymapText, SPARE_COUNT, SPARE_FIRST } from './keymap.js'
+import { keymapText, SPARE_CODES, SPARE_COUNT } from './keymap.js'
 import { Layout } from './layout.js'
 import { type Modifiers, modifiersOf, type ModifierSource, NONE, sameModifiers } from './modifiers.js'
 
@@ -33,6 +33,10 @@ export function isPaste (event: Pick<KeyLike, 'code'> & ModifierSource): boolean
 
 /** The evdev codes of the keys that are modifiers or locks. */
 const MODIFIER_KEYS: ReadonlySet<number> = new Set([29, 42, 54, 56, 58, 69, 97, 100, 125, 126])
+
+/** The keys with a name and no character that a phone's keyboard or a tool presses with no `code`: evdev codes. */
+const NAMED_KEYS: ReadonlyMap<string, number> = new Map([['Enter', 28], ['Backspace', 14], ['Tab', 15], ['Escape', 1], ['Delete', 111], ['Insert', 110],
+  ['ArrowUp', 103], ['ArrowDown', 108], ['ArrowLeft', 105], ['ArrowRight', 106], ['Home', 102], ['End', 107], ['PageUp', 104], ['PageDown', 109]])
 
 export class Keyboard {
   readonly layout = new Layout()
@@ -89,7 +93,9 @@ export class Keyboard {
     if (learned) this.sendKeymap()
     if (code === undefined) {
       // A key with no code (a phone's keyboard, an automation tool): its character is typed.
-      if ([...event.key].length === 1) this.type(event.key, event.timeStamp)
+      const named = NAMED_KEYS.get(event.key)
+      if (named !== undefined) this.tap(named, event.timeStamp)
+      else if ([...event.key].length === 1) this.type(event.key, event.timeStamp)
       return
     }
     // The program repeats a held key itself.
@@ -147,6 +153,7 @@ export class Keyboard {
 
   private type (char: string, stamp: number): void {
     if (char === '\n' || char === '\r') return this.tap(28, stamp)
+    if (char === '\t') return this.tap(15, stamp)
     if (char < ' ') return
     if (this.assign(char)) this.sendKeymap()
     this.tap([...this.spare].find(([, have]) => have === char)?.[0] as number, stamp)
@@ -155,7 +162,7 @@ export class Keyboard {
   /** Gives `char` a key of its own; false where it has one, or needs none. */
   private assign (char: string): boolean {
     if (char < ' ' || [...this.spare.values()].includes(char)) return false
-    this.spare.set(SPARE_FIRST + this.nextSpare, char)
+    this.spare.set(SPARE_CODES[this.nextSpare] as number, char)
     this.nextSpare = (this.nextSpare + 1) % SPARE_COUNT
     return true
   }
@@ -166,7 +173,9 @@ export class Keyboard {
   }
 }
 
-export const time = (stamp: number): number => Math.round(stamp) >>> 0
+// An event's stamp counts from this page's start; a program compares it with frame times and CLOCK_MONOTONIC, whose
+// zero is the time origin's.
+export const time = (stamp: number): number => Math.round(performance.timeOrigin + stamp) >>> 0
 
 const encoder = new TextEncoder()
 export const utf8Length = (text: string): number => encoder.encode(text).length

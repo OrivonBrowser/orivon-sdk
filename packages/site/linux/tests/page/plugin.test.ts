@@ -300,3 +300,25 @@ describe('the microphone', () => {
     expect(wants('told.wasm', 'SDL_Init', { microphone: true })).toEqual({ microphone: true })
   })
 })
+
+describe('a program that starts an X11 program among its files', () => {
+  const name = (text: string): number[] => [text.length, ...Buffer.from(text)]
+  /** A module that imports the one function a program starts another with. */
+  const spawner = (): Buffer => {
+    const body = [1, ...name('wasix_32v1'), ...name('proc_spawn'), 0, 0]
+    return Buffer.from([...plain, 2, body.length, ...body])
+  }
+  const site = async (program: Uint8Array): Promise<string> => {
+    put('shell.wasm', program)
+    put('xprograms/xterm.wasm', Buffer.concat([plain, Buffer.from([0, 16, 0]), Buffer.from('/tmp/.X11-unix/')]))
+    for (const file of ['bin/Xwayland', 'bin/xsession']) put(`runtime/x11/${file}`)
+    const { built: made } = await run({ program: 'shell.wasm', files: 'xprograms' })
+    return Buffer.from(made.files['app.json']).toString()
+  }
+  it('is run by xsession, which gives it a DISPLAY', async () => {
+    expect(await site(spawner())).toContain('"argv0":"xsession"')
+  })
+  it('is run as it is where it can start nothing', async () => {
+    expect(await site(threaded)).not.toContain('xsession')
+  })
+})

@@ -1,0 +1,11 @@
+# The SDL probes, built as a developer builds a program: the released sets through pkg-config and CMake.
+cmake_minimum_required(VERSION 3.16)
+project(sdl_probes C)
+set(SDL_VERSION_PROBES "" CACHE STRING "2 or 3: which library's probes to build")
+file(GLOB probes CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*${SDL_VERSION_PROBES}.c")
+find_package(SDL${SDL_VERSION_PROBES} REQUIRED CONFIG)
+foreach(source ${probes})
+  get_filename_component(name ${source} NAME_WE)
+  add_executable(${name} ${source})
+  target_link_libraries(${name} $<IF:$<STREQUAL:${SDL_VERSION_PROBES},3>,SDL3::SDL3,SDL2::SDL2>)
+endforeach()

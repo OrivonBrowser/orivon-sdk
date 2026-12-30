@@ -1,0 +1,6 @@
+[{"type":"expect","text":"ready","limit":60000},{"type":"sleep","ms":3000},
+{"type":"move","x":100,"y":350},{"type":"down"},{"type":"move","x":100,"y":300},{"type":"move","x":100,"y":200},{"type":"move","x":100,"y":150},{"type":"up"},{"type":"sleep","ms":2500},
+{"type":"hide"},{"type":"sleep","ms":4000},{"type":"show"},{"type":"sleep","ms":3000},
+{"type":"resize","width":500,"height":400},{"type":"sleep","ms":2000},{"type":"shot","name":"small"},
+{"type":"resize","width":1000,"height":700},{"type":"sleep","ms":2000},{"type":"shot","name":"big"},
+{"type":"zoom","to":"in"},{"type":"sleep","ms":2000},{"type":"shot","name":"zoomed"},{"type":"zoom","to":"reset"},{"type":"sleep","ms":1500},{"type":"close"}]

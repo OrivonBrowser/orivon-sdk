@@ -56,6 +56,11 @@ OVK VkResult VKAPI_CALL vkCreateRenderPass(VkDevice d, const VkRenderPassCreateI
       to->resolve[c] = from->pResolveAttachments ? from->pResolveAttachments[c].attachment : VK_ATTACHMENT_UNUSED;
     }
     to->depth = from->pDepthStencilAttachment ? from->pDepthStencilAttachment->attachment : VK_ATTACHMENT_UNUSED;
+    /* Each aspect has a layout of its own: the two mixed ones of 1.1 keep one of them writable. */
+    VkImageLayout layout = from->pDepthStencilAttachment ? from->pDepthStencilAttachment->layout : VK_IMAGE_LAYOUT_UNDEFINED;
+    to->depth_read_only = layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL ? 3
+      : layout == VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL ? 1
+      : layout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_STENCIL_READ_ONLY_OPTIMAL ? 2 : 0;
     to->ninput = from->inputAttachmentCount > 8 ? 8 : from->inputAttachmentCount;
     for (uint32_t c = 0; c < to->ninput; c++) to->input[c] = from->pInputAttachments[c].attachment;
   }
@@ -96,6 +101,28 @@ static void attachment_formats(const VkGraphicsPipelineCreateInfo *i, uint32_t *
   for (uint32_t c = 0; c < s->ncolor; c++) color[c] = s->color[c] == VK_ATTACHMENT_UNUSED ? 0 : p->attach[s->color[c]].format;
   if (s->depth != VK_ATTACHMENT_UNUSED) *depth = p->attach[s->depth].format;
 }
+/* WebGPU has one stencil reference and one pair of masks for both faces, where Vulkan has them per face: each is taken
+ * from the face that reads it and is drawn, so that faces which differ only in what they do not read draw right. */
+static int reads_reference(const VkStencilOpState *s) {
+  return (s->compareOp != VK_COMPARE_OP_NEVER && s->compareOp != VK_COMPARE_OP_ALWAYS) ||
+         s->failOp == VK_STENCIL_OP_REPLACE || s->passOp == VK_STENCIL_OP_REPLACE || s->depthFailOp == VK_STENCIL_OP_REPLACE;
+}
+static int reads_compare(const VkStencilOpState *s) { return s->compareOp != VK_COMPARE_OP_NEVER && s->compareOp != VK_COMPARE_OP_ALWAYS; }
+static int writes_stencil(const VkStencilOpState *s) { return s->failOp != VK_STENCIL_OP_KEEP || s->passOp != VK_STENCIL_OP_KEEP || s->depthFailOp != VK_STENCIL_OP_KEEP; }
+static uint32_t shared_face(int front_reads, uint32_t front, int back_reads, uint32_t back, int said) {
+  if (front_reads && back_reads && front != back && said) OVK_UNSUPPORTED("a stencil reference or mask that differs between front and back faces");
+  return front_reads || !back_reads ? front : back;
+}
+/* The two faces with the values both are drawn with. */
+static void one_stencil(const VkStencilOpState *front, const VkStencilOpState *back, VkCullModeFlags cull, uint32_t dynamic, VkStencilOpState out[2]) {
+  int f = !(cull & VK_CULL_MODE_FRONT_BIT), b = !(cull & VK_CULL_MODE_BACK_BIT);
+  uint32_t reference = shared_face(f && reads_reference(front), front->reference, b && reads_reference(back), back->reference, !(dynamic & 4));
+  uint32_t compare = shared_face(f && reads_compare(front), front->compareMask, b && reads_compare(back), back->compareMask, !(dynamic & 1));
+  uint32_t write = shared_face(f && writes_stencil(front), front->writeMask, b && writes_stencil(back), back->writeMask, !(dynamic & 2));
+  out[0] = *front; out[1] = *back;
+  for (int k = 0; k < 2; k++) { out[k].reference = reference; out[k].compareMask = compare; out[k].writeMask = write; }
+}
+
 static void stencil_face(struct words *o, const VkStencilOpState *s) {
   word(o, s->failOp); word(o, s->passOp); word(o, s->depthFailOp); word(o, s->compareOp);
   word(o, s->compareMask); word(o, s->writeMask);
@@ -106,6 +133,7 @@ static VkResult create(uint16_t op, struct words *o, struct ovk_pipeline *p) {
   uint32_t answer[2 + OVK_STORES] = { 1 };
   VkResult result = ovk_call(op, o->w, o->n, answer, sizeof answer);
   free(o);
+  if (result == VK_SUCCESS && answer[0] == (uint32_t)VK_ERROR_OUT_OF_DEVICE_MEMORY) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
   if (result != VK_SUCCESS || answer[0]) return VK_ERROR_INITIALIZATION_FAILED;
   p->stores_all = answer[1] > OVK_STORES;
   p->nstores = p->stores_all ? 0 : answer[1];
@@ -162,7 +190,9 @@ static VkResult graphics(const VkGraphicsPipelineCreateInfo *i, VkPipeline *out)
   }
   const VkPipelineRasterizationStateCreateInfo *r = i->pRasterizationState;
   self->base.strip = i->pInputAssemblyState->topology == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || i->pInputAssemblyState->topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-  word(o, i->pInputAssemblyState->topology);
+  /* WebGPU restarts a strip at the largest index by itself; a fan is made into a list, which needs telling. */
+  int fan_restart = i->pInputAssemblyState->primitiveRestartEnable && i->pInputAssemblyState->topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
+  word(o, (uint32_t)i->pInputAssemblyState->topology | (fan_restart ? 0x100u : 0u));
   word(o, r->cullMode);
   word(o, r->frontFace);
   word(o, r->depthBiasEnable);
@@ -188,7 +218,18 @@ static VkResult graphics(const VkGraphicsPipelineCreateInfo *i, VkPipeline *out)
   word(o, z ? z->depthWriteEnable : 0);
   word(o, z ? z->depthCompareOp : VK_COMPARE_OP_ALWAYS);
   word(o, z ? z->stencilTestEnable : 0);
-  if (z && z->stencilTestEnable) { stencil_face(o, &z->front); stencil_face(o, &z->back); }
+  const VkPipelineDynamicStateCreateInfo *dyn = i->pDynamicState;
+  VkStencilOpState faces[2] = { 0 };
+  if (z && z->stencilTestEnable) {
+    uint32_t set = 0; /* 1 the compare mask, 2 the write mask, 4 the reference */
+    for (uint32_t k = 0; dyn && k < dyn->dynamicStateCount; k++) {
+      if (dyn->pDynamicStates[k] == VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK) set |= 1;
+      if (dyn->pDynamicStates[k] == VK_DYNAMIC_STATE_STENCIL_WRITE_MASK) set |= 2;
+      if (dyn->pDynamicStates[k] == VK_DYNAMIC_STATE_STENCIL_REFERENCE) set |= 4;
+    }
+    one_stencil(&z->front, &z->back, r->cullMode, set, faces);
+    stencil_face(o, &faces[0]); stencil_face(o, &faces[1]);
+  }
 
   const VkPipelineColorBlendStateCreateInfo *b = ncolor && !discard ? i->pColorBlendState : 0;
   word(o, ncolor);
@@ -207,7 +248,6 @@ static VkResult graphics(const VkGraphicsPipelineCreateInfo *i, VkPipeline *out)
   if (b && b->logicOpEnable) OVK_UNSUPPORTED("logic operations");
 
   /* What the pipeline fixes and does not leave to the command buffer is recorded when it is bound. */
-  const VkPipelineDynamicStateCreateInfo *dyn = i->pDynamicState;
   int fixed_viewport = 1, fixed_scissor = 1, fixed_blend = 1, fixed_ref = 1, dynamic_bias = 0, dynamic_masks = 0; /* 1 the compare mask, 2 the write mask */
   for (uint32_t k = 0; dyn && k < dyn->dynamicStateCount; k++) {
     switch (dyn->pDynamicStates[k]) {
@@ -229,13 +269,13 @@ static VkResult graphics(const VkGraphicsPipelineCreateInfo *i, VkPipeline *out)
   }
   if (z && z->stencilTestEnable) {
     self->has_masks = 3 & ~dynamic_masks;
-    self->masks[0] = z->front.compareMask; self->masks[1] = z->front.writeMask;
+    self->masks[0] = faces[0].compareMask; self->masks[1] = faces[0].writeMask;
   }
   const VkPipelineViewportStateCreateInfo *vp = discard ? 0 : i->pViewportState;
   if (fixed_viewport && vp && vp->pViewports) { self->has_viewport = 1; self->viewport = vp->pViewports[0]; }
   if (fixed_scissor && vp && vp->pScissors) { self->has_scissor = 1; self->scissor = vp->pScissors[0]; }
   if (fixed_blend && b) { self->has_blend = 1; memcpy(self->blend, b->blendConstants, sizeof self->blend); }
-  if (fixed_ref && z && z->stencilTestEnable) { self->has_reference = 1; self->reference = z->front.reference; }
+  if (fixed_ref && z && z->stencilTestEnable) { self->has_reference = 1; self->reference = faces[0].reference; }
 
   VkResult result = create(OP_GRAPHICS_PIPELINE, o, &self->base);
   if (result != VK_SUCCESS) { free(self); return result; }

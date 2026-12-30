@@ -10,7 +10,7 @@ Order, after `scripts/env.sh` of the C library is sourced and `SHIM` names the h
 
 1. This computer (the reference, and the host tools): `qtbase.sh linux`, then `qtshadertools.sh`, `qtsvg.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `linux`.
 2. In `$ORIVON_DEPS/eh` (default `$W/deps/eh`), already installed: zlib, libpng, FreeType, expat, fontconfig, xkbcommon, libwayland, D-Bus, and EGL and OpenGL ES from `gpu/gl/build.sh`. Hunspell for FeatherPad: `hunspell.sh wasm`.
-3. With the C library: `qtbase.sh wasm`, then `qtsvg.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `wasm`.
+3. With the C library: `qtbase.sh wasm`, then `qtshadertools.sh`, `qtsvg.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `wasm`.
 
 | File | What it is |
 |---|---|

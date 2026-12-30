@@ -5,6 +5,7 @@
 #define HEAD 7
 #define PER_COLOR 8
 #define TAIL 7
+#define OVK_READ_ONLY 0xffffffffu /* in place of a store operation (pass.ts) */
 
 static uint32_t id_of(struct ovk_view *v) { return v ? v->id : 0; }
 
@@ -44,6 +45,9 @@ static void subpass(CB c) {
     o[2] = after ? VK_ATTACHMENT_STORE_OP_STORE : p->attach[d].storeOp;
     o[4] = before ? VK_ATTACHMENT_LOAD_OP_LOAD : p->attach[d].stencilLoadOp;
     o[5] = after ? VK_ATTACHMENT_STORE_OP_STORE : p->attach[d].stencilStoreOp;
+    /* In the read-only layout the depth may be sampled while it is tested against: WebGPU is told so. */
+    if (s->depth_read_only & 1) o[2] = OVK_READ_ONLY;
+    if (s->depth_read_only & 2) o[5] = OVK_READ_ONLY;
     if (d < c->nclears) { o[3] = ovk_bits(c->clears[d].depthStencil.depth); o[6] = c->clears[d].depthStencil.stencil; }
   }
   ovk_cmd(c, CMD_BEGIN_RENDERING, w, HEAD + s->ncolor * PER_COLOR + TAIL);

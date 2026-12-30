@@ -28,7 +28,7 @@ system('libx11-data', 'locale')
 row('locale/', 'the Compose tables of libX11, from the libx11-data package of Ubuntu', 'MIT and X11')
 
 // The GTK data: what gtk-data.sh took from the built libraries, and the settings schemas of GTK itself.
-const gtk = [...bySet('base', ['adwaita-icon-theme', 'hicolor-icon-theme', 'gsettings-desktop-schemas', 'shared-mime-info']), ...SETS.gtk3.components, ...SETS.gtk4.components]
+const gtk = [...bySet('base', ['adwaita-icon-theme', 'hicolor-icon-theme', 'gsettings-desktop-schemas', 'shared-mime-info']), ...SETS.gtk3.components, ...SETS.gtk4.components].filter((one) => one.recipe !== 'librsvg')
 await licenceTexts(gtk, join(root, 'libs'), downloads, join(to, 'gtk'))
 for (const one of gtk) row('gtk/', `${one.recipe} (the pinned source of libs/${one.recipe}.sh)`, one.licence)
 
@@ -36,6 +36,10 @@ for (const one of gtk) row('gtk/', `${one.recipe} (the pinned source of libs/${o
 const server = SETS.x11.components.filter((one) => one.recipe !== 'motif')
 await licenceTexts(server, join(root, 'libs'), downloads, join(to, 'x11'))
 for (const one of server) row('x11/', `${one.recipe} (libs/${one.recipe}.sh)`, one.licence)
+
+// The server's core fonts, with the notices xfonts.sh put beside them.
+cpSync(join(tree, 'x11/share/fonts/X11/licenses'), join(to, 'x11/fonts'), { recursive: true })
+row('x11/share/fonts/', 'the core fonts of xfonts-base and xfonts-75dpi (libs/xfonts.sh)', 'the notices in licenses/x11/fonts/')
 
 // The crates compiled into naga.wasm.
 const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--filter-platform', 'wasm32-unknown-unknown', '--manifest-path', join(root, 'gpu/vk/naga/Cargo.toml')], { maxBuffer: 1 << 28 }).toString())

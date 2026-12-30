@@ -38,9 +38,10 @@ export class Requests {
 
   /**
    * Starts `run` and answers the request's path. `run` is given the signal that ends it: on `Close`, or with the caller.
-   * `held` says the request stays until it is closed, after its answer.
+   * `held` says the request stays until it is closed, after its answer. `always` are results every answer carries, a
+   * refusal and a failure too.
    */
-  begin (call: Call, options: Options, run: (signal: AbortSignal) => Promise<Outcome> | Outcome, held = false): string {
+  begin (call: Call, options: Options, run: (signal: AbortSignal) => Promise<Outcome> | Outcome, held = false, always: ReadonlyMap<Value, Value> = new Map()): string {
     const token = option(options, 'handle_token', 's') as string | undefined ?? `t${++this.counter}`
     if (!/^[A-Za-z0-9_]{1,255}$/.test(token)) throw invalidArgs('handle_token is not a path element')
     const path = `${PORTAL_PATH}/request/${call.sender.slice(1).replaceAll('.', '_')}/${token}`
@@ -66,7 +67,7 @@ export class Requests {
     const answer = (outcome: Outcome): void => {
       if (abort.signal.aborted) return
       // After the method's reply, which the caller reads first.
-      this.service.signal(path, REQUEST_IFACE, 'Response', 'ua{sv}', [outcome.response, outcome.results ?? new Map()], call.sender)
+      this.service.signal(path, REQUEST_IFACE, 'Response', 'ua{sv}', [outcome.response, new Map([...always, ...(outcome.results ?? [])])], call.sender)
       if (!held) this.end(path)
     }
     const failed = (error: unknown): void => {

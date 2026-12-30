@@ -45,6 +45,21 @@ describe('a program that is slow', () => {
 })
 
 describe('a window that filled the screen', () => {
+  it('gives the page back while minimized, and takes it again when restored', async () => {
+    const asked: boolean[] = []
+    const { server } = start({ shell: { fullscreen: on => { asked.push(on) } } })
+    const program = new Program(server)
+    const scene = await window(program)
+    program.request(scene.toplevel, 'set_fullscreen', 0)
+    await program.settle()
+    program.request(scene.toplevel, 'set_minimized')
+    await program.settle()
+    // The page tells the server what the browser then did.
+    server.fullscreen(false)
+    server.restore(server.windows.toplevels[0]?.id ?? 0)
+    expect(asked).toEqual([true, false, true])
+  })
+
   it('gives the page back when it closes', async () => {
     const asked: boolean[] = []
     const { server } = start({ shell: { fullscreen: on => { asked.push(on) } } })
@@ -97,6 +112,21 @@ describe('a program the person is not working in', () => {
     await back.settle()
     await front.settle()
     expect(front.of('leave')).toEqual([])
+  })
+
+  it('does not set the clipboard or the primary selection, though it names a serial', async () => {
+    const { front, back, scene } = await two()
+    const manager = scene.globals.wl_data_device_manager as number
+    const device = back.request(manager, 'get_data_device', { new: core.wlDataDevice }, scene.seat)
+    const source = back.request(manager, 'create_data_source', { new: core.wlDataSource })
+    back.request(source, 'offer', 'text/plain')
+    await front.settle()
+    const before = front.of('selection').length
+    for (const serial of [0, 1, 0xffffffff]) back.request(device, 'set_selection', source, serial)
+    await back.settle()
+    await front.settle()
+    expect(front.of('selection').slice(before)).toEqual([])
+    expect(back.of('error')).toEqual([])
   })
 
   it('does not take the keyboard with a menu', async () => {
@@ -420,6 +450,18 @@ describe('a game that holds the pointer', () => {
     const { held, server } = await locked()
     server.input({ type: 'focus', on: false })
     server.input({ type: 'focus', on: true })
+    expect(held).toEqual([true, false, true])
+  })
+
+  it('is told when the browser takes the lock away, and locks again at the next press', async () => {
+    const { held, server, program } = await locked()
+    server.input({ type: 'unlocked' })
+    await program.settle()
+    expect(program.of('unlocked')).toHaveLength(1)
+    server.input(at('down', 390, 290))
+    server.input(at('up', 390, 290))
+    await program.settle()
+    expect(program.of('locked')).toHaveLength(2)
     expect(held).toEqual([true, false, true])
   })
 

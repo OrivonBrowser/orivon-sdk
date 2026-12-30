@@ -3,7 +3,8 @@
 
 import type { MinimizedWindow } from './protocol.js'
 
-const ROW = { position: 'absolute', left: '0', bottom: '0', display: 'flex', gap: '4px', padding: '4px', maxWidth: '100%', overflow: 'auto', zIndex: '1' }
+// Many windows wrap onto more lines, so that no button shrinks to a letter and none is off the edge.
+const ROW = { position: 'absolute', left: '0', bottom: '0', display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '4px', maxWidth: '100%', maxHeight: '50%', boxSizing: 'border-box', overflow: 'auto', zIndex: '1' }
 const BUTTON = { font: '13px/1.4 sans-serif', padding: '4px 12px', maxWidth: '16em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: '#2b2b2bf0', color: '#eee', border: '1px solid #555', borderRadius: '4px', cursor: 'pointer' }
 
 export function minimizedRow (container: HTMLElement, restore: (window: number) => void): { show (windows: readonly MinimizedWindow[]): void } {

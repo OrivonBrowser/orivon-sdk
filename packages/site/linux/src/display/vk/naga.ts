@@ -3,6 +3,8 @@
 export interface Binding {
   group: number
   binding: number
+  /** Of a buffer: the smallest range a binding of it may have. */
+  size?: number
   type: 'uniform' | 'storage' | 'read-only-storage' | 'sampler' | 'texture' | 'storage-texture' | 'none'
   comparison?: boolean
   dim?: GPUTextureViewDimension
@@ -13,9 +15,10 @@ export interface Binding {
 }
 
 /** `used` and `written` are places in `bindings`. */
-export interface EntryPoint { name: string, stage: 'vertex' | 'fragment' | 'compute', workgroup: [number, number, number], used: number[], written: number[] }
+export interface EntryPoint { name: string, stage: 'vertex' | 'fragment' | 'compute', workgroup: [number, number, number], used: number[], written: number[], outputs?: number[] }
 
-export interface Translated { wgsl: string, push: 'uniform' | 'storage' | null, bindings: Binding[], entries: EntryPoint[] }
+/** `warnings`: what was translated and is not as Vulkan has it. `zeroBase`: the shader reads gl_BaseVertex or gl_BaseInstance as 0. */
+export interface Translated { warnings?: string[], zeroBase?: true, wgsl: string, push: 'uniform' | 'storage' | null, bindings: Binding[], entries: EntryPoint[] }
 
 interface Exports {
   memory: WebAssembly.Memory
@@ -26,7 +29,7 @@ interface Exports {
 }
 
 /** VERSION of gpu/vk/naga: a module built from other sources is refused. */
-export const TRANSLATOR_VERSION = 1
+export const TRANSLATOR_VERSION = 3
 
 /** A naga.wasm that does not go with this decoder. */
 export class OtherBuild extends Error {}
@@ -35,8 +38,9 @@ export const NO_FLIP = 1
 /** The viewport's depth runs from far to near: the vertex shader turns z over. */
 export const REVERSE_Z = 2
 
-/** `arrays` and `swizzles` are triples: (set, binding, first place) and (set, WGSL binding, swizzle). */
-export type Translator = (code: Uint32Array, spec: [number, number][], flags: number, arrays: number[], swizzles: number[]) => Translated
+/** `arrays` and `swizzles` are triples: (set, binding, first place) and (set, WGSL binding, swizzle); `widths` are pairs:
+ *  (location, components) of the vertex outputs a fragment shader reads. */
+export type Translator = (code: Uint32Array, spec: [number, number][], flags: number, arrays: number[], swizzles: number[], widths?: number[]) => Translated
 
 export function translatorOf (instance: WebAssembly.Instance): Translator {
   const x = instance.exports as unknown as Exports
@@ -48,8 +52,9 @@ export function translatorOf (instance: WebAssembly.Instance): Translator {
     new Uint32Array(x.memory.buffer, at, words.length).set(words)
     return at
   }
-  return (code, spec, flags, arrays, swizzles) => {
-    const extra = [arrays.length / 3, ...arrays, swizzles.length / 3, ...swizzles]
+  const said = new Set<string>()
+  return (code, spec, flags, arrays, swizzles, widths = []) => {
+    const extra = [arrays.length / 3, ...arrays, swizzles.length / 3, ...swizzles, widths.length / 2, ...widths]
     const at = give(code)
     const pairs = give(spec.flat())
     const more = give(extra)
@@ -63,6 +68,10 @@ export function translatorOf (instance: WebAssembly.Instance): Translator {
     x.vk_free(out, length + 4)
     const result = JSON.parse(json) as ({ ok: true } & Translated) | { ok: false, error: string }
     if (!result.ok) throw new Error(result.error)
+    for (const warning of result.warnings ?? []) {
+      if (!said.has(warning)) console.warn(`orivon vulkan: ${warning}`)
+      said.add(warning)
+    }
     return result
   }
 }

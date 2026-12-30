@@ -43,23 +43,24 @@ export function serveDecoder (scope: DecoderScope, gpu: () => GPU | undefined = 
     return high
   }
 
-  const start = (translatorUrl: string): GpuServer => {
+  const start = (translatorUrl: string, count: Budget): GpuServer => {
     let translator: Promise<Translator> | undefined
     const send = (message: Extract<FromDecoder, { type: 'host' }>['message']): void => { post({ type: 'host', message }) }
     // A fetch that failed is asked again by the next shader.
     const load = async (): Promise<Translator> => await (translator ??= loadTranslator(translatorUrl).catch((e: unknown) => { translator = undefined; throw e }))
     let made: ReturnType<typeof vkApi> | undefined
-    const vk: ReturnType<typeof vkApi> = { open: (...args) => (made ??= vkApi({ gpu: source(), translator: load, frames, log, send, ...(takes ? { probe: async (device: GPUDevice) => await frameThrough(device, shown) } : {}) })).open(...args) }
+    const vk: ReturnType<typeof vkApi> = { open: (...args) => (made ??= vkApi({ gpu: source(), translator: load, frames, log, send, count, ...(takes ? { probe: async (device: GPUDevice) => await frameThrough(device, shown) } : {}) })).open(...args) }
     return createGpuServer(send, frames, { vk }, { log, tokenHigh })
   }
 
   scope.onmessage = ({ data }) => {
     switch (data.type) {
       case 'start':
-        useBudget(new Budget(data.budget, data.slot))
+        const budget = new Budget(data.budget, data.slot, data.program)
+        useBudget(budget)
         highs.push(...data.highs)
         takes = data.takes
-        server = start(data.translatorUrl)
+        server = start(data.translatorUrl, budget)
         break
       case 'from': server?.receive(data.message); break
       case 'shown': frames.shown(data.token); break

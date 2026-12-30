@@ -1,0 +1,13 @@
+#version 450
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 1) buffer Out { uint o[]; };
+layout(set = 0, binding = 8) uniform usampler2D t;
+// At the middle of each texel, as a pass drawn one to one samples: the texel (x, y) holds (30x+5, 30y+7).
+void main() {
+  for (int y = 0; y < 8; y++)
+    for (int x = 0; x < 8; x++) {
+      uvec4 c = texture(t, (vec2(x, y) + 0.5) / 8.0);
+      o[y * 8 + x] = c.r | (c.g << 8) | (c.a << 16);
+    }
+  o[64] = texture(t, vec2(-0.0625, 1.0625)).r;
+}

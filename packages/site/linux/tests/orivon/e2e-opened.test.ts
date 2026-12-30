@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
 import { assertNoElectronSurvivors } from '../support/launch-electron.mjs'
 import { pressCommand } from '../support/e2e-helpers.js'
-import { browser, closeElectronApp, colours, delay, open, picture, previewSite, siteBuilt, waitFor, type Browser } from './support.js'
+import { browser, closeElectronApp, colours, delay, open, picture, previewSite, siteBuilt, waitFor, type Browser, closeTab } from './support.js'
 
 afterAll(async () => { expect(await assertNoElectronSurvivors()).toEqual([]) })
 
@@ -116,7 +116,7 @@ for (const program of PROGRAMS.filter((one) => only === undefined || only.includ
         await delay(1000)
         await pressCommand(on.app, 'orivon', 'tab.previous')
         await delay(500)
-        await pressCommand(on.app, site.url, 'tab.close')
+        await closeTab(on, site.url)
         expect(await waitFor(() => page.isClosed(), 20_000), 'the tab stayed').toBe(true)
         const errors = on.errors.filter((one) => !one.startsWith('https://'))
         console.log(`${program.name}: console errors ${String(errors.length)}\n${errors.join('\n').slice(0, 2000)}`)

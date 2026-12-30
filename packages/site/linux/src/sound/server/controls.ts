@@ -1,7 +1,7 @@
 // Volumes, mutes, names, properties and buffer sizes.
 import { CMD, ERR, EVENT, NONE, Refused } from './protocol.ts'
 import { validSpec } from './formats.ts'
-import { merged } from './tagstruct.ts'
+import { merged, text, type Proplist } from './tagstruct.ts'
 import type { Connection, Handler } from './connection.ts'
 import type { PlaybackState, RecordState } from './server.ts'
 
@@ -55,24 +55,81 @@ const outputVolume: Handler = (connection, args, _reply, _tag, command) => {
   connection.server.subscribed(EVENT.sourceOutput, EVENT.change, s.index)
 }
 
+/** The new name is the stream's `media.name` too, as a daemon keeps them. */
 const name: Handler = (connection, args, _reply, _tag, command) => {
   const channel = args.u32()
   const value = args.string() ?? ''
-  const s = command === CMD.playbackName ? connection.playback(channel) : connection.record(channel)
+  const playback = command === CMD.playbackName
+  const s = playback ? connection.playback(channel) : connection.record(channel)
   s.name = value
+  changed(connection, playback, s.index)
+}
+
+const changed = (connection: Connection, playback: boolean, index: number): void => {
+  connection.server.subscribed(playback ? EVENT.sinkInput : EVENT.sourceOutput, EVENT.change, index)
+}
+
+// pa_update_mode_t: 0 puts the new list in place of the old, 1 adds only what is missing, 2 adds and replaces.
+function updated (old: Proplist, mode: number, next: Proplist): Proplist {
+  if (mode === 0) return merged(new Map(), next)
+  if (mode === 1) return merged(new Map(), merged(next, old))
+  return merged(old, next)
 }
 
 const proplist: Handler = (connection, args, _reply, _tag, command) => {
   if (command === CMD.updateClientProplist) {
-    args.u32()                                     // how to merge: the newer value wins
-    connection.client.props = merged(connection.client.props, args.proplist())
+    const mode = args.u32()
+    connection.client.props = updated(connection.client.props, mode, args.proplist())
+    connection.server.subscribed(EVENT.client, EVENT.change, connection.client.index)
     return
   }
   const channel = args.u32()
-  const s = command === CMD.updatePlaybackProplist ? connection.playback(channel) : connection.record(channel)
-  args.u32()
-  s.props = merged(s.props, args.proplist())
+  const playback = command === CMD.updatePlaybackProplist
+  const s = playback ? connection.playback(channel) : connection.record(channel)
+  const mode = args.u32()
+  const given = args.proplist()
+  s.props = updated(s.props, mode, given)
+  const media = given.get('media.name')
+  if (media !== undefined) s.name = text(media) ?? s.name
+  changed(connection, playback, s.index)
 }
+
+const removeProplist: Handler = (connection, args, _reply, _tag, command) => {
+  const playback = command === CMD.removePlaybackProplist
+  const s = command === CMD.removeClientProplist ? undefined : playback ? connection.playback(args.u32()) : connection.record(args.u32())
+  const props = new Map(s === undefined ? connection.client.props : s.props)
+  for (let key = args.string(); key !== null; key = args.string()) props.delete(key)
+  if (s === undefined) {
+    connection.client.props = props
+    connection.server.subscribed(EVENT.client, EVENT.change, connection.client.index)
+  } else {
+    s.props = props
+    changed(connection, playback, s.index)
+  }
+}
+
+/** A program may move its stream to the one sink or source there is. */
+const move: Handler = (connection, args, _reply, _tag, command) => {
+  const playback = command === CMD.moveSinkInput
+  const s = playback ? input(connection, args.u32()) : output(connection, args.u32())
+  device(args, playback ? 'orivon_output' : 'orivon_microphone')
+  changed(connection, playback, s.index)
+}
+
+/** The default is what there is: naming anything else is an error. */
+const setDefault: Handler = (_connection, args, _reply, _tag, command) => {
+  const given = args.string()
+  if (given === null || (given !== (command === CMD.setDefaultSink ? 'orivon_output' : 'orivon_microphone') && !given.startsWith('@DEFAULT_'))) throw new Refused(ERR.noEntity)
+}
+
+/** A sink or source with no ports, as the null sink of a daemon has none. */
+const port: Handler = (_connection, args, _reply, _tag, command) => {
+  device(args, command === CMD.sinkPort ? 'orivon_output' : 'orivon_microphone')
+  throw new Refused(ERR.notImplemented)
+}
+
+/** Cards, modules, samples and port offsets: there are none to name. */
+const absent: Handler = () => { throw new Refused(ERR.noEntity) }
 
 const ignored: Handler = () => {}
 
@@ -111,8 +168,11 @@ export const CONTROLS: Record<number, Handler> = {
   [CMD.sourceOutputVolume]: outputVolume, [CMD.sourceOutputMute]: outputVolume,
   [CMD.playbackName]: name, [CMD.recordName]: name,
   [CMD.updateClientProplist]: proplist, [CMD.updatePlaybackProplist]: proplist, [CMD.updateRecordProplist]: proplist,
-  [CMD.removeClientProplist]: ignored, [CMD.removePlaybackProplist]: ignored, [CMD.removeRecordProplist]: ignored,
-  [CMD.setDefaultSink]: ignored, [CMD.setDefaultSource]: ignored, [CMD.suspendSink]: ignored, [CMD.suspendSource]: ignored,
+  [CMD.removeClientProplist]: removeProplist, [CMD.removePlaybackProplist]: removeProplist, [CMD.removeRecordProplist]: removeProplist,
+  [CMD.moveSinkInput]: move, [CMD.moveSourceOutput]: move,
+  [CMD.setDefaultSink]: setDefault, [CMD.setDefaultSource]: setDefault,
+  [CMD.sinkPort]: port, [CMD.sourcePort]: port, [CMD.cardProfile]: absent, [CMD.portLatencyOffset]: absent,
+  [CMD.unloadModule]: absent, [CMD.removeSample]: absent, [CMD.objectMessage]: absent, [CMD.suspendSink]: ignored, [CMD.suspendSource]: ignored,
   [CMD.playbackAttr]: playbackAttr, [CMD.recordAttr]: recordAttr,
   [CMD.playbackRate]: rate, [CMD.recordRate]: rate,
   [CMD.extension]: () => { throw new Refused(ERR.noExtension) },

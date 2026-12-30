@@ -29,13 +29,24 @@ function electron (pkg: Fields): boolean {
 /**
  * A folder with a page at its root, or in a site folder, is a site already, whatever program's files lie beside it (an
  * Emscripten project, a page that starts its own program): it is a Linux program only where the developer says so (`asked`).
+ * Beside a C or C++ build file, `docs/` holds the program's documentation and is no site folder.
  */
-const holdsPages = (files: readonly string[], pkg: Fields): boolean => files.includes('index.html') || detect(files, pkg) !== 'unknown'
+const holdsPages = (files: readonly string[], pkg: Fields, builds: boolean): boolean =>
+  files.includes('index.html') || detect(builds ? files.filter((name) => !name.startsWith('docs/')) : files, pkg) !== 'unknown'
+
+/**
+ * A C or C++ source of a folder that holds nothing else a site is made of: the program's build file is elsewhere (a folder
+ * down), or there is none. The first such source, for saying so instead of writing a web project over it.
+ */
+export function looseSources (files: readonly string[]): string | undefined {
+  if (files.includes('package.json') || files.some((name) => name.endsWith('.html')) || BUILD_FILES.some((name) => files.includes(name))) return undefined
+  return files.find((name) => /\.(c|cc|cpp|cxx)$/.test(name) && name.split('/').length <= 3)
+}
 
 export function detectLinux (root: string, files: readonly string[], pkg: Fields, asked = false): Found | undefined {
   if (electron(pkg) || pkg['gypfile'] === true || namesFramework(files, pkg) || OTHER_TOOLS.some((name) => files.includes(name))) return undefined
-  if (!asked && holdsPages(files, pkg)) return undefined
   const builds = BUILD_FILES.some((name) => files.includes(name)) || files.some((name) => !name.includes('/') && name.endsWith('.pro'))
+  if (!asked && holdsPages(files, pkg, builds)) return undefined
   if (builds) {
     const system = linuxToolNow().systemOf(root)
     if (system === undefined) return undefined

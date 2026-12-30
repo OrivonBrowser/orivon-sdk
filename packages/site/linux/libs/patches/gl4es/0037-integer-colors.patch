@@ -1,0 +1,35 @@
+diff --git a/src/gl/wrap/gl4eswraps.c b/src/gl/wrap/gl4eswraps.c
+index 358abef..c4e9e26 100644
+--- a/src/gl/wrap/gl4eswraps.c
++++ b/src/gl/wrap/gl4eswraps.c
+@@ -60,6 +60,12 @@ void APIENTRY_GL4ES gl4es_glGetTexGeniv(GLenum coord,GLenum pname,GLint *params)
+ 	if (pname==GL_TEXTURE_GEN_MODE) *params=fparams[0];
+ 	else for (int i=0; i<4; i++) params[i]=fparams[i];
+ }
++// A colour asked as an integer: 1.0 is the largest one, -1.0 its negative.
++static GLint colour_int(GLfloat c) {
++    const double v = (c>1.0f?1.0:(c<-1.0f?-1.0:(double)c))*2147483647.0;
++    return (GLint)v;
++}
++
+ void APIENTRY_GL4ES gl4es_glGetMaterialiv(GLenum face, GLenum pname, GLint * params) {
+ 	GLfloat fparams[4];
+ 	gl4es_glGetMaterialfv(face, pname, fparams);
+@@ -68,7 +74,7 @@ void APIENTRY_GL4ES gl4es_glGetMaterialiv(GLenum face, GLenum pname, GLint * par
+         if (pname==GL_COLOR_INDEXES)
+             for (int i=0; i<3; i++) params[i]=fparams[i];
+         else
+-            for (int i=0; i<4; i++) params[i]=((int)fparams[i]*32767)<<16;
++            for (int i=0; i<4; i++) params[i]=colour_int(fparams[i]);
+     }
+ }
+ void APIENTRY_GL4ES gl4es_glGetLightiv(GLenum light, GLenum pname, GLint * params) {
+@@ -88,7 +94,7 @@ void APIENTRY_GL4ES gl4es_glGetLightiv(GLenum light, GLenum pname, GLint * param
+              break;
+     }
+     if(pname==GL_AMBIENT || pname==GL_DIFFUSE || pname==GL_SPECULAR)
+-        for (int i=0; i<n; i++) params[i]=((int)fparams[i]*32767)<<16;
++        for (int i=0; i<n; i++) params[i]=colour_int(fparams[i]);
+     else
+ 	    for (int i=0; i<n; i++) params[i]=fparams[i];
+ }

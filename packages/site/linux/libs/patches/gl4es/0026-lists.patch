@@ -1,0 +1,58 @@
+diff --git a/src/gl/const.h b/src/gl/const.h
+index 8a3eb3b..4807700 100644
+--- a/src/gl/const.h
++++ b/src/gl/const.h
+@@ -434,6 +434,11 @@
+ #define GL_POLYGON_STIPPLE       0x0B42
+ #define GL_EDGE_FLAG             0x0B43
+ #define GL_CURRENT_INDEX         0x0B01
++#ifndef GL_LIST_BASE
++#define GL_LIST_MODE             0x0B30
++#define GL_LIST_BASE             0x0B32
++#define GL_LIST_INDEX            0x0B33
++#endif
+ #ifndef GL_GREEN
+ #define GL_GREEN                 0x1904
+ #define GL_BLUE                  0x1905
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 81cb97e..059482d 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -606,6 +606,15 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+                     break;
+             }
+             break;
++        case GL_LIST_BASE:
++            *params=glstate->list.base;
++            break;
++        case GL_LIST_INDEX:
++            *params=glstate->list.compiling?glstate->list.name:0;
++            break;
++        case GL_LIST_MODE:
++            *params=glstate->list.compiling?glstate->list.mode:0;
++            break;
+         case GL_CURRENT_INDEX:
+             *params=glstate->color_index;
+             break;
+diff --git a/src/gl/gl4es.c b/src/gl/gl4es.c
+index ce675c9..0c1e12b 100644
+--- a/src/gl/gl4es.c
++++ b/src/gl/gl4es.c
+@@ -863,7 +863,7 @@ void APIENTRY_GL4ES gl4es_glEndList(void) {
+         } else
+         	noerrorShimNoPurge();
+     } else
+-    	noerrorShim();
++    	errorShim(GL_INVALID_OPERATION);
+ }
+ AliasExport(void,glEndList,,());
+ 
+@@ -898,7 +898,7 @@ void APIENTRY_GL4ES gl4es_glCallLists(GLsizei n, GLenum type, const GLvoid *list
+             l = (GLubyte *)lists;                                \
+             list = 0;                                            \
+             for (j = 0; j < stride; j++) {                       \
+-                list += *(l + (i * stride + j)) << (stride - j); \
++                list = (list << 8) | *(l + (i * stride + j));    \
+             }                                                    \
+             gl4es_glCallList(list + glstate->list.base);                  \
+             break

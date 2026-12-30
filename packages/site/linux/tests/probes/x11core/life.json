@@ -1,0 +1,2 @@
+[{"type":"expect","text":"# ready","limit":90000},{"type":"resize","width":500,"height":400},{"type":"sleep","ms":4000},{"type":"shot","name":"small"},
+{"type":"expect","text":"# small","limit":30000},{"type":"resize","width":900,"height":700},{"type":"expect","text":"# failed","limit":30000},{"type":"shot","name":"large"}]

@@ -1,6 +1,6 @@
 // xdg_toplevel: the window policy. The first window fills the canvas, others float, and a dialog is
 // centred on its parent.
-import { type XdgToplevelRequests, type ZxdgToplevelDecorationV1Requests, xdgToplevelError, xdgToplevelSend, zxdgToplevelDecorationV1Send } from './gen/shell.js'
+import { type XdgToplevelRequests, type ZxdgToplevelDecorationV1Requests, xdgToplevelError, xdgToplevelSend, zxdgToplevelDecorationV1Send, zxdgToplevelDecorationV1Error } from './gen/shell.js'
 import { type Resource, dataOf } from './object.js'
 import { TITLE_HEIGHT, type Window } from './windows.js'
 import type { XdgSurface } from './xdg.js'
@@ -10,6 +10,8 @@ const SERVER_SIDE = 2
 
 /** A window with a frame of the display's: an xdg toplevel, or an X window of the window manager. */
 export type Framed = Pick<Toplevel, 'window' | 'resizing' | 'resizeTo' | 'endResize' | 'maximized' | 'fullscreen' | 'filling' | 'activate' | 'clamp' | 'configure' | 'setState' | 'close'> & {
+  /** Set where the frame's owner brings a window back itself; true when it does. */
+  restore?: () => boolean
   moved?: () => void
   /** Of a window whose drags are not Wayland's (an X one): what was dropped from outside the page goes this way. */
   drop?: (offers: ReadonlyMap<string, string>, x: number, y: number) => void
@@ -89,17 +91,24 @@ export class Toplevel {
 
   get filling (): boolean { return this.maximized || this.fullscreen }
 
+  /** Maximized with a frame of the display's, and not the first window: the frame stays, or nothing could undo it. */
+  get barred (): boolean { return this.serverSide && this.maximized && !this.fullscreen && this.xdg.server.primary !== this }
+
+  /** How much of the canvas the frame takes above a window that fills the rest. */
+  private get above (): number { return this.barred ? TITLE_HEIGHT : 0 }
+
   setState (maximized: boolean, fullscreen: boolean): void {
     const window = this.window
     const wasFilling = this.filling
-    if (fullscreen !== this.fullscreen) this.xdg.server.shell.fullscreen?.(fullscreen)
+    const unseen = window !== undefined && this.xdg.server.windows.hidden(window)
+    if (fullscreen !== this.fullscreen && !(fullscreen && unseen)) this.xdg.server.shell.fullscreen?.(fullscreen)
     this.maximized = maximized
     this.fullscreen = fullscreen
     if (window !== undefined) {
       if (!wasFilling && this.filling) this.floating = { ...window.geometry, x: window.x, y: window.y }
       window.maximized = maximized
       window.fullscreen = fullscreen
-      if (this.filling) this.xdg.server.windows.move(window, 0, 0)
+      if (this.filling) this.xdg.server.windows.move(window, 0, this.above)
       // One that filled the canvas from the start has no place to go back to: its title bar must fit above it.
       else if (wasFilling) this.xdg.server.windows.move(window, this.floating?.x ?? 40, this.floating?.y ?? 40)
       this.xdg.server.windows.changed()
@@ -109,7 +118,7 @@ export class Toplevel {
 
   private size (): { width: number, height: number } {
     const canvas = this.xdg.server.output
-    if (this.filling) return { width: canvas.width, height: canvas.height }
+    if (this.filling) return { width: canvas.width, height: canvas.height - this.above }
     if (this.resizing !== undefined) return this.resizing
     if (this.floating !== undefined) return this.floating
     return { width: 0, height: 0 }
@@ -118,7 +127,9 @@ export class Toplevel {
   firstConfigure (): void {
     const server = this.xdg.server
     const fixed = this.max.width > 0 && this.max.width === this.min.width && this.max.height === this.min.height
-    if (server.primary === undefined && this.parent === undefined && !fixed) {
+    // An X window that fills the canvas stays in sight: a Wayland window opened over it floats.
+    const covered = server.windows.toplevels.some(w => w.foreign !== undefined && w.maximized && !server.windows.hidden(w))
+    if (server.primary === undefined && this.parent === undefined && !fixed && !covered) {
       server.primary = this
       this.maximized = true
     }
@@ -162,7 +173,7 @@ export class Toplevel {
       ...(this.resizing === undefined ? [] : [STATE.resizing]), ...(this.active ? [STATE.activated] : []),
       ...(this.suspended && this.resource.version >= 6 ? [STATE.suspended] : []),
     ]
-    if (this.resource.version >= 4) xdgToplevelSend.configureBounds(this.resource, canvas.width, canvas.height - (this.filling ? 0 : TITLE_HEIGHT))
+    if (this.resource.version >= 4) xdgToplevelSend.configureBounds(this.resource, canvas.width, canvas.height - (this.filling ? this.above : TITLE_HEIGHT))
     xdgToplevelSend.configure(this.resource, size.width, size.height, new Uint8Array(Uint32Array.from(states).buffer))
     if (this.decoration !== undefined) zxdgToplevelDecorationV1Send.configure(this.decoration, this.serverSide ? SERVER_SIDE : 1)
     this.sent = this.xdg.configure()
@@ -177,6 +188,7 @@ export class Toplevel {
   decorationObject (resource: Resource): void {
     this.decoration = resource
     const set = (mode: number): void => {
+      if (mode !== 1 && mode !== SERVER_SIDE) throw resource.error(zxdgToplevelDecorationV1Error.invalidMode, `mode ${mode}`)
       this.decorate(mode === SERVER_SIDE)
       if (this.xdg.configured) this.configure()
     }
@@ -195,25 +207,42 @@ export class Toplevel {
   }
 
   mapped (window: Window): void {
-    if (this.filling) this.center(window)
-    else {
-      const canvas = this.xdg.server.output
-      const { width, height } = window.geometry
-      const over = window.parent ?? undefined
-      const count = this.xdg.server.windows.toplevels.length - 1
-      const x = over === undefined ? 40 + 30 * (count % 8) : over.x + Math.floor((over.geometry.width - width) / 2)
-      const y = over === undefined ? 40 + 30 * (count % 8) : over.y + Math.floor((over.geometry.height - height) / 2)
-      const top = window.decorated ? TITLE_HEIGHT : 0
-      this.xdg.server.windows.move(window, Math.max(0, Math.min(x, canvas.width - width)), Math.max(top, Math.min(y, canvas.height - height)))
+    this.place(window)
+    const seat = this.xdg.server.seat
+    seat.opened(window, this.xdg.server.activation.takeFor(this.xdg.surface))
+    this.adoptWaiting(window)
+  }
+
+  private place (window: Window): void {
+    if (this.filling) { this.center(window); return }
+    const canvas = this.xdg.server.output
+    const { width, height } = window.geometry
+    const over = window.parent ?? undefined
+    const count = this.xdg.server.windows.toplevels.length - 1
+    const x = over === undefined ? 40 + 30 * (count % 8) : over.x + Math.floor((over.geometry.width - width) / 2)
+    const y = over === undefined ? 40 + 30 * (count % 8) : over.y + Math.floor((over.geometry.height - height) / 2)
+    const top = window.decorated ? TITLE_HEIGHT : 0
+    this.xdg.server.windows.move(window, Math.max(0, Math.min(x, canvas.width - width)), Math.max(top, Math.min(y, canvas.height - height)))
+  }
+
+  /** A dialog drawn before the window it is a dialog of goes above it once that is drawn: it would stay under it. */
+  private adoptWaiting (window: Window): void {
+    const windows = this.xdg.server.windows
+    for (const child of windows.toplevels) {
+      const top = child.surface.toplevel
+      if (top === undefined || top.parent !== this || child.parent !== undefined || !windows.adopt(child, window)) continue
+      windows.raise(child)
+      top.place(child)
+      this.xdg.server.seat.opened(child)
     }
-    this.xdg.server.seat.opened(window, this.xdg.server.activation.takeFor(this.xdg.surface))
   }
 
   /** A program that keeps a smaller size than the canvas it was told to fill is shown in the middle. */
-  private center (window: Window): void {
+  center (window: Window): void {
     const canvas = this.xdg.server.output
     const { width, height } = window.geometry
-    this.xdg.server.windows.move(window, Math.max(0, Math.floor((canvas.width - width) / 2)), Math.max(0, Math.floor((canvas.height - height) / 2)))
+    const above = this.above
+    this.xdg.server.windows.move(window, Math.max(0, Math.floor((canvas.width - width) / 2)), above + Math.max(0, Math.floor((canvas.height - above - height) / 2)))
   }
 
   updated (window: Window, before: { width: number, height: number }): void {

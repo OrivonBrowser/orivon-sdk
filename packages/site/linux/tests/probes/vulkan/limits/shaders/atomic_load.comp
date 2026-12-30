@@ -1,0 +1,6 @@
+#version 450
+#extension GL_KHR_memory_scope_semantics : require
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 1) buffer Out { uint o[]; };
+layout(set = 0, binding = 5) buffer Atom { uint a[]; };
+void main() { o[0] = atomicLoad(a[0], gl_ScopeDevice, 0, 0); }
