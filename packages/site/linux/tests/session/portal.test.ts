@@ -225,6 +225,11 @@ describe('notifications and inhibit', () => {
     expect((await response(c, handle as Value))[0]).toBe(2)
   })
 
+  it('refuses printing with a sentence the person is shown', async () => {
+    const { c } = await start()
+    await expect(portal(c, 'Print', 'PreparePrint', 'ssa{sv}a{sv}a{sv}', ['', 'Print', new Map(), new Map(), new Map()])).rejects.toThrow('org.freedesktop.portal.Error.NotAllowed')
+  })
+
   it('tells a program there is no proxy', async () => {
     const { c } = await start()
     expect(await portal(c, 'ProxyResolver', 'Lookup', 's', ['https://example.org/'])).toEqual([['direct://']])

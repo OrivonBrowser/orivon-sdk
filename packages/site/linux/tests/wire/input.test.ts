@@ -208,6 +208,26 @@ describe('a locked pointer', () => {
   })
 })
 
+describe('relative motion where the pointer changes surface', () => {
+  it('is told neither with a leave nor with an enter: Xwayland would move its pointer by it', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await seated(program, ['zwp_relative_pointer_manager_v1'])
+    program.request(scene.globals.zwp_relative_pointer_manager_v1 as number, 'get_relative_pointer', { new: input.zwpRelativePointerV1 }, scene.pointer)
+    server.input(at('move', corner.x + 10, corner.y + 10))
+    await program.settle()
+    program.events.length = 0
+    server.input(at('move', 5, 5))
+    server.input(at('move', corner.x + 20, corner.y + 20))
+    server.input(at('move', corner.x + 25, corner.y + 20))
+    await program.settle()
+    const names = program.events.map((e) => e.name)
+    expect(names.slice(0, 2)).toEqual(['leave', 'frame'])
+    // Back on the window the enter says where the pointer is; the next movement is told with its motion in one frame.
+    expect(names.slice(2)).toEqual(['enter', 'frame', 'relative_motion', 'motion', 'frame'])
+  })
+})
+
 describe('a wheel event that moved neither axis', () => {
   it('says nothing: axis_source never comes on its own', async () => {
     const { server } = start()

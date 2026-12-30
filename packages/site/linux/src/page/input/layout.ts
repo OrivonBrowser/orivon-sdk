@@ -16,7 +16,12 @@ export const US: ReadonlyMap<string, Levels> = new Map([
   ...pairs('IntlRo IntlYen', '\\\\', '_|')
 ])
 
+// Keys of the US table that another board gives a name and no character, as xkeyboard-config names them.
+const NAMES: ReadonlyMap<string, string> = new Map([['ZenkakuHankaku', 'Zenkaku_Hankaku'], ['Zenkaku', 'Zenkaku_Hankaku'], ['Hankaku', 'Zenkaku_Hankaku']])
+
 export class Layout {
+  /** The keysym of a key that types no character here. */
+  private readonly named = new Map<string, string>()
   private readonly keys = new Map<string, (string | undefined)[]>()
   /** Right Alt is AltGr on this layout. */
   altGr = false
@@ -32,6 +37,7 @@ export class Layout {
       const before = this.levels(code)
       if (before[0] === char) continue
       this.keys.set(code, [char, shifted])
+      this.named.delete(code)
       changed = true
     }
     return changed
@@ -41,8 +47,18 @@ export class Layout {
     return this.keys.get(code) ?? US.get(code) ?? []
   }
 
+  /** The keysym name of a key with no character, else nothing. */
+  nameOf (code: string): string | undefined { return this.named.get(code) }
+
   /** A key press said what a key types at a level. True when that was not known. */
   learn (code: string, key: string, shift: boolean, altGr: boolean, capsLock: boolean): boolean {
+    const name = NAMES.get(key)
+    if (name !== undefined && US.has(code)) {
+      if (this.named.get(code) === name) return false
+      this.named.set(code, name)
+      this.keys.set(code, [])
+      return true
+    }
     // Chromium says U+0000 for a character it cannot name (per mille on a Greek layout).
     if (!US.has(code) || [...key].length !== 1 || key === ' ' || /\p{Cc}/u.test(key)) return false
     // With Caps Lock the case of `key` says nothing about the level.
@@ -53,6 +69,7 @@ export class Layout {
     if (levels[level] === key) return false
     levels[level] = key
     this.keys.set(code, levels)
+    this.named.delete(code)
     if (altGr) this.altGr = true
     return true
   }

@@ -23,6 +23,9 @@ type Grab =
 const button = (n: number): number => [0x110, 0x112, 0x111, 0x113, 0x114][n] ?? n
 const EDGE_CURSOR: Record<number, string> = { 1: 'ns-resize', 2: 'ns-resize', 4: 'ew-resize', 8: 'ew-resize', 5: 'nwse-resize', 6: 'nesw-resize', 9: 'nesw-resize', 10: 'nwse-resize' }
 
+/** How far the hand went, in pixels. */
+type Step = [dx: number, dy: number]
+
 export class Pointer {
   private readonly objects: Resource[] = []
   focus: Focus | undefined
@@ -60,15 +63,12 @@ export class Pointer {
 
   of (surface: Surface): Resource[] { return this.objects.filter(p => p.client === surface.resource.client) }
 
-  /** A surface whose program was told of relative motion and not yet of the frame that ends it. */
-  private unframed: Surface | undefined
   /** A lock ended: where the browser has the pointer next is no movement of the hand. */
   private jumped = false
 
   unlocked (): void { this.jumped = true }
 
   private frame (surface: Surface): void {
-    if (this.unframed === surface) this.unframed = undefined
     for (const pointer of this.of(surface)) wlPointerSend.frame(pointer)
   }
 
@@ -143,7 +143,9 @@ export class Pointer {
     }
     this.inside = event.kind !== 'leave'
     const time = event.time >>> 0
-    if (event.kind === 'move' && focus !== undefined && (dx !== 0 || dy !== 0) && this.server.relative.motion(focus.surface, time, dx, dy)) this.unframed = focus.surface
+    // Relative motion is told in one frame with the motion, and not where the focus changes: Xwayland keeps what comes
+    // with a leave and applies it at the next frame, and either way its pointer is moved from where the person has it.
+    const hand: Step | undefined = event.kind === 'move' && (dx !== 0 || dy !== 0) ? [dx, dy] : undefined
     this.server.cursor.moved()
     if (event.kind === 'down') this.down(event)
     else if (event.kind === 'up' || event.kind === 'cancel') this.up(event)
@@ -152,20 +154,25 @@ export class Pointer {
     else if (!locked && (this.buttons.size === 0 || this.server.seat.popups.holder !== undefined)) {
       const same = this.focus?.surface
       this.refresh()
-      if (event.kind === 'move' && same !== undefined && same === this.focus?.surface) this.motion(time)
-    } else this.motion(time)
+      if (event.kind === 'move' && same !== undefined && same === this.focus?.surface) this.motion(time, hand)
+    } else this.motion(time, hand)
     if (event.kind === 'move') this.server.constraints.moved()
-    if (this.unframed !== undefined) this.frame(this.unframed)
   }
 
   /** The place a program was last told, so that a press with no movement says no motion. */
   private told: { surface: Surface, x: number, y: number } | undefined
 
-  private motion (time: number): void {
+  private motion (time: number, hand?: Step): void {
     const focus = this.focus
-    if (focus === undefined || this.server.constraints.locked(focus.surface)) return
+    if (focus === undefined) return
+    const relative = hand !== undefined && this.server.relative.motion(focus.surface, time, ...hand)
+    // A locked pointer has no place: the hand's movement is all there is to say.
+    if (this.server.constraints.locked(focus.surface)) {
+      if (relative) this.frame(focus.surface)
+      return
+    }
     const x = this.x - focus.originX, y = this.y - focus.originY
-    if (this.told?.surface === focus.surface && this.told.x === x && this.told.y === y) return
+    if (!relative && this.told?.surface === focus.surface && this.told.x === x && this.told.y === y) return
     this.told = { surface: focus.surface, x, y }
     for (const pointer of this.of(focus.surface)) wlPointerSend.motion(pointer, time, x, y)
     this.frame(focus.surface)

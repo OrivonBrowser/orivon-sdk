@@ -14,6 +14,8 @@ export interface AppFile {
   env: Record<string, string>
   cwd: string
   files: ProgramFile[]
+  /** The bytes of the program, where `argv0` is the path it has among its files. */
+  itself?: number
   packs?: ProgramPack[]
   ahead?: string[]
 }
@@ -34,6 +36,7 @@ export async function appOf (): Promise<{ program: string, args: string[], optio
   const record = new URLSearchParams(location.search).has('orivon-files-log')
   const env = { ...app.env, ...(record ? { ORIVON_FILES_LOG: '1' } : {}) }
   const ahead = record || app.ahead === undefined ? {} : { ahead: app.ahead }
-  const options: ProgramOptions = { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), ...(app.gzipOnly === true ? { gzipOnly: true } : {}), argv0: app.argv0, env, cwd: app.cwd, files: app.files, ...(app.packs === undefined ? {} : { packs: app.packs }), ...ahead }
+  const itself = app.itself === undefined ? [] : [{ path: app.argv0, url: program, sha256: app.sha256, size: app.itself, executable: true }]
+  const options: ProgramOptions = { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), ...(app.gzipOnly === true ? { gzipOnly: true } : {}), argv0: app.argv0, env, cwd: app.cwd, files: [...app.files, ...itself], ...(app.packs === undefined ? {} : { packs: app.packs }), ...ahead }
   return { program, args: app.args, options }
 }

@@ -1,5 +1,6 @@
-// org.freedesktop.portal.Inhibit keeps the screen awake; Screenshot is refused: a program sees no screen but its own.
+// org.freedesktop.portal.Inhibit keeps the screen awake; Screenshot and Print are refused.
 
+import { DBusError } from '../bus/errors.js'
 import type { Iface } from '../bus/object.js'
 import type { SessionHost } from '../host.js'
 import type { Service } from '../bus/bus.js'
@@ -75,5 +76,21 @@ export function networkMonitor (service: Service, host: SessionHost): Iface {
       GetConnectivity: { in: '', out: 'u', run: () => [online() ? FULL : LOCAL] },
       CanReach: { in: 'su', out: 'b', run: () => [online()] }
     }
+  }
+}
+
+/** A tab has no printer and the program's document does not cross the bus: the program is told so in words a person reads. */
+export function print (report: (line: string) => void): Iface {
+  const refuse = (what: string, signature: string) => ({
+    in: signature, out: 'o',
+    run: () => {
+      report(`portal: ${what} is refused: a program in a tab cannot print`)
+      throw new DBusError('org.freedesktop.portal.Error.NotAllowed', 'printing is not possible in a browser tab: save the document as a file and print that')
+    }
+  })
+  return {
+    name: 'org.freedesktop.portal.Print',
+    properties: { version: { signature: 'u', get: () => 1 } },
+    methods: { PreparePrint: refuse('Print.PreparePrint', 'ssa{sv}a{sv}a{sv}'), Print: refuse('Print.Print', 'ssha{sv}') }
   }
 }

@@ -6,6 +6,31 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-30
+
+A site is built on orivon-shim 0.15.0, where every part of the page "Supported WASIX functions" was run in a tab and
+what differed from Linux was mended. A site built before keeps working as it is, and is built again to gain from it.
+The compiler kit and the libraries of 0.8.0 stay: no program has to be linked again.
+
+### Changed
+
+- A file the site ships is read-only to its programs, as a file of the system is: a program copies it before it changes it.
+- `child.kill('SIGKILL')` ends that one program; `process.kill(-child.pid, 'SIGKILL')` ends its children too.
+- A program that connects to this computer's own ports needs `localhost:*` among the site's permissions: `*:*` does not
+  cover them.
+- The host's words about a program are in the page's console, no longer among what the program prints.
+
+### Fixed
+
+- Java programs and programs written for Linux: a tab that starts many threads refuses the next one instead of ending;
+  programs that have ended give their memory back; the clock no longer goes back.
+- A window program can start itself again by its own name, as GLib's tests, GTK's and "New Window" of many programs do.
+- X programs: a button pressed after the pointer had left the window works.
+- A site that was refused its files says so, and does not start the program.
+- The Japanese Zenkaku/Hankaku key types nothing instead of a backquote.
+- DejaVu Sans is listed once.
+- GTK's print dialog says that printing is not possible in a tab.
+
 ## [0.8.0] - 2026-12-29
 
 A site built with 0.6 or 0.7 keeps working as it is. A program linked before with the OpenGL, Vulkan or desktop

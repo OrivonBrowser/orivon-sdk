@@ -7,6 +7,7 @@ import { clipboardOf } from './clipboard.js'
 import { appStore, droppedUris, type Store, storeDropped, taken as takenFrom } from './drop.js'
 import { sessionEnvironment } from '../session/session.js'
 import { sessionService } from '../session/page/service.js'
+import { FILES_REFUSED, filesRefused } from './allowed.js'
 import { appOf } from './app.js'
 import { PATHS, PROGRAM_ENV } from './env.js'
 import { askBeforeLeaving } from './leaving.js'
@@ -283,6 +284,8 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
     async start () {
       open()
       const app = await appOf()
+      if ((app.options.files?.length ?? 0) > 0 && await filesRefused(app.options.cwd ?? '/')) throw new Error(FILES_REFUSED)
+      open()
       return display.spawn(app.program, app.args, app.options)
     },
     spawn (program, args, { sha256, gzip, gzipOnly, argv0, files, packs, ahead, env, cwd }) {
@@ -308,7 +311,8 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       } as SpawnOptions)
       children.add(child)
       // The name the program reads as its own: a site's file is `app.wasm` whatever was built.
-      const name = argv0 ?? program.slice(program.lastIndexOf('/') + 1)
+      const named = argv0 ?? program
+      const name = named.slice(named.lastIndexOf('/') + 1)
       // A large program takes a while to arrive and compile, over an empty canvas.
       const arriving = loading(element, name)
       child.on('spawn', arriving)
