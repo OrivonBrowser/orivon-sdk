@@ -11,11 +11,13 @@ let connections = 0
 
 class Program extends RingWriter {
   readonly said: string[] = []
+  readonly pictures: ImageBitmap[] = []
+  readonly told: string[] = []
   readonly connection: Connection
 
   constructor () {
     super()
-    this.connection = new Connection(++connections, { memory: this.memory, address: 0, offset: 0, length: RING.DATA_AT + SIZE }, { set: (_, bitmap) => { bitmap.close() } }, t => { this.said.push(t) })
+    this.connection = new Connection(++connections, { memory: this.memory, address: 0, offset: 0, length: RING.DATA_AT + SIZE }, { set: (_, bitmap) => { this.pictures.push(bitmap) }, lost: text => { this.told.push(text) } }, t => { this.said.push(t) })
     void this.connection.run()
   }
 }
@@ -38,6 +40,14 @@ async function drawn (p: Program): Promise<string> {
   const seen = await p.pixel()
   p.put(OP.Get, GET.ERROR, 0, 0, 0, 0, 0); await p.done()
   return `${seen} ${new Float64Array(p.memory.buffer, RING.REPLY_AT + 8, 1)[0]}`
+}
+
+/** The middle of a frame that was shown. */
+async function shown (picture: ImageBitmap | undefined): Promise<string> {
+  if (picture === undefined) return 'nothing'
+  const flat = new OffscreenCanvas(picture.width, picture.height).getContext('2d')
+  flat?.drawImage(picture, 0, 0)
+  return Array.from(flat?.getImageData(1, 1, 1, 1).data ?? []).join()
 }
 
 type Case = [name: string, expected: unknown, run: (canvas: OffscreenCanvas) => Promise<unknown>]
@@ -98,6 +108,61 @@ export const cases: Case[] = [
     p.current(1); p.clear(0, 1)
     const green = await p.pixel(); p.connection.close(); return `${green} ${red} ${fifth}`
   }],
+  ['framebuffer 1 of a context is not framebuffer 1 of one that shares with it', `${GREEN} ${RED}`, async () => {
+    const p = new Program()
+    const target = (texture: number): void => {
+      p.put(OP.glBindTexture, 0x0de1, texture); p.far(OP.glTexImage2D, [0x0de1, 0, 0x1908, 4, 4, 0, 0x1908, 0x1401], new Uint8Array(64))
+      p.put(OP.glBindFramebuffer, 0x8d40, 1); p.put(OP.glFramebufferTexture2D, 0x8d40, 0x8ce0, 0x0de1, texture, 0)
+    }
+    p.context(1); target(1); p.clear(0, 1)
+    p.context(2, 1); target(2); p.clear(1, 0)
+    p.current(1); const first = await p.pixel()
+    p.current(2); const second = await p.pixel(); p.connection.close(); return `${first} ${second}`
+  }],
+  ['contexts that share nothing keep the objects of one name apart in one WebGL context', `${GREEN} 0`, async () => {
+    const p = new Program()
+    p.context(1); p.colour(1, 0, 1); p.arrays(1, ALL)
+    for (let id = 2; id <= 5; id++) p.context(id)
+    p.colour(1, 1, 0); p.arrays(1, NOTHING); p.put(OP.DestroyContext, 5)
+    p.current(1); const seen = await drawn(p); p.connection.close(); return seen
+  }],
+  ['what a program draws from its own memory is not seen by a context that shares with it', `${GREEN} 0`, async () => {
+    const p = new Program(), own = 0x7fff0000
+    p.context(1); p.colour(1, 0, 1); p.arrays(own, ALL)
+    p.context(2, 1); p.arrays(own, NOTHING)
+    p.current(1); const seen = await drawn(p); p.connection.close(); return seen
+  }],
+  ['a multisampled window drawn by two contexts is read, shown and read in part', `${GREEN} ${GREEN} 4 0`, async () => {
+    const p = new Program()
+    for (const [id, share] of [[1, 0], [2, 1]] as const) { p.put(OP.CreateContext, id, share, 3, 1, 1, 1, 4); p.put(OP.SurfaceSize, id, 4, 4, 1); p.current(id) }
+    const ask = async (kind: number, what: number): Promise<number> => { p.put(OP.Get, kind, what, 0, 0, 0, 0); await p.done(); return new Float64Array(p.memory.buffer, RING.REPLY_AT + 8, 1)[0] as number }
+    p.clear(0, 1); const drawn = await p.pixel(), samples = await ask(GET.PARAM, 0x80a9)
+    p.put(OP.Swap, 2, 1); await p.done()
+    p.current(1); p.clear(0, 1); p.put(OP.Swap, 1, 2); await p.done()
+    const seen = await shown(p.pictures.at(-1)), error = await ask(GET.ERROR, 0)
+    p.connection.close(); return `${drawn} ${seen} ${samples} ${error}`
+  }],
+  ['feedback writes into a buffer that a switched-off input points at, which points there after', `0 ${GREEN}`, async () => {
+    const p = new Program(), VARYING = '#version 300 es\nin vec2 a; out vec2 at; void main() { at = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID & 2) * 2 - 1)); gl_Position = vec4(a, 0.0, 1.0); gl_PointSize = 1.0; }'
+    p.context(1); p.program(1, VARYING, '#version 300 es\nprecision highp float; out vec4 o; void main() { o = vec4(1.0); }')
+    p.far(OP.glTransformFeedbackVaryings, [1, 0x8c8c], new TextEncoder().encode('at')); p.put(OP.glLinkProgram, 1); p.put(OP.glUseProgram, 1)
+    p.arrays(1, NOTHING); p.put(OP.glDisableVertexAttribArray, 0); p.put(OP.glBindBuffer, 0x8892, 0)
+    p.put(OP.glBindBufferBase, 0x8c8e, 0, 1)
+    p.put(OP.glEnable, 0x8c89); p.put(OP.glBeginTransformFeedback, 0); p.put(OP.glDrawArrays, 0, 0, 3); p.put(OP.glEndTransformFeedback); p.put(OP.glDisable, 0x8c89)
+    p.put(OP.Get, GET.ERROR, 0, 0, 0, 0, 0); await p.done(); const error = new Float64Array(p.memory.buffer, RING.REPLY_AT + 8, 1)[0]
+    p.colour(5, 0, 1); p.put(OP.glEnableVertexAttribArray, 0); p.clear(1, 0); p.put(OP.glDrawArrays, 4, 0, 3)
+    const seen = await p.pixel(); p.connection.close(); return `${error} ${seen}`
+  }],
+  ['a framebuffer with pictures of two sizes is refused, and said', `${0x8cd9} true`, async () => {
+    const p = new Program()
+    p.context(1); p.put(OP.glBindFramebuffer, 0x8d40, 1)
+    for (const [i, side] of [4, 8].entries()) {
+      p.put(OP.glBindTexture, 0x0de1, i + 1); p.put(OP.glTexStorage2D, 0x0de1, 1, 0x8058, side, side); p.put(OP.glFramebufferTexture2D, 0x8d40, 0x8ce0 + i, 0x0de1, i + 1, 0)
+    }
+    p.put(OP.Get, GET.FRAMEBUFFER_STATUS, 0x8d40, 0, 0, 0, 0); await p.done()
+    const status = new Float64Array(p.memory.buffer, RING.REPLY_AT + 8, 1)[0]
+    p.connection.close(); return `${status} ${p.said.some(t => t.includes('different sizes'))}`
+  }],
   ['images past the bound of the card are refused with GL_OUT_OF_MEMORY, and fit again once deleted', `0 ${0x505} 0`, async () => {
     const p = new Program()
     p.context(1)
@@ -121,6 +186,18 @@ export const cases: Case[] = [
     p.put(OP.Swap, 1, 1); const swapped = await p.done()
     p.put(OP.DestroyContext, 1); p.context(2); p.clear(0, 1)
     const seen = await p.pixel(); p.connection.close(); return `${swapped === 0 ? 'lost' : 'kept'} ${seen}`
+  }],
+  ['the person is told of a program that lost its graphics and does not begin again, and of no other', '1 0', async () => {
+    const lose = async (anew: boolean): Promise<number> => {
+      const p = new Program()
+      p.context(1); p.clear(1, 0); await p.done()
+      p.connection.current?.gl.getExtension('WEBGL_lose_context')?.loseContext()
+      p.put(OP.Swap, 1, 1); await p.done(); p.put(OP.Swap, 1, 2); await p.done()
+      if (anew) { p.put(OP.DestroyContext, 1); p.context(2); p.clear(0, 1); p.put(OP.Swap, 2, 3); await p.done() }
+      await new Promise(resolve => setTimeout(resolve, 3500))
+      p.connection.close(); return p.told.length
+    }
+    return `${await lose(false)} ${await lose(true)}`
   }],
   // A card may count this block as 32 bytes, as Mesa does; SwiftShader counts 20.
   ['a uniform block is read from a buffer as long as the C structure of it', `${GREEN} 0`, async () => {

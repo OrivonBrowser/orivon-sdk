@@ -8,7 +8,7 @@ static int components (GLenum format) {
   switch (format) {
     case GL_RG: case GL_RG_INTEGER: case GL_LUMINANCE_ALPHA: return 2;
     case GL_RGB: case GL_RGB_INTEGER: return 3;
-    case GL_RGBA: case GL_RGBA_INTEGER: return 4;
+    case GL_RGBA: case GL_RGBA_INTEGER: case 0x80E1 /* GL_BGRA_EXT */: return 4;
     default: return 1;
   }
 }
@@ -23,16 +23,23 @@ static int pixel_bytes (GLenum format, GLenum type) {
 size_t orivon_gl_image_bytes (const struct orivon_pixels *p, int width, int height, int depth, GLenum format, GLenum type) {
   if (width <= 0 || height <= 0 || depth <= 0) return 0;
   size_t bpp = (size_t) pixel_bytes (format, type), align = (size_t) (p->alignment ? p->alignment : 4);
-  size_t stride = ((size_t) (p->row_length ? p->row_length : width) * bpp + align - 1) / align * align;
-  size_t image = stride * (size_t) (p->image_height ? p->image_height : height);
-  return (size_t) p->skip_images * image + (size_t) p->skip_rows * stride + (size_t) p->skip_pixels * bpp
-    + (size_t) (depth - 1) * image + (size_t) (height - 1) * stride + (size_t) width * bpp;
+  /* In 64 bits, of numbers that may be anything: a sum past any memory is the largest size, not a small one. */
+  uint64_t stride = ((uint64_t) (p->row_length ? p->row_length : width) * bpp + align - 1) / align * align;
+  double image = (double) stride * (p->image_height ? p->image_height : height);
+  double all = p->skip_images * image + (double) p->skip_rows * (double) stride + (double) p->skip_pixels * (double) bpp
+    + (depth - 1) * image + (height - 1) * (double) stride + (double) width * (double) bpp;
+  return all < (double) SIZE_MAX ? (size_t) all : SIZE_MAX;
 }
 
 /* An image record: the call's numbers, then the pixels, or the offset in the unpack buffer and how many bytes from there. */
 static void image (uint16_t op, const uint32_t *words, int n, const void *pixels, size_t bytes) {
   if (!orivon_gl_ctx) return;
-  if (!orivon_gl_ctx->unpack_buffer) { orivon_gl_send (op, words, n, pixels, bytes); return; }
+  if (!orivon_gl_ctx->unpack_buffer) {
+    /* A size no image has is refused where it is called, before the pixels: they go only where the program has them. */
+    if (pixels && bytes > orivon_gl_reach (pixels)) pixels = NULL;
+    orivon_gl_send (op, words, n, pixels, bytes);
+    return;
+  }
   uint32_t *w = orivon_gl_record (op, (uint32_t) n * 4 + 12);
   if (!w) return;
   memcpy (w, words, (size_t) n * 4);
@@ -85,6 +92,7 @@ GL_APICALL void GL_APIENTRY glReadPixels (GLint x, GLint y, GLsizei width, GLsiz
   struct orivon_pixels p = c->pack;
   if (!p.alignment) p.alignment = 4;
   size_t bytes = orivon_gl_image_bytes (&p, width, height, 1, format, type);
+  if (!c->pack_buffer && pixels && bytes > orivon_gl_reach (pixels)) { orivon_gl_error (GL_INVALID_OPERATION); return; }
   uint32_t words[8] = { (uint32_t) x, (uint32_t) y, (uint32_t) width, (uint32_t) height, format, type, (uint32_t) (uintptr_t) pixels, (uint32_t) bytes };
   if (c->pack_buffer) {
     uint32_t *w = orivon_gl_record (OP_glReadPixels, 36);

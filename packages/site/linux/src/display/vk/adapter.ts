@@ -1,6 +1,6 @@
 // The browser's adapter, as the answer to the driver's hello (struct orivon_vk_hello).
 
-const FEATURES: GPUFeatureName[] = ['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'float32-filterable', 'float32-blendable', 'bgra8unorm-storage', 'clip-distances']
+const FEATURES: GPUFeatureName[] = ['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'float32-filterable', 'float32-blendable', 'bgra8unorm-storage', 'clip-distances', 'subgroups']
 
 /** The browser's WebGPU, none, or a promise of either where somebody has yet to say whether it may be used. */
 export type Source = GPU | undefined | Promise<GPU | undefined>
@@ -33,13 +33,13 @@ export async function requestDevice (adapter: GPUAdapter): Promise<GPUDevice> {
 
 /** `devices` is how many physical devices there are, `discrete` whether this one is the card of its own. */
 export function hello (adapter: GPUAdapter | undefined, devices = 1, discrete = false): Uint32Array {
-  const words = new Uint32Array(25 + 32 + 2)
+  const words = new Uint32Array(25 + 32 + 3)
   if (adapter === undefined) {
     words[0] = 1
     return words
   }
   const l = adapter.limits
-  const flags = (['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'clip-distances'] as const)
+  const flags = (['texture-compression-bc', 'depth32float-stencil8', 'depth-clip-control', 'indirect-first-instance', 'clip-distances', 'subgroups'] as const)
     .reduce((bits, name, i) => adapter.features.has(name) ? bits | (1 << i) : bits, 0)
   const info = adapter.info
   const software = info.isFallbackAdapter === true || /swiftshader|llvmpipe|software/i.test(`${info.vendor} ${info.architecture} ${info.description} ${info.device}`)
@@ -50,6 +50,6 @@ export function hello (adapter: GPUAdapter | undefined, devices = 1, discrete = 
     l.maxComputeWorkgroupSizeX, l.maxComputeWorkgroupSizeY, l.maxComputeWorkgroupSizeZ, l.maxComputeWorkgroupsPerDimension, software ? 1 : 0])
   const name = new TextEncoder().encode([info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'WebGPU').slice(0, 127)
   new Uint8Array(words.buffer, 100).set(name)
-  words.set([devices, discrete ? 1 : 0], 25 + 32)
+  words.set([devices, discrete ? 1 : 0, adapter.features.has('subgroups') ? info.subgroupMaxSize ?? 0 : 0], 25 + 32)
   return words
 }

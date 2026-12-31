@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ir::*;
-use crate::{arrays, fold, reads};
+use crate::{arrays, fold, rare, reads};
 
 pub const PUSH_BINDING: u32 = 999;
 
@@ -33,6 +33,7 @@ pub fn rewrite(words: &[u32], spec: &[(u32, u32)], bases: &arrays::Bases, push_a
     if m.code.iter().any(|i| i.args.is_empty() && matches!(i.op, DECORATE | TYPE_POINTER | VARIABLE)) {
         return Err("malformed SPIR-V".into());
     }
+    rare::depth_hints(&mut m);
     let placed = arrays::split(&mut m, bases)?;
     reads::rewrite(&mut m)?;
     let head = m.head;

@@ -5,7 +5,9 @@ import type { ByteCopy } from './bytes.ts'
 import { align, type Buffer, type Image, type Objects } from './objects.ts'
 import { texelOf } from './texel-of.ts'
 import type { Resolver } from './resolve.ts'
-import { bufferToImage, imageToBuffer, region, type Blitter, type Frame } from './transfer.ts'
+import { copyPart, covers, partial, type Part } from './rows.ts'
+import type { Blitter, Box } from './blit.ts'
+import { bufferToImage, imageToBuffer, region, type Frame } from './transfer.ts'
 import { CMD, fail, type Reader } from './wire.ts'
 
 export interface Tools { objects: Objects, blitter: Blitter, resolver: Resolver, bytes: ByteCopy }
@@ -28,13 +30,13 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
       case CMD.bufferToImage: {
         const buffer = objects.buffers.get(r.u32())
         const image = objects.images.get(r.u32())
-        for (let i = 0, n = r.count(4096); i < n; i++) bufferToImage(frame, buffer, image, region(r))
+        for (let i = 0, n = r.count(4096); i < n; i++) bufferToImage(frame, tools.bytes, buffer, image, region(r))
         return
       }
       case CMD.imageToBuffer: {
         const image = objects.images.get(r.u32())
         const buffer = objects.buffers.get(r.u32())
-        for (let i = 0, n = r.count(4096); i < n; i++) imageToBuffer(frame, image, buffer, region(r))
+        for (let i = 0, n = r.count(4096); i < n; i++) imageToBuffer(frame, tools.bytes, image, buffer, region(r))
         return
       }
       case CMD.copyImage: {
@@ -45,7 +47,15 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
           const side = (image: Image, mip: number, x: number, y: number, z: number, layer: number): GPUTexelCopyTextureInfo =>
             ({ texture: image.gpu, mipLevel: mip, origin: { x, y, z: image.dim === '3d' ? z : layer }, aspect: src.format.depth !== true ? 'all' : aspect === 4 ? 'stencil-only' : aspect === 2 && src.format.stencil === true ? 'depth-only' : 'all' })
           const extent = { width, height, depthOrArrayLayers: src.dim === '3d' ? depth : layers }
-          if (bare(src) === bare(dst)) frame.encoder().copyTextureToTexture(side(src, sm, sx, sy, sz, sl), side(dst, dm, dx, dy, dz, dl), extent)
+          const from: Part = { mip: sm, layer: sl, x: sx, y: sy, width, height }, to: Part = { mip: dm, layer: dl, x: dx, y: dy, width, height }
+          if ((src.samples > 1 || dst.samples > 1) && !(covers(src, from) && covers(dst, to))) frame.log('a copy of a part of a multisampled image, which WebGPU copies whole alone')
+          else if (bare(src) === bare(dst) && (partial(src, from) || partial(dst, to))) {
+            for (let k = 0; k < Math.min(layers, src.layers, dst.layers); k++) {
+              for (const [bit, name, has] of [[2, 'depth-only', src.format.depth], [4, 'stencil-only', src.format.stencil]] as const) {
+                if (has === true && (aspect & bit) !== 0) copyPart(frame, tools.bytes, src, { ...from, layer: sl + k }, dst, { ...to, layer: dl + k }, name)
+              }
+            }
+          } else if (bare(src) === bare(dst)) frame.encoder().copyTextureToTexture(side(src, sm, sx, sy, sz, sl), side(dst, dm, dx, dy, dz, dl), extent)
           else reinterpret(frame, src, side(src, sm, sx, sy, sz, sl), dst, side(dst, dm, dx, dy, dz, dl), extent)
         }
         return
@@ -55,9 +65,12 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
         const dst = objects.images.get(r.u32())
         const linear = r.u32() === 1
         for (let i = 0, n = r.count(4096); i < n; i++) {
-          const [sm, sl, sx0, sy0, sx1, sy1, dm, dl, dx0, dy0, dx1, dy1, layers] = r.list(13).map(v => v | 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number]
+          const [sm, sl, sx0, sy0, sx1, sy1, dm, dl, dx0, dy0, dx1, dy1, layers, sz0, sz1, dz0, dz1] = r.list(17).map(v => v | 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
           const same = src.format.gpu === dst.format.gpu && sx1 - sx0 === dx1 - dx0 && sy1 - sy0 === dy1 - dy0 && sx1 > sx0 && sy1 > sy0
-          if (same) frame.encoder().copyTextureToTexture({ texture: src.gpu, mipLevel: sm, origin: [sx0, sy0, sl] }, { texture: dst.gpu, mipLevel: dm, origin: [dx0, dy0, dl] }, [sx1 - sx0, sy1 - sy0, layers])
+          if (src.dim === '3d' || dst.dim === '3d') {
+            const from = { mip: sm, layer: sl, x0: sx0, y0: sy0, x1: sx1, y1: sy1 }, to = { mip: dm, layer: dl, x0: dx0, y0: dy0, x1: dx1, y1: dy1 }
+            blitDeep(frame, blitter, src, from, [sz0, sz1], dst, to, [dz0, dz1], same, linear)
+          } else if (same) frame.encoder().copyTextureToTexture({ texture: src.gpu, mipLevel: sm, origin: [sx0, sy0, sl] }, { texture: dst.gpu, mipLevel: dm, origin: [dx0, dy0, dl] }, [sx1 - sx0, sy1 - sy0, layers])
           else {
             frame.spend(Math.max(0, Math.min(layers, src.layers)))
             for (let k = 0; k < Math.min(layers, src.layers); k++) {
@@ -112,6 +125,25 @@ export function transfer (frame: Frame, tools: Tools, op: number, r: Reader): vo
       }
       default: fail(`command ${op}`)
     }
+}
+
+/** A blit to or from a 3D image: its box's slices one by one, each read where its middle falls in the source. */
+function blitDeep (frame: Frame, blitter: Blitter, src: Image, from: Box, za: [number, number], dst: Image, to: Box, zb: [number, number], same: boolean, linear: boolean): void {
+  const turned = zb[0] > zb[1]
+  const [first, last] = turned ? [zb[1], zb[0]] : zb, [z0, z1] = turned ? [za[1], za[0]] : za
+  const slices = last - first
+  if (slices <= 0) return
+  if (same && z1 - z0 === slices) {
+    frame.encoder().copyTextureToTexture({ texture: src.gpu, mipLevel: from.mip, origin: [from.x0, from.y0, src.dim === '3d' ? z0 : from.layer] },
+      { texture: dst.gpu, mipLevel: to.mip, origin: [to.x0, to.y0, dst.dim === '3d' ? first : to.layer] }, [from.x1 - from.x0, from.y1 - from.y0, slices])
+    return
+  }
+  const depth = Math.max(1, src.depth >> from.mip)
+  frame.spend(slices)
+  for (let z = first; z < Math.min(last, Math.max(1, dst.depth >> to.mip)); z++) {
+    const read = src.dim === '3d' ? (z0 + (z + 0.5 - first) / slices * (z1 - z0)) / depth : undefined
+    blitter.draw(frame, src, { ...from, ...(read === undefined ? {} : { w: read }) }, dst, { ...to, ...(dst.dim === '3d' ? { slice: z } : {}) }, linear)
+  }
 }
 
 const bare = (image: Image): string => image.format.gpu.replace('-srgb', '')

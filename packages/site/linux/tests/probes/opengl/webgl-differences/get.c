@@ -51,11 +51,13 @@ int main(void) {
 	glGetIntegerv(GL_PRIMITIVE_RESTART_FIXED_INDEX, &v); n("restart.get", v);
 	GLint samples[4] = {-1, -1, -1, -1};
 	glGetInternalformativ(GL_RENDERBUFFER, GL_RGB, GL_NUM_SAMPLE_COUNTS, 1, samples); n("format.not-renderable", 0);
+	{ GLint v = 0; glGetIntegerv(0x82FB /* GL_CONTEXT_RELEASE_BEHAVIOR */, &v); printf("release-behaviour %x %x\n", v, glGetError()); }
 	// EGL: nothing to make an image of, and contexts in numbers.
 	PFNEGLCREATEIMAGEKHRPROC make = (PFNEGLCREATEIMAGEKHRPROC)eglGetProcAddress("eglCreateImageKHR");
 	PFNEGLDESTROYIMAGEKHRPROC unmake = (PFNEGLDESTROYIMAGEKHRPROC)eglGetProcAddress("eglDestroyImageKHR");
 	EGLImageKHR image = make(dpy, ctx, EGL_GL_TEXTURE_2D_KHR, (EGLClientBuffer)(uintptr_t)999, NULL);
 	{ EGLint e = eglGetError(); printf("image.no-texture %d %x\n", image == EGL_NO_IMAGE_KHR, e); }
+	{ EGLBoolean ok = unmake(dpy, (EGLImageKHR)(uintptr_t)999999); EGLint e = eglGetError(); printf("image.destroy-unknown %d %x\n", ok, e); }
 	{ EGLBoolean ok = unmake(dpy, EGL_NO_IMAGE_KHR); EGLint e = eglGetError(); printf("image.destroy-none %d %x\n", ok, e); }
 	const EGLint ca[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
 	EGLContext many[40];

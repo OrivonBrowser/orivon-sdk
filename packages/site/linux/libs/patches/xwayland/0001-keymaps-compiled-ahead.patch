@@ -128,12 +128,11 @@ compiled ahead is found by the hash of its source, and xkbcomp is else started i
  /**
   * Start xkbcomp, let the callback write into xkbcomp's stdin. When done,
   * return a strdup'd copy of the file name we've written to.
-@@ -169,6 +280,20 @@
+@@ -169,6 +280,19 @@
      }
  
  #ifndef WIN32
 +    free(buf);
-+    free(xkbbasedirflag);
 +    if (asprintf(&buf, "%s%s.xkm", xkm_output_dir, keymap) == -1)
 +        return NULL;
 +    if (CompileKeymap(callback, userdata, buf)) {

@@ -14,6 +14,7 @@ import type { DevOptions } from '../src/commands/dev.ts'
 import type { Spawner } from '../src/dev/server-process.ts'
 import { temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
+import { freePort } from './port.ts'
 
 /** The environment the project's commands run in: nothing but the folder of this Node. */
 export const ENV = { PATH: dirname(process.execPath) }
@@ -49,16 +50,7 @@ export function fakeProject (port: number, ...flags: string[]): string {
 }
 
 /** A port that nothing listens on. */
-export function unusedPort (): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const port = (server.address() as { port: number }).port
-      server.close(() => { resolve(port) })
-    })
-  })
-}
+export const unusedPort = freePort
 
 /** Whether something accepts a connection on 127.0.0.1 at `port`. */
 export function listens (port: number): Promise<boolean> {

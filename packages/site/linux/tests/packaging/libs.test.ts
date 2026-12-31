@@ -1,7 +1,7 @@
 // The library archives as a developer meets them: packed from a prefix, added by the command, refused when changed.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -111,6 +111,18 @@ describe('libs add', () => {
     writeFileSync(join(changed, 'orivon-linux-libs-gl-eh.tar.xz'), 'not it')
     await expect(add(changed)).rejects.toThrow('SHA-256')
     expect(existsSync(join(project, 'orivon-libs/eh/set-gl.json'))).toBe(false)
+  })
+})
+
+describe('the data of a set, copied for a program', () => {
+  it('keeps the XML of the settings schemas, where their descriptions are', async () => {
+    const libs = join(work, 'data-libs')
+    const schemas = join(libs, 'fork/share/glib-2.0/schemas')
+    mkdirSync(schemas, { recursive: true })
+    writeFileSync(join(libs, 'fork/set-base.json'), '{}')
+    for (const name of ['gschemas.compiled', 'org.example.gschema.xml', 'gschema.dtd']) writeFileSync(join(schemas, name), name)
+    await copyData(['base'], join(work, 'settings'), 'fork', { ...env, ORIVON_LIBS: libs })
+    expect(readdirSync(join(work, 'settings/glib-2.0/schemas')).sort()).toEqual(['gschemas.compiled', 'org.example.gschema.xml'])
   })
 })
 

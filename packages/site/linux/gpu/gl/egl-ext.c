@@ -9,6 +9,16 @@
 
 static uint32_t images = 1;
 
+/* Whether the display has the texture or the image named: EGL tells the program at once. */
+static int answered (uint16_t op, uint32_t a, uint32_t b, uint32_t c) {
+  uint32_t *w = orivon_gl_record_plain (op, ORIVON_RECORD_SYNC, 12);
+  if (!w) return 0;
+  w[0] = a, w[1] = b, w[2] = c;
+  int yes = orivon_gl_wait () == 0 && *(const uint32_t *) orivon_gl_reply () == 1;
+  orivon_gl_done ();
+  return yes;
+}
+
 static EGLImage image (EGLDisplay dpy, EGLContext context, EGLenum target, EGLClientBuffer buffer) {
   if (!orivon_egl_check (dpy)) return EGL_NO_IMAGE;
   if (target != EGL_GL_TEXTURE_2D || !context) {
@@ -20,19 +30,14 @@ static EGLImage image (EGLDisplay dpy, EGLContext context, EGLenum target, EGLCl
   struct orivon_context *c = orivon_egl_context (context);
   if (!c) return EGL_NO_IMAGE;
   uint32_t id = __atomic_fetch_add (&images, 1, __ATOMIC_RELAXED);
-  uint32_t *w = orivon_gl_record_plain (OP_ImageCreate, 0, 12);
-  if (!w) return EGL_NO_IMAGE;
-  w[0] = id, w[1] = c->id, w[2] = (uint32_t) (uintptr_t) buffer;
-  orivon_gl_end ();
+  if (!answered (OP_ImageCreate, id, c->id, (uint32_t) (uintptr_t) buffer)) { orivon_egl_fail (EGL_BAD_PARAMETER); return EGL_NO_IMAGE; }
   return (EGLImage) (uintptr_t) id;
 }
 EGLAPI EGLImage EGLAPIENTRY eglCreateImage (EGLDisplay dpy, EGLContext c, EGLenum target, EGLClientBuffer b, const EGLAttrib *a) { (void) a; return image (dpy, c, target, b); }
 EGLAPI EGLImageKHR EGLAPIENTRY eglCreateImageKHR (EGLDisplay dpy, EGLContext c, EGLenum target, EGLClientBuffer b, const EGLint *a) { (void) a; return image (dpy, c, target, b); }
 EGLAPI EGLBoolean EGLAPIENTRY eglDestroyImage (EGLDisplay dpy, EGLImage img) {
   if (!orivon_egl_check (dpy)) return EGL_FALSE;
-  uint32_t *w = orivon_gl_record_plain (OP_ImageDestroy, 0, 4);
-  if (w) w[0] = (uint32_t) (uintptr_t) img, orivon_gl_end ();
-  return EGL_TRUE;
+  return img && answered (OP_ImageDestroy, (uint32_t) (uintptr_t) img, 0, 0) ? EGL_TRUE : orivon_egl_fail (EGL_BAD_PARAMETER);
 }
 EGLAPI EGLBoolean EGLAPIENTRY eglDestroyImageKHR (EGLDisplay dpy, EGLImageKHR img) { return eglDestroyImage (dpy, img); }
 GL_APICALL void GL_APIENTRY glEGLImageTargetTexture2DOES (GLenum target, GLeglImageOES img) {

@@ -32,6 +32,8 @@ export interface DecoderWorker {
 export interface GpuOptions {
   frames: Kept
   log: (text: string) => void
+  /** What the person is to read: a program draws no more. */
+  lost?: (text: string) => void
   workerUrl: string
   translatorUrl: string
   /** Asked at a program's first Vulkan connection, never for OpenGL ES: a host that asks a person answers with a promise. */
@@ -45,7 +47,7 @@ export interface GpuOptions {
 export const LINGER_MS = 1000
 const END_MS = 2000
 /** The processes of one program that draw at once: each has a Worker, one of the page's SLOTS. */
-export const DECODERS_A_PROGRAM = 4
+export const DECODERS_A_PROGRAM = 8
 
 interface Decoder {
   worker: DecoderWorker
@@ -125,6 +127,7 @@ export function gpuSockets (options: GpuOptions): Gpu {
         break
       }
       case 'log': log(message.text); break
+      case 'lost': options.lost?.(message.text); break
       case 'ended': break
     }
   }

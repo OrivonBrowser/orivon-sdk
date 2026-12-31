@@ -1,0 +1,18 @@
+#version 450
+// What layout(early_fragment_tests) changes: the tests come before the shader, so that what fails them stores nothing,
+// what is thrown away has written its depth, and a depth the shader writes counts for nothing.
+#ifdef EARLY
+layout(early_fragment_tests) in;
+#endif
+layout(location = 0) out vec4 o;
+layout(set = 0, binding = 0) buffer B { uint shaded; };
+void main() {
+#if WHAT == 0
+  atomicAdd(shaded, 1u);
+#elif WHAT == 1
+  if (gl_FragCoord.x < 24) discard;
+#else
+  gl_FragDepth = 0.75;
+#endif
+  o = vec4(1, 0.5, 0, 1);
+}

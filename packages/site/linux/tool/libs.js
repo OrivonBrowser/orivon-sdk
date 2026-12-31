@@ -173,8 +173,8 @@ export async function copyData (/** @type {readonly string[]} */ sets, /** @type
       const at = join(from, path)
       if (!existsSync(at)) continue
       const to = join(folder, path.replace(/^share\/?/, ''))
-      // Of the schemas only the compiled file is read; icon themes hold links, which a site cannot.
-      if (path.endsWith('schemas')) { mkdirSync(to, { recursive: true }); cpSync(join(at, 'gschemas.compiled'), join(to, 'gschemas.compiled')) } else if (readdirSync(at).length > 0) cpSync(at, to, { recursive: true, dereference: true })
+      // Of the schemas the compiled file, and the XML that holds the descriptions; icon themes hold links, which a site cannot.
+      if (path.endsWith('schemas')) { mkdirSync(to, { recursive: true }); for (const file of readdirSync(at)) if (file === 'gschemas.compiled' || file.endsWith('.xml')) cpSync(join(at, file), join(to, file)) } else if (readdirSync(at).length > 0) cpSync(at, to, { recursive: true, dereference: true })
     }
   }
 }

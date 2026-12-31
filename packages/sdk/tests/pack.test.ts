@@ -12,7 +12,7 @@ import { frozenCopy, project, run, temporary } from './bundle-support.ts'
 import type { Ran } from './bundle-support.ts'
 
 // Packing writes a CAR and may start Kubo twice: on a loaded machine that takes longer than the default five seconds.
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_KUBO = { PATH: '/nonexistent' }
 const KUBO = spawnSync('ipfs', ['version'], { env: process.env }).status === 0
@@ -203,6 +203,14 @@ describe('pack --kubo', () => {
     expect(failing).toEqual({ code: 1, out: [`problem ${MANIFEST}: ${words.kuboFailed('no repo')}`], err: [] })
     const garbled = await run(frozenCopy(), fakeIpfs('echo not-a-cid'), 'pack', '--kubo')
     expect(garbled.out).toEqual([`problem ${MANIFEST}: ${words.kuboFailed(words.kuboNoCid('not-a-cid'))}`])
+  })
+
+  it.skipIf(process.platform === 'win32')('says why an ipfs that cannot be started did not hash the folder', async () => {
+    const env = fakeIpfs('exit 0')
+    chmodSync(join(String(env['PATH']), 'ipfs'), 0o644)
+    const ran = await run(frozenCopy(), env, 'pack', '--kubo')
+    expect(ran.code).toBe(1)
+    expect(ran.out).toEqual([expect.stringMatching(/--kubo: ipfs could not hash the site folder: it could not be started \(.*EACCES/)])
   })
 
   it.skipIf(process.platform === 'win32')('hands Kubo a folder of the packed files alone: no dot-file, no build folder beside them', async () => {

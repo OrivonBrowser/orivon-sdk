@@ -2,17 +2,18 @@
 // before it begins (queries and indexed fans among the commands in it).
 
 import type { Written } from './bind.ts'
-import type { Clear, Target } from './clear.ts'
+import type { Clear, Surfaces, Target } from './clear.ts'
 import type { Format } from './formats.ts'
 import type { Objects, QueryPool, View } from './objects.ts'
 import { NOTHING } from './pipelines.ts'
 import type { Frame } from './transfer.ts'
-import type { Reader } from './wire.ts'
+import { fail, type Reader } from './wire.ts'
 
 export interface Area { x: number, y: number, width: number, height: number }
 export interface Pass {
   descriptor: GPURenderPassDescriptor
   target: Target
+  depth: View | undefined
   width: number
   height: number
   area: Area
@@ -20,6 +21,9 @@ export interface Pass {
   written: Written[]
   /** What a pass kept to a part of its attachments clears by drawing, once begun. */
   clears: Clear[]
+  surfaces: Surfaces
+  /** What is cleared of the layers past the first as the pass begins. */
+  layered: Clear[]
   /** A resolve attachment of a format WebGPU does not resolve, which keeps what it held. */
   unresolved: boolean
 }
@@ -61,9 +65,12 @@ export function readPass (r: Reader, objects: Objects, nothing: (width: number, 
   // WebGPU loads, clears and discards whole attachments.
   const part = area.width < width || area.height < height
   const clears: Clear[] = []
+  const layered: Clear[] = []
   const views: (View | undefined)[] = []
   let unresolved = false
-  const colors = Array.from({ length: r.count(8) }, (_, index): GPURenderPassColorAttachment | null => {
+  const counts = r.u32(), ncolor = counts & 0xff, layers = counts >>> 8
+  if (ncolor > 8) fail('a render pass of more than 8 colour attachments')
+  const colors = Array.from({ length: ncolor }, (_, index): GPURenderPassColorAttachment | null => {
     const [id, resolve, load, store, a, b, c, d] = r.list(8) as [number, number, number, number, number, number, number, number]
     const view = id === 0 ? undefined : objects.views.get(id)
     views.push(view)
@@ -71,6 +78,7 @@ export function readPass (r: Reader, objects: Objects, nothing: (width: number, 
     const words = new Uint32Array([a, b, c, d])
     const value = view.image.format.sample === 'uint' ? words : view.image.format.sample === 'sint' ? new Int32Array(words.buffer) : new Float32Array(words.buffer)
     if (part && load === 1) clears.push({ aspect: 1, index, value: words })
+    if (load === 1) layered.push({ aspect: 1, index, value: words })
     const averaged = resolve === 0 || resolvable(view.image.format)
     if (!averaged) unresolved = true
     // A 2D view of a 3D image is one slice of it, which WebGPU names at the attachment and not in the view.
@@ -110,17 +118,26 @@ export function readPass (r: Reader, objects: Objects, nothing: (width: number, 
     }
     const aspect = (view.image.format.depth === true && load === 1 && !depthOnly ? 2 : 0) | (view.image.format.stencil === true && stencilLoad === 1 && !stencilOnly ? 4 : 0)
     if (part && aspect !== 0) clears.push({ aspect, index: 0, value: new Uint32Array([clearBits, stencil]) })
+    if (aspect !== 0) layered.push({ aspect, index: 0, value: new Uint32Array([clearBits, stencil]) })
     descriptor.depthStencilAttachment = attachment
   }
   if (depthView === undefined && views.every(v => v === undefined)) {
     descriptor.depthStencilAttachment = { view: nothing(area.x + area.width, area.y + area.height), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' }
   }
+  const target = {
+    colors: views.map(v => v?.image.format),
+    depth: depthView?.image.format,
+    samples: (views.find(v => v !== undefined) ?? depthView)?.image.samples ?? 1,
+  }
   return {
     descriptor,
+    depth: depthView,
     width,
     height,
     area,
     clears,
+    layered,
+    surfaces: { colors: views, depth: depthView, target, layers, width, height },
     unresolved,
     written: [
       ...views.flatMap(v => v === undefined ? [] : [at(v)]),
@@ -128,12 +145,6 @@ export function readPass (r: Reader, objects: Objects, nothing: (width: number, 
       ...(depthView?.image.format.depth === true && descriptor.depthStencilAttachment?.depthReadOnly !== true ? [{ ...at(depthView), aspect: 'depth' as const }] : []),
       ...(depthView?.image.format.stencil === true && descriptor.depthStencilAttachment?.stencilReadOnly !== true ? [{ ...at(depthView), aspect: 'stencil' as const }] : []),
     ],
-    target: {
-      colors: views.map(v => v?.image.format),
-      depth: depthView?.image.format,
-      samples: (views.find(v => v !== undefined) ?? depthView)?.image.samples ?? 1,
-    },
+    target,
   }
 }
-
-export interface Queries { pool: QueryPool, id: number }

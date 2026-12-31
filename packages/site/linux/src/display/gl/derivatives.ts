@@ -140,7 +140,7 @@ export function derivativeCalls (t: Table): void {
     compile(c.gl, c.shader(a.u(0)), () => { void call() })
   })
   wrap(OP.glLinkProgram, (c, a, call) => {
-    const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+    const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
     if (program === undefined) return call()
     link(c.gl, program, () => { void call() })
   })

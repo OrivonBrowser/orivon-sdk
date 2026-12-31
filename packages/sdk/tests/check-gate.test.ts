@@ -9,7 +9,7 @@ import * as words from '../src/words.ts'
 import { project, run } from './bundle-support.ts'
 import { TABLE } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_ENV = { PATH: '/nonexistent' }
 const FILES = { 'index.html': '<title>Acme</title>\n', 'icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n' }

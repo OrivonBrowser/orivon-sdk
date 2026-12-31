@@ -6,7 +6,7 @@ export KIND=${1:?fork|eh}; shift
 [ $# != 0 ] || set -- fetch wasm
 here=$(cd "$(dirname "$0")" && pwd); failed=
 for n in zlib expat libpng libjpeg-turbo pcre2 glib dbus wayland wayland-protocols xkeyboard-config xkbcommon freetype pixman fontconfig \
-  fribidi harfbuzz cairo pango tiff libwebp gdk-pixbuf graphene libepoxy libxml2 atk librsvg shared-mime-info hicolor-icon-theme adwaita-icon-theme \
+  fribidi harfbuzz cairo pango tiff libwebp gdk-pixbuf graphene libepoxy libxml2 sqlite utf8proc hunspell libdecor atk librsvg shared-mime-info hicolor-icon-theme adwaita-icon-theme \
   gsettings-desktop-schemas; do
   [ -f "$here/$n.sh" ] || continue
   case " ${ORIVON_SKIP:-} " in *" $n "*) continue ;; esac

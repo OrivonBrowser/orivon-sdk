@@ -36,6 +36,8 @@ f('convert/texture', out('texture2D(t, gl_FragCoord.xy / 32) * 1 + texture2D(t, 
 f('convert/swizzle', 'vec4 v = vec4(1, 2, 3, 4); v.xy = v.zw * 2; v.z += 1; v.wz = vec2(1, 0); ' + out('v / 8'))
 f('convert/matrix', 'mat3 m = mat3(2); m[1][0] = 1; mat2 n = mat2(1, 2, 3, 4) * 2; vec3 v = m * vec3(1, 1, 1); n += 1; ' + out('vec4(v.x, v.y, n[1][0], n[0][0]) / 8'))
 
+f('lang/join', scalar('NAME(2) + NAME( 3 ) + CAT(va, lue) + BOTH + P(x, 1) + vec_(2, 4).y'), '#define NAME(n) name##n\n#define CAT(a, b) a ## b\n#define BOTH na##me2\n#define P(a, b) a##_##b\n#define vec_(n, m) CAT(vec, n) (m)\nconst float name2 = 1.0;\nconst float name3 = 2.0;\nconst float value = 3.0;\nconst float x_1 = 1.0;\n')
+
 // Language.
 f('lang/loopuniform', 'float s = 0.0; for (int i = 0; i < n; i++) s += 1.0; ' + scalar('s'), 'uniform int n;\n')
 f('lang/loopwhile', 'int i = 0; float s = 0.0; while (float(i) < gl_FragCoord.x / 4.0) { i++; if (i == 2) continue; if (i > 6) break; s += 1.0; } do { s += 0.5; i--; } while (i > 0); ' + scalar('s'))

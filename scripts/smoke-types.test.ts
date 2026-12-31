@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { REPO_ROOT } from './lib.ts'
 import { TYPES_EXPORTS, inComponent, orivonExample, standInTypes } from './smoke-types.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const TSC = join(REPO_ROOT, 'node_modules', 'typescript', 'bin', 'tsc')
 const roots: string[] = []

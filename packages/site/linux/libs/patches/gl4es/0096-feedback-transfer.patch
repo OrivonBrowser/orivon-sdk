@@ -1,0 +1,528 @@
+GL_FEEDBACK tells the primitives of a draw, and pixel transfer scales, biases and maps what is drawn and read.
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 8d8b405..4edeeb9 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -52,6 +52,7 @@ SET(GL_SRC
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/program.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/queries.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/raster.c
++    ${CMAKE_CURRENT_SOURCE_DIR}/gl/feedback.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/render.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/samplers.c
+     ${CMAKE_CURRENT_SOURCE_DIR}/gl/shader.c
+diff --git a/src/gl/drawing.c b/src/gl/drawing.c
+index ff030f7..e317ebd 100644
+--- a/src/gl/drawing.c
++++ b/src/gl/drawing.c
+@@ -1,3 +1,4 @@
++#include "feedback.h"
+ #include "../glx/hardext.h"
+ #include "array.h"
+ #include "enum_info.h"
+@@ -355,7 +356,9 @@ if(count>500000) return;
+         count = ilen;
+     }
+     // of course, GL_SELECT with shader will just not work if not using standard transformation method... Instance count is ignored also
+-    if (glstate->render_mode == GL_SELECT) {
++    if (glstate->render_mode == GL_FEEDBACK) {
++        feedback_arrays(mode, sindices?(const void*)sindices:(const void*)iindices, sindices?2:4, first, count);
++    } else if (glstate->render_mode == GL_SELECT) {
+         // TODO handling uint indices
+         if(!sindices && !iindices)
+             select_glDrawArrays(&glstate->vao->vertexattrib[ATT_VERTEX], mode, first, count);
+diff --git a/src/gl/feedback.c b/src/gl/feedback.c
+new file mode 100644
+index 0000000..b82757b
+--- /dev/null
++++ b/src/gl/feedback.c
+@@ -0,0 +1,222 @@
++// GL_FEEDBACK: nothing is drawn; each primitive is transformed, clipped and culled here and told into the program's
++// buffer as OpenGL says. Colours are the current or the array's ones: lighting is not worked out.
++#include "feedback.h"
++
++#include "array.h"
++#include "gl4es.h"
++#include "glstate.h"
++#include "init.h"
++#include "logs.h"
++#include "matrix.h"
++#include "matvec.h"
++#include "../glx/hardext.h"
++
++#define FEEDBACK_2D 0x0600
++#define FEEDBACK_3D 0x0601
++#define FEEDBACK_3D_COLOR 0x0602
++#define FEEDBACK_4D_COLOR_TEXTURE 0x0604
++
++#define PASS_THROUGH_TOKEN 0x0700
++#define POINT_TOKEN 0x0701
++#define LINE_TOKEN 0x0702
++#define POLYGON_TOKEN 0x0703
++#define LINE_RESET_TOKEN 0x0707
++
++// clip coordinates, colour, texture coordinate
++typedef struct { GLfloat p[4], c[4], t[4]; } vertex_t;
++
++static void put(GLfloat value) {
++    feedback_t *f = &glstate->feedback;
++    if (f->pos < f->size)
++        f->buffer[f->pos++] = value;
++    else
++        f->overflow = 1;
++}
++
++static void put_vertex(const vertex_t *v) {
++    const GLenum type = glstate->feedback.type;
++    const viewport_t *view = &glstate->raster.viewport;
++    const GLfloat w = v->p[3] != 0.0f ? v->p[3] : 1.0f;
++    put(view->x + (v->p[0]/w + 1.0f)*view->width*0.5f);
++    put(view->y + (v->p[1]/w + 1.0f)*view->height*0.5f);
++    if (type == FEEDBACK_2D) return;
++    put(glstate->depth.Near + (v->p[2]/w + 1.0f)*(glstate->depth.Far - glstate->depth.Near)*0.5f);
++    if (type == FEEDBACK_4D_COLOR_TEXTURE) put(v->p[3]);
++    if (type == FEEDBACK_3D) return;
++    for (int i=0; i<4; ++i) put(v->c[i]);
++    if (type == FEEDBACK_3D_COLOR) return;
++    for (int i=0; i<4; ++i) put(v->t[i]);
++}
++
++// How far inside the plane a vertex is: the six of -w <= x, y, z <= w.
++static GLfloat inside(const vertex_t *v, int plane) {
++    const GLfloat c = v->p[plane>>1];
++    return v->p[3] + ((plane&1) ? -c : c);
++}
++
++static vertex_t between(const vertex_t *a, const vertex_t *b, GLfloat at) {
++    vertex_t v;
++    for (int i=0; i<4; ++i) {
++        v.p[i] = a->p[i] + (b->p[i] - a->p[i])*at;
++        v.c[i] = a->c[i] + (b->c[i] - a->c[i])*at;
++        v.t[i] = a->t[i] + (b->t[i] - a->t[i])*at;
++    }
++    return v;
++}
++
++static int culled(const vertex_t *v, int n) {
++    if (!glstate->enable.cull_face) return 0;
++    GLfloat area = 0.0f;
++    for (int i=0; i<n; ++i) {
++        const vertex_t *a = v+i, *b = v+(i+1)%n;
++        area += (a->p[0]/a->p[3])*(b->p[1]/b->p[3]) - (b->p[0]/b->p[3])*(a->p[1]/a->p[3]);
++    }
++    const int front = (glstate->face.front == GL_CCW) == (area > 0.0f);
++    return glstate->face.cull == GL_FRONT_AND_BACK || glstate->face.cull == (front ? GL_FRONT : GL_BACK);
++}
++
++static void triangle(const vertex_t *a, const vertex_t *b, const vertex_t *c) {
++    vertex_t polygon[10], next[10];
++    int n = 3;
++    polygon[0] = *a; polygon[1] = *b; polygon[2] = *c;
++    for (int plane=0; plane<6 && n; ++plane) {
++        int m = 0;
++        for (int i=0; i<n; ++i) {
++            const vertex_t *p = polygon+i, *q = polygon+(i+1)%n;
++            const GLfloat dp = inside(p, plane), dq = inside(q, plane);
++            if (dp >= 0.0f) next[m++] = *p;
++            if ((dp >= 0.0f) != (dq >= 0.0f)) next[m++] = between(p, q, dp/(dp-dq));
++        }
++        n = m;
++        memcpy(polygon, next, n*sizeof(vertex_t));
++    }
++    if (n < 3 || culled(polygon, n)) return;
++    put(POLYGON_TOKEN);
++    put((GLfloat)n);
++    for (int i=0; i<n; ++i) put_vertex(polygon+i);
++}
++
++static void line(const vertex_t *a, const vertex_t *b, int reset) {
++    vertex_t p = *a, q = *b;
++    for (int plane=0; plane<6; ++plane) {
++        const GLfloat dp = inside(&p, plane), dq = inside(&q, plane);
++        if (dp < 0.0f && dq < 0.0f) return;
++        if (dp < 0.0f) p = between(&p, &q, dp/(dp-dq));
++        else if (dq < 0.0f) q = between(&p, &q, dp/(dp-dq));
++    }
++    put(reset ? LINE_RESET_TOKEN : LINE_TOKEN);
++    put_vertex(&p);
++    put_vertex(&q);
++}
++
++static void point(const vertex_t *v) {
++    for (int plane=0; plane<6; ++plane)
++        if (inside(v, plane) < 0.0f) return;
++    put(POINT_TOKEN);
++    put_vertex(v);
++}
++
++void feedback_primitives(GLenum mode, const GLfloat *vertices, const GLfloat *colors, const GLfloat *texcoords,
++                         const void *indices, int index_size, int count) {
++    if (!glstate->feedback.buffer || count <= 0 || !vertices) return;
++    if (glstate->enable.lighting)
++        SAY_ONCE("GL_FEEDBACK: the colours told are not lit");
++    vertex_t *v = (vertex_t*)malloc(count*sizeof(vertex_t));
++    for (int i=0; i<count; ++i) {
++        const int at = !indices ? i : (index_size == 2 ? ((const GLushort*)indices)[i] : (int)((const GLuint*)indices)[i]);
++        GLfloat object[4];
++        memcpy(object, vertices+at*4, sizeof object);
++        vector_matrix(object, getMVPMat(), v[i].p);
++        memcpy(v[i].c, colors ? colors+at*4 : glstate->color, 4*sizeof(GLfloat));
++        for (int k=0; k<4; ++k)
++            v[i].c[k] = v[i].c[k] < 0.0f ? 0.0f : (v[i].c[k] > 1.0f ? 1.0f : v[i].c[k]);
++        const GLfloat none[4] = {0.0f, 0.0f, 0.0f, 1.0f};
++        memcpy(v[i].t, texcoords ? texcoords+at*4 : none, sizeof v[i].t);
++    }
++    switch (mode) {
++        case GL_POINTS:
++            for (int i=0; i<count; ++i) point(v+i);
++            break;
++        case GL_LINES:
++            for (int i=1; i<count; i+=2) line(v+i-1, v+i, 1);
++            break;
++        case GL_LINE_STRIP:
++        case GL_LINE_LOOP:
++            for (int i=1; i<count; ++i) line(v+i-1, v+i, i == 1);
++            if (mode == GL_LINE_LOOP && count > 2) line(v+count-1, v, 0);
++            break;
++        case GL_TRIANGLES:
++            for (int i=2; i<count; i+=3) triangle(v+i-2, v+i-1, v+i);
++            break;
++        case GL_TRIANGLE_STRIP:
++            for (int i=2; i<count; ++i) triangle(v+i-2+(i&1), v+i-1-(i&1), v+i);
++            break;
++        case GL_TRIANGLE_FAN:
++        case GL_POLYGON:
++            for (int i=2; i<count; ++i) triangle(v, v+i-1, v+i);
++            break;
++    }
++    free(v);
++}
++
++// The arrays of the program's own glDrawArrays and glDrawElements.
++void feedback_arrays(GLenum mode, const void *indices, int index_size, int first, int count) {
++    vertexattrib_t *position = &glstate->vao->vertexattrib[ATT_VERTEX], *color = &glstate->vao->vertexattrib[ATT_COLOR];
++    if (!position->enabled || count <= 0) return;
++    int end = first+count;
++    if (indices) {
++        end = 0;
++        for (int i=0; i<count; ++i) {
++            const int at = index_size == 2 ? ((const GLushort*)indices)[i] : (int)((const GLuint*)indices)[i];
++            if (at >= end) end = at+1;
++        }
++    }
++    GLfloat *vertices = (GLfloat*)copy_gl_pointer(position, 4, 0, end);
++    GLfloat *colors = color->enabled ? (GLfloat*)copy_gl_pointer_color(color, 4, 0, end) : NULL;
++    feedback_primitives(mode, vertices+(indices ? 0 : first*4), colors ? colors+(indices ? 0 : first*4) : NULL, NULL,
++                        indices, index_size, count);
++    free(vertices);
++    free(colors);
++}
++
++int feedback_begin(void) {
++    if (!glstate->feedback.buffer) {
++        errorShim(GL_INVALID_OPERATION);
++        return 0;
++    }
++    glstate->feedback.pos = 0;
++    glstate->feedback.overflow = 0;
++    return 1;
++}
++
++GLint feedback_end(void) {
++    return glstate->feedback.overflow ? -1 : (GLint)glstate->feedback.pos;
++}
++
++void APIENTRY_GL4ES gl4es_glFeedbackBuffer(GLsizei size, GLenum type, GLfloat *buffer) {
++    FLUSH_BEGINEND;
++    if (glstate->render_mode == GL_FEEDBACK) { errorShim(GL_INVALID_OPERATION); return; }
++    if (size < 0) { errorShim(GL_INVALID_VALUE); return; }
++    if (type < FEEDBACK_2D || type > FEEDBACK_4D_COLOR_TEXTURE) { errorShim(GL_INVALID_ENUM); return; }
++    noerrorShim();
++    glstate->feedback.buffer = buffer;
++    glstate->feedback.size = size;
++    glstate->feedback.type = type;
++}
++
++void APIENTRY_GL4ES gl4es_glPassThrough(GLfloat token) {
++    FLUSH_BEGINEND;
++    if (glstate->list.active) {
++        NewStage(glstate->list.active, STAGE_RENDER);
++        glstate->list.active->render_op = 5;
++        memcpy(&glstate->list.active->render_arg, &token, sizeof token);
++        return;
++    }
++    noerrorShim();
++    if (glstate->render_mode != GL_FEEDBACK) return;
++    put(PASS_THROUGH_TOKEN);
++    put(token);
++}
++
++AliasExport(void,glFeedbackBuffer,,(GLsizei size, GLenum type, GLfloat *buffer));
++AliasExport(void,glPassThrough,,(GLfloat token));
+diff --git a/src/gl/feedback.h b/src/gl/feedback.h
+new file mode 100644
+index 0000000..2ef5122
+--- /dev/null
++++ b/src/gl/feedback.h
+@@ -0,0 +1,22 @@
++#ifndef _GL4ES_FEEDBACK_H_
++#define _GL4ES_FEEDBACK_H_
++
++#include "attributes.h"
++#include "state.h"
++
++#ifndef GL_FEEDBACK
++#define GL_FEEDBACK 0x1C01
++#endif
++
++// The vertices of a draw in GL_FEEDBACK mode: floats four to a vertex, colors and texcoords NULL when there is one
++// colour or coordinate for all. Indices are of 2 or 4 bytes, or NULL.
++void feedback_primitives(GLenum mode, const GLfloat *vertices, const GLfloat *colors, const GLfloat *texcoords,
++                         const void *indices, int index_size, int count);
++void feedback_arrays(GLenum mode, const void *indices, int index_size, int first, int count);
++GLint feedback_end(void);
++int feedback_begin(void);
++
++void APIENTRY_GL4ES gl4es_glFeedbackBuffer(GLsizei size, GLenum type, GLfloat *buffer);
++void APIENTRY_GL4ES gl4es_glPassThrough(GLfloat token);
++
++#endif // _GL4ES_FEEDBACK_H_
+diff --git a/src/gl/gl_lookup.c b/src/gl/gl_lookup.c
+index 3e1207c..690f0d7 100644
+--- a/src/gl/gl_lookup.c
++++ b/src/gl/gl_lookup.c
+@@ -1,3 +1,4 @@
++#include "feedback.h"
+ #include "attributes.h"
+ #include "wrap/gl4es.h"
+ #include "wrap/stub.h"
+@@ -458,7 +459,7 @@ void* APIENTRY_GL4ES gl4es_GetProcAddress(const char *name) {
+     STUB(glClearAccum);
+     _EX(glColorMaterial);
+     _EX(glCopyTexSubImage3D);   // It's a stub, calling the 2D one
+-    STUB(glFeedbackBuffer);
++    _EX(glFeedbackBuffer);
+     _EX(glGetClipPlane);
+     _EX(glGetLightiv);
+     _EX(glGetMaterialiv);
+@@ -467,7 +468,7 @@ void* APIENTRY_GL4ES gl4es_GetProcAddress(const char *name) {
+     _EX(glGetPixelMapusv);
+     STUB(glGetPolygonStipple);
+     _EX(glGetStringi);
+-    STUB(glPassThrough);
++    _EX(glPassThrough);
+     _EX(glPixelMapfv);
+     _EX(glPixelMapuiv);
+     _EX(glPixelMapusv);
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 47b24ab..21a5ded 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -36,6 +36,7 @@ typedef struct glstate_s {
+     matrixstack_t       **arb_matrix;
+     int                 matrix_mode;
+     selectbuf_t         selectbuf;
++    feedback_t          feedback;
+     khash_t(glvao)      *vaos;
+     khash_t(buff)       *buffers;       //shared
+     glvao_t             *vao;
+diff --git a/src/gl/listdraw.c b/src/gl/listdraw.c
+index fe0be87..22e2d26 100644
+--- a/src/gl/listdraw.c
++++ b/src/gl/listdraw.c
+@@ -1,3 +1,4 @@
++#include "feedback.h"
+ #include "list.h"
+ 
+ #include "../glx/hardext.h"
+@@ -420,6 +421,11 @@ void draw_renderlist(renderlist_t *list) {
+                 case 2: gl4es_glPopName(); break;
+                 case 3: gl4es_glPushName(list->render_arg); break;
+                 case 4: gl4es_glLoadName(list->render_arg); break;
++                case 5: {
++                    GLfloat token;
++                    memcpy(&token, &list->render_arg, sizeof token);
++                    gl4es_glPassThrough(token);
++                } break;
+             }
+         }
+         if (list->fog_op) {
+@@ -716,7 +722,7 @@ void draw_renderlist(renderlist_t *list) {
+         realize_textures(1);
+ 
+         if(use_vbo_array==0) {
+-            if((glstate->render_mode == GL_SELECT) || (glstate->polygon_mode == GL_LINE) || (glstate->polygon_mode == GL_POINT))
++            if((glstate->render_mode != 0 && glstate->render_mode != GL_RENDER) || (glstate->polygon_mode == GL_LINE) || (glstate->polygon_mode == GL_POINT))
+                 use_vbo_array = 1;
+             else
+                 // evaluated, seems good to go !
+@@ -736,7 +742,10 @@ void draw_renderlist(renderlist_t *list) {
+ 			mode = GL_POINTS;
+ 
+         modeinit_t whole = {list->mode_init, 0};
+-        if (glstate->render_mode != GL_SELECT && !glstate->polygon_mode && list->instanceCount==1
++        if (glstate->render_mode == GL_FEEDBACK) {
++            feedback_primitives(list->mode, list->vert, list->color, list->tex[0], indices, 2, indices?list->ilen:list->len);
++            use_vbo_indices = indices?1:use_vbo_indices;
++        } else if (glstate->render_mode != GL_SELECT && !glstate->polygon_mode && list->instanceCount==1
+                 && flat_draw(list->mode_inits?list->mode_inits:&whole, list->mode_inits?list->mode_init_len:1, mode, indices, GL_UNSIGNED_SHORT, 0, indices?list->ilen:list->len)) {
+             // drawn with the triangles turned for flat colours
+         } else if (indices) {
+diff --git a/src/gl/listrl.c b/src/gl/listrl.c
+index 8aeece3..f92dc24 100644
+--- a/src/gl/listrl.c
++++ b/src/gl/listrl.c
+@@ -510,7 +510,7 @@ renderlist_t* NewDrawStage(renderlist_t* l, GLenum m) {
+         l->mode_init=m;
+         l->mode_dimension = rendermode_dimensions(m);
+         if(!glstate->merger_used && !glstate->list.compiling
+-            && !(glstate->render_mode==GL_SELECT || glstate->polygon_mode==GL_LINE || glstate->polygon_mode == GL_POINT)) 
++            && !((glstate->render_mode && glstate->render_mode!=GL_RENDER) || glstate->polygon_mode==GL_LINE || glstate->polygon_mode == GL_POINT)) 
+         {
+             l->vert_stride=sizeof(GLfloat)*4*5;
+             l->color_stride=sizeof(GLfloat)*4*5;
+diff --git a/src/gl/raster.c b/src/gl/raster.c
+index 5d03b3a..dd87e2d 100644
+--- a/src/gl/raster.c
++++ b/src/gl/raster.c
+@@ -222,9 +222,13 @@ void init_raster(int width, int height) {
+ GLubyte raster_transform(GLubyte pix, GLubyte number) {
+ 	GLfloat a = (GLfloat)pix*(1.0f/255.0f);
+ 	a=a*glstate->raster.raster_scale[number]+glstate->raster.raster_bias[number];
+-	if (a<0.0f) return 0;
+-	if (a>1.0f) return 255;
+-	return (GLubyte)(a*255.0f);
++	a = a<0.0f?0.0f:(a>1.0f?1.0f:a);
++	if(glstate->raster.map_color) {
++		// R_TO_R to A_TO_A, looked up by the colour itself
++		const int m = 6+number;
++		a = glstate->raster.map[m][(int)(a*(glstate->raster.map_size[m]-1)+0.5f)];
++	}
++	return (GLubyte)(a*255.0f+0.5f);
+ }
+ GLfloat FASTMATH raster_transformf(GLfloat pix, GLubyte number) {
+ 	pix=pix*glstate->raster.raster_scale[number]+glstate->raster.raster_bias[number];
+@@ -234,6 +238,7 @@ GLfloat FASTMATH raster_transformf(GLfloat pix, GLubyte number) {
+ }
+ 
+ int raster_need_transform() {
++	if(glstate->raster.map_color) return 1;
+ 	for (int i=0; i<4; i++) if (glstate->raster.raster_scale[i]!=1.0f) return 1;
+ 	for (int i=0; i<4; i++) if (glstate->raster.raster_bias[i]!=0.0f) return 1;
+ 	return 0;
+diff --git a/src/gl/raster.h b/src/gl/raster.h
+index f4c9c40..5e15859 100644
+--- a/src/gl/raster.h
++++ b/src/gl/raster.h
+@@ -25,6 +25,7 @@ typedef struct {
+ } viewport_t;
+ 
+ int raster_need_transform();
++GLubyte raster_transform(GLubyte pix, GLubyte number);
+ 
+ void APIENTRY_GL4ES gl4es_glBitmap(GLsizei width, GLsizei height, GLfloat xorig, GLfloat yorig,
+                      GLfloat xmove, GLfloat ymove, const GLubyte *bitmap);
+diff --git a/src/gl/render.c b/src/gl/render.c
+index 74e9f11..4faf79c 100644
+--- a/src/gl/render.c
++++ b/src/gl/render.c
+@@ -1,6 +1,7 @@
+ #include "render.h"
+ 
+ #include "array.h"
++#include "feedback.h"
+ #include "init.h"
+ #include "matrix.h"
+ 
+@@ -44,7 +45,7 @@ GLint APIENTRY_GL4ES gl4es_glRenderMode(GLenum mode) {
+ 	FLUSH_BEGINEND;
+ 
+ 	int ret = 0;
+-    if ((mode==GL_SELECT) || (mode==GL_RENDER)) {  // missing GL_FEEDBACK
++    if ((mode==GL_SELECT) || (mode==GL_RENDER) || (mode==GL_FEEDBACK)) {
+         noerrorShim();
+     } else {
+         errorShim(GL_INVALID_ENUM);
+@@ -54,6 +55,10 @@ GLint APIENTRY_GL4ES gl4es_glRenderMode(GLenum mode) {
+         push_hit();
+ 		ret = glstate->selectbuf.count;
+     }
++    if (glstate->render_mode == GL_FEEDBACK)
++        ret = feedback_end();
++    if (mode == GL_FEEDBACK && !feedback_begin())
++        return 0;
+ 	if (mode == GL_SELECT) {
+ 		if (glstate->selectbuf.buffer == NULL)	{// error, cannot use Select Mode without select buffer
+             errorShim(GL_INVALID_OPERATION);
+diff --git a/src/gl/state.h b/src/gl/state.h
+index 881509f..a16aba1 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -190,6 +190,14 @@ typedef struct {
+     GLboolean  hit;
+ } selectbuf_t;
+ 
++typedef struct {
++    GLfloat *buffer;
++    GLsizei size;
++    GLenum  type;
++    GLsizei pos;
++    int     overflow;
++} feedback_t;
++
+ typedef struct {
+ 	int		top;
+     int     identity;
+diff --git a/src/gl/texture_read.c b/src/gl/texture_read.c
+index 51e03f2..78b2919 100644
+--- a/src/gl/texture_read.c
++++ b/src/gl/texture_read.c
+@@ -193,9 +193,11 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei
+         dst = (char*)dst + (uintptr_t)glstate->vao->pack->data;
+         
+     readfboBegin();
+-    if ((format == GL_RGBA && type == GL_UNSIGNED_BYTE)     // should not use default GL_RGBA on Pandora as it's very slow...
++    // pixel transfer changes what is read, so nothing passes through as it is
++    const int transfer = raster_need_transform();
++    if (!transfer && ((format == GL_RGBA && type == GL_UNSIGNED_BYTE)     // should not use default GL_RGBA on Pandora as it's very slow...
+        || (format == glstate->readf && type == glstate->readt)    // use the IMPLEMENTATION_READ too...
+-       || (format == GL_DEPTH_COMPONENT && (type == GL_FLOAT || type==GL_HALF_FLOAT)))   // this one will probably fail, as DEPTH is not readable on most GLES hardware 
++       || (format == GL_DEPTH_COMPONENT && (type == GL_FLOAT || type==GL_HALF_FLOAT))))   // this one will probably fail, as DEPTH is not readable on most GLES hardware 
+     {
+         // easy passthru
+         gles_glReadPixels(x, y, width, height, format, type, dst);
+@@ -208,6 +210,13 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei
+         use_bgra = 1;   // if IMPLEMENTATION_READ is BGRA, then use it as it's probably faster then RGBA.
+     GLvoid *pixels = malloc(width*height*4);
+     gles_glReadPixels(x, y, width, height, use_bgra?GL_BGRA:GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    if (transfer) {
++        unsigned char* p = (unsigned char*)pixels;
++        for (int i=0; i<width*height*4; ++i) {
++            const int c = i&3;
++            p[i] = raster_transform(p[i], (use_bgra && c!=3)?2-c:c);
++        }
++    }
+     // OpenGL reads a luminance as the sum of red, green and blue.
+     if (format==GL_LUMINANCE || format==GL_LUMINANCE_ALPHA) {
+         unsigned char* p = (unsigned char*)pixels;
+diff --git a/src/gl/wrap/glstub.c b/src/gl/wrap/glstub.c
+index a9ac4aa..06d3824 100644
+--- a/src/gl/wrap/glstub.c
++++ b/src/gl/wrap/glstub.c
+@@ -55,7 +55,6 @@ STUB(void,glPrioritizeTextures,(GLsizei n, const GLuint *textures, const GLclamp
+ //STUB(void,glPixelMapfv,(GLenum map, GLsizei mapsize, const GLfloat *values));
+ //STUB(void,glPixelMapuiv,(GLenum map,GLsizei mapsize, const GLuint *values));
+ //STUB(void,glPixelMapusv,(GLenum map,GLsizei mapsize, const GLushort *values));
+-STUB(void,glPassThrough,(GLfloat token));
+ STUB(void,glIndexMask,(GLuint mask));
+ //STUB(void,glGetPixelMapfv,(GLenum map, GLfloat *data));
+ //STUB(void,glGetPixelMapuiv,(GLenum map, GLuint *data));
+@@ -66,7 +65,6 @@ void APIENTRY_GL4ES gl4es_glGetPolygonStipple(GLubyte *pattern) {
+         memcpy(pattern, glstate->polygon_stipple, 128);
+ }
+ AliasExport(void,glGetPolygonStipple,,(GLubyte *pattern));
+-STUB(void,glFeedbackBuffer,(GLsizei size, GLenum type, GLfloat *buffer));
+ void APIENTRY_GL4ES gl4es_glEdgeFlagv(GLboolean *flag) {
+     gl4es_glEdgeFlag(*flag);
+ }

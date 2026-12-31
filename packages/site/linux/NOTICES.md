@@ -41,10 +41,13 @@
 | freeglut 3.8.0, built as `libglut.a` (`libs/freeglut.sh`, fetched, not copied here) with `libs/patches/freeglut`, (C) Pawel W. Olszta and contributors | github.com/freeglut/freeglut | MIT |
 | Motif 2.3.8, `libXm` (`libs/motif.sh`, fetched, not copied here) | The Open Group, Ubuntu archive | LGPL-2.1-or-later |
 | gl4es 1.1.6, built into `libGL.a` (`libs/gl4es.sh`, fetched, not copied here), (C) Sebastien Chevalier and Ryan Hileman | github.com/ptitSeb/gl4es | MIT |
-| Qt 6.8.6 LTS: qtbase, qtdeclarative, qtsvg, qtwayland (`libs/qt*.sh`) | github.com/qt, tags `v6.8.6-lts-lgpl` | LGPL-3.0-only (the parts built here); Qt's bundled HarfBuzz (MIT), PCRE2 (BSD), double-conversion (BSD), libjpeg (IJG), md4c (MIT), SQLite (public domain) |
+| Qt 6.8.6 LTS: qtbase, qtdeclarative, qtsvg, qtimageformats, qtwayland (`libs/qt*.sh`) | github.com/qt, tags `v6.8.6-lts-lgpl` | LGPL-3.0-only (the parts built here); Qt's bundled HarfBuzz (MIT), PCRE2 (BSD), double-conversion (BSD), libjpeg (IJG), md4c (MIT), SQLite (public domain) |
 | Qt Shader Tools 6.8.6 (`libs/qtshadertools.sh`): the program `qsb`, run while Qt is built, never linked into a program | github.com/qt/qtshadertools | GPL-3.0-only |
 | `libs/patches/qtbase/posix-spawn.patch` | changes to qtbase's own files | those files' licences (LGPL-3.0-only; forkfd is MIT) |
 | Hunspell 1.7.2 (`libs/hunspell.sh`) | github.com/hunspell/hunspell | LGPL-2.1-or-later or MPL-1.1 |
+| ICU 76.1 (`libs/icu.sh`, fetched, not copied here) | github.com/unicode-org/icu | Unicode-3.0 |
+| libdecor 0.2.2, built as `libdecor-0.a` (`libs/libdecor.sh`) | gitlab.freedesktop.org/libdecor, Ubuntu archive | MIT |
+| utf8proc 2.9.0 (`libs/utf8proc.sh`) | Ubuntu archive | MIT, with the Unicode data licence |
 | Qt Linguist tools 6.8.6 (`libs/qttools.sh`): run while a program is built, never linked into one | github.com/qt/qttools | GPL-3.0-only with the Qt exception |
 | OpenSSL 3.5.2 (`libs/openssl.sh`) | github.com/openssl/openssl | Apache-2.0 |
 | libtorrent-rasterbar 2.0.10, and Boost 1.83's headers (`libs/libtorrent.sh`) | Ubuntu's archive of the original sources | BSD-3-Clause; BSL-1.0 |

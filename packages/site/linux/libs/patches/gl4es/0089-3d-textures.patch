@@ -1,0 +1,694 @@
+3D textures are OpenGL ES 3's own: every image is uploaded, sampled by the fixed pipeline and by a shader, read back and drawn into.
+
+diff --git a/src/gl/fpe_shader.c b/src/gl/fpe_shader.c
+index 422a386..ebe4317 100644
+--- a/src/gl/fpe_shader.c
++++ b/src/gl/fpe_shader.c
+@@ -23,12 +23,12 @@ static __thread int comments = 1;
+ #define ShadAppend(S) shad = gl4es_append(shad, &shad_cap, S)
+ 
+ //                           2D   Rectangle    3D   CubeMap  Stream
+-const char* texvecsize[] = {"vec4", "vec2", "vec2", "vec3", "vec2"};
+-const char* texxyzsize[] = {"stpq", "st",    "st",  "stp",   "st"};
++const char* texvecsize[] = {"vec4", "vec2", "vec4", "vec3", "vec2"};
++const char* texxyzsize[] = {"stpq", "st",    "stpq", "stp",  "st"};
+ //                          2D              Rectangle      3D          CubeMap          Stream
+-const char* texname[] = {"texture2DProj", "texture2D", "texture2D", "textureCube", "textureStreamIMG"};    // textureRectange and 3D are emulated with 2D
+-const char* texnoproj[] = {"texture2D", "texture2D", "texture2D", "textureCube", "textureStreamIMG"};    // textureRectange and 3D are emulated with 2D
+-const char* texsampler[] = {"sampler2D", "sampler2D", "sampler2D", "samplerCube", "samplerStreamIMG"};
++const char* texname[] = {"texture2DProj", "texture2D", "texture3DProj", "textureCube", "textureStreamIMG"};    // textureRectange is emulated with 2D
++const char* texnoproj[] = {"texture2D", "texture2D", "texture3D", "textureCube", "textureStreamIMG"};    // textureRectange is emulated with 2D
++const char* texsampler[] = {"sampler2D", "sampler2D", "sampler3D", "samplerCube", "samplerStreamIMG"};
+ int texnsize[] = {2, 2, 3, 3, 2};
+ const char texcoordname[] = {'s', 't', 'r', 'q'};
+ const char texcoordNAME[] = {'S', 'T', 'R', 'Q'};
+@@ -935,7 +935,7 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+             if(is_default)
+                 sprintf(buff, "varying %s _gl4es_TexCoord_%d;\n", texvecsize[t-1], i);
+             else
+-                sprintf(buff, "#define _gl4es_TexCoord_%d gl_TexCoord[%d].%s\n", i, i, t==1?"stpq":t==4?"stp":"st");
++                sprintf(buff, "#define _gl4es_TexCoord_%d gl_TexCoord[%d].%s\n", i, i, (t==1||t==3)?"stpq":t==4?"stp":"st");
+             ShadAppend(buff);
+             sprintf(buff, "uniform %s _gl4es_TexSampler_%d;\n", texsampler[t-1], i);
+             ShadAppend(buff);
+@@ -994,9 +994,9 @@ const char* const* fpe_FragmentShader(shaderconv_need_t* need, fpe_state_t *stat
+             if(t) {
+                 if(point && pointsprite && pointsprite_coord) {
+                     if(pointsprite_upper)
+-                        sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, vec2(gl_PointCoord.x, 1.-gl_PointCoord.y));\n", i, texnoproj[t-1], i);
++                        sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, vec2(gl_PointCoord.x, 1.-gl_PointCoord.y)%s);\n", i, texnoproj[t-1], i, t==FPE_TEX_3D?", 0.":"");
+                     else
+-                        sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, gl_PointCoord);\n", i, texnoproj[t-1], i);
++                        sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, %s(gl_PointCoord%s));\n", i, texnoproj[t-1], i, t==FPE_TEX_3D?"vec3":"vec2", t==FPE_TEX_3D?", 0.":"");
+                 } else
+                     sprintf(buff, "vec4 texColor%d = %s(_gl4es_TexSampler_%d, _gl4es_TexCoord_%d);\n", i, texname[t-1], i, i);
+                 ShadAppend(buff);
+diff --git a/src/gl/framebuffers.c b/src/gl/framebuffers.c
+index cea6e19..8524502 100644
+--- a/src/gl/framebuffers.c
++++ b/src/gl/framebuffers.c
+@@ -825,8 +825,26 @@ void APIENTRY_GL4ES gl4es_glFramebufferTexture2D(GLenum target, GLenum attachmen
+ void APIENTRY_GL4ES gl4es_glFramebufferTexture1D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture,	GLint level) {
+     gl4es_glFramebufferTexture2D(target, attachment, textarget, texture, level);
+ }
++typedef void (*glFramebufferTextureLayer_PTR)(GLenum, GLenum, GLuint, GLint, GLint);
++
++// One slice of a 3D texture as what a framebuffer draws into.
++static void attach_slice(GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer) {
++    glframebuffer_t *fb = get_framebuffer(target);
++    if(!fb) { errorShim(GL_INVALID_ENUM); return; }
++    FLUSH_BEGINEND;
++    gltexture_t *tex = gl4es_getTexture(GL_TEXTURE_3D, texture);
++    const GLenum ntarget = ReadDraw_Push(target);
++    SetAttachment(fb, attachment, GL_TEXTURE_3D, texture, level);
++    fb->width = (tex->width>>level)?(tex->width>>level):1;
++    fb->height = (tex->height>>level)?(tex->height>>level):1;
++    LOAD_GLES2_OR_OES(glFramebufferTextureLayer);
++    errorGL();
++    gles_glFramebufferTextureLayer(ntarget, attachment, texture?tex->glname:0, level, layer);
++    ReadDraw_Pop(target);
++}
++
+ void APIENTRY_GL4ES gl4es_glFramebufferTexture3D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture,	GLint level, GLint layer) {
+-    (void)layer;
++    if(textarget==GL_TEXTURE_3D) { attach_slice(target, attachment, texture, level, layer); return; }
+     gl4es_glFramebufferTexture2D(target, attachment, textarget, texture, level);
+ }
+ 
+@@ -1408,6 +1426,7 @@ void deleteMainFBO(void *state) {
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glFramebufferTextureLayer(	GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer) {
++    if(texture && gl4es_getTexture(GL_TEXTURE_3D, texture)->volume) { attach_slice(target, attachment, texture, level, layer); return; }
+     gl4es_glFramebufferTexture2D(target, attachment, GL_TEXTURE_2D, texture,	level); // Force Texture2D, ignore layer (should track?)...
+ }
+ 
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index bad0b6b..df049d9 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -333,6 +333,9 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+         case GL_UNPACK_LSB_FIRST:
+ 			*params = glstate->texture.unpack_lsb_first;
+ 			break;
++        case 0x806D: // GL_UNPACK_SKIP_IMAGES
++            *params = glstate->texture.unpack_skip_images;
++            break;
+         case GL_UNPACK_IMAGE_HEIGHT:
+             *params = glstate->texture.unpack_image_height;
+             break;
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index fa993fb..454f3c7 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -376,6 +376,8 @@ void* NewGLState(void* shared_glstate, int es2only) {
+         // a cube map cannot share a WebGL texture with the 2D one
+         gles_glGenTextures(1, &glstate->zero_cube);
+         gles_glBindTexture(GL_TEXTURE_CUBE_MAP, glstate->zero_cube);
++        gles_glGenTextures(1, &glstate->zero_volume);
++        gles_glBindTexture(GL_TEXTURE_3D, glstate->zero_volume);
+         // now bind that texture on all unit
+         for (int itarget=0; itarget<ENABLED_TEXTURE_LAST; ++itarget)
+             for (int i=0; i<MAX_TEX; ++i)
+diff --git a/src/gl/glstate.h b/src/gl/glstate.h
+index 351fc24..47b24ab 100644
+--- a/src/gl/glstate.h
++++ b/src/gl/glstate.h
+@@ -143,6 +143,7 @@ typedef struct glstate_s {
+     GLenum              blendeqrgb;
+     GLenum              blendeqalpha;
+     GLuint              zero_cube; // what stands for cube map 0, this context's own
++    GLuint              zero_volume; // and for 3D texture 0
+ } glstate_t;
+ 
+ // A deleted object loses its name at once, and lives while a context of its share group (or a vertex array object,
+diff --git a/src/gl/state.h b/src/gl/state.h
+index 5e8c480..73b2a6e 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -92,7 +92,8 @@ typedef struct {
+     GLuint unpack_row_length,
+            unpack_skip_pixels,
+            unpack_skip_rows,
+-           unpack_image_height;
++           unpack_image_height,
++           unpack_skip_images;
+     GLboolean unpack_lsb_first;
+     // TODO: use those values
+     GLuint pack_row_length,
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 1e1f04b..5d3ff90 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -934,6 +934,143 @@ static int is_srgb(GLint internalformat) {
+     return internalformat==0x8C40 || internalformat==0x8C41 || internalformat==0x8C42 || internalformat==0x8C43;
+ }
+ 
++// What the fixed pipeline samples this internal format as.
++static void set_fpe_format(gltexture_t *bound, GLint internalformat) {
++    if(glstate->fpe_state) {
++        switch (internalformat) {
++            case GL_COMPRESSED_ALPHA:
++            case GL_ALPHA4:
++            case GL_ALPHA8:
++            case GL_ALPHA16:
++            case GL_ALPHA16F:
++            case GL_ALPHA32F:
++            case GL_ALPHA:
++                bound->fpe_format = FPE_TEX_ALPHA;
++                break;
++            case 1:
++            case GL_COMPRESSED_LUMINANCE:
++            case GL_LUMINANCE4:
++            case GL_LUMINANCE8:
++            case GL_LUMINANCE16:
++            case GL_LUMINANCE16F:
++            case GL_LUMINANCE32F:
++            case GL_LUMINANCE:
++                bound->fpe_format = FPE_TEX_LUM;
++                break;
++            case 2:
++            case GL_COMPRESSED_LUMINANCE_ALPHA:
++            case GL_LUMINANCE4_ALPHA4:
++            case GL_LUMINANCE8_ALPHA8:
++            case GL_LUMINANCE16_ALPHA16:
++            case GL_LUMINANCE_ALPHA16F:
++            case GL_LUMINANCE_ALPHA32F:
++            case GL_LUMINANCE_ALPHA:
++                bound->fpe_format = FPE_TEX_LUM_ALPHA;
++                break;
++            case GL_COMPRESSED_INTENSITY:
++            case GL_INTENSITY8:
++            case GL_INTENSITY16:
++            case GL_INTENSITY16F:
++            case GL_INTENSITY32F:
++            case GL_INTENSITY:
++                bound->fpe_format = FPE_TEX_INTENSITY;
++                break;
++            case 3:
++            case GL_RED:
++            case GL_RG:
++            case GL_RGB:
++            case GL_RGB5:
++            case GL_RGB565:
++            case GL_RGB8:
++            case GL_RGB16:
++            case GL_RGB16F:
++            case GL_RGB32F:
++            case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
++            case GL_COMPRESSED_SRGB_S3TC_DXT1_EXT:
++            case GL_COMPRESSED_RGB:
++                bound->fpe_format = FPE_TEX_RGB;
++                break;
++            /*case GL_DEPTH_COMPONENT:
++            case GL_DEPTH_COMPONENT16:
++            case GL_DEPTH_COMPONENT24:
++            case GL_DEPTH_COMPONENT32:
++            case GL_DEPTH_STENCIL:
++            case GL_DEPTH24_STENCIL8:
++                bound->fpe_format = FPE_TEX_COMPONENT;*/
++            default:
++                bound->fpe_format = FPE_TEX_RGBA;
++        }
++    }
++}
++
++// The images of a 3D texture as one tall image of height*depth rows, packed as the program's alignment says.
++static GLubyte* volume_rows(const GLvoid *data, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type) {
++    const int pixel = pixel_sizeof(format, type), align = glstate->texture.unpack_align;
++    const size_t row = widthalign(width*pixel, align);
++    const size_t in_row = widthalign((glstate->texture.unpack_row_length?glstate->texture.unpack_row_length:width)*pixel, align);
++    const size_t in_image = in_row*(glstate->texture.unpack_image_height?glstate->texture.unpack_image_height:height);
++    const GLubyte *src = (const GLubyte*)data + glstate->texture.unpack_skip_images*in_image
++        + glstate->texture.unpack_skip_rows*in_row + glstate->texture.unpack_skip_pixels*pixel;
++    GLubyte *out = (GLubyte*)malloc(row*height*depth);
++    if(!out) return NULL;
++    for(int z=0; z<depth; ++z)
++        for(int y=0; y<height; ++y)
++            memcpy(out+(z*(size_t)height+y)*row, src+z*in_image+y*in_row, width*pixel);
++    GLubyte *swapped = swap_unpack(out, width, height*depth, format, type);
++    if(swapped!=out) free(out);
++    return swapped;
++}
++
++// What OpenGL ES is given for a 3D texture's image: the program's pixels turned into what the texture holds, or NULL
++// when the program gave none; format and type are what they are in then. The caller frees it.
++GLvoid* gl4es_volume_image(gltexture_t *bound, GLint level, GLint internalformat, GLsizei width, GLsizei height,
++                           GLsizei depth, GLenum *format, GLenum *type, const GLvoid *data) {
++    const int srgb = is_srgb(internalformat);
++    if (glstate->vao->unpack)
++        data = (const char*)data + (uintptr_t)glstate->vao->unpack->data;
++    bound->alpha = pixel_hasalpha(*format);
++    set_fpe_format(bound, internalformat);
++    if (level==0 || !bound->valid)
++        bound->wanted_internal = internalformat;
++    const GLenum new_format = swizzle_internalformat((GLenum*)&internalformat, *format, *type);
++    if (level==0 || !bound->valid) {
++        bound->orig_internal = internalformat;
++        bound->srgb = srgb;
++        bound->internalformat = new_format;
++    }
++    GLubyte *rows = data?volume_rows(data, width, height, depth, *format, *type):NULL;
++    GLubyte *out = swizzle_texture(width, height*depth, format, type, internalformat, new_format, rows, bound);
++    if(rows && out!=rows) free(rows);
++    if(out && bound->srgb && !glstate->framebuffer_srgb)
++        out = linear_from_srgb(out, NULL, width, height*depth, *format, *type);
++    return out;
++}
++
++// A part of an image of a 3D texture, turned into what the texture holds. The caller frees it.
++GLvoid* gl4es_volume_part(gltexture_t *bound, GLsizei width, GLsizei height, GLsizei depth, GLenum *format,
++                          GLenum *type, const GLvoid *data) {
++    if (glstate->vao->unpack)
++        data = (const char*)data + (uintptr_t)glstate->vao->unpack->data;
++    GLubyte *pixels = volume_rows(data, width, height, depth, *format, *type);
++    const GLenum stages[2][2] = {{bound->inter_format, bound->inter_type}, {bound->format, bound->type}};
++    for(int i=0; i<2 && pixels; ++i) {
++        if(*format==stages[i][0] && *type==stages[i][1]) continue;
++        GLvoid *next = pixels;
++        if (!pixel_convert(pixels, &next, width, height*depth, *format, *type, stages[i][0], stages[i][1], 0, glstate->texture.unpack_align)) {
++            SAY_ONCE("glTexSubImage3D: these pixels cannot be turned into the texture's format");
++            free(pixels);
++            return NULL;
++        }
++        if(next!=(GLvoid*)pixels) free(pixels);
++        pixels = next;
++        *format = stages[i][0];
++        *type = stages[i][1];
++    }
++    if(pixels && bound->srgb && !glstate->framebuffer_srgb)
++        pixels = linear_from_srgb(pixels, NULL, width, height*depth, *format, *type);
++    return pixels;
++}
++
+ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint internalformat,
+                   GLsizei width, GLsizei height, GLint border,
+                   GLenum format, GLenum type, const GLvoid *data) {
+@@ -1040,72 +1177,7 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+ 
+ 
+     bound->alpha = pixel_hasalpha(format);
+-    // fpe internal format tracking
+-    if(glstate->fpe_state) {
+-        switch (internalformat) {
+-            case GL_COMPRESSED_ALPHA:
+-            case GL_ALPHA4:
+-            case GL_ALPHA8:
+-            case GL_ALPHA16:
+-            case GL_ALPHA16F:
+-            case GL_ALPHA32F:
+-            case GL_ALPHA:
+-                bound->fpe_format = FPE_TEX_ALPHA;
+-                break;
+-            case 1:
+-            case GL_COMPRESSED_LUMINANCE:
+-            case GL_LUMINANCE4:
+-            case GL_LUMINANCE8:
+-            case GL_LUMINANCE16:
+-            case GL_LUMINANCE16F:
+-            case GL_LUMINANCE32F:
+-            case GL_LUMINANCE:
+-                bound->fpe_format = FPE_TEX_LUM;
+-                break;
+-            case 2:
+-            case GL_COMPRESSED_LUMINANCE_ALPHA:
+-            case GL_LUMINANCE4_ALPHA4:
+-            case GL_LUMINANCE8_ALPHA8:
+-            case GL_LUMINANCE16_ALPHA16:
+-            case GL_LUMINANCE_ALPHA16F:
+-            case GL_LUMINANCE_ALPHA32F:
+-            case GL_LUMINANCE_ALPHA:
+-                bound->fpe_format = FPE_TEX_LUM_ALPHA;
+-                break;
+-            case GL_COMPRESSED_INTENSITY:
+-            case GL_INTENSITY8:
+-            case GL_INTENSITY16:
+-            case GL_INTENSITY16F:
+-            case GL_INTENSITY32F:
+-            case GL_INTENSITY:
+-                bound->fpe_format = FPE_TEX_INTENSITY;
+-                break;
+-            case 3:
+-            case GL_RED:
+-            case GL_RG:
+-            case GL_RGB:
+-            case GL_RGB5:
+-            case GL_RGB565:
+-            case GL_RGB8:
+-            case GL_RGB16:
+-            case GL_RGB16F:
+-            case GL_RGB32F:
+-            case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
+-            case GL_COMPRESSED_SRGB_S3TC_DXT1_EXT:
+-            case GL_COMPRESSED_RGB:
+-                bound->fpe_format = FPE_TEX_RGB;
+-                break;
+-            /*case GL_DEPTH_COMPONENT:
+-            case GL_DEPTH_COMPONENT16:
+-            case GL_DEPTH_COMPONENT24:
+-            case GL_DEPTH_COMPONENT32:
+-            case GL_DEPTH_STENCIL:
+-            case GL_DEPTH24_STENCIL8:
+-                bound->fpe_format = FPE_TEX_COMPONENT;*/
+-            default:
+-                bound->fpe_format = FPE_TEX_RGBA;
+-        }
+-    }
++    set_fpe_format(bound, internalformat);
+     if (globals4es.automipmap) {
+         if (level>0)
+             if ((globals4es.automipmap==1) || (globals4es.automipmap==3) || bound->mipmap_need) {
+diff --git a/src/gl/texture.h b/src/gl/texture.h
+index f471944..b3688f6 100644
+--- a/src/gl/texture.h
++++ b/src/gl/texture.h
+@@ -153,6 +153,8 @@ typedef struct {
+     GLenum binded_attachment; // What binding (texture, depth, stencil, depth_stencil)
+     GLuint renderdepth; // in case renderbuffer where used instead...
+     GLuint renderstencil;
++    int     volume; // a 3D texture: it has images of its own kind underneath
++    GLsizei depth;  // and this many of them at level 0
+     int     trace;  // internal use for debug
+     GLvoid *data;	// in case we want to keep a copy of it (it that case, always RGBA/GL_UNSIGNED_BYTE
+     glsampler_t sampler;    // internal sampler if not superceeded by glBindSampler
+@@ -165,7 +167,6 @@ KHASH_MAP_DECLARE_INT(tex, gltexture_t *);
+ static inline GLenum map_tex_target(GLenum target) {
+     switch (target) {
+         case GL_TEXTURE_1D:
+-        case GL_TEXTURE_3D:
+         case GL_TEXTURE_RECTANGLE_ARB:
+             target = GL_TEXTURE_2D;
+             break;
+@@ -177,7 +178,12 @@ static inline GLenum map_tex_target(GLenum target) {
+     }
+     return target;
+ }
++GLenum swizzle_internalformat(GLenum *internalformat, GLenum format, GLenum type);
+ gltexture_t* gl4es_getTexture(GLenum target, GLuint texture);
++GLvoid* gl4es_volume_image(gltexture_t *bound, GLint level, GLint internalformat, GLsizei width, GLsizei height,
++                           GLsizei depth, GLenum *format, GLenum *type, const GLvoid *data);
++GLvoid* gl4es_volume_part(gltexture_t *bound, GLsizei width, GLsizei height, GLsizei depth, GLenum *format,
++                          GLenum *type, const GLvoid *data);
+ gltexture_t* gl4es_getCurrentTexture(GLenum target);
+ 
+ static inline GLuint what_target(GLenum target) {
+diff --git a/src/gl/texture_3d.c b/src/gl/texture_3d.c
+index ba6669b..8ca574c 100644
+--- a/src/gl/texture_3d.c
++++ b/src/gl/texture_3d.c
+@@ -24,34 +24,101 @@
+ #define DBG(a)
+ #endif
+ 
+-// 3d stubs
++// 3D textures are OpenGL ES 3's own; the headers of this library lack its calls.
++typedef void (*glTexImage3D_PTR)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const GLvoid*);
++typedef void (*glTexSubImage3D_PTR)(GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const GLvoid*);
++typedef void (*glCopyTexSubImage3D_PTR)(GLenum, GLint, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei);
++
+ void APIENTRY_GL4ES gl4es_glTexImage3D(GLenum target, GLint level, GLint internalFormat,
+                   GLsizei width, GLsizei height, GLsizei depth, GLint border,
+                   GLenum format, GLenum type, const GLvoid *data) {
+-    if (depth>1)
+-        SAY_ONCE("glTexImage3D: 3D textures are not there, the first slice alone is used");
+-
+-    // TODO: maybe too naive to force GL_TEXTURE_2D here?
+-    gl4es_glTexImage2D(GL_TEXTURE_3D, level, internalFormat, width, height,
+-                 border, format, type, data);
++    if (glstate->list.pending)
++        gl4es_flush();
++    noerrorShim();
++    if (target==GL_PROXY_TEXTURE_3D) {
++        const int most = hardext.maxsize;
++        glstate->proxy_width = ((width<<level)>most || (depth<<level)>most)?0:width;
++        glstate->proxy_height = ((height<<level)>most)?0:height;
++        glstate->proxy_intformat = swizzle_internalformat((GLenum*)&internalFormat, format, type);
++        return;
++    }
++    if (target!=GL_TEXTURE_3D) { errorShim(GL_INVALID_ENUM); return; }
++    if (width<0 || height<0 || depth<0 || level<0 || border!=0) { errorShim(GL_INVALID_VALUE); return; }
++    FLUSH_BEGINEND;
++    realize_active();
++    gltexture_t *bound = glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D];
++    if (type==GL_UNSIGNED_INT_8_8_8_8_REV)
++        type = GL_UNSIGNED_BYTE;
++    if (type==GL_HALF_FLOAT)
++        type = GL_HALF_FLOAT_OES;
++    GLvoid *pixels = gl4es_volume_image(bound, level, internalFormat, width, height, depth, &format, &type, data);
++    LOAD_GLES2_OR_OES(glTexImage3D);
++    errorGL();
++    gles_glTexImage3D(target, level, format, width, height, depth, 0, format, type, pixels);
++    free(pixels);
++    if (level==0) {
++        bound->width = bound->nwidth = width;
++        bound->height = bound->nheight = height;
++        bound->adjust = 0;
++        bound->adjustxy[0] = bound->adjustxy[1] = 1.0f;
++        bound->npot = 0;
++        bound->shrink = 0;
++        bound->compressed = 0;
++        bound->valid = 1;
++        bound->volume = 1;
++        bound->depth = depth;
++        bound->mipmap_done = 0;
++    } else
++        bound->mipmap_done = 1; // the program gives the levels itself
++    if (glstate->bound_changed < glstate->texture.active+1)
++        glstate->bound_changed = glstate->texture.active+1;
++    if (glstate->fpe_state && glstate->fpe_bound_changed < glstate->texture.active+1)
++        glstate->fpe_bound_changed = glstate->texture.active+1;
+ }
+-void APIENTRY_GL4ES gl4es_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, 
++void APIENTRY_GL4ES gl4es_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset,
+                      GLsizei width, GLsizei height, GLsizei depth, GLenum format,
+                      GLenum type, const GLvoid *data) {
+-
+-    gl4es_glTexSubImage2D(GL_TEXTURE_3D, level, xoffset, yoffset,
+-                    width, height, format, type, data);
++    if (glstate->list.pending)
++        gl4es_flush();
++    noerrorShim();
++    if (target!=GL_TEXTURE_3D) { errorShim(GL_INVALID_ENUM); return; }
++    FLUSH_BEGINEND;
++    realize_active();
++    gltexture_t *bound = glstate->texture.bound[glstate->texture.active][ENABLED_TEX3D];
++    if (!bound->valid) { errorShim(GL_INVALID_OPERATION); return; }
++    if (type==GL_UNSIGNED_INT_8_8_8_8_REV)
++        type = GL_UNSIGNED_BYTE;
++    if (type==GL_HALF_FLOAT)
++        type = GL_HALF_FLOAT_OES;
++    GLvoid *pixels = gl4es_volume_part(bound, width, height, depth, &format, &type, data);
++    if (!pixels) return;
++    LOAD_GLES2_OR_OES(glTexSubImage3D);
++    errorGL();
++    gles_glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels);
++    free(pixels);
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glTexStorage3D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth)
+ {
+     DBG(printf("glTexStorage3D(%s, %d, %s, %d, %d, %d)\n", PrintEnum(target), levels, PrintEnum(internalformat), width, height, depth);)
+-    gl4es_glTexImage3D(target, 0, internalformat, width, height, depth, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
++    for (int level=0; level<levels; ++level) {
++        gl4es_glTexImage3D(target, level, internalformat, width, height, depth, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
++        if (width>1) width /= 2;
++        if (height>1) height /= 2;
++        if (depth>1) depth /= 2;
++    }
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glCopyTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset,
+                                 GLint x, GLint y, GLsizei width, GLsizei height) {
+-    gl4es_glCopyTexSubImage2D(GL_TEXTURE_3D, level, xoffset, yoffset, x, y, width, height);
++    if (glstate->list.pending)
++        gl4es_flush();
++    noerrorShim();
++    FLUSH_BEGINEND;
++    realize_active();
++    LOAD_GLES2_OR_OES(glCopyTexSubImage3D);
++    errorGL();
++    gles_glCopyTexSubImage3D(target, level, xoffset, yoffset, zoffset, x, y, width, height);
+ }
+ 
+ 
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 0ccfd1c..8fb7220 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -211,9 +211,13 @@ void APIENTRY_GL4ES gl4es_glBindTexture(GLenum target, GLuint texture) {
+             case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+                 gles_glBindTexture(target, tex && tex!=glstate->texture.zero?tex->glname:glstate->zero_cube);
+                 break;
++            case GL_TEXTURE_3D:
++                // a binding of its own underneath, so bound at once
++                realize_active();
++                gles_glBindTexture(target, tex && tex!=glstate->texture.zero?tex->glname:glstate->zero_volume);
++                // fall through
+             case GL_TEXTURE_1D:
+             case GL_TEXTURE_2D:
+-            case GL_TEXTURE_3D:
+             case GL_TEXTURE_RECTANGLE_ARB:
+                 if (glstate->bound_changed < glstate->texture.active+1)
+                     glstate->bound_changed = glstate->texture.active+1;
+@@ -407,6 +411,14 @@ void APIENTRY_GL4ES gl4es_glDeleteTextures(GLsizei n, const GLuint *textures) {
+                 int a;
+                 for (a=0; a<MAX_TEX; a++) {
+                     int found=0;
++                    if (tex == glstate->texture.bound[a][ENABLED_TEX3D]) {
++                        LOAD_GLES(glActiveTexture);
++                        LOAD_GLES(glBindTexture);
++                        glstate->gleshard->active = a;
++                        gles_glActiveTexture(GL_TEXTURE0+a);
++                        gles_glBindTexture(GL_TEXTURE_3D, glstate->zero_volume);
++                        realize_active();
++                    }
+                     for (int j=0; j<ENABLED_TEXTURE_LAST; j++)
+                         if (tex == glstate->texture.bound[a][j]) {
+                             glstate->texture.bound[a][j] = glstate->texture.zero;
+@@ -693,6 +705,9 @@ void APIENTRY_GL4ES gl4es_glPixelStorei(GLenum pname, GLint param) {
+         case GL_UNPACK_IMAGE_HEIGHT:
+             glstate->texture.unpack_image_height = param;
+             return;
++        case 0x806D: // GL_UNPACK_SKIP_IMAGES
++            glstate->texture.unpack_skip_images = param;
++            return;
+         case GL_UNPACK_SWAP_BYTES:
+             glstate->texture.unpack_swap = param?1:0;
+             return;
+@@ -741,6 +756,7 @@ void APIENTRY_GL4ES gl4es_glPixelStorei(GLenum pname, GLint param) {
+ // bind the correct texture on Tex2D or TEXCUBE mapper...
+ void realize_bound(int TMU, GLenum target) {
+     realize_active();
++    if(target==GL_TEXTURE_3D) return; // bound when the program bound it
+     LOAD_GLES(glBindTexture);
+     gltexture_t *tex = glstate->texture.bound[TMU][what_target(target)];
+     GLuint t = tex->glname;
+@@ -752,7 +768,6 @@ void realize_bound(int TMU, GLenum target) {
+     switch (target) {
+         case GL_TEXTURE_1D:
+         case GL_TEXTURE_2D:
+-        case GL_TEXTURE_3D:
+         case GL_TEXTURE_RECTANGLE_ARB:
+ #ifdef TEXSTREAM
+             if(glstate->bound_stream[TMU]) {
+@@ -874,6 +889,17 @@ void realize_1texture(GLenum target, int wantedTMU, gltexture_t* tex, glsampler_
+         gles_glTexParameteri(target, GL_TEXTURE_WRAP_T, param);
+         tex->actual.wrap_t=param;
+     }
++    if(target==GL_TEXTURE_3D) {
++        param = get_texture_wrap(sampler->wrap_r, tex);
++        if(tex->actual.wrap_r!=param) {
++            if(glstate->gleshard->active!=TMU) {
++                glstate->gleshard->active = TMU;
++                gles_glActiveTexture(GL_TEXTURE0+TMU);
++            }
++            gles_glTexParameteri(target, GL_TEXTURE_WRAP_R, param);
++            tex->actual.wrap_r=param;
++        }
++    }
+     // Comparing is for a program's shadow sampler; the fixed pipeline here reads the depth itself.
+     if(hardext.glsl300es) {
+         param = glstate->program_name ? sampler->compare : GL_NONE;
+@@ -901,6 +927,24 @@ void realize_1texture(GLenum target, int wantedTMU, gltexture_t* tex, glsampler_
+     }
+ }
+ 
++// A 3D texture that is filtered through mipmaps and was given its first level alone has the rest made.
++static void realize_volume(int TMU, int drawing) {
++    gltexture_t *tex = glstate->texture.bound[TMU][ENABLED_TEX3D];
++    glsampler_t *sampler = glstate->samplers.sampler[TMU]?glstate->samplers.sampler[TMU]:&tex->sampler;
++    if(!tex->valid) return;
++    if(drawing && !tex->mipmap_done && is_mipmap_needed(sampler)) {
++        LOAD_GLES(glActiveTexture);
++        LOAD_GLES2_OR_OES(glGenerateMipmap);
++        if(glstate->gleshard->active!=TMU) {
++            glstate->gleshard->active = TMU;
++            gles_glActiveTexture(GL_TEXTURE0+TMU);
++        }
++        gles_glGenerateMipmap(GL_TEXTURE_3D);
++        tex->mipmap_done = 1;
++    }
++    realize_1texture(GL_TEXTURE_3D, TMU, tex, glstate->samplers.sampler[TMU]);
++}
++
+ void realize_textures(int drawing) {
+     LOAD_GLES(glEnable);
+     LOAD_GLES(glDisable);
+@@ -938,7 +982,7 @@ void realize_textures(int drawing) {
+         GLenum target = map_tex_target(to_target(tgt));
+         gltexture_t *tex = glstate->texture.bound[i][tgt];
+         GLuint t = tex->glname;
+-        if(tgt!=ENABLED_CUBE_MAP) {// CUBE MAP are immediatly bound
++        if(tgt!=ENABLED_CUBE_MAP && tgt!=ENABLED_TEX3D) {// CUBE MAP and 3D are immediatly bound
+ #ifdef TEXSTREAM
+             if(glstate->bound_stream[i]) {
+                 realize_active();
+@@ -985,7 +1029,7 @@ void realize_textures(int drawing) {
+             }
+         }
+         // check, if drawing, if mipmap needs some special care...
+-        if(drawing) {
++        if(drawing && tgt!=ENABLED_TEX3D) {
+             if((globals4es.automipmap==3) || ((globals4es.automipmap==1) && (tex->mipmap_auto==0)) || (tex->compressed && (tex->mipmap_auto==0)))
+                 tex->mipmap_need = 0;
+             else
+@@ -1000,7 +1044,10 @@ void realize_textures(int drawing) {
+                 tex->mipmap_done = 1;
+             }
+         }
+-        realize_1texture(target, i, tex, glstate->samplers.sampler[i]);
++        if(tgt!=ENABLED_TEX3D)
++            realize_1texture(target, i, tex, glstate->samplers.sampler[i]);
++        if(tgt==ENABLED_TEX3D || (glstate->program_name && glstate->texture.bound[i][ENABLED_TEX3D]->valid))
++            realize_volume(i, drawing);
+         // A cube map is bound at once, and a program's samplerCube reads it with nothing enabled: its parameters too.
+         if(glstate->program_name && tgt!=ENABLED_CUBE_MAP && glstate->texture.bound[i][ENABLED_CUBE_MAP]->texture)
+             realize_1texture(GL_TEXTURE_CUBE_MAP, i, glstate->texture.bound[i][ENABLED_CUBE_MAP], glstate->samplers.sampler[i]);
+diff --git a/src/gl/texture_read.c b/src/gl/texture_read.c
+index bb273ba..51e03f2 100644
+--- a/src/gl/texture_read.c
++++ b/src/gl/texture_read.c
+@@ -227,6 +227,32 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei
+ }
+ 
+ 
++// Every image of a level of a 3D texture, each drawn from as a framebuffer's colour.
++static void read_volume(gltexture_t *bound, GLint level, GLenum format, GLenum type, GLvoid *img) {
++    noerrorShim();
++    if(!bound->volume) return;
++    if(bound->format!=GL_RGBA && bound->format!=GL_RGB) {
++        SAY_ONCE("glGetTexImage: a 3D texture of this format cannot be read back");
++        errorShim(GL_INVALID_OPERATION);
++        return;
++    }
++    const GLsizei width = (bound->width>>level)?(bound->width>>level):1;
++    const GLsizei height = (bound->height>>level)?(bound->height>>level):1;
++    const GLsizei depth = (bound->depth>>level)?(bound->depth>>level):1;
++    const size_t image = widthalign(width*pixel_sizeof(format, type), glstate->texture.pack_align)*height;
++    const GLuint old_fbo = glstate->fbo.current_fb->id;
++    GLuint fbo;
++    gl4es_glGenFramebuffers(1, &fbo);
++    gl4es_glBindFramebuffer(GL_FRAMEBUFFER_OES, fbo);
++    for(GLsizei z=0; z<depth; ++z) {
++        gl4es_glFramebufferTextureLayer(GL_FRAMEBUFFER_OES, GL_COLOR_ATTACHMENT0_OES, bound->texture, level, z);
++        gl4es_glReadPixels(0, 0, width, height, format, type, (char*)img+z*image);
++    }
++    gl4es_glBindFramebuffer(GL_FRAMEBUFFER_OES, old_fbo);
++    gl4es_glDeleteFramebuffers(1, &fbo);
++    noerrorShim();
++}
++
+ void APIENTRY_GL4ES gl4es_glGetTexImage(GLenum target, GLint level, GLenum format, GLenum type, GLvoid * img) {
+     DBG(printf("glGetTexImage(%s, %i, %s, %s, %p)\n", PrintEnum(target), level, PrintEnum(format), PrintEnum(type), img);)
+     FLUSH_BEGINEND;
+@@ -235,6 +261,10 @@ void APIENTRY_GL4ES gl4es_glGetTexImage(GLenum target, GLint level, GLenum forma
+     realize_bound(glstate->texture.active, target);
+        
+     gltexture_t* bound = glstate->texture.bound[glstate->texture.active][itarget];
++    if (target==GL_TEXTURE_3D) {
++        read_volume(bound, level, format, type, img);
++        return;
++    }
+     int width = bound->width;
+     int height = bound->height;
+     int nwidth = bound->nwidth;

@@ -5,7 +5,6 @@
 #include <spawn.h>
 #include <signal.h>
 #include <sys/wait.h>
-#include <time.h>
 extern char **environ;
 
 int main(void) {
@@ -17,10 +16,10 @@ int main(void) {
   XSetSelectionOwner(d, A("CLIPBOARD"), w, CurrentTime); XSync(d, False);
   ok(XGetSelectionOwner(d, A("CLIPBOARD")) == w, "latin.owns", "not the owner");
   puts("# ready"); fflush(stdout);
-  time_t end = time(0) + 60;
   int asked = 0;
   XSelectInput(d, w, KeyPressMask);
-  while (time(0) < end) {
+  // No limit of its own: how long the steps take is the machine's, and the run has one.
+  for (;;) {
     if (!XPending(d)) { usleep(50000); continue; }
     XEvent e; XNextEvent(d, &e);
     // The other way round: what the page pasted, asked for as STRING on a key press.

@@ -2,10 +2,11 @@
 import { dropTwin } from './calls-buffers.ts'
 import { OP } from './gen/ops.ts'
 import { IS } from './get-kinds.ts'
-import { charge, OUT_OF_MEMORY, release } from './memory.ts'
+import { release } from './memory.ts'
 import { again } from '../again.ts'
+import { backOf, DRAW_FRAMEBUFFER, dropBack, READ_FRAMEBUFFER, reading, rebind, resizeCanvas, split, zero } from './surface.ts'
 import { Ctx, Group, LIMITS, NoContext, type Kind, type Surface } from './group.ts'
-import { change, forget } from './state.ts'
+import { boundTexture, change, forget } from './state.ts'
 import { BadRecord, madeArgs, type Args, type Table } from './wire.ts'
 
 /** Where finished frames are kept for the Wayland server to pick up by their token. */
@@ -16,7 +17,13 @@ export interface Frames {
   room?: (conn: number) => Promise<void> | undefined
   /** `told` hears whether anything the connection `high` draws is seen. */
   watch?: (high: number, told: (quiet: boolean) => void) => () => void
+  /** Tells the person of a program that lost what it drew with and does not begin again. */
+  lost?: (text: string) => void
 }
+
+/** How long a program whose graphics were lost has to make a context anew before the person is told. */
+const ANEW_MS = 3000
+const LOST = 'the graphics card was reset, and the program can draw its windows no more. Reload the page to start it again.'
 
 export interface Display {
   readonly dead: boolean
@@ -37,86 +44,15 @@ export interface Display {
 /** A promise holds the ring until the call is done. */
 export type Plain = Array<{ words: number, run: (a: Args) => void | Promise<void> } | undefined>
 
-const READ_FRAMEBUFFER = 0x8ca8, DRAW_FRAMEBUFFER = 0x8ca9
-
-/** A framebuffer of the surface's own, for a surface that is not the canvas's drawing buffer. */
-function backOf (surface: Surface, group: Group): NonNullable<Surface['back']> {
-  const gl = group.gl, old = surface.back
-  if (old !== undefined && old.group === group && old.width === surface.width && old.height === surface.height) return old
-  if (old !== undefined) dropBack(surface)
-  const w = Math.max(1, surface.width), h = Math.max(1, surface.height)
-  // Colour and depth, four bytes each.
-  if (!charge(group, surface, 'back', w * h * 8)) throw new Error('a surface is past the bound of the card\'s memory')
-  const fbo = gl.createFramebuffer(), color = gl.createRenderbuffer(), depth = gl.createRenderbuffer()
-  const bound = gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer | null
-  const draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo)
-  gl.bindRenderbuffer(gl.RENDERBUFFER, color)
-  gl.renderbufferStorage(gl.RENDERBUFFER, group.attributes.alpha ? gl.RGBA8 : gl.RGB8, w, h)
-  gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color)
-  if (group.attributes.depth || group.attributes.stencil) {
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h)
-    gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth)
-  }
-  gl.bindRenderbuffer(gl.RENDERBUFFER, bound)
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw)
-  surface.back = { fbo, color, depth, width: surface.width, height: surface.height, group }
-  return surface.back
-}
-
-function dropBack (surface: Surface): void {
-  const b = surface.back
-  if (b === undefined) return
-  release(b.group, surface)
-  b.group.gl.deleteFramebuffer(b.fbo); b.group.gl.deleteRenderbuffer(b.color); b.group.gl.deleteRenderbuffer(b.depth)
-  delete surface.back
-}
-
-/** What framebuffer 0 is for `surface` in its group: the drawing buffer (null) or the surface's own. */
-function zero (surface: Surface | undefined, group: Group): WebGLFramebuffer | null {
-  if (surface === undefined || surface === group.primary) return null
-  return backOf(surface, group).fbo
-}
-
-function resizeCanvas (group: Group, width: number, height: number): void {
-  const w = Math.max(1, width), h = Math.max(1, height)
-  // Two buffers of colour and one of depth.
-  if (!charge(group, group.canvas, 'screen', w * h * 12)) {
-    group.on?.fail(OUT_OF_MEMORY)
-    return
-  }
-  if (group.canvas.width !== w) group.canvas.width = w
-  if (group.canvas.height !== h) group.canvas.height = h
-}
-
-/** The drawing buffer stops being any surface's: what is in it of the frame being drawn goes to that surface's own. */
-function split (group: Group): void {
-  const old = group.primary
-  group.split = true
-  group.primary = group.primaryBy = undefined
-  if (old === undefined) return
-  const gl = group.gl, back = backOf(old, group), scissor = gl.isEnabled(gl.SCISSOR_TEST)
-  const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
-  const draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
-  gl.disable(gl.SCISSOR_TEST)
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, back.fbo)
-  gl.blitFramebuffer(0, 0, old.width, old.height, 0, 0, old.width, old.height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw)
-  if (scissor) gl.enable(gl.SCISSOR_TEST)
-}
-
-/** Framebuffer 0, where the context has it bound, is that of its surfaces now. */
-function rebind (c: Ctx): void {
-  const gl = c.gl
-  for (const [target, surface] of [[DRAW_FRAMEBUFFER, c.draw], [READ_FRAMEBUFFER, c.read]] as const) {
-    const bound = c.state.get(OP.glBindFramebuffer * 0x400000 + target)?.words[1] ?? 0
-    if (bound === 0) gl.bindFramebuffer(target, zero(surface, c.group))
-  }
-}
-
 export function eglCalls (t: Table, plain: Plain, display: Display): void {
   const contexts = again()
+  let waiting: ReturnType<typeof setTimeout> | undefined, told = false
+  const drawsAgain = (): void => { clearTimeout(waiting); waiting = undefined }
+  const lost = (): void => {
+    display.say('the graphics card was lost, and with it what this program drew with: start it again')
+    if (told) return
+    waiting ??= setTimeout(() => { if (!display.dead) { told = true; display.frames.lost?.(LOST) } }, ANEW_MS)
+  }
   const scalar = (op: number, n: number, run: (c: Ctx, a: Args) => void): void => { t[op] = { words: n, run } }
   const set = (op: number, n: number, run: (a: Args) => void | Promise<void>): void => { plain[op] = { words: n, run } }
 
@@ -142,6 +78,25 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
   scalar(OP.glFramebufferTexture2D, 5, (c, a) => { if (!own(c, a.u(0))) c.gl.framebufferTexture2D(a.u(0), a.u(1), a.u(2), c.texture(a.u(3)), a.i(4)) })
   scalar(OP.glFramebufferRenderbuffer, 4, (c, a) => { if (!own(c, a.u(0))) c.gl.framebufferRenderbuffer(a.u(0), a.u(1), a.u(2), c.renderbuffer(a.u(3))) })
   scalar(OP.glFramebufferTextureLayer, 5, (c, a) => { if (!own(c, a.u(0))) c.gl.framebufferTextureLayer(a.u(0), a.u(1), c.texture(a.u(2)), a.i(3), a.i(4)) })
+  for (const op of [OP.glReadPixels, OP.glCopyTexImage2D, OP.glCopyTexSubImage2D, OP.glCopyTexSubImage3D, OP.glBlitFramebuffer]) {
+    const entry = t[op]
+    // Of a blit only the colour is read so; depth and stencil go from samples to samples or not at all.
+    if (entry !== undefined) t[op] = { words: entry.words, run: (c, a) => op === OP.glBlitFramebuffer && a.u(8) !== c.gl.COLOR_BUFFER_BIT ? entry.run(c, a) : reading(c, () => entry.run(c, a)) }
+  }
+  // Framebuffer 0 names its buffers another way than one of the program's does.
+  const PLAIN: Record<number, number> = { 0x1800: 0x8ce0, 0x0405: 0x8ce0, 0x1801: 0x8d00, 0x1802: 0x8d20 }
+  for (const op of [OP.glInvalidateFramebuffer, OP.glInvalidateSubFramebuffer]) {
+    const entry = t[op], at = op === OP.glInvalidateFramebuffer ? 1 : 5
+    if (entry !== undefined) scalar(op, entry.words, (c, a) => {
+      const surface = a.u(0) === READ_FRAMEBUFFER ? c.read : c.draw
+      const bound = c.gl.getParameter(a.u(0) === READ_FRAMEBUFFER ? c.gl.READ_FRAMEBUFFER_BINDING : c.gl.DRAW_FRAMEBUFFER_BINDING) as unknown
+      if (surface?.back === undefined || bound !== surface.back.fbo) { void entry.run(c, a); return }
+      const bytes = a.bytes(at).slice(), list = Array.from(new Uint32Array(bytes.buffer, 0, bytes.length >>> 2), name => PLAIN[name])
+      if (list.includes(undefined)) { c.fail(c.gl.INVALID_ENUM); return }
+      if (at === 1) c.gl.invalidateFramebuffer(a.u(0), list as number[])
+      else c.gl.invalidateSubFramebuffer(a.u(0), list as number[], a.i(1), a.i(2), a.i(3), a.i(4))
+    })
+  }
   scalar(OP.glReadBuffer, 1, (c, a) => {
     const mode = a.u(0), own = c.gl.getParameter(c.gl.READ_FRAMEBUFFER_BINDING) === c.read?.back?.fbo && c.read?.back !== undefined
     c.gl.readBuffer(own && mode === c.gl.BACK ? c.gl.COLOR_ATTACHMENT0 : mode)
@@ -149,7 +104,7 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
 
   set(OP.CreateContext, 7, a => {
     const id = a.u(0), share = a.u(1), version = a.u(2)
-    const shared = share === 0 ? undefined : display.contexts.get(share)?.group
+    const sharing = share === 0 ? undefined : display.contexts.get(share), shared = sharing?.group
     if (display.contexts.has(id) || display.contexts.size >= LIMITS.contexts) {
       display.say('eglCreateContext: too many contexts, or one that there is already')
       display.answer(0)
@@ -159,7 +114,7 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     const made = (group: Group): void => {
       // The program may have gone while a context was waited for: nothing would ever end this one.
       if (display.dead) { if (group !== shared && group !== joined) group.end(); return }
-      display.contexts.set(id, new Ctx(id, group, version))
+      display.contexts.set(id, new Ctx(id, group, version, sharing))
       group.contexts++
       display.answer(1)
     }
@@ -191,7 +146,8 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     c.group.gl.deleteVertexArray(c.defaultVertexArray)
     if (display.current === c) display.current = undefined
     // Its state stays noted as what is on the WebGL context, for the next one made current to replace.
-    if (--c.group.contexts === 0) c.group.end()
+    if (--c.group.contexts === 0) { c.group.end(); return }
+    for (const [kind, object] of c.ending([...display.contexts.values()])) end(c.group, kind, object)
   })
 
   set(OP.SurfaceSize, 4, a => {
@@ -251,7 +207,7 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     const s = display.surfaces.get(a.u(0)), group = c.group, gl = c.gl
     // The event that says so may still be on its way.
     group.lost ||= gl.isContextLost()
-    if (group.lost) display.say('the graphics card was lost, and with it what this program drew with: start it again')
+    if (group.lost) lost()
     if (s === undefined || group.lost) { display.answer(0); return }
     if (s !== group.primary) {
       // The first window's picture is in the drawing buffer, which this swap takes: from now on it has one of its own.
@@ -269,6 +225,7 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     } else resizeCanvas(group, s.width, s.height)
     // WebGL's drawing buffer is shown bottom row last, so the bitmap is top row first with no pass of its own.
     display.frames.set(display.conn * 2 ** 32 + a.u(1), group.canvas.transferToImageBitmap())
+    if (waiting !== undefined) drawsAgain()
     // Once a frame: the errors of its draws, which the program does not wait for.
     const error = !display.asksErrors ? 0 : c.error !== 0 ? c.error : gl.getError()
     if (error !== 0) { c.error = 0; display.late(error) }
@@ -292,10 +249,11 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
 
   scalar(OP.FenceCreate, 1, (c, a) => {
     const sync = c.gl.fenceSync(c.gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    if (sync !== null) c.group.keep('sync', a.u(0), sync)
+    if (sync !== null) c.keep('sync', a.u(0), sync)
   })
 
-  const DELETE: Record<number, [Kind, (gl: WebGL2RenderingContext, o: never) => object | undefined | void, number[]]> = {
+  type Remove = (gl: WebGL2RenderingContext, o: never) => object | undefined | void
+  const DELETE: Record<number, [Kind, Remove, number[]]> = {
     [IS.BUFFER]: ['buffer', (gl, o) => { const twin = dropTwin(gl, o); gl.deleteBuffer(o); return twin }, [OP.glBindBuffer, OP.glBindBufferBase, OP.glBindBufferRange]],
     [IS.TEXTURE]: ['texture', (gl, o) => { gl.deleteTexture(o) }, [OP.glBindTexture]],
     [IS.FRAMEBUFFER]: ['framebuffer', (gl, o) => { gl.deleteFramebuffer(o) }, [OP.glBindFramebuffer]],
@@ -309,25 +267,30 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
   // A texture an EGLImage was made of goes with the last name or image of it.
   const shared = new WeakSet<object>()
   const held = (group: Group, texture: object): boolean =>
-    shared.has(texture) && ([...group.objects.texture.values()].includes(texture) || [...display.images.values()].some(i => i.texture === texture))
+    shared.has(texture) && ([...display.contexts.values()].some(c => c.group === group && [...c.objects.texture.values()].includes(texture)) || [...display.images.values()].some(i => i.texture === texture))
+  const removes = new Map<Kind, Remove>([...Object.values(DELETE).map(([kind, remove]): [Kind, Remove] => [kind, remove]),
+    ['shader', (gl, o) => { gl.deleteShader(o) }], ['program', (gl, o) => { gl.deleteProgram(o) }]])
+  /** An object no name says any more. */
+  const end = (group: Group, kind: Kind, object: object): void => {
+    if (kind === 'texture' && held(group, object)) return
+    // A buffer's second copy holds a share of the card's memory of its own once it has been made longer.
+    const twin = removes.get(kind)?.(group.gl, object as never)
+    release(group, object)
+    if (twin !== undefined) release(group, twin)
+  }
   scalar(OP.DeleteNamed, 3, (c, a) => {
     const entry = DELETE[a.u(0)]
     if (entry === undefined) return
     const given = a.bytes(1)
     if (given.length > 4096) throw new BadRecord('more than 1024 names in one record')
-    const [kind, remove, ops] = entry, bytes = given.slice()
+    const [kind, , ops] = entry, bytes = given.slice()
     const names = new Uint32Array(bytes.buffer, 0, bytes.length >>> 2)
-    const mine = [...display.contexts.values()].filter(x => x.group === c.group)
+    const mine = [...display.contexts.values()].filter(x => x.shares(c, kind))
     for (const name of names) {
-      const object = c.group.objects[kind].get(name)
+      const object = c.objects[kind].get(name)
       if (object === undefined) continue
-      c.group.objects[kind].delete(name)
-      if (!held(c.group, object)) {
-        // A buffer's second copy holds a share of the card's memory of its own once it has been made longer.
-        const twin = remove(c.gl, object as never)
-        release(c.group, object)
-        if (twin !== undefined) release(c.group, twin)
-      }
+      c.objects[kind].delete(name)
+      end(c.group, kind, object)
       forget(mine, ops, name)
       // Framebuffer 0 takes the place of a deleted one that was bound.
       if (kind === 'framebuffer') rebind(c)
@@ -335,14 +298,16 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
   })
 
   set(OP.ImageCreate, 3, a => {
-    const c = display.contexts.get(a.u(1)), texture = c?.group.objects.texture.get(a.u(2)) as WebGLTexture | undefined
-    if (c === undefined || texture === undefined) { display.say('eglCreateImage: that context has no such texture'); return }
+    const c = display.contexts.get(a.u(1)), texture = c?.objects.texture.get(a.u(2)) as WebGLTexture | undefined
+    if (c === undefined || texture === undefined) { display.answer(0); return }
     shared.add(texture)
     display.images.set(a.u(0), { group: c.group, texture })
+    display.answer(1)
   })
   set(OP.ImageDestroy, 1, a => {
     const image = display.images.get(a.u(0))
     display.images.delete(a.u(0))
+    display.answer(image === undefined ? 0 : 1)
     if (image !== undefined && !held(image.group, image.texture)) { image.group.gl.deleteTexture(image.texture); release(image.group, image.texture) }
   })
   scalar(OP.ImageTarget, 2, (c, a) => {
@@ -350,10 +315,10 @@ export function eglCalls (t: Table, plain: Plain, display: Display): void {
     if (image === undefined) { c.fail(c.gl.INVALID_VALUE); return }
     if (image.group !== c.group) { display.say('an EGLImage is shown only by contexts that share with the one it came from'); c.fail(c.gl.INVALID_OPERATION); return }
     // The bound name is the image's texture from now on.
-    const name = c.group.name(c.gl.getParameter(c.gl.TEXTURE_BINDING_2D))
+    const name = boundTexture(c, c.gl.TEXTURE_2D)
     if (name === 0) { c.fail(c.gl.INVALID_OPERATION); return }
-    const before = c.group.objects.texture.get(name) as WebGLTexture
-    c.group.objects.texture.set(name, image.texture)
+    const before = c.objects.texture.get(name) as WebGLTexture
+    c.objects.texture.set(name, image.texture)
     c.gl.bindTexture(target, image.texture)
     if (!held(c.group, before)) { c.gl.deleteTexture(before); release(c.group, before) }
   })

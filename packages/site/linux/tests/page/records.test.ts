@@ -1,6 +1,6 @@
-// Whether a program records is read from what it calls: built for fork() it exports every function it was linked with.
+// Whether a program records, or reads the keyboard, is read from what it calls: built for fork() it exports every function it was linked with.
 import { describe, expect, it } from 'vitest'
-import { records } from '../../serve/needs.js'
+import { asksForCompose, asksForKeyboardFolder, records } from '../../serve/needs.js'
 
 const leb = (n: number): number[] => n < 128 ? [n] : [n % 128 | 128, ...leb(Math.floor(n / 128))]
 const list = (entries: number[][]): number[] => [...leb(entries.length), ...entries.flat()]
@@ -45,5 +45,27 @@ describe('a block whose type is a number of more than a byte', () => {
       ...section(7, list([[...name('pa_simple_read'), 0, 0], [...name('main'), 0, 1]])),
       ...section(10, list([[2, 0, 0x0b], [...leb(code.length), ...code]]))])
     expect(records(module)).toBe(true)
+  })
+})
+
+describe('a program that reads the keyboard through libxkbcommon', () => {
+  const holding = (text: string, module: Buffer): Buffer => Buffer.concat([module, Buffer.from([0, text.length + 1, 0]), Buffer.from(text)])
+  const linked = holding('XKB_CONFIG_ROOT', program([['xkb_context_new'], ['main']]))
+  it('is one linked with it', () => {
+    expect(asksForKeyboardFolder(linked)).toBe(true)
+    expect(asksForKeyboardFolder(program([['main']]))).toBe(false)
+  })
+  it('is not one that holds it only for a dlopen it never makes', () => {
+    expect(asksForKeyboardFolder(holding('libxkbcommon\0', linked))).toBe(false)
+    expect(asksForCompose(holding('XCOMPOSEFILE', linked))).toBe(true)
+    expect(asksForCompose(holding('XCOMPOSEFILE libxkbcommon\0', linked))).toBe(false)
+  })
+  it('names the file it opens, or calls the library itself', () => {
+    expect(asksForKeyboardFolder(holding('libxkbcommon\0libxkbcommon.so.0\0', linked))).toBe(true)
+    expect(asksForKeyboardFolder(holding('libxkbcommon\0', holding('XKB_CONFIG_ROOT', program([['xkb_context_new'], ['main', 0]]))))).toBe(true)
+  })
+  it('is one whose functions have no names, or that cannot be read', () => {
+    expect(asksForKeyboardFolder(holding('libxkbcommon\0', holding('XKB_CONFIG_ROOT', program([[''], ['main']]))))).toBe(true)
+    expect(asksForKeyboardFolder(Buffer.from('........XKB_CONFIG_ROOT libxkbcommon\0'))).toBe(true)
   })
 })

@@ -29,6 +29,8 @@ export function kuboCid (files: readonly PackedFile[], env: NodeJS.ProcessEnv): 
     }
     const init = run(['init', '--profile=test'])
     if ((init.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') return { missing: true }
+    // A program that cannot be started has no output to read.
+    if (init.error !== undefined) return { failed: words.kuboNoStart(init.error.message) }
     if (init.status !== 0) return { failed: lastLine(init.stderr) || words.kuboExit('init', init.status) }
     const add = run(['add', '--only-hash', '-r', '-H', '--cid-version=1', '-Q', folder])
     if (add.status !== 0) return { failed: lastLine(add.stderr) || words.kuboExit('add', add.status) }

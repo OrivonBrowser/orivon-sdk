@@ -91,25 +91,35 @@ void orivon_gl_kept_learn (GLenum pname, const double *v, int n) {
 }
 
 pthread_mutex_t orivon_gl_names = PTHREAD_MUTEX_INITIALIZER;
-struct orivon_name *orivon_gl_named (GLuint id, int make) {
-  struct orivon_context *c = orivon_gl_ctx;
-  if (!c || !id) return NULL;
-  struct orivon_name **at = &c->share->names[id % 64], *n;
-  pthread_mutex_lock (&orivon_gl_names);
-  for (n = *at; n && n->id != id; n = n->next) ;
-  if (!n && make && (n = calloc (1, sizeof *n))) n->id = id, n->next = *at, *at = n;
-  pthread_mutex_unlock (&orivon_gl_names);
-  return n;
+static struct orivon_name **place (struct orivon_context *c, uint32_t kind, GLuint id) {
+  struct orivon_name **at = &c->share->names[id % 64];
+  while (*at && !((*at)->id == id && (*at)->kind == kind)) at = &(*at)->next;
+  return at;
 }
-void orivon_gl_kept_linked (GLuint program) {
-  struct orivon_name *n = orivon_gl_named (program, 1);
-  if (n) n->linked = 1;
+GLenum orivon_gl_known (uint32_t kind, GLuint id) {
+  struct orivon_context *c = orivon_gl_ctx;
+  if (!c || !id) return 0;
+  orivon_gl_shared_lock ();
+  struct orivon_name *n = *place (c, kind, id);
+  GLenum known = n ? n->known : 0;
+  orivon_gl_shared_unlock ();
+  return known;
+}
+void orivon_gl_know (uint32_t kind, GLuint id, GLenum known) {
+  struct orivon_context *c = orivon_gl_ctx;
+  if (!c || !id) return;
+  orivon_gl_shared_lock ();
+  struct orivon_name **at = place (c, kind, id), *n = *at;
+  if (n && !known) *at = n->next, free (n);
+  else if (n) n->known = known;
+  else if (known && (n = malloc (sizeof *n))) *n = (struct orivon_name) { kind, id, known, NULL }, *at = n;
+  orivon_gl_shared_unlock ();
 }
 /* Deleting unbinds from the current context. */
 void orivon_gl_kept_deleted (uint32_t kind, GLuint name) {
   struct orivon_context *c = orivon_gl_ctx;
   if (!c || !name) return;
-  if (kind == IS_TEXTURE || kind == IS_RENDERBUFFER || kind == IS_FRAMEBUFFER) c->share->fb_generation++;
+  if (kind == IS_TEXTURE || kind == IS_RENDERBUFFER || kind == IS_FRAMEBUFFER) __atomic_add_fetch (&c->share->fb_generation, 1, __ATOMIC_RELAXED);
   struct orivon_kept *k = &c->kept;
   for (int u = 0; u < ORIVON_UNITS; u++) {
     for (int t = 0; kind == IS_TEXTURE && t < 4; t++)
@@ -120,8 +130,7 @@ void orivon_gl_kept_deleted (uint32_t kind, GLuint name) {
   if (kind == IS_RENDERBUFFER && orivon_gl_kept_get (GL_RENDERBUFFER_BINDING, &v) == 1 && v == name) one (GL_RENDERBUFFER_BINDING, 0);
   if (kind == IS_FRAMEBUFFER && orivon_gl_kept_get (GL_FRAMEBUFFER_BINDING, &v) == 1 && v == name) one (GL_FRAMEBUFFER_BINDING, 0);
   if (kind == IS_FRAMEBUFFER && orivon_gl_kept_get (GL_READ_FRAMEBUFFER_BINDING, &v) == 1 && v == name) one (GL_READ_FRAMEBUFFER_BINDING, 0);
-  struct orivon_name *n = orivon_gl_named (name, 0);
-  if (n && (kind == IS_TEXTURE || kind == IS_SYNC)) n->target = 0;
+  if (kind == IS_TEXTURE || kind == IS_SYNC) orivon_gl_know (kind, name, 0);
 }
 
 int orivon_gl_kept_is_cap (GLenum pname) {
@@ -214,29 +223,28 @@ void orivon_gl_track_BindSampler (GLuint at, GLuint sampler) {
 /* A texture keeps the target it was first bound to: binding it to another is an error, which changes nothing. */
 void orivon_gl_track_BindTexture (GLenum target, GLuint texture) {
   struct orivon_context *c = orivon_gl_ctx;
-  orivon_gl_name_used (texture);
+  orivon_gl_name_used (IS_TEXTURE, texture);
   int t = target == GL_TEXTURE_2D ? 0 : target == GL_TEXTURE_CUBE_MAP ? 1 : target == GL_TEXTURE_3D ? 2 : target == GL_TEXTURE_2D_ARRAY ? 3 : -1;
   if (t < 0) doubt ();
   if (!c || t < 0) return;
-  struct orivon_name *n = orivon_gl_named (texture, 1);
-  if (n && n->target && n->target != target) { doubt (); return; }
-  if (n) n->target = target;
+  GLenum first = orivon_gl_known (IS_TEXTURE, texture);
+  if (first && first != target) { doubt (); return; }
+  if (!first) orivon_gl_know (IS_TEXTURE, texture, target);
   int u = unit (c);
   if (u >= 0) c->kept.texture[u][t] = texture;
 }
 /* A program that did not link cannot be used: which is current is known only of one seen to be linked. */
 void orivon_gl_track_UseProgram (GLuint program) {
-  struct orivon_name *n = orivon_gl_named (program, 0);
-  set (GL_CURRENT_PROGRAM, program, !program || (n && n->linked));
+  set (GL_CURRENT_PROGRAM, program, !program || orivon_gl_known (IS_PROGRAM, program));
 }
 void orivon_gl_track_BindFramebuffer (GLenum target, GLuint framebuffer) {
-  orivon_gl_name_used (framebuffer);
+  orivon_gl_name_used (IS_FRAMEBUFFER, framebuffer);
   if (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER) one (GL_FRAMEBUFFER_BINDING, framebuffer);
   if (target == GL_FRAMEBUFFER || target == GL_READ_FRAMEBUFFER) one (GL_READ_FRAMEBUFFER_BINDING, framebuffer);
   else if (target != GL_DRAW_FRAMEBUFFER) doubt ();
 }
 void orivon_gl_track_BindRenderbuffer (GLenum target, GLuint renderbuffer) {
-  orivon_gl_name_used (renderbuffer);
+  orivon_gl_name_used (IS_RENDERBUFFER, renderbuffer);
   if (target == GL_RENDERBUFFER) one (GL_RENDERBUFFER_BINDING, renderbuffer);
   else doubt ();
 }

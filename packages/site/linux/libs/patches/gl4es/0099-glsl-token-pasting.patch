@@ -1,0 +1,84 @@
+## joins two words in a shader's macros.
+
+diff --git a/src/gl/glsl_pp.c b/src/gl/glsl_pp.c
+index 6fb7005..6ba697e 100644
+--- a/src/gl/glsl_pp.c
++++ b/src/gl/glsl_pp.c
+@@ -30,6 +30,26 @@ static macro_t *find(pp_t *p, const char *s, size_t n) {
+ 
+ static void expand(pp_t *p, const char *s, glsl_buf_t *out, int depth, int line);
+ 
++// Whether what follows is the ## that joins two words into one.
++static int joins(const char *s) {
++    while (isspace((unsigned char)*s)) ++s;
++    return s[0] == '#' && s[1] == '#';
++}
++// At a ##: what was written last loses its trailing blanks, and the blanks after it are passed over.
++static const char *join(glsl_buf_t *out, const char *s) {
++    while (out->len && isspace((unsigned char)out->s[out->len - 1])) out->s[--out->len] = 0;
++    while (isspace((unsigned char)*s)) ++s;
++    for (s += 2; isspace((unsigned char)*s);) ++s;
++    return s;
++}
++// A macro's argument as written, without its blanks: what ## joins is not expanded first.
++static void as_written(glsl_buf_t *out, const char *s) {
++    size_t n = strlen(s);
++    while (n && isspace((unsigned char)s[n - 1])) --n;
++    while (n && isspace((unsigned char)*s)) ++s, --n;
++    glsl_put(out, s, n);
++}
++
+ // The arguments of a macro call, from the '(' at *s: NULL when there is no call.
+ static char **arguments(const char **s, int *count) {
+     const char *c = *s;
+@@ -90,19 +110,29 @@ static void expand(pp_t *p, const char *s, glsl_buf_t *out, int depth, int line)
+             if (!argv) { glsl_put(out, s, n); s = e; continue; }
+             if (argc != (m->npar ? m->npar : 1)) p->bad = 1;
+             glsl_buf_t body = {0};
++            int joined = 0;
+             for (const char *b = m->body; !p->bad && *b;) {
+-                if (glsl_idchar((unsigned char)*b)) {
++                if (joins(b)) {
++                    b = join(&body, b);
++                    joined = 1;
++                } else if (glsl_idchar((unsigned char)*b)) {
+                     const char *be = b;
+                     while (glsl_idchar((unsigned char)*be) || (isdigit((unsigned char)*b) && *be == '.')) ++be;
+                     int k = 0;
+                     while (k < m->npar && !(strlen(m->par[k]) == (size_t)(be - b) && !memcmp(m->par[k], b, be - b))) ++k;
+-                    if (k < m->npar) {
++                    if (k < m->npar && (joined || joins(be))) {
++                        as_written(&body, argv[k]);
++                    } else if (k < m->npar) {
+                         glsl_put(&body, " ", 1);
+                         expand(p, argv[k], &body, depth + 1, line);
+                         glsl_put(&body, " ", 1);
+                     } else glsl_put(&body, b, be - b);
+                     b = be;
+-                } else glsl_put(&body, b++, 1);
++                    joined = 0;
++                } else {
++                    glsl_put(&body, b++, 1);
++                    joined = 0;
++                }
+             }
+             m = &p->m[idx];
+             m->busy = 1;
+@@ -209,8 +239,15 @@ static void define(pp_t *p, const char *s) {
+         while (isspace((unsigned char)*e)) ++e;
+         if (*e == ')') ++e; else p->bad = 1;
+     }
+-    m.body = strdup(e);
+-    if (strstr(m.body, "##")) p->bad = 1;
++    // A macro without parameters is joined once, here; one with them when its arguments are known.
++    if (m.npar < 0 && strstr(e, "##")) {
++        glsl_buf_t body = {0};
++        while (*e) {
++            if (joins(e)) e = join(&body, e);
++            else glsl_put(&body, e++, 1);
++        }
++        m.body = body.s ? body.s : strdup("");
++    } else m.body = strdup(e);
+     if (p->n == p->cap) {
+         p->cap = p->cap * 2 + 16;
+         p->m = (macro_t*)realloc(p->m, p->cap * sizeof *p->m);

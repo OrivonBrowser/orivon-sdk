@@ -35,28 +35,84 @@ function past (text: string, open: number): number {
   return -1
 }
 
-/** Whether a function of the source takes a sampler. */
-export const handsOn = (source: string): boolean => /[(,]\s*(?:(?:const|in|lowp|mediump|highp)\s+)*sampler(?:2D|3D|Cube|2DArray)\s+\w+\s*[,)]/.test(source)
+const SAMPLED = 'sampler(?:2D|3D|Cube|2DArray)'
+/** Sampler uniforms by the dozen: an element of an array keeps the order of its texture. */
+export const inArrays = (source: string): boolean => new RegExp(`\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?${SAMPLED}\\s+\\w+\\s*\\[`).test(source)
 
-/** Each sample of a float sampler uniform goes through its swizzle. A sampler handed to a function keeps its own order. */
+/** The places of the commas that part the arguments between `open` and `end`, with both ends. */
+function parts (text: string, open: number, end: number): number[] {
+  const at = [open]
+  for (let i = open + 1, depth = 0; i < end - 1; i++) {
+    const c = text[i]
+    if (c === '(' || c === '[') depth++
+    else if (c === ')' || c === ']') depth--
+    else if (c === ',' && depth === 0) at.push(i)
+  }
+  return [...at, end - 1]
+}
+
+/** Functions that take samplers get the swizzle of each beside it: which arguments, by name and count, and the names inside. */
+function handOn (source: string): { text: string, inside: string[] } {
+  const takes = new Map<string, number[]>(), inside = new Set<string>()
+  let text = source
+  const header = new RegExp(`\\b(\\w+)\\s*\\(([^(){};]*\\b${SAMPLED}\\b[^(){};]*)\\)(?=\\s*[{;])`, 'g')
+  const put = (at: number, what: string): void => { text = text.slice(0, at) + what + text.slice(at) }
+  for (const m of [...source.matchAll(header)].reverse()) {
+    if ((m[1] as string).startsWith('orivon_')) continue
+    const open = source.indexOf('(', m.index), commas = parts(source, open, m.index + m[0].length), which: number[] = []
+    for (let k = commas.length - 2; k >= 0; k--) {
+      const one = new RegExp(`\\b${SAMPLED}\\b\\s*(\\w*)\\s*$`).exec(source.slice((commas[k] as number) + 1, commas[k + 1]))
+      if (one === null) continue
+      which.push(k)
+      if (one[1] !== '') inside.add(one[1] as string)
+      put(commas[k + 1] as number, `, highp ivec4${one[1] === '' ? '' : ` orivon_swz_${one[1]}`}`)
+    }
+    takes.set(`${m[1]} ${commas.length - 1}`, which)
+  }
+  return { text: calls(text, takes), inside: [...inside] }
+}
+
+/** Each call of those functions hands on the swizzle of the sampler it hands on. */
+function calls (source: string, takes: Map<string, number[]>): string {
+  let text = source
+  const names = [...new Set([...takes.keys()].map(k => k.split(' ')[0] as string))]
+  if (names.length === 0) return text
+  for (const m of [...text.matchAll(new RegExp(`\\b(${names.join('|')})\\s*\\(`, 'g'))].reverse()) {
+    const open = m.index + m[0].length - 1, end = past(text, open)
+    if (end < 0) continue
+    const commas = parts(text, open, end)
+    for (const k of takes.get(`${m[1]} ${commas.length - 1}`) ?? []) {
+      const given = text.slice((commas[k] as number) + 1, commas[k + 1]).trim()
+      // A header has been given its own already.
+      if (/\bsampler/.test(given)) break
+      text = `${text.slice(0, commas[k + 1])}, ${/^\w+$/.test(given) ? `orivon_swz_${given}` : 'ivec4(0, 1, 2, 3)'}${text.slice(commas[k + 1])}`
+    }
+  }
+  return text
+}
+
+/** Each sample of a float sampler goes through the swizzle of its texture, in functions that are handed one too. */
 export function swizzled (source: string): string {
-  const names: string[] = []
   // A long one is left as it is: the search below grows with the square of the length.
   if (source.length > 1 << 16) { console.warn('orivon-gl: not supported: GL_TEXTURE_SWIZZLE under a shader of more than 64 KiB'); return source }
-  for (const m of source.matchAll(/\buniform\s+(?:(?:lowp|mediump|highp)\s+)?sampler(?:2D|3D|Cube|2DArray)\s+([^;]+);/g))
-    for (const name of (m[1] as string).split(',')) if (/^\s*\w+\s*$/.test(name)) names.push(name.trim())
-  let text = source
-  for (const name of names) {
+  const uniforms: string[] = []
+  for (const m of source.matchAll(new RegExp(`\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?${SAMPLED}\\s+([^;]+);`, 'g')))
+    for (const name of (m[1] as string).split(',')) if (/^\s*\w+\s*$/.test(name)) uniforms.push(name.trim())
+  const { text: handed, inside } = handOn(source)
+  let text = handed
+  for (const name of new Set([...uniforms, ...inside])) {
     const call = new RegExp(`\\b(?:(?:orivon_)?texture(?:2D|3D|Cube)?(?:Proj)?(?:Lod|Grad)?(?:Offset)?(?:EXT)?|texelFetch(?:Offset)?)\\s*\\(\\s*${name}\\b`, 'g')
     for (const m of [...text.matchAll(call)].reverse()) {
+      // The functions this decoder wrote in are called through a swizzle, and hold none.
+      if (text.slice(text.lastIndexOf('\n', m.index) + 1).startsWith('highp vec4 orivon_')) continue
       const open = text.indexOf('(', m.index), end = past(text, open)
       if (end > 0) text = `${text.slice(0, m.index)}orivon_swizzle(${text.slice(m.index, end)}, orivon_swz_${name})${text.slice(end)}`
     }
   }
   if (text === source) return source
   const pick = (c: string): string => `s.${c} == 0 ? v.r : s.${c} == 1 ? v.g : s.${c} == 2 ? v.b : s.${c} == 3 ? v.a : float(s.${c} == 5)`
-  const head = [...names.map(n => `uniform highp ivec4 orivon_swz_${n};`),
-    `mediump vec4 orivon_swizzle (mediump vec4 v, highp ivec4 s) { return vec4(${['x', 'y', 'z', 'w'].map(pick).join(', ')}); }`]
+  const head = [...new Set(uniforms)].map(n => `uniform highp ivec4 orivon_swz_${n};`)
+  head.push(`highp vec4 orivon_swizzle (highp vec4 v, highp ivec4 s) { return vec4(${['x', 'y', 'z', 'w'].map(pick).join(', ')}); }`)
   const lines = text.split('\n')
   lines.splice(headEnd(lines), 0, ...head)
   return lines.join('\n')
@@ -155,7 +211,7 @@ function beforeDraw (c: Ctx, say: Say): void {
   if (!upgraded.has(program)) {
     if (!any) return
     say('glTexParameter(GL_TEXTURE_SWIZZLE_*): WebGL has no swizzle: the program is linked again with it in the shader')
-    if (sources.get(program)?.some(([, source]) => handsOn(source)) === true) say('glTexParameter(GL_TEXTURE_SWIZZLE_*): a sampler handed to a function of the shader keeps its own order')
+    if (sources.get(program)?.some(([, source]) => inArrays(source)) === true) say('glTexParameter(GL_TEXTURE_SWIZZLE_*): the textures of an array of samplers keep their own order')
     upgrade(c, program)
   }
   for (const [name, s] of found) {
@@ -182,7 +238,7 @@ export function swizzleCalls (t: Table, say: Say): void {
       used.add(c.gl)
     })
   wrap(OP.glLinkProgram, (c, a, call) => {
-    const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+    const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
     void call()
     if (program === undefined) return
     upgraded.delete(program); units.delete(program)

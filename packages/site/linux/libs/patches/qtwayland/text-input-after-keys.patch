@@ -1,0 +1,34 @@
+--- a/src/client/qwaylandtextinputv3.cpp
++++ b/src/client/qwaylandtextinputv3.cpp
+@@ -12,6 +12,9 @@
+ #include <QtGui/qevent.h>
+ #include <QtGui/qwindow.h>
+ #include <QTextCharFormat>
++#include <qpa/qwindowsysteminterface.h>
++
++#include <utility>
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -153,6 +156,21 @@
+ {
+     qCDebug(qLcQpaWaylandTextInput) << Q_FUNC_INFO << "with serial" << serial << m_currentSerial;
+ 
++    // A key sent before this text is still in the window system's queue, while the text below is
++    // handed over at once: take the queued events first, or the text overtakes what was typed.
++    if (!m_pendingCommitString.isEmpty() || !m_pendingPreeditString.text.isEmpty()
++            || m_pendingDeleteBeforeText != 0 || m_pendingDeleteAfterText != 0) {
++        const auto preedit = std::exchange(m_pendingPreeditString, {});
++        const auto commit = std::exchange(m_pendingCommitString, {});
++        const auto before = std::exchange(m_pendingDeleteBeforeText, 0);
++        const auto after = std::exchange(m_pendingDeleteAfterText, 0);
++        QWindowSystemInterface::flushWindowSystemEvents();
++        m_pendingPreeditString = preedit;
++        m_pendingCommitString = commit;
++        m_pendingDeleteBeforeText = before;
++        m_pendingDeleteAfterText = after;
++    }
++
+     if (!m_surface)
+         return;
+ 

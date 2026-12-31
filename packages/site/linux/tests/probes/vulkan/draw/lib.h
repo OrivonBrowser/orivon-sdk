@@ -49,6 +49,7 @@ static struct image attachment(VkFormat format, uint32_t samples, VkImageUsageFl
   CHECK(vkCreateImageView(device, &vc, 0, &out.v));
   return out;
 }
+static VkFormat color_format = VK_FORMAT_R8G8B8A8_UNORM; /* of the targets made next */
 static struct target target_make(uint32_t ncolor, uint32_t samples) {
   struct target t = { .ncolor = ncolor, .samples = samples };
   VkAttachmentDescription a[6] = { 0 };
@@ -56,7 +57,7 @@ static struct target target_make(uint32_t ncolor, uint32_t samples) {
   VkImageView views[6];
   uint32_t n = 0;
   for (uint32_t i = 0; i < ncolor; i++, n++) {
-    struct image c = attachment(VK_FORMAT_R8G8B8A8_UNORM, samples, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    struct image c = attachment(color_format, samples, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     t.color[i] = c.i; t.cv[i] = views[n] = c.v;
     a[n] = (VkAttachmentDescription){ .format = c.format, .samples = samples, .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, .storeOp = VK_ATTACHMENT_STORE_OP_STORE, .finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL };
     ref[i] = (VkAttachmentReference){ i, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };

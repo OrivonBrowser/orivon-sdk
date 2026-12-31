@@ -38,6 +38,36 @@ export function anyModule (program, folder, test) {
   })
 }
 
+/** The names a program's own loader opens libGL, libEGL or OpenGL ES by, and a string only the linked answer (gpu/opened.c) holds. */
+const GL_NAMES = /** @type {const} */ ([['libGL.so', '-lGL'], ['libOpenGL.so', '-lGL'], ['libEGL.so', '-lEGL'], ['libGLESv2.so', '-lGLESv2']])
+
+/** The flags to add where a program opens a GL library by name and none of them is linked into it: it would be told there is none. */
+export function unlinkedGl (/** @type {Buffer} */ program) {
+  if (program.includes('libwayland-egl\0')) return []
+  return [...new Set(GL_NAMES.filter(([name]) => program.includes(name)).map(([, flag]) => flag))]
+}
+
+/**
+ * Whether libxkbcommon is in the program for nothing: the table that answers a program's own `dlopen` (gpu/opened.c) links
+ * it into programs that never read a key. One that uses it names the library's file, or calls it itself. A module that
+ * cannot be read counts as using it.
+ */
+function keyboardUnused (/** @type {Buffer} */ program) {
+  if (!program.includes('libxkbcommon\0') || program.includes('libxkbcommon.so')) return false
+  try {
+    const { names, callers } = calls(program, (name) => name === 'xkb_context_new')
+    return [...names.values()].includes('xkb_context_new') && ![...callers.values()].some((from) => [...from].some((index) => index !== -1))
+  } catch {
+    return false
+  }
+}
+
+/** Whether the program uses libxkbcommon, which makes no context, and so reads no key, where its data folder is missing. */
+export const asksForKeyboardFolder = (/** @type {Buffer} */ program) => (program.includes('XKB_CONFIG_ROOT') || program.includes('share/X11/xkb')) && !keyboardUnused(program)
+
+/** Whether the program composes keys itself (Qt): it names the variable that points at a Compose file. */
+export const asksForCompose = (/** @type {Buffer} */ program) => program.includes('XCOMPOSEFILE') && !keyboardUnused(program)
+
 const RECORDING = ['pa_simple_read', 'pa_stream_connect_record', 'snd_pcm_readi', 'snd_pcm_readn']
 
 /**

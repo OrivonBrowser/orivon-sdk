@@ -4,13 +4,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { Copies } from '../../src/display/vk/alias.ts'
 import { Commands, type Shared } from '../../src/display/vk/commands.ts'
+import { Sums } from '../../src/display/vk/query.ts'
 import { transfer } from '../../src/display/vk/encode-transfer.ts'
 import { slot, type Objects } from '../../src/display/vk/objects.ts'
 import type { Group } from '../../src/display/vk/layouts.ts'
 import { CMD, Reader } from '../../src/display/vk/wire.ts'
 
 beforeAll(() => {
-  vi.stubGlobal('GPUBufferUsage', { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256 })
+  vi.stubGlobal('GPUBufferUsage', { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256, QUERY_RESOLVE: 512 })
   vi.stubGlobal('GPUTextureUsage', { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 })
 })
 
@@ -37,6 +38,7 @@ function card (bindings: Binding[], vertex: number[] = []) {
     copyBufferToBuffer: (from: Fake, at: number, to: Fake, to0: number, size: number) => { calls.push(`copy ${from.name}+${at} ${to.name}+${to0} ${size}`) },
     clearBuffer: (b: Fake) => { calls.push(`clear ${b.name}`) },
     copyBufferToTexture: () => { calls.push('fill texels') },
+    resolveQuerySet: (_: unknown, first: number) => { calls.push(`resolve ${first}`) },
     finish: () => ({}),
   }
   const device = {
@@ -45,10 +47,13 @@ function card (bindings: Binding[], vertex: number[] = []) {
     queue: { submit: () => {}, writeBuffer: () => {} },
     createCommandEncoder: () => encoder,
     createTexture: () => ({ createView: () => ({}), destroy: () => {} }),
-    createBuffer: (d: { size: number }) => { const b = buffer(`copy${made.length}`, d.size); made.push(b); return b },
+    createBuffer: (d: { size: number }) => { const b = Object.assign(buffer(`copy${made.length}`, d.size), { getMappedRange: () => new ArrayBuffer(d.size), unmap: () => {} }); made.push(b); return b },
+    createShaderModule: () => ({}),
+    createComputePipeline: () => ({ name: 'sum', getBindGroupLayout: () => ({}) }),
+    createRenderPipeline: () => ({ name: 'mark' }),
     createBindGroup: (d: { entries: { resource: { buffer?: Fake, size?: number } }[] }) => { calls.push(`group ${d.entries.map(e => `${e.resource.buffer?.name}:${e.resource.size}`).join(' ')}`); return {} },
   } as unknown as GPUDevice
-  const entries = bindings.map((b, i) => ({ binding: i, type: b.type, dynamic: b.dynamic === true, vk: i, element: 0, unfilterable: false, size: b.block ?? 0, layout: b.type === 'storage-texture' ? { storageTexture: { access: 'write-only' } } : {} }))
+  const entries = bindings.map((b, i) => ({ binding: i, type: b.type, dynamic: b.dynamic === true, vk: i, element: 0, unfilterable: false, size: b.block ?? 0, layout: b.type === 'storage-texture' ? { storageTexture: { access: 'write-only', format: 'rgba8unorm' } } : {} }))
   const groups = [{ key: 'g', layout: {}, entries }] as unknown as Group[]
   const variant = { gpu: {}, groups }
   const pipeline = { kind: 'graphics', culled: false, fan: false, strip: false, biased: false, masked: false, alphaConstant: false, zeroBase: false, samples: 1, stores: [], layouts: vertex.map(() => ({ arrayStride: 0, attributes: [] })), feeds: vertex.map(from => ({ from, slot: from, shift: 0 })), plain: variant, variant: () => variant }
@@ -59,7 +64,7 @@ function card (bindings: Binding[], vertex: number[] = []) {
   const objects = { buffers: { get: (id: number) => buffers.get(id) }, sets: { get: () => set }, textureView: () => ({}) }
   let held = 0
   const copies = new Copies(device, { hold: n => { held += n; return true }, release: n => { held -= n } })
-  const shared = { device, objects, copies, pipelines: new Map([[1, pipeline], [2, compute]]), push: { write: () => {} }, ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() } as unknown as Shared
+  const shared = { device, objects, copies, sums: new Sums(device), pipelines: new Map([[1, pipeline], [2, compute]]), push: { write: () => {} }, ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() } as unknown as Shared
   const commands = new Commands(shared, { host: () => undefined, scratch: [], log: text => { logs.push(text) } })
   const run = (...records: number[][]): void => { commands.run(new Uint32Array(records.flat())) }
   return { calls, logs, made, run, commands, copies, writes, held: () => held, buffer: (id: number, b: Fake) => { buffers.set(id, { gpu: gpu(b), size: b.size }) } }
@@ -171,6 +176,15 @@ describe('the copies of aliased and short ranges', () => {
     c.run(record(CMD.bindVertex, 0, 1, 6, 0, 0), sets(0), draw)
     expect(passes(c.calls)).toBe(3)
   })
+
+  it('set their state once, not at each draw', () => {
+    const c = card([])
+    const args = buffer('args', 1 << 16)
+    c.buffer(5, args)
+    c.run(BEGIN, graphics, indirect(5, 0), indirect(5, 16), indirect(5, 32), record(CMD.endRendering))
+    expect(c.calls.filter(x => x.startsWith('drawIndirect')).length).toBe(3)
+    expect(c.calls.filter(x => x.startsWith('setScissorRect')).length).toBe(1)
+  })
 })
 
 describe('the index buffer of an earlier draw', () => {
@@ -205,17 +219,52 @@ describe('an occlusion query around render passes', () => {
     Object.assign((c.commands as unknown as { shared: { objects: object } }).shared.objects, { queryPools: { get: () => pool } })
     c.run(query(CMD.beginQuery), query(CMD.endQuery))
     expect(c.calls).toEqual(['beginRenderPass', 'beginOcclusionQuery 3', 'endOcclusionQuery', 'end'])
-    expect(c.commands.ended).toEqual([{ pool, query: 3 }])
+    expect([...c.commands.ended]).toEqual([[pool, new Set([3])]])
   })
 
-  it('that spans two says it answers for the last', () => {
+  it('that spans two answers for both: what each found is added up and written to its place', () => {
     const c = card([])
     const pool = { count: 8, set: {}, ended: new Set() }
     Object.assign((c.commands as unknown as { shared: { objects: object } }).shared.objects, { queryPools: { get: () => pool } })
     const end = record(CMD.endRendering)
     c.run(query(CMD.beginQuery), BEGIN, end, BEGIN, end, query(CMD.endQuery))
-    expect(c.logs.join()).toMatch(/answers for the last one alone/)
-    expect(c.commands.ended).toEqual([{ pool, query: 3 }])
+    expect(c.logs).toEqual([])
+    expect(c.calls.filter(x => x === 'resolve 3').length).toBe(2)
+    expect(c.calls.filter(x => x.startsWith('drawIndirect')).length).toBe(1)
+    expect([...c.commands.ended]).toEqual([[pool, new Set([3])]])
+  })
+
+  it('keeps a draw that ends its pass, and counts on in the next', () => {
+    const block = buffer('short', 8)
+    const c = card([{ type: 'storage', buffer: block, block: 16 }])
+    const pool = { count: 8, set: {}, ended: new Set() }
+    Object.assign((c.commands as unknown as { shared: { objects: object } }).shared.objects, { queryPools: { get: () => pool } })
+    c.run(BEGIN, graphics, sets(0), query(CMD.beginQuery), draw, query(CMD.endQuery), record(CMD.endRendering))
+    expect(c.logs.join()).not.toMatch(/left out/)
+    expect(c.calls).toContain('draw 3 1 0 0')
+    expect(c.calls.filter(x => x.startsWith('beginOcclusionQuery')).length).toBeGreaterThan(1)
+    expect(c.calls.filter(x => x.startsWith('drawIndirect')).length).toBe(1)
+  })
+})
+
+describe('very many indirect draws in one submit', () => {
+  it('are all encoded, in the pass they were recorded in', () => {
+    const c = card([])
+    const args = buffer('args', 1 << 16)
+    c.buffer(5, args)
+    const many = Array.from({ length: 10 }, () => indirect(5, 0, 1024))
+    c.run(BEGIN, graphics, ...many, record(CMD.endRendering))
+    expect(c.calls.filter(x => x.startsWith('drawIndirect')).length).toBe(10240)
+    expect(passes(c.calls)).toBe(1)
+  })
+
+  it('set their state once, not at each draw', () => {
+    const c = card([])
+    const args = buffer('args', 1 << 16)
+    c.buffer(5, args)
+    c.run(BEGIN, graphics, indirect(5, 0), indirect(5, 16), indirect(5, 32), record(CMD.endRendering))
+    expect(c.calls.filter(x => x.startsWith('drawIndirect')).length).toBe(3)
+    expect(c.calls.filter(x => x.startsWith('setScissorRect')).length).toBe(1)
   })
 })
 

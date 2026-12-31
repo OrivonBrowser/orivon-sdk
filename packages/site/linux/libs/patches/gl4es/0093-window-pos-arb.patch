@@ -1,0 +1,24 @@
+glWindowPos*ARB is found by name.
+
+diff --git a/src/gl/gl_lookup.c b/src/gl/gl_lookup.c
+index a915e6e..3e1207c 100644
+--- a/src/gl/gl_lookup.c
++++ b/src/gl/gl_lookup.c
+@@ -262,6 +262,17 @@ void* APIENTRY_GL4ES gl4es_GetProcAddress(const char *name) {
+     THUNK(us, GLushort);
+     THUNK(f, GLfloat);
+     #undef THUNK
++    // GL_ARB_window_pos
++    #define WINDOW_POS(suffix)         \
++    _ARB(glWindowPos2##suffix##v);     \
++    _ARB(glWindowPos2##suffix);        \
++    _ARB(glWindowPos3##suffix##v);     \
++    _ARB(glWindowPos3##suffix);
++    WINDOW_POS(d);
++    WINDOW_POS(f);
++    WINDOW_POS(i);
++    WINDOW_POS(s);
++    #undef WINDOW_POS
+     
+     _EX(glPointParameterf);
+     _EX(glPointParameterfv);

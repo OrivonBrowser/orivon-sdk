@@ -353,6 +353,9 @@ describe('the page', () => {
     await page.evaluate(() => { (globalThis as any).display.spawn('/orivon-linux/app.wasm', [], { sha256: '0'.repeat(64), argv0: 'sample' }) })
     await page.waitForSelector('[role="progressbar"]', { timeout: 5000 })
     expect(await page.textContent('[role="progressbar"]')).toBe('Loading sample ...')
+    // Started is not yet on the screen: the line stays until a window is.
+    await page.evaluate(() => { (globalThis as any).children.at(-1).emit('spawn') })
+    expect(await page.locator('[role="progressbar"]').count()).toBe(1)
     await page.evaluate(() => { (globalThis as any).children.at(-1).emit('exit', 0, null) })
     expect(await page.locator('[role="progressbar"]').count()).toBe(0)
     expect(await page.textContent('[role="status"]')).toContain('sample ended with exit code 0')

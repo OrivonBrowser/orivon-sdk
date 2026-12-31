@@ -22,7 +22,7 @@ def rows():
     for spec in sorted((linux / 'tests/orivon').glob('e2e-*.test.ts')):
         for name in re.findall(r"\bit(?:\.\w+)?\((?:\[[^\]]*\]\)\()?\s*['`]([^'`]+)['`]", spec.read_text()):
             yield 'spec:' + spec.name[4:-8], name
-    for row in (docs / 'site-linux-libraries.md').read_text().splitlines():
+    for row in (docs / 'site-linux-differences.md').read_text().splitlines():
         cells = [c.strip() for c in row.strip().strip('|').split('|')]
         if row.startswith('|') and len(cells) == 4 and cells[0] in ('Windows', 'Keys and pointer', 'Clipboard and files', 'Programs and processes'):
             for column, text in zip(('works', 'differs', 'does not run'), cells[1:]):

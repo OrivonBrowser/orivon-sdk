@@ -1,7 +1,7 @@
 //! What a vertex shader hands on that WGSL has no word for or insists on: gl_PointSize goes (a WebGPU point is
 //! one pixel, as a size of 1 is), and an integer handed to the next stage is marked flat.
 
-use naga::{Binding, Block, BuiltIn, Expression, Function, Handle, ImageClass, ImageQuery, Interpolation, Module, ScalarKind, ShaderStage, Span, Statement, Type, TypeInner};
+use naga::{Binding, Block, BuiltIn, Expression, Function, Handle, ImageClass, ImageQuery, Interpolation, Module, Sampling, ScalarKind, ShaderStage, Span, Statement, Type, TypeInner};
 
 fn integer(types: &naga::UniqueArena<Type>, ty: Handle<Type>) -> bool {
     match types[ty].inner {
@@ -156,5 +156,48 @@ fn returns(function: &mut Function, block: &mut Block, ty: Handle<Type>, gone: &
             _ => {}
         }
         block.push(statement, span);
+    }
+}
+
+/// Location -> how the fragment shader reads it, as `how` numbers it.
+pub type Reads = std::collections::HashMap<u32, u32>;
+
+const INTERPOLATIONS: [Option<Interpolation>; 3] = [Some(Interpolation::Perspective), Some(Interpolation::Linear), Some(Interpolation::Flat)];
+const SAMPLINGS: [Option<Sampling>; 6] = [None, Some(Sampling::Center), Some(Sampling::Centroid), Some(Sampling::Sample), Some(Sampling::First), Some(Sampling::Either)];
+
+/// The interpolation of a location as a number. What is not said is what WGSL takes it for.
+pub fn how(interpolation: Option<Interpolation>, sampling: Option<Sampling>) -> u32 {
+    let i = INTERPOLATIONS.iter().position(|k| *k == interpolation).unwrap_or(0);
+    let usual = if i == 2 { Sampling::First } else { Sampling::Center };
+    let s = SAMPLINGS.iter().position(|k| *k == Some(sampling.unwrap_or(usual))).unwrap_or(0);
+    (i * 8 + s) as u32
+}
+
+/// Vulkan goes by the fragment shader where the two stages say otherwise how a value is interpolated; WebGPU wants them
+/// to say the same, so a vertex shader is told.
+pub fn interpolate(module: &mut Module, reads: &Reads) {
+    if reads.is_empty() {
+        return;
+    }
+    let tell = |binding: &mut Option<Binding>| {
+        if let Some(Binding::Location { location, interpolation, sampling, .. }) = binding {
+            if let Some(&n) = reads.get(location) {
+                *interpolation = INTERPOLATIONS.get(n as usize / 8).copied().flatten();
+                *sampling = SAMPLINGS.get(n as usize % 8).copied().flatten();
+            }
+        }
+    };
+    for at in 0..module.entry_points.len() {
+        if module.entry_points[at].stage != ShaderStage::Vertex {
+            continue;
+        }
+        let Some(result) = &mut module.entry_points[at].function.result else { continue };
+        tell(&mut result.binding);
+        let ty = result.ty;
+        let TypeInner::Struct { members, span } = &module.types[ty].inner else { continue };
+        let (mut members, span) = (members.clone(), *span);
+        members.iter_mut().for_each(|m| tell(&mut m.binding));
+        let name = module.types[ty].name.clone();
+        module.types.replace(ty, Type { name, inner: TypeInner::Struct { members, span } });
     }
 }

@@ -5,7 +5,7 @@
 use crate::flat;
 use crate::emit::*;
 use crate::ir::*;
-use crate::{chains, integer, mask, mends, rare, shared, signs};
+use crate::{chains, integer, mask, mends, rare, shared, signs, subgroups, switches, views};
 
 const EXT_INST: u16 = 12;
 const OUTER_PRODUCT: u16 = 147;
@@ -45,7 +45,8 @@ const FACE_FORWARD: u32 = 70;
 const REFLECT: u32 = 71;
 const REFRACT: u32 = 72;
 
-pub fn apply(m: &mut Module) -> Result<(), String> {
+/// Whether the shader has subgroup operations or reads what there is of a subgroup.
+pub fn apply(m: &mut Module) -> Result<bool, String> {
     if m.code.iter().any(|i| i.op == IMAGE_TEXEL_POINTER) {
         return Err("atomics on a storage image (imageAtomic*): WebGPU has none".into());
     }
@@ -56,13 +57,15 @@ pub fn apply(m: &mut Module) -> Result<(), String> {
     m.code.retain(|i| !matches!(i.op, 0 | 2));
     rare::decoration_groups(m);
     chains::apply(m);
+    views::apply(m)?;
     mends::name_storage_blocks(m);
     mends::undefined_divisors(m);
     flat::apply(m);
     mends::arrayed_coordinates(m);
+    let subgroup = subgroups::prepare(m)?;
     let types = types_of(m);
     mends::atomics_on_vectors(m, &types)?;
-    mends::default_falls(m)?;
+    switches::apply(m, &types)?;
     mends::builtins(m)?;
     rare::widths(m)?;
     let atomics = shared::used(m);
@@ -70,7 +73,11 @@ pub fn apply(m: &mut Module) -> Result<(), String> {
     let mut e = Emit { m, out: Vec::with_capacity(body.len()), types };
     for i in body {
         let (i, back) = signs::cast(&mut e, &i).unwrap_or((i, None));
-        if !(atomics && shared::copy(&mut e, &i)) && !one(&mut e, &i)? {
+        let grouped = match &subgroup {
+            Some(s) => s.one(&mut e, &i)?,
+            None => false,
+        };
+        if !grouped && !(atomics && shared::copy(&mut e, &i)) && !one(&mut e, &i)? {
             e.out.push(i);
         }
         e.out.extend(back);
@@ -80,7 +87,7 @@ pub fn apply(m: &mut Module) -> Result<(), String> {
     mends::shared_bindings(m);
     mends::point_coord(m);
     mask::apply(m);
-    Ok(())
+    Ok(subgroup.is_some())
 }
 
 fn one(e: &mut Emit, i: &Inst) -> Result<bool, String> {

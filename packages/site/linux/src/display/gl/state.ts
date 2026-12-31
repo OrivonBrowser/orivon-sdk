@@ -1,7 +1,7 @@
 // The state of the program's contexts. Each call that sets state is kept, by what it sets, as the record it came as;
 // making another context of the same group current puts its records, or the defaults, on the one WebGL context.
 import { OP } from './gen/ops.ts'
-import { LIMITS, type Ctx } from './group.ts'
+import { LIMITS, STREAMS, type Ctx, type Kind } from './group.ts'
 import { madeArgs, type Args, type Table } from './wire.ts'
 
 interface Setting { op: number, words: Uint32Array, rank: number, standard: Uint32Array | undefined }
@@ -93,10 +93,26 @@ export function noted (table: Table): Table {
   return table
 }
 
+/** The texture name the context has bound to `target` at its active unit. */
+export const boundTexture = (c: Ctx, target: number): number => c.state.get(OP.glBindTexture * 0x400000 + (((unit(c) - gl.TEXTURE0) << 16) | target))?.words[1] ?? 0
+
+/** The calls that name an object: the kind, and which word. */
+const NAMES = new Map<number, [Kind, number]>([[OP.glUseProgram, ['program', 0]], [OP.glBindVertexArray, ['vertexArray', 0]], [OP.glBindTexture, ['texture', 1]],
+  [OP.glBindSampler, ['sampler', 1]], [OP.glBindBuffer, ['buffer', 1]], [OP.glBindBufferBase, ['buffer', 2]], [OP.glBindBufferRange, ['buffer', 2]],
+  [OP.glBindFramebuffer, ['framebuffer', 1]], [OP.glBindRenderbuffer, ['renderbuffer', 1]], [OP.glBindTransformFeedback, ['transformFeedback', 1]]])
+/** Whether the same words are another object in `to` than in `from`. */
+function another (from: Ctx, to: Ctx, s: Setting): boolean {
+  const [kind, word] = NAMES.get(s.op) ?? []
+  const name = word === undefined ? 0 : s.words[word] as number
+  // Texture 0 of a target is a context's own too, and WebGL has none.
+  if (kind === undefined || (name === 0 && kind !== 'texture')) return false
+  return name === 0 || !to.shares(from, kind) || (kind === 'buffer' && name >= STREAMS)
+}
+
 /** A name was deleted: no context puts it back. */
 export function forget (contexts: Iterable<Ctx>, ops: readonly number[], name: number): void {
   for (const c of contexts)
-    for (const [key, s] of c.state) if (ops.includes(s.op) && s.words[s.op === OP.glBindVertexArray || s.op === OP.glUseProgram ? 0 : s.op === OP.glBindBufferBase || s.op === OP.glBindBufferRange ? 2 : 1] === name) c.state.delete(key)
+    for (const [key, s] of c.state) if (ops.includes(s.op) && s.words[NAMES.get(s.op)?.[1] ?? 1] === name) c.state.delete(key)
 }
 
 /** Puts `to`'s state on the context `from` left. Only what differs is called. */
@@ -104,7 +120,7 @@ export function change (from: Ctx, to: Ctx, table: Table): void {
   const calls: Setting[] = []
   for (const [key, mine] of to.state) {
     const theirs = from.state.get(key)
-    if (theirs === undefined || theirs.op !== mine.op || theirs.words.length !== mine.words.length || theirs.words.some((w, i) => w !== mine.words[i])) calls.push(mine)
+    if (theirs === undefined || theirs.op !== mine.op || theirs.words.length !== mine.words.length || theirs.words.some((w, i) => w !== mine.words[i]) || another(from, to, mine)) calls.push(mine)
   }
   for (const [key, theirs] of from.state) {
     if (to.state.has(key)) continue

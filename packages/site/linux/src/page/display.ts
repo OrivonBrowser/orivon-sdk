@@ -21,7 +21,7 @@ import { listenPointer } from './input/pointer.js'
 import { textField } from './input/text.js'
 import type { FromDisplay, ToDisplay } from './protocol.js'
 import { minimizedRow } from './minimized.js'
-import { watchSize } from './size.js'
+import { watchSize, whenSized } from './size.js'
 import { ended, loading, statusOf } from './status.js'
 
 /** A service of the page besides the display, listening at a path of its own for every program. */
@@ -116,6 +116,7 @@ const PROGRAMS = '/orivon-linux/orivon-programs/'
 // place in the app's virtual files, which no Worker starts from.
 export const WORKER = '/orivon-linux/display.js'
 const TAIL = 2000
+const WINDOWLESS_MS = 20000
 
 // The page's programs, counted over all its displays: a program's number names its X display, whose socket is the page's.
 let programs = 0
@@ -148,7 +149,7 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
   // Looked at: the tab is in front, and the element is not scrolled out of sight.
   let inView = true
   let shown = document.visibilityState === 'visible'
-  tell({ type: 'start', canvas: surface, size: size(), visible: shown }, [surface])
+  whenSized(element, size, (first) => { tell({ type: 'start', canvas: surface, size: first, visible: shown }, [surface]) }, signal)
   const looked = (): void => {
     const on = document.visibilityState === 'visible' && inView
     if (on !== shown) { shown = on; tell({ type: 'visible', on }) }
@@ -242,6 +243,8 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
   }, { signal })
 
   let keyboardOf: number | undefined
+  // The line that says a program is on its way, by its number: put away when its first window shows.
+  const awaited = new Map<number, () => void>()
   const holds = (program: number): boolean => keyboardOf === program
   worker.onmessage = ({ data }: MessageEvent<FromDisplay>) => {
     switch (data.type) {
@@ -253,6 +256,7 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       case 'wake-lock': chrome.wakeLock(data.on); break
       case 'open': chrome.open(data.url); break
       case 'keyboard': keyboardOf = data.program; break
+      case 'shown': awaited.get(data.program)?.(); break
       case 'text-input':
         keyboard.takesText = data.caret !== undefined
         if (data.caret !== undefined) text.place(data.caret.x, data.caret.y, data.caret.height)
@@ -313,9 +317,11 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       // The name the program reads as its own: a site's file is `app.wasm` whatever was built.
       const named = argv0 ?? program
       const name = named.slice(named.lastIndexOf('/') + 1)
-      // A large program takes a while to arrive and compile, over an empty canvas.
+      // A large program takes a while to arrive, compile and open its window, over an empty canvas. One that never
+      // opens a window has the line taken away some time after it started.
       const arriving = loading(element, name)
-      child.on('spawn', arriving)
+      awaited.set(id, arriving)
+      child.on('spawn', () => { setTimeout(arriving, WINDOWLESS_MS) })
       let tail = ''
       const out = lines((text) => { console.log(text) })
       const err = lines((text) => { console.warn(text) })
@@ -328,6 +334,7 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
         out.end()
         err.end()
         arriving()
+        awaited.delete(id)
         children.delete(child)
         tell({ type: 'ended', program: id })
         pads.ended(id)

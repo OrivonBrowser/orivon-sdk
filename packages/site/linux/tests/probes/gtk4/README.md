@@ -21,6 +21,11 @@ A native GTK 4.16.12 (`-Dbuild-demos=true -Dbuild-testsuite=true -Dvulkan=enable
 copy of the checkout that no commit changes: a site built before a commit is refused by `orivon-sdk preview` after it.
 The shell scripts hold the paths of the run they were written in (`/tmp/gtk4`); change them at the top.
 
+`node.c`, `clip.c` and `ref-differs.c` build on both sides with `pkg-config gtk4` and print pixels: render node files drawn, a
+node cut at 200 places, a reftest's two windows. Name the same `GSK_RENDERER` on both sides: without a graphics card GTK
+picks the older `gl` on Linux and `ngl` in a tab. With `ngl`, `label-shadows` differs from its reference on Linux too, and a
+shader node is pink; with `cairo`, `scaled-texture-scale` differs at more than half of the cuts, and GSK's `clip` test picks one by chance.
+
 `links.sh` checks that a GTK 4 program links with the set and the gl libraries. `adw.c` and `gsv.c` are a libadwaita and a
 GtkSourceView program, linked against the libraries `libs/libadwaita.sh` and `libs/gtksourceview5.sh` build.
 

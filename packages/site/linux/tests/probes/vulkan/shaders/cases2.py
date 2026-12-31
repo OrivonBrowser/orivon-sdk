@@ -39,3 +39,10 @@ draw('depth_layout', IN + 'layout(depth_greater) out float gl_FragDepth;\nvoid m
 draw('sample_mask', IN + 'void main() { int m = gl_SampleMaskIn[0]; gl_SampleMask[0] = m; color = vec4(float(m), float(gl_SampleID), 0, 1); }')
 draw('interpolate_at', '''layout(location=0) in vec2 uv; layout(location=0) out vec4 color;
 void main() { color = vec4(interpolateAtCentroid(uv), interpolateAtOffset(uv, vec2(0.25)).x, 1); }''')
+
+# The words of one buffer as numbers and as vectors, several blocks at its binding; o[40] and on is written through them.
+VIEWS = 'layout(set=0, binding=0, std430) readonly buffer In2 { uvec2 two[]; };\nlayout(set=0, binding=0, std430) readonly buffer In3 { layout(offset=0) vec4 four[]; };\nlayout(set=0, binding=0, std430) readonly buffer InI { int whole[]; };\nlayout(set=0, binding=1, std430) buffer Out2 { uvec2 o2[]; };\nlayout(set=0, binding=1, std430) buffer OutF { float of[]; };\n'
+comp('views_of_one_binding', ['two[in_[3]].x', 'two[4].y', 'floatBitsToUint(four[2].z)', 'floatBitsToUint(four[in_[5]][in_[3]])', 'uint(whole[9])', 'uint(two.length() * 1000 + four.length())', 'uint(in_.length())',
+  'o[40]', 'o[41]', 'o[42]', 'o[43]', 'uint(of[42])'], decl=VIEWS, all='  if (gl_LocalInvocationIndex != 0u) return;\n  o2[20] = two[5]; o2[21].y = in_[9]; of[42] = float(N(7)) * 0.5;')
+comp('infinite_constants', ['uint(isinf(1.0 / 0.0 * FN(1)))', 'B(min(FN(3), 1.0 / 0.0))', 'B(max(-FN(3), -1.0 / 0.0))', 'uint(FN(7) < 1.0 / 0.0)', 'uint(isnan(FN(1) * intBitsToFloat(0x7fc00000)))',
+  'B(vec4(1.0 / 0.0, 2.0, -1.0 / 0.0, FN(1))[in_[2]])', ('const float BIG = 1.0 / 0.0; float t = BIG; for (int i = 0; i < 4; i++) t = min(t, FN(i + 2));', 'B(t)')])

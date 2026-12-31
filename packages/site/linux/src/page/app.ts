@@ -25,6 +25,17 @@ export const APP_FILE = '/orivon-linux/app.json'
 /** A program of this site: a path from its root, never an address of another host (`//host/...`). */
 const OF_THE_SITE = /^(?:\/[\w.-]+)+\.wasm$/
 
+/**
+ * Whether the server sends the program as it lies. The host would then ask for the program, and drop it for the gzip copy
+ * once the answer's headers say so, with part of it already on the way: asked here with no body, it asks for one of them.
+ * The copy has to be there: a site may have been published without it.
+ */
+async function onlyTheCopy (program: string, gzip: string): Promise<boolean> {
+  const head = async (path: string): Promise<Response | undefined> => await fetch(path, { method: 'HEAD' }).catch(() => undefined)
+  const answer = await head(program)
+  return answer?.ok === true && !answer.headers.has('content-encoding') && (await head(gzip))?.ok === true
+}
+
 /** What `spawn` is given to start the site's program. */
 export async function appOf (): Promise<{ program: string, args: string[], options: ProgramOptions }> {
   const answer = await fetch(APP_FILE)
@@ -37,6 +48,7 @@ export async function appOf (): Promise<{ program: string, args: string[], optio
   const env = { ...app.env, ...(record ? { ORIVON_FILES_LOG: '1' } : {}) }
   const ahead = record || app.ahead === undefined ? {} : { ahead: app.ahead }
   const itself = app.itself === undefined ? [] : [{ path: app.argv0, url: program, sha256: app.sha256, size: app.itself, executable: true }]
-  const options: ProgramOptions = { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), ...(app.gzipOnly === true ? { gzipOnly: true } : {}), argv0: app.argv0, env, cwd: app.cwd, files: [...app.files, ...itself], ...(app.packs === undefined ? {} : { packs: app.packs }), ...ahead }
+  const gzipOnly = app.gzipOnly === true || (app.gzip !== undefined && await onlyTheCopy(program, app.gzip))
+  const options: ProgramOptions = { sha256: app.sha256, ...(app.gzip === undefined ? {} : { gzip: app.gzip }), ...(gzipOnly ? { gzipOnly: true } : {}), argv0: app.argv0, env, cwd: app.cwd, files: [...app.files, ...itself], ...(app.packs === undefined ? {} : { packs: app.packs }), ...ahead }
   return { program, args: app.args, options }
 }

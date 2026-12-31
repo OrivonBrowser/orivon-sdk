@@ -2,14 +2,12 @@
 //! a struct with a location becomes a variable a location, copied into a private one of the old shape as the entry point begins,
 //! and out of it where the entry point returns.
 
+use crate::ends::{around, CLASS_OUTPUT};
 use crate::ir::*;
 
 const TYPE_MATRIX: u16 = 24;
 const TYPE_STRUCT: u16 = 30;
-const LABEL: u16 = 248;
-const RETURN: u16 = 253;
 const DEC_LOCATION: u32 = 30;
-const CLASS_OUTPUT: u32 = 3;
 const CLASS_PRIVATE: u32 = 6;
 const MEMBER_DECORATE: u16 = 72;
 /// The most locations there are.
@@ -139,38 +137,28 @@ pub fn apply(m: &mut Module) -> Result<(), String> {
     if splits.is_empty() {
         return Ok(());
     }
-    let entries: Vec<u32> = m.all(ENTRY_POINT, 3).map(|i| i.args[1]).collect();
-    let mut out = Vec::with_capacity(m.code.len() + 64);
-    let (mut inside, mut begin) = (false, false);
-    for i in std::mem::take(&mut m.code) {
-        if i.op == FUNCTION {
-            inside = i.args.get(1).is_some_and(|id| entries.contains(id));
-            begin = inside;
-        }
-        // The copies in stand after the first block's variables.
-        if begin && !matches!(i.op, FUNCTION | LABEL | VARIABLE) {
-            begin = false;
+    around(
+        m,
+        |m, _, out| {
             for s in splits.iter().filter(|s| !s.output) {
                 for leaf in &s.leaves {
                     let value = m.fresh();
                     out.push(inst(LOAD, &[leaf.kind, value, leaf.part]));
-                    let at = reach(m, s, leaf, &mut out);
+                    let at = reach(m, s, leaf, out);
                     out.push(inst(STORE, &[at, value]));
                 }
             }
-        }
-        if inside && i.op == RETURN {
+        },
+        |m, _, out| {
             for s in splits.iter().filter(|s| s.output) {
                 for leaf in &s.leaves {
-                    let at = reach(m, s, leaf, &mut out);
+                    let at = reach(m, s, leaf, out);
                     let value = m.fresh();
                     out.push(inst(LOAD, &[leaf.kind, value, at]));
                     out.push(inst(STORE, &[leaf.part, value]));
                 }
             }
-        }
-        out.push(i);
-    }
-    m.code = out;
+        },
+    );
     Ok(())
 }

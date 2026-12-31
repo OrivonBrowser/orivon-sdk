@@ -1,7 +1,7 @@
 #!/bin/bash
 # gtk-data.sh <prefix of the built libraries> <out folder>: what a GTK program reads at its start and no page has: a keyboard
 # layout for the keymap GTK makes before the display sends its own, the compiled settings schemas, the icon theme with its
-# icons drawn as PNG (the files are read by every GTK program without an SVG reader's help), GTK 3's dark theme by name, and the list of file types. The folder is what a plugin serves as
+# icons drawn as PNG (the files are read by every GTK program without an SVG reader's help), GTK 3's dark theme by name, its default key theme, and the list of file types. The folder is what a plugin serves as
 # /orivon/app/gtk. Needs this machine's glib-compile-schemas, gtk-update-icon-cache, gtk4-encode-symbolic-svg (or GTK 3's), rsvg-convert
 # and xkbcli.
 set -eu
@@ -26,8 +26,8 @@ printf '! model = keycodes\n  * = evdev\n\n! model = types\n  * = complete\n\n! 
 cp "$prefix"/share/glib-2.0/schemas/*.gschema.xml "$out/share/glib-2.0/schemas/" 2> /dev/null || true
 ls "$out"/share/glib-2.0/schemas/org.gtk.Settings.* > /dev/null 2>&1 || cp /usr/share/glib-2.0/schemas/org.gtk.*.gschema.xml "$out/share/glib-2.0/schemas/"
 ls "$prefix"/share/glib-2.0/schemas/*.enums.xml > /dev/null 2>&1 && cp "$prefix"/share/glib-2.0/schemas/*.enums.xml "$out/share/glib-2.0/schemas/"
+# The XML stays beside the compiled file: GLib reads a key's summary and description from it alone.
 glib-compile-schemas "$out/share/glib-2.0/schemas"
-rm -f "$out"/share/glib-2.0/schemas/*.xml
 
 icons=$prefix/share/icons
 [ -d "$icons/Adwaita/symbolic" ] || icons=/usr/share/icons
@@ -64,6 +64,11 @@ gtk-update-icon-cache -f -q "$out/share/icons/Adwaita"
 # Adwaita alone: the name Linux's desktops install it by.
 mkdir -p "$out/share/themes/Adwaita-dark/gtk-3.0"
 echo '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");' > "$out/share/themes/Adwaita-dark/gtk-3.0/gtk.css"
+
+# The key theme GTK 3 is told by default. Where its file is missing GTK loads the whole of Adwaita in its place, a second time
+# and over the theme in use.
+mkdir -p "$out/share/themes/Default/gtk-3.0"
+echo '/* Empty: the default keys are in the code. */' > "$out/share/themes/Default/gtk-3.0/gtk-keys.css"
 
 [ ! -f "$prefix/share/mime/mime.cache" ] || { mkdir -p "$out/share/mime"; cp "$prefix/share/mime/mime.cache" "$out/share/mime/"; }
 echo "gtk data: $(find "$out" -type f | wc -l) files, $(du -sh "$out" | cut -f1)"

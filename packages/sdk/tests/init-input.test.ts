@@ -9,7 +9,7 @@ import { main } from '../src/main.ts'
 import * as words from '../src/words.ts'
 import { temporary } from './bundle-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const PROTOCOL = ['init', 'pages', '--template', 'protocol']

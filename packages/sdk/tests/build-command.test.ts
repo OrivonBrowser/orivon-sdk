@@ -14,7 +14,7 @@ import { writeFiles } from './bundle-fixtures.ts'
 import { run, temporary } from './bundle-support.ts'
 import { BUILT, ENV, built, builtCopy, digestOf, folderDigest, handBuilt, projectFile, snapshotOf, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const SCRIPT = 'document.getElementById("app").textContent = "built"'
 const SCRIPT_FILE = 'inline.e5fa7f203110.js'

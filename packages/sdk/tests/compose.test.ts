@@ -376,3 +376,19 @@ describe('detectionOf', () => {
     }
   })
 })
+
+describe('the storage of a program a plugin runs', () => {
+  const plugin = [{ plugin: 'p', manifest: { capabilities: { fs: {} } } }]
+  const made = (written: Record<string, unknown>) => composeManifest(projectOf(written), NO_DETECTION, plugin)
+  const asksForSize = (written: Record<string, unknown>): boolean => made(written).problems.some((one) => one.what === words.QUOTA_UNSET)
+
+  it('gets no size by itself, which would cut a site that is out off from what its people keep: the build says that none is named', () => {
+    expect(made({}).manifest.capabilities).toEqual({ fs: {} })
+    expect(asksForSize({})).toBe(true)
+  })
+
+  it('is the size the file names', () => {
+    expect(made({ capabilities: { fs: { quotaBytes: 5 } } }).manifest.capabilities).toEqual({ fs: { quotaBytes: 5 } })
+    expect(asksForSize({ capabilities: { fs: { quotaBytes: 5 } } })).toBe(false)
+  })
+})

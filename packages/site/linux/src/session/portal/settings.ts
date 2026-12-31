@@ -14,6 +14,11 @@ const WM = 'org.gnome.desktop.wm.preferences'
 
 type Table = Map<string, Map<string, Variant>>
 
+/** As GNOME names it, which is how GTK 3 learns of high contrast: it reads no contrast setting of its own. */
+const theme = (s: Settings): string => s.highContrast
+  ? (s.colorScheme === 1 ? 'HighContrastInverse' : 'HighContrast')
+  : (s.colorScheme === 1 ? 'Adwaita-dark' : 'Adwaita')
+
 export function table (s: Settings): Table {
   const u = (value: number): Variant => new Variant('u', value)
   const str = (value: string): Variant => new Variant('s', value)
@@ -23,7 +28,7 @@ export function table (s: Settings): Table {
   if (s.accent !== undefined) appearance.set('accent-color', new Variant('(ddd)', s.accent))
   const gnome = new Map<string, Variant>([
     ['color-scheme', str(s.colorScheme === 1 ? 'prefer-dark' : s.colorScheme === 2 ? 'prefer-light' : 'default')],
-    ['gtk-theme', str(s.colorScheme === 1 ? 'Adwaita-dark' : 'Adwaita')], ['icon-theme', str('Adwaita')],
+    ['gtk-theme', str(theme(s))], ['icon-theme', str('Adwaita')],
     ['font-name', str(s.font)], ['document-font-name', str(s.font)], ['monospace-font-name', str(s.monospaceFont)],
     ['cursor-theme', str('Adwaita')], ['cursor-size', new Variant('i', 24)],
     ['text-scaling-factor', new Variant('d', s.textScale)], ['enable-animations', new Variant('b', !s.reducedMotion)],

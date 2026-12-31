@@ -151,6 +151,6 @@ export function wmBase (server: Server, resource: Resource): void {
       if (surface.buffer !== null) throw resource.error(xdgWmBaseError.invalidSurfaceState, 'the surface has a buffer already')
       new XdgSurface(server, id, surface, resource)
     },
-    pong: serial => { server.hold.pong(serial) },
+    pong: serial => { server.hold.pong(serial); server.textHold.pong(serial) },
   })
 }

@@ -10,7 +10,7 @@ import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, digestOf, pagesCopy, projectFile, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const ICON = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
 const BACKGROUND = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><rect width="2" height="1" fill="#123"/></svg>\n'

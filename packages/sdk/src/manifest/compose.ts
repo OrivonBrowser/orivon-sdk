@@ -183,7 +183,12 @@ export function composeManifest (project: Project, detected: Detection, plugins:
   const { manifestSource: source, settings } = project
   const fromPackage = packageFields(project.packageJson ?? {}, basename(project.dir))
   const entry = source.entry ?? (settings.electron === undefined ? undefined : entryOf(settings.electron)) ?? DEFAULT_ENTRY
-  const { capabilities, said } = composedCapabilities(project, detected, plugins)
+  const composed = composedCapabilities(project, detected, plugins)
+  const { said } = composed
+  // A program that a plugin or a server runs writes what it likes. No size is put in by itself: a site that is out already would be cut off from what its people keep.
+  const programs = project.settings.server !== undefined || plugins.some((one) => at(one.manifest.capabilities, 'fs') !== undefined)
+  const { capabilities } = composed
+  const unsized = programs && isFields(at(capabilities, 'fs')) && at(capabilities, 'fs.quotaBytes') === undefined
   const isolating = source.crossOriginIsolated === undefined ? plugins.find((one) => one.manifest.crossOriginIsolated === true) : undefined
   const manifest = {
     orivonApiVersion: 0,
@@ -202,6 +207,7 @@ export function composeManifest (project: Project, detected: Detection, plugins:
   const reserved = reservedPortsOf(target)
   const problems = [
     ...(isolating === undefined ? [] : [hint(words.PROJECT_FILE, words.pluginAdds(isolating.plugin, 'crossOriginIsolated'))]),
+    ...(unsized ? [hint(words.PROJECT_FILE, words.QUOTA_UNSET)] : []),
     ...said.map((one) => hint(words.PROJECT_FILE, words.pluginAdds(one.plugin, one.permission, one.value, words.readsOfHosts(READS[one.permission] ?? '', one.value ?? '')))),
     ...checked.filter((found) => found.level !== 'hint').map((found) => (found.level === 'problem' ? problem(fileOf(found), found.what) : warning(fileOf(found), found.what))),
     ...detected.rows.filter((row) => !covers(capabilities, row, reserved)).map((row) => leftOut(project, row))

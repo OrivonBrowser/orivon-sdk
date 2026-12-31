@@ -28,6 +28,8 @@ export class Sent implements Frames {
     this.post({ type: 'frame', token, bitmap }, [bitmap])
   }
 
+  lost (text: string): void { this.post({ type: 'lost', text }) }
+
   /** The display is done with a frame: a commit took it, or it made way for newer ones. */
   shown (token: number): void {
     const conn = connectionOf(token), left = this.untaken.get(conn)

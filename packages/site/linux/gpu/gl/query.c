@@ -9,7 +9,7 @@ static const GLenum constants[] = {
   GL_MAX_VERTEX_ATTRIBS, GL_MAX_VERTEX_UNIFORM_VECTORS, GL_MAX_VARYING_VECTORS, GL_MAX_FRAGMENT_UNIFORM_VECTORS, GL_MAX_TEXTURE_IMAGE_UNITS,
   GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, GL_MAX_DRAW_BUFFERS, GL_MAX_COLOR_ATTACHMENTS, GL_MAX_SAMPLES,
   GL_MAX_UNIFORM_BUFFER_BINDINGS, GL_MAX_UNIFORM_BLOCK_SIZE, GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, GL_MAX_ELEMENTS_INDICES,
-  GL_MAX_ELEMENTS_VERTICES, GL_SUBPIXEL_BITS,
+  GL_MAX_ELEMENTS_VERTICES, GL_SUBPIXEL_BITS, GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS,
 };
 #define CONSTANTS (sizeof constants / sizeof *constants)
 static double constant_value[CONSTANTS];
@@ -26,6 +26,8 @@ static int values (GLenum pname, double *v) {
     case GL_MAJOR_VERSION: v[0] = 3; return 1;
     case GL_MINOR_VERSION: case GL_NUM_PROGRAM_BINARY_FORMATS: case GL_NUM_SHADER_BINARY_FORMATS: v[0] = 0; return 1;
     case GL_SHADER_COMPILER: v[0] = 1; return 1;
+    /* What is recorded goes on its way when another context is made current (GL_KHR_context_flush_control). */
+    case 0x82FB /* GL_CONTEXT_RELEASE_BEHAVIOR */: v[0] = 0x82FC /* GL_CONTEXT_RELEASE_BEHAVIOR_FLUSH */; return 1;
     case GL_PROGRAM_BINARY_FORMATS: case GL_SHADER_BINARY_FORMATS: return 0;
     case GL_UNPACK_ALIGNMENT: v[0] = c->unpack.alignment; return 1;
     case GL_UNPACK_ROW_LENGTH: v[0] = c->unpack.row_length; return 1;
@@ -58,6 +60,11 @@ static int values (GLenum pname, double *v) {
   int n = orivon_gl_get (GET_PARAM, pname, 0, 0, NULL, 0, v, 64, NULL, 0);
   orivon_gl_kept_learn (pname, v, n);
   return n;
+}
+
+int orivon_gl_limit (GLenum pname) {
+  double v[64];
+  return values (pname, v) == 1 ? (int) v[0] : 0;
 }
 
 /* A value too large for the type asked for is its nearest one (MAX_ELEMENT_INDEX, a stencil mask of all ones), and a
@@ -157,7 +164,7 @@ GL_APICALL GLenum GL_APIENTRY glCheckFramebufferStatus (GLenum target) {
   double v = 0, name = 0;
   int known = orivon_gl_kept_get (target == GL_READ_FRAMEBUFFER ? GL_READ_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &name) == 1
     && (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER || target == GL_READ_FRAMEBUFFER);
-  uint32_t generation = c->share->fb_generation;
+  uint32_t generation = __atomic_load_n (&c->share->fb_generation, __ATOMIC_RELAXED);
   struct orivon_kept *k = &c->kept;
   for (int i = 0; known && i < 8; i++)
     if (k->status[i].status && k->status[i].name == (GLuint) name && k->status[i].generation == generation && k->status[i].draw == c->draw) return k->status[i].status;
@@ -204,6 +211,7 @@ GL_APICALL void GL_APIENTRY glGetShaderPrecisionFormat (GLenum shadertype, GLenu
 }
 GL_APICALL void GL_APIENTRY glGetInternalformativ (GLenum target, GLenum internalformat, GLenum pname, GLsizei count, GLint *params) {
   double v[16];
+  if (count < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
   int n = orivon_gl_get (GET_INTERNALFORMAT, target, internalformat, pname, NULL, 0, v, 16, NULL, 0);
   for (int i = 0; i < n && i < count; i++) params[i] = (GLint) v[i];
 }

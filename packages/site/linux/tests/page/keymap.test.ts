@@ -93,6 +93,18 @@ describe('the keys of a Japanese board', () => {
   })
 })
 
+describe('a key that types nothing with AltGr, as the Hebrew board\'s', () => {
+  it('types nothing there once it was seen, not its plain character', () => {
+    const layout = new Layout()
+    layout.setMap([['KeyT', 'א']])
+    layout.altGr = true
+    expect(layout.learn('KeyT', '\u0000', false, true, false)).toBe(true)
+    expect(layout.learn('KeyT', '\u0000', false, true, false)).toBe(false)
+    expect(of(made(layout), 'KeyT')[0]).toBe('U05D0')
+    expect(keymapText(layout)).toContain(`key <K${(evdevCode('KeyT') as number) + 8}> { type[Group1]="FOUR_LEVEL", symbols[Group1]=[ U05D0, U0054, NoSymbol, NoSymbol ]`)
+  })
+})
+
 describe('a key the browser cannot name', () => {
   it('teaches nothing', () => {
     const layout = new Layout()

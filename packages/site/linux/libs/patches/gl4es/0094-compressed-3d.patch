@@ -1,0 +1,90 @@
+S3TC images of a 3D texture are unpacked and given whole.
+
+diff --git a/src/gl/texture_compressed.c b/src/gl/texture_compressed.c
+index 2a17bf0..36bb55e 100644
+--- a/src/gl/texture_compressed.c
++++ b/src/gl/texture_compressed.c
+@@ -473,24 +473,73 @@ void APIENTRY_GL4ES gl4es_glCompressedTexImage1D(GLenum target, GLint level, GLe
+     gl4es_glCompressedTexImage2D(target, level, internalformat, width, 1, border, imageSize, data);
+ }
+ 
+-void APIENTRY_GL4ES gl4es_glCompressedTexImage3D(GLenum target, GLint level, GLenum internalformat,
+-                            GLsizei width, GLsizei height, GLsizei depth, GLint border,
+-                            GLsizei imageSize, const GLvoid *data) {
+-                                
+-    gl4es_glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data);
+-}
+-
+ void APIENTRY_GL4ES gl4es_glCompressedTexSubImage1D(GLenum target, GLint level, GLint xoffset,
+                                GLsizei width, GLenum format, 
+                                GLsizei imageSize, const GLvoid *data) {
+ 
+     gl4es_glCompressedTexSubImage2D(target, level, xoffset, 0, width, 1, format, imageSize, data);
+ }
++// WebGL takes no S3TC image of a 3D texture: the slices are unpacked, one after another, and given as they are.
++static GLubyte* unpack_slices(GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const GLvoid *data) {
++    const int one_bit = (format==GL_COMPRESSED_RGBA_S3TC_DXT1_EXT || format==GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT)?1:0;
++    const GLsizei nw = (width+3)&~3, nh = (height+3)&~3, size = imageSize/depth;
++    if (glstate->vao->unpack)
++        data = (const char*)data + (uintptr_t)glstate->vao->unpack->data;
++    GLubyte *out = (GLubyte*)malloc((size_t)width*height*depth*4);
++    for (int z=0; z<depth; ++z) {
++        int simple = 0, complex = 0;
++        const GLubyte *slice = (const GLubyte*)data + (size_t)z*size;
++        GLubyte *block = uncompressDXTc(nw, nh, format, size, one_bit, &simple, &complex, slice);
++        if (isDXTcSRGB(format))
++            pixel_srgb_inplace(block, nw, nh);
++        for (int y=0; y<height; ++y)
++            memcpy(out+((size_t)z*height+y)*width*4, block+(size_t)y*nw*4, width*4);
++        if (block!=slice)
++            free(block);
++    }
++    return out;
++}
++
++// The program's unpack settings are about its own data, not about what was unpacked here.
++static void volume_of_slices(int part, GLenum target, GLint level, GLint x, GLint y, GLint z, GLsizei width,
++                             GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const GLvoid *data) {
++    if (width<=0 || height<=0 || depth<=0 || (!data && !glstate->vao->unpack)) {
++        noerrorShim();
++        return;
++    }
++    GLubyte *pixels = unpack_slices(width, height, depth, format, imageSize, data);
++    glbuffer_t *buffer = glstate->vao->unpack;
++    const GLuint row = glstate->texture.unpack_row_length, rows = glstate->texture.unpack_image_height,
++        skip_x = glstate->texture.unpack_skip_pixels, skip_y = glstate->texture.unpack_skip_rows,
++        skip_z = glstate->texture.unpack_skip_images;
++    glstate->vao->unpack = NULL;
++    glstate->texture.unpack_row_length = glstate->texture.unpack_image_height = 0;
++    glstate->texture.unpack_skip_pixels = glstate->texture.unpack_skip_rows = glstate->texture.unpack_skip_images = 0;
++    if (part)
++        gl4es_glTexSubImage3D(target, level, x, y, z, width, height, depth, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    else
++        gl4es_glTexImage3D(target, level, GL_RGBA, width, height, depth, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++    glstate->texture.unpack_row_length = row;
++    glstate->texture.unpack_image_height = rows;
++    glstate->texture.unpack_skip_pixels = skip_x;
++    glstate->texture.unpack_skip_rows = skip_y;
++    glstate->texture.unpack_skip_images = skip_z;
++    glstate->vao->unpack = buffer;
++    free(pixels);
++}
++
++void APIENTRY_GL4ES gl4es_glCompressedTexImage3D(GLenum target, GLint level, GLenum internalformat,
++                            GLsizei width, GLsizei height, GLsizei depth, GLint border,
++                            GLsizei imageSize, const GLvoid *data) {
++    if (!isDXTc(internalformat)) { errorShim(GL_INVALID_OPERATION); return; }
++    volume_of_slices(0, target, level, 0, 0, 0, width, height, depth, internalformat, imageSize, data);
++}
++
+ void APIENTRY_GL4ES gl4es_glCompressedTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset,
+-                               GLsizei width, GLsizei height, GLsizei depth, GLenum format, 
++                               GLsizei width, GLsizei height, GLsizei depth, GLenum format,
+                                GLsizei imageSize, const GLvoid *data) {
+-
+-    gl4es_glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, imageSize, data);
++    if (!isDXTc(format)) { errorShim(GL_INVALID_OPERATION); return; }
++    volume_of_slices(1, target, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data);
+ }
+ 
+ //Direct wrapper

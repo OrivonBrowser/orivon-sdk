@@ -2,6 +2,7 @@
 // binding N is bound at 2N in WGSL (its sampler at 2N + 1); the elements after the first of an array are
 // bound from ARRAYS up, in the order the bindings stand.
 
+import { isBefore } from './early.ts'
 import type { Binding, EntryPoint, Translated } from './naga.ts'
 import type { LayoutBinding } from './objects.ts'
 import { fail, PUSH_BINDING, PUSH_BYTES } from './wire.ts'
@@ -65,12 +66,23 @@ export class Layouts {
     this.device = device
   }
 
-  private group (entries: Entry[]): Group {
+  /** Makes a layout WebGPU may refuse. It tells so later and only by calling it invalid, so what was asked for and
+   *  why it cannot be are said here. */
+  private checked<T> (make: () => T, what: () => string): T {
+    this.device.pushErrorScope('validation')
+    const made = make()
+    void this.device.popErrorScope().then(error => {
+      if (error !== null) console.warn(`orivon vulkan: not supported: ${what()}: ${error.message}`)
+    })
+    return made
+  }
+
+  private group (entries: Entry[], set: number): Group {
     entries.sort((a, b) => a.binding - b.binding)
     const key = JSON.stringify(entries.map(e => [e.layout, e.size]))
     let layout = this.made.get(key)
     if (layout === undefined) {
-      layout = this.device.createBindGroupLayout({ entries: entries.map(e => e.layout) })
+      layout = this.checked(() => this.device.createBindGroupLayout({ entries: entries.map(e => e.layout) }), () => `the layout of descriptor set ${set} (${entries.map(named).join('; ')})`)
       this.made.set(key, layout)
     }
     return { key, layout, entries }
@@ -90,18 +102,21 @@ export class Layouts {
           continue
         }
         const push = b.group === 0 && b.binding === PUSH_BINDING
-        const place = push ? undefined : placeOf(sets[b.group] ?? [], b.binding)
-        if (!push && place === undefined) fail(`the shader uses set ${b.group} binding ${b.binding >> 1}, which the pipeline layout has not`)
+        // Neither is a descriptor of the program's.
+        const own = push || isBefore(b.group, b.binding)
+        const place = own ? undefined : placeOf(sets[b.group] ?? [], b.binding)
+        if (!own && place === undefined) fail(`the shader uses set ${b.group} binding ${b.binding >> 1}, which the pipeline layout has not`)
         const type = place?.declared.type
         const dynamic = push || type === 8 || type === 9
         // An integer texture is never filtered, and WebGPU wants its sampler bound as one that does not.
-        const integer = b.type === 'sampler' && translated.bindings.some(t => t.group === b.group && t.binding === b.binding - 1 && (t.sample === 'uint' || t.sample === 'sint'))
-        const plain = b.type === 'sampler' ? integer || unfilterable.has(`${b.group}.${b.binding - 1}`) : unfilterable.has(`${b.group}.${b.binding}`)
+        const read = b.type === 'sampler' ? (b.with ?? []).map(i => translated.bindings[i]) : [b]
+        const integer = b.type === 'sampler' && read.some(t => t?.sample === 'uint' || t?.sample === 'sint')
+        const plain = integer || read.some(t => t !== undefined && unfilterable.has(`${t.group}.${t.binding}`))
         group.set(b.binding, {
           binding: b.binding,
           type: b.type,
           dynamic,
-          vk: place?.declared.binding ?? 0,
+          vk: place?.declared.binding ?? (own ? -1 : 0),
           element: place?.element ?? 0,
           unfilterable: plain,
           size: b.size ?? 0,
@@ -111,9 +126,19 @@ export class Layouts {
     }
     let count = all.length
     while (count > 0 && all[count - 1]?.size === 0) count--
-    const groups = all.slice(0, count).map(g => this.group([...g.values()]))
-    return { groups, layout: this.device.createPipelineLayout({ bindGroupLayouts: groups.map(g => g.layout) }) }
+    const groups = all.slice(0, count).map((g, set) => this.group([...g.values()], set))
+    const layout = this.checked(() => this.device.createPipelineLayout({ bindGroupLayouts: groups.map(g => g.layout) }),
+      () => `the pipeline layout (${groups.map((g, set) => `set ${set}: ${g.entries.map(named).join('; ')}`).join(' / ')})`)
+    return { groups, layout }
   }
+}
+
+/** A binding as the program knows it: its number there, what it is and the stages that use it. */
+function named (e: Entry): string {
+  const stages = ['vertex', 'fragment', 'compute'].filter((_, i) => (e.layout.visibility & (1 << i)) !== 0).join(' and ')
+  const storage = e.layout.storageTexture
+  const kind = storage !== undefined ? `${storage.access ?? 'write-only'} storage image of ${storage.format}` : e.type.replace('read-only-storage', 'readonly storage buffer').replace(/^(storage|uniform)$/, '$1 buffer')
+  return `${e.binding === PUSH_BINDING ? 'the push constants' : `binding ${e.vk}${e.element > 0 ? `[${e.element}]` : ''}`}: ${kind} in ${stages}`
 }
 
 function describe (b: Binding, dynamic: boolean, push: boolean, plain: boolean): Omit<GPUBindGroupLayoutEntry, 'binding' | 'visibility'> {

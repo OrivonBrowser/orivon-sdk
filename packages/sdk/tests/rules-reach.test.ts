@@ -301,6 +301,8 @@ describe('compressed twins', () => {
 
   it('are quiet for an archive that has no file beside it', () => {
     expect(reach({ 'data.json.gz': 'x', 'index.html': page('') })).toEqual([])
+    // The copy of a program written for Linux is asked for by name.
+    expect(reach({ 'orivon-linux/app.wasm': 'x', 'orivon-linux/app.wasm.gz': 'x', 'index.html': page('') })).toEqual([])
   })
 
   it('are worded as what nothing serves', () => {

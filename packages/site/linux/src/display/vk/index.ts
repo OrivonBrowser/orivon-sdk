@@ -6,6 +6,7 @@ import { allowedGpu, hello, type Source } from './adapter.ts'
 import { ByteCopy } from './bytes.ts'
 import { choose, deviceOf, tryAll, type Chooser, type Choice, type Probe } from './choose.ts'
 import { Clearer } from './clear.ts'
+import { Sums } from './query.ts'
 import { Copies } from './alias.ts'
 import { Fans } from './fan.ts'
 import { storedKeep, type Keep } from './keep.ts'
@@ -19,7 +20,7 @@ import { Pipelines, type Pipeline } from './pipelines.ts'
 import { Swapchains, type Frames } from './present.ts'
 import { Queue } from './queue.ts'
 import { RingServer } from './ring.ts'
-import { Blitter } from './transfer.ts'
+import { Blitter } from './blit.ts'
 import { fail, OP, ProtocolError, STATUS, VK, type Reader } from './wire.ts'
 
 export type { Frames }
@@ -216,7 +217,7 @@ export class VkConnection {
       report()
     })
     device.addEventListener('uncapturederror', e => { this.once(e.error.message) })
-    const shared: Shared = { device, objects: this.objects, pipelines: this.made, push: new PushRing(device), blitter: new Blitter(device), bytes: new ByteCopy(device), clearer: new Clearer(device), resolver: new Resolver(device), fans: new Fans(device), copies: new Copies(device, this.objects), ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() }
+    const shared: Shared = { device, objects: this.objects, pipelines: this.made, push: new PushRing(device), blitter: new Blitter(device), bytes: new ByteCopy(device), clearer: new Clearer(device), sums: new Sums(device), resolver: new Resolver(device), fans: new Fans(device), copies: new Copies(device, this.objects), ids: new WeakMap(), counter: { value: 0 }, pushOnly: new Map(), empty: new Map() }
     this.objects.spare = () => { shared.copies.drop() }
     this.devices.add(id)
     this.state = {

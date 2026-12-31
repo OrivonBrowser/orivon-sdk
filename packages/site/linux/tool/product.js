@@ -1,7 +1,7 @@
 // @ts-check
 // The program a build made: the WebAssembly files of the build tree that can be run, objects and libraries left out.
-import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 
 const WASM = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])
 const SKIP = /^(CMakeFiles|meson-private|node_modules|dist|orivon-libs|program|CMakeScratch|\..*)$|\.p$/
@@ -27,6 +27,30 @@ function isProgram (/** @type {string} */ path) {
   }
 }
 
+/** An ELF or Mach-O file that is run: what a build that called the computer's own compiler left. */
+function isNative (/** @type {string} */ path) {
+  const file = openSync(path, 'r')
+  try {
+    const head = Buffer.alloc(18)
+    if (readSync(file, head, 0, 18, 0) !== 18) return false
+    if (head.readUInt32BE(0) === 0x7f454c46) return head.readUInt16LE(16) === 2 || head.readUInt16LE(16) === 3
+    return head.readUInt32LE(0) === 0xfeedfacf && head.readUInt32LE(12) === 2
+  } finally {
+    closeSync(file)
+  }
+}
+
+/** @returns {string[]} the computer's own programs the build made, libraries left out. */
+export function natives (/** @type {string} */ dir, since = 0, below = '') {
+  return readdirSync(join(dir, below), { withFileTypes: true }).flatMap((entry) => {
+    const path = below === '' ? entry.name : `${below}/${entry.name}`
+    if (entry.isDirectory()) return SKIP.test(entry.name) ? [] : natives(dir, since, path)
+    if (!entry.isFile() || /\.(o|obj|a|wo)$|\.so(\.[\d.]+)?$/.test(entry.name)) return []
+    const at = join(dir, path)
+    return statSync(at).mtimeMs >= since && isNative(at) ? [path] : []
+  })
+}
+
 /** @returns {string[]} */
 export function programs (/** @type {string} */ dir, since = 0, below = '') {
   return readdirSync(join(dir, below), { withFileTypes: true }).flatMap((entry) => {
@@ -36,6 +60,24 @@ export function programs (/** @type {string} */ dir, since = 0, below = '') {
     const at = join(dir, path)
     return statSync(at).mtimeMs >= since && isProgram(at) ? [path] : []
   })
+}
+
+/** What CMake is asked, before it configures, so that it answers where each target's file is. */
+export const CMAKE_QUERY = '.cmake/api/v1/query/codemodel-v2'
+
+/**
+ * The programs of a CMake build that lie outside its folder `out`, as CMake's file API names them: a project may put
+ * its program anywhere. Those inside are found by `programs`.
+ * @returns {string[]} absolute paths
+ */
+export function cmakeElsewhere (/** @type {string} */ out, since = 0) {
+  const reply = join(out, '.cmake/api/v1/reply')
+  if (!existsSync(reply)) return []
+  const paths = readdirSync(reply).filter((name) => name.startsWith('target-')).flatMap((name) => {
+    const target = JSON.parse(readFileSync(join(reply, name), 'utf8'))
+    return target.type === 'EXECUTABLE' ? (target.artifacts ?? []).map((/** @type {{ path: string }} */ one) => resolve(out, one.path)) : []
+  })
+  return [...new Set(paths)].filter((path) => relative(out, path).startsWith('..') && existsSync(path) && statSync(path).mtimeMs >= since && isProgram(path))
 }
 
 /** The one to ship: what was asked for, or the only one, or the one with the project's name. */

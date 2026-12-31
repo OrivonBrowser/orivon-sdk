@@ -88,16 +88,18 @@ export function memoryCalls (t: Table, say: (what: string) => void): void {
       },
     }
   }
-  const image = (op: number, at: (a: Args) => { target: number, level: number, bytes: number }): void => {
+  // No card has a larger side: such an image is WebGL's to refuse, as a wrong size and not for want of memory.
+  const SIDE = 32768
+  const image = (op: number, at: (a: Args) => { target: number, level: number, bytes: number }, side = 3): void => {
     bound(op, (c, a) => {
       const { target, level, bytes } = at(a), object = texture(c, target)
-      return object === null || charge(c.group, object, `${target}.${level}`, bytes)
+      return object === null || a.i(side) > SIDE || a.i(side + 1) > SIDE || charge(c.group, object, `${target}.${level}`, bytes)
     })
   }
   const area = (w: number, h: number, d = 1): number => Math.max(w, 0) * Math.max(h, 0) * Math.max(d, 0)
   image(OP.glTexImage2D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(3), a.i(4)) * texel(a.u(2), a.u(7)) }))
   image(OP.glTexImage3D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(3), a.i(4), a.i(5)) * texel(a.u(2), a.u(8)) }))
-  image(OP.glCopyTexImage2D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(5), a.i(6)) * texel(a.u(2)) }))
+  image(OP.glCopyTexImage2D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(5), a.i(6)) * texel(a.u(2)) }), 5)
   // A compressed block is at most a byte a texel.
   image(OP.glCompressedTexImage2D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(3), a.i(4)) }))
   image(OP.glCompressedTexImage3D, a => ({ target: a.u(0), level: a.i(1), bytes: area(a.i(3), a.i(4), a.i(5)) }))

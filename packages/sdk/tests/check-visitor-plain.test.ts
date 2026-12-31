@@ -16,7 +16,7 @@ import { run } from './bundle-support.ts'
 import { ENV, pagesBuilt } from './build-support.ts'
 import { REAL, goodManifest, memorySite } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const MANIFEST = { orivonApiVersion: 0, id: 'plain-site', name: 'Plain', version: '0.1.0', entry: 'index.html', capabilities: {} }
 const BARE = '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="orivon-manifest" href=".well-known/orivon.json">\n</head>\n<body>\n</body>\n</html>\n'

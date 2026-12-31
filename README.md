@@ -167,7 +167,7 @@ A plugin adds to what `build` makes. A Pear desktop app takes one (*provisional*
 
 ## Documentation
 
-Each of the thirty-nine developer pages is true for the Orivon named at the top. Those for integrations are on
+Each of the forty developer pages is true for the Orivon named at the top. Those for integrations are on
 [their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
@@ -176,9 +176,9 @@ Each of the thirty-nine developer pages is true for the Orivon named at the top.
 | | [Templates](docs/templates.md), [`init` in a folder](docs/site-init.md) | Pick a starting point, or add Orivon to a project |
 | | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
 | **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
-| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron app in Orivon, one project in Orivon and in Electron, or a Pear desktop app with its Bare worker |
+| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron or a Pear desktop app in Orivon, or one project in both |
 | | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
-| | [Linux programs](docs/site-linux.md), [libraries](docs/site-linux-libraries.md) | Run a program with a window |
+| | [Linux programs](docs/site-linux.md), [libraries](docs/site-linux-libraries.md), [limits](docs/site-linux-differences.md) | Run a program with a window |
 | | [A server with its own pages](docs/site-server.md) | Open a server that serves its web pages as a site |
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |

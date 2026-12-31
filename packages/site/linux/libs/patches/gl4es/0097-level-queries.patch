@@ -1,0 +1,114 @@
+The size of a mipmap level the program loaded itself is told, and the depth of a 3D texture.
+
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 54d218a..8e0d517 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -333,6 +333,9 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+         case GL_UNPACK_LSB_FIRST:
+ 			*params = glstate->texture.unpack_lsb_first;
+ 			break;
++        case 0x806B: // GL_PACK_SKIP_IMAGES
++            *params = glstate->texture.pack_skip_images;
++            break;
+         case 0x806D: // GL_UNPACK_SKIP_IMAGES
+             *params = glstate->texture.unpack_skip_images;
+             break;
+diff --git a/src/gl/state.h b/src/gl/state.h
+index a16aba1..02c39ed 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -95,7 +95,8 @@ typedef struct {
+            unpack_skip_pixels,
+            unpack_skip_rows,
+            unpack_image_height,
+-           unpack_skip_images;
++           unpack_skip_images,
++           pack_skip_images;
+     GLboolean unpack_lsb_first;
+     // TODO: use those values
+     GLuint pack_row_length,
+diff --git a/src/gl/texture.c b/src/gl/texture.c
+index 5d3ff90..59c1270 100644
+--- a/src/gl/texture.c
++++ b/src/gl/texture.c
+@@ -1105,6 +1105,10 @@ void APIENTRY_GL4ES gl4es_glTexImage2D(GLenum target, GLint level, GLint interna
+     } else {
+         PUSH_IF_COMPILING(glTexImage2D);
+     }
++    if (level>=0 && level<32) {
++        gltexture_t *given = glstate->texture.bound[glstate->texture.active][itarget];
++        given->levels = (level?given->levels:0)|(1u<<level);
++    }
+ 
+ #ifdef __BIG_ENDIAN__
+     if(type==GL_UNSIGNED_INT_8_8_8_8)
+diff --git a/src/gl/texture.h b/src/gl/texture.h
+index b3688f6..ed17ccb 100644
+--- a/src/gl/texture.h
++++ b/src/gl/texture.h
+@@ -155,6 +155,7 @@ typedef struct {
+     GLuint renderstencil;
+     int     volume; // a 3D texture: it has images of its own kind underneath
+     GLsizei depth;  // and this many of them at level 0
++    GLuint  levels; // the mipmap levels the program gave itself, a bit each
+     int     trace;  // internal use for debug
+     GLvoid *data;	// in case we want to keep a copy of it (it that case, always RGBA/GL_UNSIGNED_BYTE
+     glsampler_t sampler;    // internal sampler if not superceeded by glBindSampler
+diff --git a/src/gl/texture_3d.c b/src/gl/texture_3d.c
+index 8ca574c..3f77c5f 100644
+--- a/src/gl/texture_3d.c
++++ b/src/gl/texture_3d.c
+@@ -53,6 +53,8 @@ void APIENTRY_GL4ES gl4es_glTexImage3D(GLenum target, GLint level, GLint interna
+         type = GL_HALF_FLOAT_OES;
+     GLvoid *pixels = gl4es_volume_image(bound, level, internalFormat, width, height, depth, &format, &type, data);
+     LOAD_GLES2_OR_OES(glTexImage3D);
++    if (level<32)
++        bound->levels = (level?bound->levels:0)|(1u<<level);
+     errorGL();
+     gles_glTexImage3D(target, level, format, width, height, depth, 0, format, type, pixels);
+     free(pixels);
+diff --git a/src/gl/texture_params.c b/src/gl/texture_params.c
+index 8fb7220..0a29172 100644
+--- a/src/gl/texture_params.c
++++ b/src/gl/texture_params.c
+@@ -533,7 +533,7 @@ void APIENTRY_GL4ES gl4es_glGetTexLevelParameterfv(GLenum target, GLint level, G
+                     (*params) = nlevel(glstate->proxy_width,level);
+                 else {
+                     (*params) = nlevel((bound)?bound->width:hardext.maxsize,level);
+-                    if(level && !(bound->mipmap_auto || bound->mipmap_need))
++                    if(level && !(bound->mipmap_auto || bound->mipmap_need || (level<32 && (bound->levels&(1u<<level)))))
+                         (*params) = 0;   // Mipmap level not loaded
+                 }
+                 break;
+@@ -542,7 +542,7 @@ void APIENTRY_GL4ES gl4es_glGetTexLevelParameterfv(GLenum target, GLint level, G
+                     (*params) = nlevel(glstate->proxy_height,level);
+                 else {
+                     (*params) = nlevel((bound)?bound->height:hardext.maxsize,level); 
+-                    if(level && !(bound->mipmap_auto || bound->mipmap_need))
++                    if(level && !(bound->mipmap_auto || bound->mipmap_need || (level<32 && (bound->levels&(1u<<level)))))
+                         (*params) = 0;   // Mipmap level not loaded
+                 }
+                 break;
+@@ -567,7 +567,10 @@ void APIENTRY_GL4ES gl4es_glGetTexLevelParameterfv(GLenum target, GLint level, G
+                 }
+                 break;
+             case GL_TEXTURE_DEPTH:
+-                (*params) = 0;
++                if (target==GL_TEXTURE_3D)
++                    (*params) = (bound->volume && level<32 && (!level || (bound->levels&(1u<<level))))?nlevel(bound->depth, level):0;
++                else
++                    (*params) = bound->valid?1:0;
+                 break;
+             case GL_TEXTURE_RED_TYPE:
+             case GL_TEXTURE_GREEN_TYPE:
+@@ -705,6 +708,9 @@ void APIENTRY_GL4ES gl4es_glPixelStorei(GLenum pname, GLint param) {
+         case GL_UNPACK_IMAGE_HEIGHT:
+             glstate->texture.unpack_image_height = param;
+             return;
++        case 0x806B: // GL_PACK_SKIP_IMAGES
++            glstate->texture.pack_skip_images = param;
++            return;
+         case 0x806D: // GL_UNPACK_SKIP_IMAGES
+             glstate->texture.unpack_skip_images = param;
+             return;

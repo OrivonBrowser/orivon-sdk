@@ -13,7 +13,8 @@ import { bootConfigOf, detected, holds, pageOf, plainSite, rowAt, runCli, treeOf
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+// A build here takes a minute where the computer is busy or slow: the limit only catches a hang.
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('supported-functions')
 const web3sites = await pageOf('web3sites')

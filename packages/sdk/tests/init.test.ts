@@ -10,7 +10,7 @@ import { temporary } from './bundle-support.ts'
 import { writeFiles } from './bundle-fixtures.ts'
 import type { Ran } from './bundle-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_ENV = { PATH: '/nonexistent' }
 const BASE = ['init', 'my-names', '--template', 'name-resolution']

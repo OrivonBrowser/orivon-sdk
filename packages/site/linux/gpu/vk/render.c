@@ -24,7 +24,7 @@ static void subpass(CB c) {
   const struct ovk_pass *p = c->pass;
   const struct ovk_pass_sub *s = &p->subs[c->subpass];
   uint32_t w[HEAD + 8 * PER_COLOR + TAIL] = { c->framebuffer->width, c->framebuffer->height,
-    (uint32_t)c->area.offset.x, (uint32_t)c->area.offset.y, c->area.extent.width, c->area.extent.height, s->ncolor };
+    (uint32_t)c->area.offset.x, (uint32_t)c->area.offset.y, c->area.extent.width, c->area.extent.height, s->ncolor | c->framebuffer->layers << 8 };
   uint32_t *o = w + HEAD;
   for (uint32_t k = 0; k < s->ncolor; k++, o += PER_COLOR) {
     uint32_t a = s->color[k];

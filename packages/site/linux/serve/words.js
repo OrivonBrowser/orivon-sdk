@@ -50,4 +50,6 @@ export const served = (name, bytes, files, fonts) =>
 export const later = (files, bytes, ahead) =>
   `linux: at once, the program; when it opens ${files === 1 ? 'it' : 'them'}, ${plural(files, 'file')}, ${(bytes / 1024 / 1024).toFixed(1)} MiB` +
   (ahead === 0 ? ' (run "orivon-sdk linux record <address of the built site>" to have what a start opens fetched ahead)' : `, ${ahead} of them or their pieces fetched ahead`)
+/** @param {string[]} flags */
+export const unlinkedGl = (flags) => `the program opens a graphics library by name while running and none is linked into it, so it is told "it loads no shared library": link ${flags.join(' ')} (in a CMake or Makefile build, add ${flags.length === 1 ? 'it' : 'them'} to the libraries of the program), even where it calls no function of them`
 export const microphone = 'the program records sound, so the site asks for the microphone ("media.microphone")'

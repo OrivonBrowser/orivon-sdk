@@ -8,11 +8,6 @@ use crate::ir::*;
 
 const QUERY_SAMPLES: u16 = 107;
 const COMPOSITE_EXTRACT: u16 = 81;
-const LABEL: u16 = 248;
-const BRANCH: u16 = 249;
-const BRANCH_CONDITIONAL: u16 = 250;
-const SWITCH: u16 = 251;
-const SELECTION_MERGE: u16 = 247;
 const TYPE_SAMPLER: u16 = 26;
 
 /// naga looks up the coordinate type of an arrayed image without its layer, and panics where the program never
@@ -142,56 +137,6 @@ pub fn fetch_offset(e: &mut Emit, i: &Inst) -> Result<bool, String> {
     Ok(true)
 }
 
-/// naga puts a switch's default case last. A label that shares the default's body is left out, or naga gives the
-/// body to the default alone and another to the label. A default that runs on into a case, or a case that runs on
-/// into the default with another case after it, would silently run another's body: refused by name.
-pub fn default_falls(m: &mut Module) -> Result<(), String> {
-    for i in &mut m.code {
-        if i.op == SWITCH && i.args.len() >= 4 {
-            let default = i.args[1];
-            let kept: Vec<u32> = i.args[2..].chunks_exact(2).filter(|c| c[1] != default).flatten().copied().collect();
-            i.args.truncate(2);
-            i.args.extend(kept);
-        }
-    }
-    for (at, i) in m.code.iter().enumerate() {
-        if i.op != SWITCH || i.args.len() < 4 {
-            continue;
-        }
-        let default = i.args[1];
-        let cases: HashSet<u32> = i.args[2..].chunks_exact(2).map(|c| c[1]).collect();
-        let merge = m.code[..at].iter().rev().find(|x| x.op == SELECTION_MERGE).map(|x| x.args[0]);
-        if merge == Some(default) {
-            continue;
-        }
-        let Some(start) = m.code.iter().position(|x| x.op == LABEL && x.args[0] == default) else { continue };
-        let goes = |x: &Inst, to: &dyn Fn(u32) -> bool| match x.op {
-            BRANCH => to(x.args[0]),
-            BRANCH_CONDITIONAL => to(x.args[1]) || to(x.args[2]),
-            _ => false,
-        };
-        // The default's blocks stand together, up to the next case or the switch's end.
-        let out = m.code[start + 1..]
-            .iter()
-            .take_while(|x| !(x.op == LABEL && (cases.contains(&x.args[0]) || merge == Some(x.args[0]))))
-            .any(|x| goes(x, &|l| cases.contains(&l)));
-        if out {
-            return Err("a switch whose default case falls through into a case after it: put default last".into());
-        }
-        // A case that runs on into the default runs on into what naga puts before it: the last of the targets.
-        let last = i.args[2..].chunks_exact(2).last().map(|c| c[1]);
-        let mut owner = None;
-        for x in m.code[at + 1..].iter().take_while(|x| !(x.op == LABEL && merge == Some(x.args[0]))) {
-            if x.op == LABEL && (cases.contains(&x.args[0]) || x.args[0] == default) {
-                owner = Some(x.args[0]);
-            } else if owner != last && owner.is_some_and(|o| cases.contains(&o)) && goes(x, &|l| l == default) {
-                return Err("a switch whose case falls through into default while another case follows it: put default last".into());
-            }
-        }
-    }
-    Ok(())
-}
-
 /// naga's answer for OpSMod of vectors does not type check: the remainder with the divisor's sign, spelled out.
 pub fn signed_mod(e: &mut Emit, i: &Inst) -> Result<bool, String> {
     let (kind, id, x, y) = (i.args[0], i.args[1], i.args[2], i.args[3]);
@@ -223,7 +168,6 @@ pub fn builtins(m: &Module) -> Result<(), String> {
             Some(19) => return Err("gl_SamplePosition: WGSL tells a shader which sample it is (gl_SampleID), not where".into()),
             Some(4426) => return Err("gl_DrawID: WGSL does not number the draws of an indirect draw".into()),
             Some(23) => return Err("gl_HelperInvocation: WGSL cannot tell a helper invocation from another".into()),
-            Some(36 | 40 | 41 | 4416..=4420) => return Err("a subgroup built-in: the device offers no subgroup operations".into()),
             Some(4440) => return Err("gl_ViewIndex (multiview): the device draws one view".into()),
             _ => {}
         }

@@ -264,6 +264,9 @@ OVK VkResult VKAPI_CALL vkCreateSampler(VkDevice device, const VkSamplerCreateIn
   if (i->addressModeU == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER || i->addressModeV == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER
       || i->addressModeW == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)
     OVK_UNSUPPORTED("CLAMP_TO_BORDER: the edge texel is read where the border colour would be");
+  if (i->addressModeU == VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE || i->addressModeV == VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE
+      || i->addressModeW == VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE)
+    OVK_UNSUPPORTED("MIRROR_CLAMP_TO_EDGE (VK_KHR_sampler_mirror_clamp_to_edge, which is not offered): the edge texel is read past 0");
   if (i->mipLodBias != 0) OVK_UNSUPPORTED("mipLodBias");
   NEW(ovk_object, out);
   self->id = ovk_new_id();
@@ -281,6 +284,12 @@ OVK void VKAPI_CALL vkDestroySampler(VkDevice d, VkSampler s, const VkAllocation
 /* ---- shaders ---- */
 OVK VkResult VKAPI_CALL vkCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo *i, const VkAllocationCallbacks *a, VkShaderModule *out) {
   (void)device; (void)a;
+  /* Of no code (SDL_CreateGPUShader with an empty description): the program's fault, and an error it can go on after. */
+  if (!i->pCode || i->codeSize < 4) {
+    OVK_UNSUPPORTED("a shader module of no code");
+    *out = VK_NULL_HANDLE;
+    return VK_ERROR_INITIALIZATION_FAILED;
+  }
   NEW(ovk_shader, out);
   self->id = ovk_new_id();
   uint32_t status[1] = { 1 }, w[3] = { self->id, ovk_addr(i->pCode), (uint32_t)(i->codeSize / 4) };

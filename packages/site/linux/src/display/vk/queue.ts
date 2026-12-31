@@ -17,6 +17,9 @@ export interface Status { completed: (serial: number) => void, lost: () => void 
 
 const PENDING = 256
 const RESULT = 16
+const RESOLVED = 8
+
+interface Asked { pool: QueryPool, queries: Set<number>, size: number, into: GPUBuffer }
 
 export class Queue {
   private readonly shared: Shared
@@ -64,7 +67,8 @@ export class Queue {
     let staging: GPUBuffer | undefined
     let before: GPUBuffer | undefined
     let total = 0
-    let ended: Commands['ended'] = []
+    let ended: Commands['ended'] = new Map()
+    let asked: Asked[] = []
     try {
       const commands = new Commands(this.shared, {
         scratch,
@@ -90,7 +94,8 @@ export class Queue {
         if (bytes > 0) commands.run(this.memory.words(address, bytes / 4))
       }
       const queries = this.queries(ended, scratch)
-      total = readbacks.reduce((sum, c) => sum + align(c.size, 4), 0) + ended.length * 8
+      const back = readbacks.reduce((sum, c) => sum + align(c.size, 4), 0)
+      total = back + queries.reduce((sum, q) => sum + q.size, 0)
       staging = total > 0 ? this.staging(total) : undefined
       commands.end(encoder => {
         if (staging === undefined) return
@@ -100,11 +105,12 @@ export class Queue {
           at += align(c.size, 4)
         }
         for (const q of queries) {
-          encoder.resolveQuerySet(q.set, q.query, 1, q.into, 0)
-          encoder.copyBufferToBuffer(q.into, 0, staging as GPUBuffer, at, 8)
-          at += 8
+          encoder.resolveQuerySet(q.pool.set, 0, q.size / 8, q.into, 0)
+          encoder.copyBufferToBuffer(q.into, 0, staging as GPUBuffer, at, q.size)
+          at += q.size
         }
       })
+      asked = queries
     } catch (e) {
       if (!(e instanceof Error) || e instanceof ProtocolError) throw e
       failed = e.message
@@ -113,14 +119,16 @@ export class Queue {
     }
     const refused = device.popErrorScope()
     for (const b of scratch) b.destroy()
-    this.add(serial, refused, failed, staging, before, total, readbacks, ended)
+    this.add(serial, refused, failed, staging, before, total, readbacks, failed === undefined ? asked : [])
   }
 
-  private queries (ended: Commands['ended'], scratch: Frame['scratch']): { set: GPUQuerySet, query: number, into: GPUBuffer }[] {
-    return ended.map(({ pool, query }) => {
-      const into = this.shared.device.createBuffer({ size: 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC })
+  /** Each pool's queries up to the last one ended, resolved at once: a submit may end very many. */
+  private queries (ended: Commands['ended'], scratch: Frame['scratch']): Asked[] {
+    return [...ended].map(([pool, queries]) => {
+      const size = (Math.max(...queries) + 1) * RESOLVED
+      const into = this.shared.device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC })
       scratch.push(into)
-      return { set: pool.set, query, into }
+      return { pool, queries, size, into }
     })
   }
 
@@ -140,7 +148,7 @@ export class Queue {
     if (!/Instance dropped|device (is|was) lost/i.test(String(e))) this.log(`a submit failed: ${String(e)}`)
   }
 
-  private add (serial: number, refused: Promise<GPUError | null>, failed: string | undefined, staging: GPUBuffer | undefined, before: GPUBuffer | undefined, total: number, readbacks: Range[], ended: { pool: QueryPool, query: number }[]): void {
+  private add (serial: number, refused: Promise<GPUError | null>, failed: string | undefined, staging: GPUBuffer | undefined, before: GPUBuffer | undefined, total: number, readbacks: Range[], asked: Asked[]): void {
     if (++this.pending > PENDING) fail(`more than ${PENDING} submits that are not done`)
     const arrived = staging === undefined ? this.shared.device.queue.onSubmittedWorkDone() : staging.mapAsync(GPUMapMode.READ, 0, total)
     const held = before === undefined ? undefined : before.mapAsync(GPUMapMode.READ)
@@ -163,11 +171,13 @@ export class Queue {
         at += align(c.size, 4)
       }
       if (before !== undefined) { before.unmap(); this.keep(before) }
-      for (const { pool, query } of ended) {
-        const result = this.memory.bytes(pool.results + query * RESULT, RESULT)
-        result.set(data.subarray(at, at + 8))
-        result.set([1, 0, 0, 0], 8)
-        at += 8
+      for (const { pool, queries, size } of asked) {
+        for (const query of queries) {
+          const result = this.memory.bytes(pool.results + query * RESULT, RESULT)
+          result.set(data.subarray(at + query * RESOLVED, at + (query + 1) * RESOLVED))
+          result.set([1, 0, 0, 0], 8)
+        }
+        at += size
       }
       staging.unmap()
       this.keep(staging)

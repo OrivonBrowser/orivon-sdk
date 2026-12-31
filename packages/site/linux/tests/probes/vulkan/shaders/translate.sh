@@ -1,6 +1,6 @@
 #!/bin/bash
 # translate.sh <naga.wasm> <work folder>: the shaders of translate/, each compiled, translated and given to Tint. All
-# print `ok` but int16.comp, which is refused by name.
+# print `ok` but int16.comp and storage_texel.comp, which are refused by name.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); w=$(mkdir -p "$2" && cd "$2" && pwd)
 for f in "$here"/translate/*; do

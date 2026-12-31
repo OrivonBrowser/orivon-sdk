@@ -66,8 +66,8 @@ await run(import.meta.url, {
     const drew = who(/p\d+ alive \d+ gl 1/)
     const said = lines(b, url, /fail|at once|WebGL|lost|swap|ended|which is all/)
     note(`drew ${drew}: ${said.join(' | ').slice(0, 900)}`)
-    check('l-sixteen-gl-programs', drew >= 16, `${drew} drew`)
-    check('l-seventeenth-told', drew === 16 && who(/gl init fail/) === 1 && /at once|all they get/.test(b.text(url)), `${drew} drew; ${said.join(' | ').slice(0, 500)}`)
+    check('l-eight-gl-processes', drew === 8, `${drew} drew`)
+    check('l-ninth-told', drew === 8 && who(/gl init fail/) === 9 && /at once|all they get/.test(b.text(url)), `${drew} drew; ${said.join(' | ').slice(0, 500)}`)
   },
   // One after the other, each ended before the next but one starts: an ended process gives its place back.
   async sequence (s) {

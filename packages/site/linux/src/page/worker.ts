@@ -55,6 +55,7 @@ export function serveDisplay (scope: WorkerScope, create: CreateServer): void {
     wakeLock: (on) => { say({ type: 'wake-lock', on }) },
     open: (url) => { say({ type: 'open', url }) },
     keyboard: (program) => { say({ type: 'keyboard', program }) },
+    shown: (program) => { say({ type: 'shown', program }) },
     textInput: (caret) => { say({ type: 'text-input', caret }) },
     error: (message) => { say({ type: 'error', message }) }
   }
@@ -62,6 +63,7 @@ export function serveDisplay (scope: WorkerScope, create: CreateServer): void {
   let server: DisplayServer | undefined
   // Messages that came before the server was made wait here, in order.
   const waiting: ToDisplay[] = []
+  let started = false
   const failed = (cause: unknown): void => { link.error(cause instanceof Error ? cause.message : String(cause)) }
 
   const handle = (to: DisplayServer, message: ToDisplay): void => {
@@ -104,6 +106,7 @@ export function serveDisplay (scope: WorkerScope, create: CreateServer): void {
 
   scope.onmessage = ({ data }) => {
     if (data.type === 'start') {
+      started = true
       void Promise.resolve().then(() => create(data.canvas, link, data.size)).then((made) => {
         server = made
         made.resize(data.size.width, data.size.height, data.size.scale)
@@ -112,7 +115,9 @@ export function serveDisplay (scope: WorkerScope, create: CreateServer): void {
       }).catch(failed)
       return
     }
-    if (server === undefined) waiting.push(data)
+    // A page closed before its element had a size never started its display.
+    if (!started && data.type === 'close') scope.close()
+    else if (server === undefined) waiting.push(data)
     else try { handle(server, data) } catch (error) { failed(error) }
   }
 }

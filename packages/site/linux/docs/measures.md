@@ -148,6 +148,15 @@ with a load of 8 to 40, so only the large differences mean something. "Back" is 
 Seen again, none of them had anything uploaded or drawn while away (SDL 2 `--vsync`: one frame a second read before frames of a
 graphics decoder were left unread too). The GL programs drew one frame a second. Doom goes on with its game and mixes its sound;
 mpv goes on decoding, which is its own work (in a background tab the browser also gives it less of a loaded processor).
+
+Video is decoded and scaled by WebAssembly, without the hand-written processor code of a Linux build, so a large video
+costs more processor time: `mpv --vo=wlshm` with a 1080p clip of 15 s left out 0 and 19 of its 750 pictures on a quiet
+4-core machine and 126 with six busy loops beside it, where the Linux mpv 0.37 left out none either way.
+
+`mpv --vo=gpu` with a 1080p clip of 15 s (450 pictures) and no graphics card keeps time with its sound and leaves out about 355
+pictures, where the Linux mpv 0.37 on llvmpipe leaves out 300: over half of the computer goes to the card's work done in software,
+a fifth to decoding. `--profile=fast`, which leaves out mpv's costly scalers, left out 9; `--vo=wlshm` 4 to 7 in all.
+
 ## Shared memory
 
 A program pays for the arena only when it takes it: the module is written again with every memory access asking which memory

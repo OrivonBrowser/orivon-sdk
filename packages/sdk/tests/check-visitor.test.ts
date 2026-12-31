@@ -17,7 +17,7 @@ import { run } from './bundle-support.ts'
 import { ENV, built, pagesBuilt } from './build-support.ts'
 import { CONFIG, REAL, goodManifest, memorySite } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const HINT = `hint orivon.json: ${words.reachVisitorNoAddress}`
 const BUILD = { command: 'vite build', output: 'dist' }

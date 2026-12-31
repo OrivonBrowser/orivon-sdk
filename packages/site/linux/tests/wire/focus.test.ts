@@ -31,6 +31,18 @@ async function menu (program: Program, scene: Scene, serial: number): Promise<{ 
 }
 
 describe('a program that is slow', () => {
+  it('is told of a canvas that changed before its first picture, once that is there', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await window(program, [], 64, false)
+    const sizes = (): unknown[] => program.of('configure').filter(e => e.id === scene.toplevel).map(e => e.args.slice(0, 2))
+    server.resize(640, 480, 1)
+    program.request(scene.xdg, 'ack_configure', program.of('configure').filter(e => e.id === scene.xdg).at(-1)?.args[0] as number)
+    program.request(scene.surface, 'attach', scene.buffer, 0, 0)
+    program.request(scene.surface, 'commit')
+    await program.settle()
+    expect(sizes().at(-1)).toEqual([640, 480])
+  })
   it('may acknowledge every configure in turn, however many waited', async () => {
     const { server } = start()
     const program = new Program(server)
@@ -537,5 +549,47 @@ describe('a window that is put away', () => {
     server.restore(1)
     await program.settle()
     expect(suspended()).toBe(false)
+  })
+})
+
+describe('a program\'s first window', () => {
+  it('is told to the page once, when it is on the screen', async () => {
+    const shown: number[] = []
+    const { server } = start({ shell: { shown: program => { shown.push(program) } } })
+    const program = new Program(server, 3)
+    await window(program)
+    await window(program)
+    expect(shown).toEqual([3])
+  })
+})
+
+describe('a window that will take the keyboard', () => {
+  const ACTIVATED = 4
+  const first = (program: Program, toplevel: number): number[] => {
+    const args = program.of('configure').filter(e => e.id === toplevel)[0]?.args
+    return [...new Uint32Array((args?.[2] as Uint8Array).slice().buffer)]
+  }
+
+  it('is told it is in use before it draws, so its first picture is not greyed', async () => {
+    const { server } = start()
+    const program = new Program(server)
+    const scene = await window(program, [], 64, false)
+    expect(first(program, scene.toplevel)).toContain(ACTIVATED)
+  })
+
+  it('is not told so while the page has no focus', async () => {
+    const { server } = start()
+    server.input({ type: 'focus', on: false })
+    const program = new Program(server)
+    const scene = await window(program, [], 64, false)
+    expect(first(program, scene.toplevel)).not.toContain(ACTIVATED)
+  })
+
+  it('is not told so while another program has the keyboard', async () => {
+    const { server } = start()
+    await window(new Program(server, 1))
+    const late = new Program(server, 2)
+    const scene = await window(late, [], 64, false)
+    expect(first(late, scene.toplevel)).not.toContain(ACTIVATED)
   })
 })

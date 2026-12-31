@@ -21,7 +21,7 @@ describe('a texture that is also an attachment', () => {
 describe('an image a dispatch writes and samples', () => {
   const both = [{ entries: [
     { type: 'texture', vk: 0, element: 0, layout: {} },
-    { type: 'storage-texture', vk: 1, element: 0, layout: { storageTexture: { access: 'write-only' } } },
+    { type: 'storage-texture', vk: 1, element: 0, layout: { storageTexture: { access: 'write-only', format: 'rgba8unorm' } } },
   ] }] as unknown as Group[]
   const sets = (level: number): Bound[] => [{ offsets: [], set: { writes: new Map([[slot(0, 0), { view: { image, desc: { mipLevelCount: 1 } } }], [slot(1, 0), { view: { image, desc: { baseMipLevel: level } } }]]) } } as unknown as Bound]
 

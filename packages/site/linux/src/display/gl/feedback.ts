@@ -127,14 +127,14 @@ export function feedbackCalls (t: Table, say: Say): void {
   sized(OP.glTexImage2D); sized(OP.glTexStorage2D)
   wrap(OP.glFramebufferTexture2D, (c, a, call) => {
     const done = call(), attachment = a.u(1)
-    const texture = c.group.objects.texture.get(a.u(3)) as WebGLTexture | undefined
+    const texture = c.objects.texture.get(a.u(3)) as WebGLTexture | undefined
     if (texture !== undefined && (attachment === DEPTH || attachment === DEPTH_STENCIL)) { const s = of(c.group); s.attached.add(texture); s.any = true }
     return done
   })
   for (const op of [OP.glClear, OP.glClearBufferfv, OP.glClearBufferiv, OP.glBlitFramebuffer, OP.glTexImage2D, OP.glTexSubImage2D])
     wrap(op, (c, _, call) => { of(c.group).written++; return call() })
   wrap(OP.glLinkProgram, (c, a, call) => {
-    const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+    const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
     if (program !== undefined) of(c.group).units.delete(program)
     return call()
   })

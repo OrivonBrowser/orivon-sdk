@@ -15,7 +15,7 @@ import { anchorsOf, cleanUp, code, fences, page, read, rows, runBuilt, runCheck,
 import type { Ran } from './docs-site-support.ts'
 
 // Each scenario starts the executable, so a loaded machine needs more than the default wait.
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const BUILD = { gate: 'off', build: { command: 'vite build', output: 'build' } }
 const OTHER_HOST_PAGE = '<!doctype html>\n<html>\n<head>\n<link rel="orivon-manifest" href="../.well-known/orivon.json">\n<script type="module" src="./assets/app.js"></script>\n</head>\n<body></body>\n</html>\n'

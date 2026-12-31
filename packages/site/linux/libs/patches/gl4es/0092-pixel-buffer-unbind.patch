@@ -1,0 +1,15 @@
+Unbinding a pixel buffer says nothing.
+
+diff --git a/src/gl/buffers.c b/src/gl/buffers.c
+index 19f929c..7a12371 100644
+--- a/src/gl/buffers.c
++++ b/src/gl/buffers.c
+@@ -716,7 +716,7 @@ void bindBuffer(GLenum target, GLuint buffer)
+         glstate->bind_buffer.index = buffer;
+         DBG(printf("Bind buffer %d to GL_ELEMENT_ARRAY_BUFFER\n", buffer);)
+         gles_glBindBuffer(target, buffer);
+-    } else {
++    } else if (target!=GL_PIXEL_PACK_BUFFER && target!=GL_PIXEL_UNPACK_BUFFER) { // those are kept here alone
+         LOGE("Warning, unhandled Buffer type %s in bindBuffer\n", PrintEnum(target));
+         return;
+     }

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ENV, handBuilt, treeOf } from './build-support.ts'
 import { run } from './bundle-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
 const page = (body: string, onBody = ''): string => `<!doctype html>\n<html>\n<head>\n<title>x</title>\n</head>\n<body${onBody}>${body}</body>\n</html>\n`

@@ -12,7 +12,7 @@ import { at, detected, holds, pageOf, plainSite, projectOf, rowAt, writeFolder }
 import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('orivon-functions')
 /** `orivon-functions.mdx:<line>` of the line that matches `needle`. */

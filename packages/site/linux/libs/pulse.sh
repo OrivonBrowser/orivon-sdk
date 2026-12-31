@@ -8,6 +8,7 @@ UI=$(cd "$(dirname "$0")/.." && pwd); ORIVON_C=${ORIVON_C:-${W:?ORIVON_C names t
 KIND=${KIND:-fork}
 PROG_OUT=${PROG_OUT:-${W:-$UI}/build/pulse$([ "$KIND" = fork ] || echo "-$KIND")}; DEPS=${DEPS:-${W:-$UI}/deps/$KIND}
 . "$ORIVON_C/libc/orivon/programs/lang-glib/common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/source.sh"
 if [ "$KIND" = eh ]; then
   eval "fork_env_file () $(declare -f wasm_env_file | tail -n +2)"
   wasm_env_file () { fork_env_file; echo 'export WASIXCC_WASM_EXCEPTIONS=yes' >> "$OUT/wasm-env.sh"; }

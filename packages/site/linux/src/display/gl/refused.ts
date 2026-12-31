@@ -2,6 +2,7 @@
 // WebGL itself leaves the GL error.
 import { OP } from './gen/ops.ts'
 import type { Ctx } from './group.ts'
+import { drawByFace } from './stencil-faces.ts'
 import type { Table } from './wire.ts'
 
 const FRONT = 0x0404, BACK = 0x0405, STENCIL_TEST = 0x0b90
@@ -29,8 +30,19 @@ export function refusedCalls (t: Table, say: (what: string) => void): Table {
   }
   before(OP.glBlendFunc, blend([[0, 1]]))
   before(OP.glBlendFuncSeparate, blend([[0, 1]]))
-  for (const op of [OP.glDrawArrays, OP.glDrawArraysInstanced, OP.glDrawElements, OP.glDrawElementsInstanced])
-    before(op, c => { if (facesDiffer(c)) say('front and back stencil references or masks that differ are not supported: WebGL refuses the draw') })
+  for (const op of [OP.glDrawArrays, OP.glDrawArraysInstanced, OP.glDrawElements, OP.glDrawElementsInstanced]) {
+    const entry = t[op]
+    if (entry === undefined) continue
+    t[op] = {
+      words: entry.words,
+      run: (c, a) => {
+        if (!facesDiffer(c)) return entry.run(c, a)
+        if (drawByFace(c.gl, a.u(0), () => { void entry.run(c, a) })) return
+        say('front and back stencil references or masks that differ are not supported while vertices are captured: WebGL refuses the draw')
+        return entry.run(c, a)
+      }
+    }
+  }
   // ETC2 is part of OpenGL ES 3.0; most desktop cards give WebGL none. The format is the third word of the whole-image calls.
   for (const op of [OP.glCompressedTexImage2D, OP.glCompressedTexImage3D]) {
     before(op, (c, word) => {

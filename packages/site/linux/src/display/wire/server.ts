@@ -21,6 +21,7 @@ import type { Surface } from './surface.js'
 import type { Framed } from './toplevel.js'
 import { PopupHold } from './popup-hold.js'
 import { TextInputs } from './text-input.js'
+import { TextHold } from './text-hold.js'
 import { Unseen } from './unseen.js'
 import type { ClipboardLink } from '../../seams.js'
 import { XwaylandWindows } from './xwayland.js'
@@ -54,7 +55,8 @@ export class Server {
   readonly xwayland = new XwaylandWindows(this)
   readonly clipboard: ClipboardLink | undefined
   readonly seat: Seat
-  readonly hold = new PopupHold(this, event => { this.deliver(event) })
+  readonly hold = new PopupHold(this, event => { this.send(event) })
+  readonly textHold = new TextHold(this, event => { this.deliver(event) })
   readonly data: Data
   readonly output = new Output()
   readonly fractional = new Fractional(this.output)
@@ -172,9 +174,13 @@ export class Server {
   }
 
   input (event: InputEvent): void {
-    if (event.type === 'focus' && !event.on) this.hold.flush()
+    if (event.type === 'focus' && !event.on) { this.hold.flush(); this.textHold.flush() }
     else if (this.hold.keeps(event)) return
-    this.deliver(event)
+    this.send(event)
+  }
+
+  private send (event: InputEvent): void {
+    if (event.type === 'focus' || !this.textHold.keeps(event)) this.deliver(event)
   }
 
   private deliver (event: InputEvent): void {
@@ -242,6 +248,7 @@ export class Server {
     for (const client of [...this.clients.keys()]) client.close(true)
     this.unseen.close()
     this.hold.drop()
+    this.textHold.drop()
   }
 
   private frame (time: number): void {

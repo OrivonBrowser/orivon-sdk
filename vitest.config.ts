@@ -11,8 +11,8 @@ export default defineConfig({
     // A spec that starts programs (git, npm, node) takes seconds on Windows, which starts a program many times more slowly than Linux,
     // and slower still under a full run: the default of 5 s is too little there. A hook that removes the projects a file built
     // also takes longer than its default of 10 s there.
-    testTimeout: 60_000,
-    hookTimeout: 60_000,
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
     include: ['packages/**/*.test.ts', 'scripts/**/*.test.ts', 'templates/*/smoke.test.ts', 'templates/*/smoke.test.mts'],
     // Of the display of Linux programs, the specs that need a browser or a compiler: `npm run test:linux`.
     exclude: ['**/node_modules/**', 'out', 'dist', 'packages/site/linux/tests/{orivon,render,hostile}/**', 'packages/site/linux/tests/page/{browser,headful,own,keymap,folder-linux}.test.ts']

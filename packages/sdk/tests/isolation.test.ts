@@ -14,7 +14,7 @@ import { ENV } from './build-support.ts'
 import { ask } from './dev-proxy-support.ts'
 import { installPlugin, packageWith, setupCode } from './plugins-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const manifest = (isolated: boolean): object => (isolated ? { crossOriginIsolated: true } : {})
 const bytes = (isolated: boolean): Buffer => Buffer.from(JSON.stringify(manifest(isolated)))

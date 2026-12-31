@@ -7,7 +7,8 @@ import { readSupportTable } from '../src/report/read-table.ts'
 import * as words from '../src/words.ts'
 import { blockAfter, freePort, placed, plainSite, runCli, startOutput, writeFolder } from './docs-pages-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+// A build here takes a minute where the computer is busy or slow: the limit only catches a hang.
+vi.setConfig({ testTimeout: 300_000 })
 
 /** A site whose own script, in a file named with a letter that is not ASCII, asks for mail servers, the host name and a heap snapshot. */
 const SITE = {

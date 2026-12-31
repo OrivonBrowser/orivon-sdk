@@ -35,6 +35,8 @@ export class Toplevel {
   /** The last configure's serial while it is not acknowledged, and whether a newer size waits for that. */
   private sent: number | undefined
   private held = false
+  /** The size the last configure named. */
+  private told = { width: 0, height: 0 }
   /** After the button is up: the edges that move until the last size is drawn, and its serial while not acknowledged. */
   private settling: { left: boolean, top: boolean, serial: number | undefined } | undefined
   /** The size before it was maximized or full screen. */
@@ -133,6 +135,8 @@ export class Toplevel {
       server.primary = this
       this.maximized = true
     }
+    // It is told it is in use before it draws its first picture, or that one is drawn greyed and drawn again.
+    this.active = server.seat.wouldTake(this.xdg.surface, this.parent?.window)
     if (this.resource.version >= 5) {
       // Maximize, fullscreen and minimize; there is no window menu.
       xdgToplevelSend.wmCapabilities(this.resource, new Uint8Array(Uint32Array.of(2, 3, 4).buffer))
@@ -177,6 +181,7 @@ export class Toplevel {
     xdgToplevelSend.configure(this.resource, size.width, size.height, new Uint8Array(Uint32Array.from(states).buffer))
     if (this.decoration !== undefined) zxdgToplevelDecorationV1Send.configure(this.decoration, this.serverSide ? SERVER_SIDE : 1)
     this.sent = this.xdg.configure()
+    this.told = { width: size.width, height: size.height }
   }
 
   /** Server side decoration was asked for, by either protocol. */
@@ -202,7 +207,7 @@ export class Toplevel {
   map (): Window {
     const windows = this.xdg.server.windows
     const window = windows.create(this.xdg.surface, 'toplevel', this.parent?.window)
-    Object.assign(window, { title: this.title, appId: this.appId, decorated: this.serverSide, maximized: this.maximized, fullscreen: this.fullscreen })
+    Object.assign(window, { title: this.title, appId: this.appId, decorated: this.serverSide, maximized: this.maximized, fullscreen: this.fullscreen, active: this.active })
     return window
   }
 
@@ -210,7 +215,11 @@ export class Toplevel {
     this.place(window)
     const seat = this.xdg.server.seat
     seat.opened(window, this.xdg.server.activation.takeFor(this.xdg.surface))
+    if (seat.keyboard.window !== window) this.activate(false)
     this.adoptWaiting(window)
+    // The canvas may have changed while the program made its first picture, when it had no window to be told by.
+    const now = this.size()
+    if (this.filling && (now.width !== this.told.width || now.height !== this.told.height)) this.configure()
   }
 
   private place (window: Window): void {
@@ -287,9 +296,9 @@ export class Toplevel {
   }
 
   activate (on: boolean): void {
+    if (this.window !== undefined) this.window.active = on
     if (this.active === on) return
     this.active = on
-    if (this.window !== undefined) this.window.active = on
     if (this.xdg.configured) this.configure()
   }
 }

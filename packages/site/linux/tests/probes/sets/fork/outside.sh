@@ -30,7 +30,7 @@ for t; do
     gtk4) act='{"type":"type","text":"Ada"},{"type":"sleep","ms":500},{"type":"click","x":279,"y":163},{"type":"expect","text":"Hello, Ada","limit":60000}' ;;
     *) act='{"type":"sleep","ms":1000}' ;;
   esac
-  echo "[{\"type\":\"still\",\"limit\":19000},{\"type\":\"shot\",\"name\":\"first\"},$act,{\"type\":\"sleep\",\"ms\":1000},{\"type\":\"shot\",\"name\":\"after\"}]" > "$work/$t.steps.json"
+  echo "[{\"type\":\"still\",\"quiet\":250,\"limit\":19000},{\"type\":\"shot\",\"name\":\"first\"},$act,{\"type\":\"sleep\",\"ms\":1000},{\"type\":\"shot\",\"name\":\"after\"}]" > "$work/$t.steps.json"
   chmod a+r "$work/$t.steps.json"
   if bash "$here/../../run-one.sh" --url "$url" --script "$work/$t.steps.json" --size 800x600 --out "$work/$t.out" > "$work/$t.run.log" 2>&1; then echo "ok template.$t"; else echo "not ok template.$t $(tail -3 "$work/$t.run.log" | tr '\n' ' ' | cut -c1-300)"; fi
   kill -- -$server 2> /dev/null || true

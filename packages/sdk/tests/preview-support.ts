@@ -3,7 +3,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import type { OutgoingHttpHeaders } from 'node:http'
-import { createConnection, createServer } from 'node:net'
+import { createConnection } from 'node:net'
 import { join } from 'node:path'
 import { afterEach } from 'vitest'
 import { parseArgs } from '../src/args.ts'
@@ -11,6 +11,7 @@ import { run as preview, spec } from '../src/commands/preview.ts'
 import type { PreviewOptions } from '../src/commands/preview.ts'
 import { temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
+export { freePort } from './port.ts'
 
 /** The headers Chromium sends on a document navigation, as the browser's own test writes them. */
 export const NAVIGATION = {
@@ -109,18 +110,6 @@ export function raw (port: number, bytes: Buffer): Promise<Buffer> {
     socket.on('close', () => { resolve(Buffer.concat(chunks)) })
     socket.on('error', reject)
     setTimeout(() => { socket.destroy() }, 1500)
-  })
-}
-
-/** A port the system picks, free until something takes it: for a command that must be given the port it listens on. */
-export function freePort (): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const port = (server.address() as { port: number }).port
-      server.close(() => { resolve(port) })
-    })
   })
 }
 

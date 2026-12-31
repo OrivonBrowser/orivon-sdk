@@ -160,7 +160,9 @@ export class SoundServer {
   changed (): void {
     if (this.closed) return
     const latency = this.state === 'blocked' ? 0 : this.latency
-    for (const p of this.playbacks) p.stream.update(latency)
+    const playbacks = this.playbacks
+    const running = playbacks.filter(p => !p.stream.corked).length
+    for (const p of playbacks) p.stream.update(latency, running)
     const records = this.records
     const ring = this.capture
     if (ring !== undefined && records.length > 0) {

@@ -57,9 +57,11 @@ if [ -n "${ORIVON_DESKTOP:-}" ]; then
   find "$ORIVON_DESKTOP" -name '*.o' -exec llvm-ar qs "$prefix/lib/libGL.a" {} +
   llvm-ar rs "$prefix/lib/libGL.a" "$out/libgl.o"
   opened GL "$out"/GL-egl-*.o
+  # Naming EGL and ES again after itself puts libGL before them whatever a program asks for first: pkg-config keeps
+  # the last of a name said twice, and a link that meets libEGL first takes every symbol of libGL a second time.
   mkdir -p "$prefix/include/GL"; cp "$ORIVON_GL4ES"/include/GL/{gl,glext,glu}.h "$prefix/include/GL/"
   cp -r "$here/include/EGL" "$here/include/KHR" "$prefix/include/"
-  printf 'prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: gl\nDescription: OpenGL 2.1 (gl4es) with its EGL, over the display of orivon-sdk. Link it before any other GL library.\nVersion: 2.1\nRequires.private: wayland-client\nLibs: -L${libdir} -lGL\nCflags: -I${includedir}\n' > "$prefix/lib/pkgconfig/gl.pc"
+  printf 'prefix=${pcfiledir}/../..\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n\nName: gl\nDescription: OpenGL 2.1 (gl4es) with its EGL, over the display of orivon-sdk. Link it before any other GL library.\nVersion: 2.1\nRequires.private: wayland-client\nLibs: -L${libdir} -lGL -lEGL -lGLESv2\nCflags: -I${includedir}\n' > "$prefix/lib/pkgconfig/gl.pc"
   exit 0
 fi
 build GLESv2 "$here"/{core,state,draw,data,objects,textures,query,shaders,kept}.c "$here/gen/calls.c" "$here/../ring_client.c" ${ORIVON_RING_LINK:-"$here/../ring_unix.c"}

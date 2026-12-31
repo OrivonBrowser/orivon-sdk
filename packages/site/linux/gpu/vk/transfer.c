@@ -98,27 +98,20 @@ OVK void VKAPI_CALL vkCmdBlitImage(CB c, VkImage src, VkImageLayout sl, VkImage 
   if (n > 4096) return;
   ovk_linear_touch(c, OVK_OBJECT(ovk_image, src), 0);
   ovk_linear_touch(c, OVK_OBJECT(ovk_image, dst), 1);
-  GROW(4 + n * 13);
+  GROW(4 + n * 17);
   w[0] = OVK_OBJECT(ovk_image, src)->id; w[1] = OVK_OBJECT(ovk_image, dst)->id; w[2] = filter; w[3] = n;
   for (uint32_t k = 0; k < n; k++) {
-    uint32_t *o = w + 4 + k * 13;
+    uint32_t *o = w + 4 + k * 17;
     const VkImageBlit *i = &r[k];
     o[0] = i->srcSubresource.mipLevel; o[1] = i->srcSubresource.baseArrayLayer;
     o[2] = i->srcOffsets[0].x; o[3] = i->srcOffsets[0].y; o[4] = i->srcOffsets[1].x; o[5] = i->srcOffsets[1].y;
     o[6] = i->dstSubresource.mipLevel; o[7] = i->dstSubresource.baseArrayLayer;
     o[8] = i->dstOffsets[0].x; o[9] = i->dstOffsets[0].y; o[10] = i->dstOffsets[1].x; o[11] = i->dstOffsets[1].y;
     o[12] = i->srcSubresource.layerCount;
-    /* A 3D image's slices go where an array's layers do, each side by its own type. */
-    if (OVK_OBJECT(ovk_image, dst)->info.imageType == VK_IMAGE_TYPE_3D) o[7] = i->dstOffsets[0].z;
-    if (OVK_OBJECT(ovk_image, src)->info.imageType == VK_IMAGE_TYPE_3D) {
-      /* One scaled along its depth is given no width, which the display says it cannot draw. A 2D destination
-       * takes one slice. */
-      int32_t deep = i->srcOffsets[1].z - i->srcOffsets[0].z;
-      o[1] = i->srcOffsets[0].z; o[12] = deep;
-      if (deep <= 0 || deep != i->dstOffsets[1].z - i->dstOffsets[0].z) { o[4] = o[2]; o[12] = 1; }
-    }
+    /* The depth of each box, which a 3D image's side reads or writes. */
+    o[13] = i->srcOffsets[0].z; o[14] = i->srcOffsets[1].z; o[15] = i->dstOffsets[0].z; o[16] = i->dstOffsets[1].z;
   }
-  ovk_cmd(c, CMD_BLIT, w, 4 + n * 13);
+  ovk_cmd(c, CMD_BLIT, w, 4 + n * 17);
   free(w);
 }
 OVK void VKAPI_CALL vkCmdClearColorImage(CB c, VkImage image, VkImageLayout l, const VkClearColorValue *color, uint32_t n, const VkImageSubresourceRange *r) {
@@ -158,7 +151,7 @@ OVK void VKAPI_CALL vkCmdUpdateBuffer(CB c, VkBuffer buffer, VkDeviceSize offset
   ovk_put(&c->stream, CMD_UPDATE, w, 4, data, (size_t)size);
 }
 OVK void VKAPI_CALL vkCmdClearAttachments(CB c, uint32_t n, const VkClearAttachment *a, uint32_t nr, const VkClearRect *r) {
-  uint32_t w[2 + 9 * 6 + 64 * 4];
+  uint32_t w[2 + 9 * 6 + 64 * 6];
   if (n > 9 || nr > 64) { OVK_UNSUPPORTED("more than 64 rectangles in one clear of attachments"); return; }
   uint32_t *o = w;
   *o++ = n;
@@ -171,8 +164,8 @@ OVK void VKAPI_CALL vkCmdClearAttachments(CB c, uint32_t n, const VkClearAttachm
   }
   *o++ = nr;
   for (uint32_t k = 0; k < nr; k++) {
-    if (r[k].baseArrayLayer || r[k].layerCount > 1) OVK_UNSUPPORTED("a clear of attachment layers");
     *o++ = r[k].rect.offset.x; *o++ = r[k].rect.offset.y; *o++ = r[k].rect.extent.width; *o++ = r[k].rect.extent.height;
+    *o++ = r[k].baseArrayLayer; *o++ = r[k].layerCount;
   }
   ovk_cmd(c, CMD_CLEAR_ATTACHMENTS, w, (uint32_t)(o - w));
 }

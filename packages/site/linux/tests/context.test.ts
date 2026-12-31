@@ -38,6 +38,7 @@ describe('a lost graphics context', () => {
   it('a browser that gives no WebGL2 at all is told to the person with what to do', () => {
     const canvas = Object.assign(new EventTarget(), { getContext: () => null }) as unknown as OffscreenCanvas
     expect(() => createRenderer(canvas)).toThrow(NO_WEBGL)
+    expect(NO_WEBGL).toContain('wait two minutes and load the page again')
     expect(NO_WEBGL).toContain('close the browser and start it again')
   })
 })

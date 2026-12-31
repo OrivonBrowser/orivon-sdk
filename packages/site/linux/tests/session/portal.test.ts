@@ -169,6 +169,17 @@ describe('Settings', () => {
     expect(seen.sort()).toEqual(['color-scheme', 'color-scheme', 'gtk-theme'])
     await expect(portal(c, 'Settings', 'ReadOne', 'ss', ['x', 'y'])).rejects.toThrow('NotFound')
   })
+
+  it('names the high contrast theme, light and dark, which is what GTK 3 reads', async () => {
+    const { c, change } = await start()
+    const theme = async (): Promise<unknown> => (await portal(c, 'Settings', 'ReadOne', 'ss', ['org.gnome.desktop.interface', 'gtk-theme']))[0]
+    change({ highContrast: true })
+    expect(await theme()).toEqual(new Variant('s', 'HighContrast'))
+    change({ highContrast: true, colorScheme: 1 })
+    expect(await theme()).toEqual(new Variant('s', 'HighContrastInverse'))
+    change({ colorScheme: 1 })
+    expect(await theme()).toEqual(new Variant('s', 'Adwaita-dark'))
+  })
 })
 
 describe('notifications and inhibit', () => {

@@ -6,14 +6,13 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); out=$(mkdir -p "${1:?}" && cd "$1" && pwd); shift
 [ $# != 0 ] || set -- linux tab
 : "${ORIVON_KIT:?}" "${ORIVON_PREFIX:?}"
-export WASIXCC_WASM_EXCEPTIONS=yes WASIXCC_PIC=no WASIXCC_RUN_WASM_OPT=no
 python3 "$here/enums.py" "$here"/../../../../gpu/gl/include/GLES{2/gl2,3/gl3}.h > "$out/enums.inc"
 xml=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml
 wayland-scanner client-header "$xml" "$out/xdg-shell-client-protocol.h"; wayland-scanner private-code "$xml" "$out/xdg-shell-protocol.c"
-probes="enums funcs egl limits getters win ext deriv stream loops two handles intclear pack choose threads names"
+probes="enums funcs egl limits getters win ext deriv stream loops two handles intclear pack choose threads names same"
 for p in $probes; do
   extra=(); [[ $p != win && $p != two ]] || extra=("$out/xdg-shell-protocol.c")
-  "$ORIVON_KIT/toolchain/bin/wasixcc" -O1 -w -I"$ORIVON_PREFIX/include" -I"$out" -I"$here" "$here/$p.c" "${extra[@]}" -L"$ORIVON_PREFIX/lib" \
+  orivon-cc -O1 -w -I"$ORIVON_PREFIX/include" -I"$out" -I"$here" "$here/$p.c" "${extra[@]}" -L"$ORIVON_PREFIX/lib" \
     -lEGL -lGLESv2 -lwayland-egl -lwayland-client -lffi -lm -o "$out/$p.wasm"
   gcc -O1 -w -I"$out" -I"$here" "$here/$p.c" "${extra[@]}" -o "$out/$p.linux" -lEGL -lGLESv2 -lwayland-client -lwayland-egl -lm -lpthread
 done

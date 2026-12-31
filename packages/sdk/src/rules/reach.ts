@@ -116,7 +116,8 @@ function folderFindings (all: readonly string[], files: readonly string[], sizes
   const others = OTHER_HOST_FILES.filter((name) => named.has(name))
   if (others[0] !== undefined) found.push(hint(others[0], words.reachOtherHost(others)))
   const present = new Set(files)
-  const twins = files.filter((file) => /\.(?:gz|br)$/.test(file) && present.has(file.slice(0, -3)))
+  // The page of a program written for Linux asks for its copy by name, where the server compresses nothing.
+  const twins = files.filter((file) => /\.(?:gz|br)$/.test(file) && !file.startsWith('orivon-linux/') && present.has(file.slice(0, -3)))
   if (twins[0] !== undefined) found.push(hint(twins[0], words.reachTwins(twins.length, twins[0])))
   if (sizes.maps * 4 > sizes.total) found.push(hint(MANIFEST_PATH, words.reachSourceMaps(sizes.maps, sizes.total, MAX_ASSET_BYTES)))
   if (sizes.total > OLDER_SITE_BYTES) found.push(hint(MANIFEST_PATH, words.reachLargeSite(sizes.total, OLDER_SITE_BYTES)))

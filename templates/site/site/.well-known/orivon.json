@@ -5,6 +5,6 @@
   "version": "0.1.0",
   "entry": "index.html",
   "capabilities": {
-    "fs": {}
+    "fs": { "quotaBytes": 10485760 }
   }
 }

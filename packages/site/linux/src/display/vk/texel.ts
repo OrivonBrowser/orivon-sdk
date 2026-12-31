@@ -1,5 +1,6 @@
 // A uniform texel buffer is read by the shader as a texture 4096 texels wide (gpu/vk/naga), filled from the
-// buffer in each submit that binds it, and again after commands of the submit have written buffers.
+// buffer in each submit that binds it, and again after commands of the submit have written buffers. A row more tells a
+// shader that asks how many texels the last filled row has: texel k of it is not 0 where bit k of that number is set.
 
 import type { Bound } from './bind.ts'
 import type { Group } from './layouts.ts'
@@ -16,12 +17,22 @@ export function texels (frame: Frame, v: BufferView): GPUTextureView {
   return v.view as GPUTextureView
 }
 
+const COUNT_BITS = 13
+
+/** Bytes that are no zero in any format a texel buffer may have, nor "no number" in a float one. */
+const bits = (count: number, bytes: number): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from({ length: COUNT_BITS * bytes }, (_, i) => (count >> Math.floor(i / bytes)) & 1 ? 0x3c : 0)
+
 /** Encodes the copy of the view's bytes, as they are at that place of `encoder`, into its texture. */
 export function fill (frame: Frame, encoder: GPUCommandEncoder, v: BufferView): void {
   const count = Math.floor(v.range / v.format.bytes)
   if (v.texture === undefined) {
-    v.texture = frame.device.createTexture({ size: [BUFFER_VIEW_WIDTH, Math.max(1, Math.ceil(count / BUFFER_VIEW_WIDTH))], format: v.format.gpu, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING })
+    const rows = Math.max(1, Math.ceil(count / BUFFER_VIEW_WIDTH))
+    const told = rows < frame.device.limits.maxTextureDimension2D
+    v.texture = frame.device.createTexture({ size: [BUFFER_VIEW_WIDTH, told ? rows + 1 : rows], format: v.format.gpu, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING })
     v.view = v.texture.createView()
+    if (!told) frame.log('textureSize of a texel buffer as long as the card allows: it is wrong')
+    else frame.device.queue.writeTexture({ texture: v.texture, origin: [0, rows] }, bits(count - (rows - 1) * BUFFER_VIEW_WIDTH, v.format.bytes), {}, [COUNT_BITS, 1])
   }
   frame.filled.add(v)
   const whole = Math.floor(count / BUFFER_VIEW_WIDTH)
