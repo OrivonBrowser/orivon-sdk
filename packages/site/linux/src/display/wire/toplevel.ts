@@ -76,7 +76,9 @@ export class Toplevel {
         this.min = { width, height }
       },
       setMaximized: () => { this.setState(true, this.fullscreen) },
-      unsetMaximized: () => { this.setState(false, this.fullscreen) },
+      // Before its first picture the window that fills the canvas has nothing to undo: a program says so of the state it
+      // starts in (gtk_window_unmaximize), and would be a small window in an empty tab.
+      unsetMaximized: () => { this.setState(this.window === undefined && xdg.server.primary === this, this.fullscreen) },
       setFullscreen: () => { this.setState(this.maximized, true) },
       unsetFullscreen: () => { this.setState(this.maximized, false) },
       setMinimized: () => { if (this.window !== undefined) xdg.server.minimize(this.window) },
@@ -212,6 +214,8 @@ export class Toplevel {
   }
 
   mapped (window: Window): void {
+    // The window that fills the canvas may be drawn after a smaller one its program opened with it, and would cover it whole.
+    if (this.xdg.server.primary === this && this.filling) this.xdg.server.windows.lower(window)
     this.place(window)
     const seat = this.xdg.server.seat
     seat.opened(window, this.xdg.server.activation.takeFor(this.xdg.surface))

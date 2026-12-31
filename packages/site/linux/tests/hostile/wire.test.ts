@@ -1,6 +1,6 @@
 // The display server against a program that is broken or means harm: nothing it sends may stop the
 // server, hold memory without end, or reach another program's windows, clipboard or connection.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as core from '../../src/display/wire/gen/core.js'
 import * as input from '../../src/display/wire/gen/input.js'
 import * as shell from '../../src/display/wire/gen/shell.js'
@@ -214,6 +214,31 @@ describe('one program and another', () => {
     expect(server.data.primary.current).toBeUndefined()
     expect(offered).toEqual([])
   })
+})
+
+describe('a page the person has left', () => {
+  /** A program with a press of its own, and what is on the clipboard once it claims it `ms` after the page lost the focus. */
+  const claims = async (ms: number): Promise<string[][]> => {
+    const offered: string[][] = []
+    const { server } = start({ clipboard: { offered: types => { offered.push(types) }, outside: undefined } })
+    const program = new Program(server, 1)
+    await window(program)
+    const ids = await program.bind(['wl_seat', 'wl_data_device_manager'])
+    const device = program.request(ids.wl_data_device_manager!, 'get_data_device', { new: core.wlDataDevice }, ids.wl_seat!)
+    server.input({ type: 'key', down: true, code: 30, time: 1 })
+    const serial = server.serial() - 1
+    server.input({ type: 'focus', on: false })
+    const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + ms)
+    const source = program.request(ids.wl_data_device_manager!, 'create_data_source', { new: core.wlDataSource })
+    program.request(source, 'offer', 'text/plain')
+    program.request(device, 'set_selection', source, serial)
+    await program.settle()
+    now.mockRestore()
+    return offered
+  }
+
+  it('finishes a copy asked for just before', async () => { expect(await claims(1000)).toEqual([['text/plain']]) })
+  it('has no program that writes over what the person copies elsewhere', async () => { expect(await claims(6000)).toEqual([]) })
 })
 
 describe('frames of the graphics decoders', () => {

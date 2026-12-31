@@ -9,6 +9,7 @@ import {
 } from './gen/surface.js'
 import { type Resource, dataOf } from './object.js'
 import { Surface } from './surface.js'
+import { steady } from '../../steady.js'
 
 export class Output {
   width = 800
@@ -96,8 +97,7 @@ export class Output {
 
   presented (feedback: Resource, time: number): void {
     for (const output of this.resourcesOf(feedback.client)) wpPresentationFeedbackSend.syncOutput(feedback, output)
-    // The frame's time counts from this Worker's start; a program's CLOCK_MONOTONIC counts from the time origin's zero.
-    const stamp = performance.timeOrigin + Math.max(time, performance.now())
+    const stamp = steady(Math.max(time, performance.now()))
     const seconds = Math.floor(stamp / 1000)
     wpPresentationFeedbackSend.presented(feedback, Math.floor(seconds / 2 ** 32), seconds >>> 0, Math.floor((stamp % 1000) * 1e6), this.refresh, 0, this.frames >>> 0, 1)
   }

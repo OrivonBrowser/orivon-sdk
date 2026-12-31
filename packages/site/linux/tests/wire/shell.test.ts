@@ -54,6 +54,26 @@ describe('the first window, which fills the canvas', () => {
     const { toplevel } = await window(program)
     expect(sizes(program, toplevel)).toEqual([[64, 64]])
   })
+
+  it('fills it although the program says at its start that it is not maximized', async () => {
+    const { server, renderer } = start()
+    server.resize(400, 300, 1)
+    const program = new Program(server)
+    // As GTK 4 does after gtk_window_unmaximize: right after the first commit, before the first size is read.
+    const { toplevel, xdg, surface, buffer } = await window(program, [], 64, false)
+    program.request(toplevel, 'unset_maximized')
+    program.request(toplevel, 'unset_fullscreen')
+    await program.settle()
+    expect(sizes(program, toplevel).at(-1)).toEqual([400, 300])
+    program.request(xdg, 'ack_configure', program.of('configure').filter(e => e.id === xdg).at(-1)?.args[0] as number)
+    program.request(surface, 'attach', buffer, 0, 0)
+    program.request(surface, 'commit')
+    await program.settle()
+    expect(renderer.list.at(-1)).toMatchObject({ maximized: true })
+    program.request(toplevel, 'unset_maximized')
+    await program.settle()
+    expect(renderer.list.at(-1)).toMatchObject({ maximized: false })
+  })
 })
 
 describe('a second window that is maximized with the display\'s frame', () => {

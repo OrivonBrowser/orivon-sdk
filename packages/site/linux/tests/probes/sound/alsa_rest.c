@@ -8,6 +8,13 @@
 static const char *E(long r) { return r >= 0 ? "ok" : snd_strerror(r); }
 static int elem_events;
 static int cls_ev(snd_mixer_class_t *c, unsigned mask, snd_hctl_elem_t *h, snd_mixer_elem_t *m) { return 0; }
+// A class that makes one element of the first control it is told of, as a program with a mixer of its own does.
+static snd_mixer_elem_t *own; static snd_hctl_elem_t *control; static int attached = 1;
+static int own_ev(snd_mixer_class_t *c, unsigned mask, snd_hctl_elem_t *h, snd_mixer_elem_t *m) {
+  if (mask != SND_CTL_EVENT_MASK_ADD || own) return 0;
+  control = h; snd_mixer_elem_new(&own, SND_MIXER_ELEM_SIMPLE, 1, 0, 0); attached = snd_mixer_elem_attach(own, h);
+  return snd_mixer_elem_add(own, c);
+}
 static int mix_cb(snd_mixer_t *m, unsigned mask, snd_mixer_elem_t *e) { elem_events++; return 0; }
 static int el_cb(snd_mixer_elem_t *e, unsigned mask) { elem_events++; return 0; }
 static int cmp(const snd_mixer_elem_t *a, const snd_mixer_elem_t *b) { return 0; }
@@ -101,7 +108,13 @@ int main(void) {
   K("snd_mixer_selem_id_sizeof", "n", "%s", snd_mixer_selem_id_sizeof() > 0 ? "some" : "0");
   snd_mixer_close(m);
   { snd_hctl_t *h; snd_mixer_open(&m, 0); r = snd_hctl_open(&h, "default", 0); K("snd_mixer_attach_hctl", "default", "%s", r < 0 ? E(r) : E(snd_mixer_attach_hctl(m, h))); if (r >= 0) K("snd_mixer_detach_hctl", "default", "%s", E(snd_mixer_detach_hctl(m, h))); snd_mixer_close(m); }
+  { snd_mixer_class_t *c; snd_mixer_class_malloc(&c); snd_mixer_class_free(c); K("snd_mixer_class_free", "never registered", "%s", "ok"); }
+  { snd_mixer_class_t *c; snd_mixer_open(&m, 0); snd_mixer_attach(m, "default"); snd_mixer_class_malloc(&c); snd_mixer_class_set_event(c, own_ev); snd_mixer_class_set_compare(c, cmp); snd_mixer_class_register(c, m); snd_mixer_load(m);
+    K("snd_mixer_elem_attach", "in its class", "%s empty %d", E(attached), own ? snd_mixer_elem_empty(own) : -1);
+    if (own) { r = snd_mixer_elem_detach(own, control); K("snd_mixer_elem_detach", "in its class", "%s empty %d", E(r), snd_mixer_elem_empty(own)); snd_mixer_elem_remove(own); }
+    snd_mixer_close(m); }
   snd_mixer_open(&m, 0); snd_mixer_attach(m, "default"); snd_mixer_selem_register(m, 0, 0); snd_mixer_load(m);
+  for (snd_mixer_elem_t *s = snd_mixer_first_elem(m); s; s = snd_mixer_elem_next(s)) if (snd_mixer_selem_has_capture_switch_exclusive(s)) K("snd_mixer_selem_get_capture_group", snd_mixer_selem_get_name(s), "%d", snd_mixer_selem_get_capture_group(s)); else K("snd_mixer_selem_has_capture_switch_exclusive", snd_mixer_selem_get_name(s), "%d", 0);
   { snd_mixer_elem_t *s = snd_mixer_first_elem(m); unsigned item = 9; char nm[32] = "";
     K("snd_mixer_selem_get_enum_items", "first", "%s", E(snd_mixer_selem_get_enum_items(s)));
     K("snd_mixer_selem_get_enum_item_name", "first", "%s", E(snd_mixer_selem_get_enum_item_name(s, 0, sizeof nm, nm)));

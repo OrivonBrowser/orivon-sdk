@@ -6,9 +6,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { AHEAD_FILE, APP, inPack, aheadList, asksForFonts, asksForKeyboard, CACHE_DIR, compose, FONT_DIR, fonts, KEYBOARD, keyboard, MOST_BYTES, MOST_FILES, served as servedFile, walk } from './serve/files.js'
+import { AHEAD_FILE, APP, inPack, aheadList, asksForFonts, CACHE_DIR, compose, FONT_DIR, fonts, KEYBOARD, keyboard, MOST_BYTES, MOST_FILES, served as servedFile, walk } from './serve/files.js'
 import { mismatch } from './serve/linked.js'
-import { anyModule, asksForCompose, asksForKeyboardFolder, isModule, records, startsPrograms, unlinkedGl, usesGlib, usesVulkan } from './serve/needs.js'
+import { asksForCompose, asksForKeyboardFolder, isModule, makesKeymaps, records, startsPrograms, unlinkedGl, usesGlib, usesVulkan } from './serve/needs.js'
 import { gtkData, isGtk } from './serve/gtk.js'
 import { imports } from './serve/imports.js'
 import { carried, MOST_ASSET, strip } from './serve/small.js'
@@ -63,8 +63,8 @@ function checkBuild (/** @type {unknown} */ build, /** @type {Finding[]} */ find
 export function optionsOf (/** @type {Readonly<Record<string, unknown>>} */ options) {
   const findings = /** @type {Finding[]} */ ([])
   const at = 'orivon.json'
-  for (const key of Object.keys(options)) if (!['program', 'args', 'files', 'env', 'alone', 'microphone', 'build'].includes(key)) findings.push(problem(at, words.unknownOption(key)))
-  const { program, args = [], files, env = {}, alone = [], microphone = false, build: made } = options
+  for (const key of Object.keys(options)) if (!['program', 'args', 'files', 'installed', 'env', 'alone', 'microphone', 'build'].includes(key)) findings.push(problem(at, words.unknownOption(key)))
+  const { program, args = [], files, installed, env = {}, alone = [], microphone = false, build: made } = options
   if (program === undefined && made === false) findings.push(problem(at, words.noProgram))
   else if (program !== undefined && (typeof program !== 'string' || program === '')) findings.push(problem(at, words.shape('program', 'the path of a .wasm file', program)))
   if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string' && !arg.includes('\0'))) findings.push(problem(at, words.shape('args', 'a list of strings', args)))
@@ -74,7 +74,7 @@ export function optionsOf (/** @type {Readonly<Record<string, unknown>>} */ opti
   if (!Array.isArray(alone) || !alone.every((each) => typeof each === 'string' && each !== '')) findings.push(problem(at, words.shape('alone', 'a list of file patterns', alone)))
   if (typeof microphone !== 'boolean') findings.push(problem(at, words.shape('microphone', 'true or false', microphone)))
   checkBuild(made, findings)
-  return { findings, program: /** @type {string | undefined} */ (program), args: /** @type {string[]} */ (args), files: /** @type {string | undefined} */ (files), env: /** @type {Record<string, string>} */ (env), alone: /** @type {string[]} */ (alone), microphone: microphone === true }
+  return { findings, program: /** @type {string | undefined} */ (program), args: /** @type {string[]} */ (args), files: /** @type {string | undefined} */ (files), installed: typeof installed === 'string' ? installed : undefined, env: /** @type {Record<string, string>} */ (env), alone: /** @type {string[]} */ (alone), microphone: microphone === true }
 }
 
 /** What the module asks of its host says which kind it is. */
@@ -97,13 +97,16 @@ function prepare (app) {
   if (options.program !== undefined && program === undefined) return { findings: [problem('orivon.json', words.outside('program', options.program))] }
   const folder = options.files === undefined ? undefined : inProject(app.dir, options.files)
   if (options.files !== undefined && folder === undefined) return { findings: [problem('orivon.json', words.outside('files', options.files))] }
-  return { findings, options, program, folder }
+  // What the project's build installed, beside a folder the block names. One that is or lies in the other is not told twice.
+  const share = options.installed === undefined ? undefined : inProject(app.dir, options.installed)
+  const apart = share !== undefined && existsSync(share) && (folder === undefined || !`${share}/`.startsWith(`${folder}/`) && !`${folder}/`.startsWith(`${share}/`))
+  return { findings, options, program, folder, installed: apart ? share : undefined }
 }
 
 /** @param {any} app @param {ReturnType<typeof prepare>} ready */
 async function build (app, ready) {
   const findings = /** @type {Finding[]} */ ([])
-  const { options, program, folder } = /** @type {Required<ReturnType<typeof prepare>>} */ (ready)
+  const { options, program, folder, installed } = /** @type {Required<ReturnType<typeof prepare>>} */ (ready)
   const shownProgram = options.program
   if (program === undefined || shownProgram === undefined) return { findings: [problem('orivon.json', words.noProgram)] }
   if (!existsSync(program) || !statSync(program).isFile()) return { findings: [problem(shownProgram, words.programMissing(shownProgram))] }
@@ -142,24 +145,31 @@ async function build (app, ready) {
     given.push({ path: inApp, content })
     later += content.length
   }
-  if (folder !== undefined) {
-    const shownFolder = /** @type {string} */ (options.files)
-    if (!existsSync(folder) || !statSync(folder).isDirectory()) return { findings: [problem(shownFolder, words.filesMissing(shownFolder))] }
-    const walked = walk(folder)
+  // Any of them may be started: a site carries what one of its programs reads, not only what the first does.
+  const modules = [bytes]
+  const any = (/** @type {(module: Buffer) => boolean} */ asks) => modules.some(asks)
+  const data = /** @type {[string, string][]} */ ([[folder, options.files], [installed, options.installed]].filter(([at]) => at !== undefined))
+  for (const [at, shownFolder] of data) {
+    if (!existsSync(at) || !statSync(at).isDirectory()) return { findings: [problem(shownFolder, words.filesMissing(shownFolder))] }
+    const walked = walk(at)
     if (walked.over !== undefined) return { findings: [problem(shownFolder, walked.over === 'count' ? words.tooMany(MOST_FILES) : words.tooBig('the folder', MOST_BYTES))] }
     if (walked.left.length > 0) findings.push({ level: 'warning', file: shownFolder, what: words.leftOut(walked.left.length, /** @type {string} */ (walked.left[0])) })
-    const name = basename(folder)
+    const name = basename(at)
+    const already = new Set(given.map((file) => file.path))
     for (const file of walked.files) {
-      const content = readFileSync(join(folder, file))
+      if (already.has(`${APP}/${name}/${file}`)) continue
+      const content = readFileSync(join(at, file))
       // A library the program opens as it runs is read like the program.
       const wrong = isModule(content) ? mismatch(content) : undefined
       if (wrong !== undefined) return { findings: [problem(`${shownFolder}/${file}`, wrong)] }
+      if (isModule(content)) modules.push(content)
       serve(`${APP}/${name}/${file}`, content)
     }
-    env.XDG_DATA_DIRS = `${APP}/${name}:/usr/local/share:/usr/share`
     // libxkbcommon looks at the path it was built with: a folder that carries the keyboard data is named to it.
-    if (walked.files.some((file) => file.startsWith('X11/xkb/'))) env.XKB_CONFIG_ROOT = `${APP}/${name}/X11/xkb`
+    if (walked.files.some((file) => file.startsWith('X11/xkb/'))) env.XKB_CONFIG_ROOT ??= `${APP}/${name}/X11/xkb`
   }
+  const names = [...new Set(data.map(([at]) => basename(at)))]
+  if (names.length > 0) env.XDG_DATA_DIRS = [...names.map((name) => `${APP}/${name}`), '/usr/local/share', '/usr/share'].join(':')
   let argv0 = basename(program, '.wasm')
   let args = options.args
   if (forX !== undefined) {
@@ -170,13 +180,13 @@ async function build (app, ready) {
     served['app.wasm'] = /** @type {Uint8Array} */ (forX.find(([path]) => path === 'bin/xsession')?.[1])
     Object.assign(env, x11.environment)
     // A program's own widget defaults, which its build installs below share/, are read before the server's.
-    if (folder !== undefined) env.XFILESEARCHPATH = `${APP}/${basename(folder)}/X11/%T/%N%C%S:${APP}/${basename(folder)}/X11/%T/%N%S:${env.XFILESEARCHPATH}`
+    if (names.length > 0) env.XFILESEARCHPATH = [...names.flatMap((name) => [`${APP}/${name}/X11/%T/%N%C%S`, `${APP}/${name}/X11/%T/%N%S`]), env.XFILESEARCHPATH].join(':')
     args = [inApp, ...args]
     argv0 = 'xsession'
   }
   const own = given.length
   let withFonts = false
-  if (asksForFonts(bytes)) {
+  if (any(asksForFonts)) {
     const set = fonts(join(await runtime(), 'fonts'))
     if (set === undefined) findings.push({ level: 'warning', file: shownProgram, what: words.noRuntime('fonts') })
     else {
@@ -188,7 +198,7 @@ async function build (app, ready) {
       withFonts = true
     }
   }
-  const gtk = isGtk(bytes)
+  const gtk = any(isGtk)
   if (gtk) {
     const data = gtkData(env.XDG_DATA_DIRS, join(await runtime(), 'gtk'))
     if (data === undefined) findings.push({ level: 'warning', file: shownProgram, what: words.noRuntime('GTK settings and icons') })
@@ -198,9 +208,10 @@ async function build (app, ready) {
     }
   }
   // A program with libxkbcommon and no keymap of its own only needs the folder to be there.
-  if (!asksForKeyboard(bytes) && asksForKeyboardFolder(bytes)) serve(`${APP}/${KEYBOARD[0]}`, Buffer.from(KEYBOARD[1]))
+  const keymaps = any(makesKeymaps)
+  if (!keymaps && any(asksForKeyboardFolder)) serve(`${APP}/${KEYBOARD[0]}`, Buffer.from(KEYBOARD[1]))
   // A folder of the project that carries the keyboard data is used as it is.
-  const keys = asksForKeyboard(bytes) && env.XKB_CONFIG_ROOT === undefined
+  const keys = keymaps && env.XKB_CONFIG_ROOT === undefined
   if (keys) {
     const set = keyboard(join(await runtime(), 'xkb'))
     if (set === undefined) findings.push({ level: 'warning', file: shownProgram, what: words.noRuntime('keyboard data') })
@@ -210,7 +221,7 @@ async function build (app, ready) {
     }
   }
   // X programs are given libX11's data above.
-  if (asksForCompose(bytes) && env.XLOCALEDIR === undefined) {
+  if (any(asksForCompose) && env.XLOCALEDIR === undefined) {
     const set = compose(join(await runtime(), 'locale'))
     if (set === undefined) findings.push({ level: 'warning', file: shownProgram, what: words.noRuntime('Compose tables') })
     else {
@@ -220,18 +231,18 @@ async function build (app, ready) {
   }
   for (const name of ['display.js', 'gpu-worker.js', 'sound.js', 'worklet.js']) served[name] = readFileSync(join(built, 'lib', name))
   // The library that `openDisplay` loads, the program host with it.
-  const library = app.library ?? await libraryFolder({ programs: anyModule(program, folder, startsPrograms) })
+  const library = app.library ?? await libraryFolder({ programs: any(startsPrograms) })
   for (const name of walk(library).files) served[name] = readFileSync(join(library, name))
   // The shader translator is 0.8 MB, for Vulkan programs alone.
-  if (anyModule(program, folder, usesVulkan)) {
+  if (any(usesVulkan)) {
     const naga = join(await runtime(), 'naga.wasm')
     if (existsSync(naga)) served['naga.wasm'] = readFileSync(naga)
     else findings.push({ level: 'warning', file: shownProgram, what: words.noRuntime('the shader translator') })
   }
   // A program built on GLib calls some of its handlers with fewer arguments than they take, as Linux allows.
-  if (anyModule(program, folder, usesGlib)) env.ORIVON_CALL_CASTS = '1'
+  if (any(usesGlib)) env.ORIVON_CALL_CASTS = '1'
   // With files of its own a site has "fs", and what a program saves below its home is kept from visit to visit.
-  if (folder !== undefined || withFonts || gtk) env.HOME = APP
+  if (data.length > 0 || withFonts || gtk) env.HOME = APP
   const taken = Object.keys(options.env).filter((name) => name in env || PAGE_ENV.includes(name))
   if (taken.length > 0) findings.push({ level: 'warning', file: 'orivon.json', what: words.envTaken(taken) })
   Object.assign(env, options.env)
@@ -284,10 +295,10 @@ async function build (app, ready) {
 /** Whether the program is given anything to read. */
 function needsFiles (/** @type {ReturnType<typeof prepare>} */ ready) {
   if (ready.options === undefined) return false
-  if (ready.folder !== undefined) return true
+  if (ready.folder !== undefined || ready.installed !== undefined) return true
   if (ready.program === undefined || !existsSync(ready.program) || !statSync(ready.program).isFile()) return false
   const bytes = readFileSync(ready.program)
-  return asksForFonts(bytes) || asksForKeyboard(bytes) || asksForKeyboardFolder(bytes) || asksForCompose(bytes) || isGtk(bytes) || x11.needsX(bytes)
+  return asksForFonts(bytes) || makesKeymaps(bytes) || asksForKeyboardFolder(bytes) || asksForCompose(bytes) || isGtk(bytes) || x11.needsX(bytes)
 }
 
 /** @type {{ api: 1, setup: (app: any) => object }} */

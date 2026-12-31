@@ -22,5 +22,7 @@ test.skipIf(process.platform === 'win32')('meson reads clang\'s version, not tha
     const command = text.match(new RegExp(`^${key} = '(.*)'$`, 'm'))?.[1] ?? ''
     expect(execFileSync(command, ['--version'], { env, encoding: 'utf8' })).toBe('WASIX clang version 21.1.2\nTarget: unknown\n')
     expect(execFileSync(command, ['-c', 'a b.c'], { env, encoding: 'utf8' })).toBe('-c|a b.c|')
+    // What a static ICU asks for: the compiler finds the C++ library of the program's own build by its name alone.
+    expect(execFileSync(command, ['/kit/sysroots/sysroot/lib/libc++.a', '/x/libc++.a', '/kit/sysroots/sysroot/lib/libc++abi.a'], { env, encoding: 'utf8' })).toBe('-lc++|/x/libc++.a|-lc++abi|')
   }
 })

@@ -112,6 +112,9 @@ export class Program {
     this.host({ type: 'data', connection: 1, bytes, files: this.files.splice(0) })
   }
 
+  /** Takes `id` for an object of this program, whether the server made it or not. */
+  objectAt (id: number, iface: Interface): void { this.objects.set(id, iface) }
+
   /** Lets the server's microtasks run. */
   async settle (): Promise<void> { this.send(); await new Promise(resolve => setTimeout(resolve, 0)) }
 

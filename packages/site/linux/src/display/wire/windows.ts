@@ -145,6 +145,14 @@ export class Windows {
     this.changed()
   }
 
+  /** Puts the window beneath the smaller ones, but above the last that fills the canvas: under that nothing of it is seen. */
+  lower (window: Window): void {
+    const others = this.stack.filter(w => w !== window)
+    const above = others.findLastIndex(w => w.maximized || w.fullscreen) + 1
+    this.stack = [...others.slice(0, above), window, ...others.slice(above)]
+    this.changed()
+  }
+
   move (window: Window, x: number, y: number): void {
     const dx = x - window.x, dy = y - window.y
     if (dx === 0 && dy === 0) return

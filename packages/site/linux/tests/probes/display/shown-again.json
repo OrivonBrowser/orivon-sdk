@@ -1,0 +1,1 @@
+[{"type":"expect","text":"first shown again"},{"type":"sleep","ms":1000},{"type":"shot","name":"again"}]

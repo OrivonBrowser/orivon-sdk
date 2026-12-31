@@ -23,9 +23,9 @@ export function need (/** @type {string[]} */ tools, env = process.env) {
 
 /**
  * @param {string} command @param {string[]} args
- * @param {{ cwd?: string, env?: NodeJS.ProcessEnv, say: Say, log?: () => string }} options
+ * @param {{ cwd?: string, env?: NodeJS.ProcessEnv, say: Say, log?: () => string, system?: 'meson' | 'cmake' | 'qmake' | 'configure' | 'make' }} options
  */
-export function run (command, args, { cwd, env, say, log = () => '' }) {
+export function run (command, args, { cwd, env, say, log = () => '', system }) {
   const short = command.split('/').pop() ?? command
   say(`$ ${[short, ...args].join(' ')}`)
   return /** @type {Promise<string>} */ (new Promise((done, failed) => {
@@ -45,7 +45,7 @@ export function run (command, args, { cwd, env, say, log = () => '' }) {
     child.on('error', (error) => { failed(new LinuxError(`${command} does not start: ${error.message}`, { cause: error })) })
     child.on('close', (status) => {
       if (status === 0) { done(kept); return }
-      const missing = explain(`${kept}\n${log()}`, PROVIDES)
+      const missing = explain(`${kept}\n${log()}`, PROVIDES, system)
       failed(new LinuxError(`${short} failed.${missing.length > 0 ? `\nMissing:\n${missing.map((line) => `  ${line}`).join('\n')}` : ' What it said is above.'}`))
     })
   }))

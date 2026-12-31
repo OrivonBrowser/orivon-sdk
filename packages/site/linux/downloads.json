@@ -1,120 +1,138 @@
 {
-  "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/",
+  "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.1/",
   "kit": {
-    "from": "https://github.com/OrivonBrowser/orivon-shim/releases/download/v0.16.1/"
+    "from": "https://github.com/OrivonBrowser/orivon-shim/releases/download/v0.16.2/"
   },
   "files": {
     "orivon-linux-libs-base-eh.tar.xz": {
-      "sha256": "e0496ed5156d2866a3a330c0f3322b58dbc054aae7fc6655cd3526eb85d22474",
-      "size": 7070772
+      "sha256": "a29e1d9d6f78cbb1a0d02dc90d08923b1c2891e0e28ff4d2ba042851596f76ba",
+      "size": 7161728
     },
     "orivon-linux-libs-base-fork.tar.xz": {
-      "sha256": "06b819950f56a838e7022f9afab3e824cbb514fae002efafd69e3422b2e5b249",
-      "size": 11357880
+      "sha256": "c962ad20fd3c4ca62259c3dc2d7a5a8a28b85351ea0c264f8c400dae60ebf881",
+      "size": 11492748
     },
     "orivon-linux-libs-gl-eh.tar.xz": {
       "sha256": "92879e097796ebd023f41c0afddcbc2baccd2fa4a207d643c28b028289b6d5f3",
-      "size": 227328
+      "size": 227328,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-gl-fork.tar.xz": {
       "sha256": "69cff7a005132e2c2d4d12acf310e8583f19a5e680dc666aa2f6b9e4e2268362",
-      "size": 227880
+      "size": 227880,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-gtk3-fork.tar.xz": {
       "sha256": "afbee149700847146af13590a9cca7bfa77db5d2080959c0f5d96d8c3e0c866a",
-      "size": 11474920
+      "size": 11474920,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-gtk4-fork.tar.xz": {
       "sha256": "f108c5d3aa04263444ecd8465932cf55f3769391460b30d7112ff0d35453a3b6",
-      "size": 10074596
+      "size": 10074596,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-icu-eh.tar.xz": {
       "sha256": "8ca4382f9d091aaf0b4b1ad35cde1e12109264005e2662cbb1b0f31614248580",
-      "size": 10355828
+      "size": 10355828,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-icu-fork.tar.xz": {
       "sha256": "5d0fc4c505e10326a815a78c6e1283ba162699e8b3daa317fffcb0424d6dcc6a",
-      "size": 10614272
+      "size": 10614272,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-libgl-eh.tar.xz": {
-      "sha256": "cb102dff9b86d6139e2e98caa6da34a61e455302015279a75afd20c56e594e9e",
-      "size": 965260
+      "sha256": "d8ddadf1ade57a9f4d7248c2cee3d1b00daad39de55d8004f22d9bc2992fcbf9",
+      "size": 972172
     },
     "orivon-linux-libs-libgl-fork.tar.xz": {
-      "sha256": "11cecb3d6915e355e61585ffb2bc6867c07f86f9669273c5282f4e0a518eae80",
-      "size": 971904
+      "sha256": "01556b29db8c270449bac4d85dd3ef25dc1f27bff299d7d70b77d28faa150530",
+      "size": 977764
     },
     "orivon-linux-libs-qt6-eh.tar.xz": {
       "sha256": "107802e82d251b18eb0b6a886e819be054f06b23605d1aea18844cd791b8894c",
-      "size": 65447192
+      "size": 65447192,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-sdl2-fork.tar.xz": {
-      "sha256": "59881d5e8b3a530dc018b6e12294c3462886aa52e5b1bd55f828c6f88ceb3fab",
-      "size": 3015772
+      "sha256": "5888158fea7991880dfd55443f2596bfab1d305c266cf58406849ef98dc5775b",
+      "size": 3015180
     },
     "orivon-linux-libs-sdl3-fork.tar.xz": {
-      "sha256": "6826a7acf68f0f17e2c12b0601ad733130a878467268870c85ce9087b3c162b1",
-      "size": 2692896
+      "sha256": "762e09761949acd5127b565be66cb61607ecaca9d755aa99dc2bfe3d21f8e499",
+      "size": 2692456
     },
     "orivon-linux-libs-vulkan-eh.tar.xz": {
       "sha256": "e413aa53e457ecb1f65525f5d5d7381f94bfb82ac8ae464eaed0cbbc25c5fca8",
-      "size": 854192
+      "size": 854192,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-vulkan-fork.tar.xz": {
       "sha256": "a315264e34aa5db1363c4c8bb3c0651049851c0c61105bedb43f659cd58ac779",
-      "size": 853944
+      "size": 853944,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-libs-x11-fork.tar.xz": {
       "sha256": "27ad7157fd4db6b754c42d5f2d62b2e37a8e1b5ab7e2052456bd564263448b1b",
-      "size": 17121840
+      "size": 17121840,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-runtime.tar.xz": {
-      "sha256": "f3dc33245dbcf4c3c837afea01ca140e42fafa8a20521902312e485e918d616d",
-      "size": 2209860
+      "sha256": "94f52057c14254097aba4642e203fc55f2663f8db8991f3f97468f11fbb0098e",
+      "size": 2209924
     },
     "orivon-linux-sources-base.tar": {
       "sha256": "19ddd339be9128ef016790ab7ffebf7ae7dec1f68b1aa7a23e56f20445bd4210",
-      "size": 73349120
+      "size": 73349120,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-gtk3.tar": {
       "sha256": "97370603ecf2b7000d6445d74dea12e50ccebcf4b12c858f744a0b9eed095d33",
-      "size": 29890560
+      "size": 29890560,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-gtk4.tar": {
       "sha256": "a508d89036ad874080d6b0521d1cfdc439dd8cec0683fccb960191bd98f6e21f",
-      "size": 30351360
+      "size": 30351360,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-qt6.tar": {
       "sha256": "fc1fe07387059594ab9d1583330b19cb3c6e9581600e6c09e3d4a8c8a81c6021",
-      "size": 124979200
+      "size": 124979200,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-sdl2.tar": {
       "sha256": "b46b09b51fc7cd6a673aab51c933efb225006e56ed9ff00410585694ee222228",
-      "size": 3420160
+      "size": 3420160,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-sdl3.tar": {
       "sha256": "4850555bee9bd40e764783ec5a95b1fec3eb2eeaefb1461445b01d3bcb7b23dd",
-      "size": 3420160
+      "size": 3420160,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-sources-x11.tar": {
       "sha256": "7708863ade6a9a67b67258ae8ac0f0aef84efe6bc32fe37edbe46edbc3fb7cd6",
-      "size": 5754880
+      "size": 5754880,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
     "orivon-linux-runtime-x11.tar.xz": {
       "sha256": "877de51e1c7f5167bb79c61a341b365d0222628cf0dd8413076f1dcd26dbf40b",
-      "size": 11606476
+      "size": 11606476,
+      "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
-    "orivon-wasix-0.4.0-darwin-arm64.tar.xz": {
-      "sha256": "246b78565a539ff21bb1437c85d4b282cbf3ff61f0f1853c45945f266a85fa6f",
-      "size": 48263268
+    "orivon-wasix-0.4.2-darwin-arm64.tar.xz": {
+      "sha256": "5a13803e4babf10e5ffdc81bbc81616d3b91993f9297775abfe1e997d17ef5fd",
+      "size": 47914424
     },
-    "orivon-wasix-0.4.0-darwin-x64.tar.xz": {
-      "sha256": "262aaa965866700e35195dce97dda3bc9b7ce0e04f7970e873e7ed8b616507b0",
-      "size": 48128276
+    "orivon-wasix-0.4.2-darwin-x64.tar.xz": {
+      "sha256": "06ad0a0227a656c29ab2cf0c6c7671eb3a5153e724f37a1ef6da219a7302f50e",
+      "size": 47884800
     },
-    "orivon-wasix-0.4.0-linux-x64.tar.xz": {
-      "sha256": "13ace2e908744dc0bc316d97d806e9b1a370537536a0a851edc79339eb6be8ab",
-      "size": 48039468
+    "orivon-wasix-0.4.2-linux-x64.tar.xz": {
+      "sha256": "b41166efb156702f8357ef17c86c2688722654f4c8de3377bafcfa1ae683c811",
+      "size": 47903352
     }
   }
 }

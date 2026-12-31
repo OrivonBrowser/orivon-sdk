@@ -22,6 +22,7 @@ export type ToDisplay =
   | { type: 'input', event: InputEvent }
   | { type: 'resize', size: Size }
   | { type: 'visible', on: boolean }
+  | { type: 'started', moment: number }
   | { type: 'fullscreen', on: boolean }
   | { type: 'drop', x: number, y: number, uris: string[], text?: Record<string, string> }
   | { type: 'clipboard-outside', items: ClipboardItemBytes[] }

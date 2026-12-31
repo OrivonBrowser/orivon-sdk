@@ -3,6 +3,8 @@
 // its own folder. The copy follows the sources.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { LinuxError } from './errors.js'
+import { guessedNo } from './missing.js'
 import { run } from './run.js'
 
 /** What is no source. Of `build/`, only the tool's own folders: some projects keep sources beside them. */
@@ -72,7 +74,14 @@ export function copySources (from, to) {
  */
 export async function configureAndMake (dir, { args, out, env, say, log }) {
   const vars = configureEnv(dir, env)
-  const configure = (/** @type {string} */ cwd, /** @type {string} */ script) => run('orivon-configure', [script, ...args], { cwd, env: vars, say, log: () => log(cwd) })
+  const configure = async (/** @type {string} */ cwd, /** @type {string} */ script) => {
+    try {
+      return await run('orivon-configure', [script, ...args], { cwd, env: vars, say, log: () => log(cwd) })
+    } catch (error) {
+      const guess = guessedNo(readFileSync(join(cwd, script), 'utf8'), log(cwd))
+      throw guess === undefined || !(error instanceof LinuxError) ? error : new LinuxError(`${error.message}\n${guess}`, { cause: error })
+    }
+  }
   const make = (/** @type {string} */ cwd) => run('make', ['-j2'], { cwd, env: vars, say })
   const own = `${out}-src`
   if (!existsSync(join(own, 'Makefile'))) {

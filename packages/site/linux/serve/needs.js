@@ -1,9 +1,6 @@
 // @ts-check
 // What a program can ever ask for, read from its module, so that a site does not carry what none of it can use.
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
 import { calls } from './calls.js'
-import { walk } from './files.js'
 import { imports } from './imports.js'
 
 export const isModule = (/** @type {Uint8Array} */ bytes) => Buffer.from(bytes.subarray(0, 4)).toString('latin1') === '\0asm'
@@ -22,21 +19,6 @@ export const usesVulkan = (/** @type {Buffer} */ program) => program.includes('o
 
 /** Whether the program is linked with GLib, whose callbacks the C library must cast (ORIVON_CALL_CASTS). */
 export const usesGlib = (/** @type {Buffer} */ program) => program.includes('GLib-GObject')
-
-/**
- * Whether the program, or any module among its files, answers `test`. A missing or unreadable one counts as a yes.
- * @param {string} program @param {string | undefined} folder @param {(bytes: Buffer) => boolean} test
- */
-export function anyModule (program, folder, test) {
-  if (!existsSync(program) || !statSync(program).isFile()) return true
-  if (test(readFileSync(program))) return true
-  if (folder === undefined) return false
-  if (!existsSync(folder) || !statSync(folder).isDirectory()) return true
-  return walk(folder).files.some((file) => {
-    const bytes = readFileSync(join(resolve(folder), file))
-    return isModule(bytes) && test(bytes)
-  })
-}
 
 /** The names a program's own loader opens libGL, libEGL or OpenGL ES by, and a string only the linked answer (gpu/opened.c) holds. */
 const GL_NAMES = /** @type {const} */ ([['libGL.so', '-lGL'], ['libOpenGL.so', '-lGL'], ['libEGL.so', '-lEGL'], ['libGLESv2.so', '-lGLESv2']])
@@ -67,6 +49,27 @@ export const asksForKeyboardFolder = (/** @type {Buffer} */ program) => (program
 
 /** Whether the program composes keys itself (Qt): it names the variable that points at a Compose file. */
 export const asksForCompose = (/** @type {Buffer} */ program) => program.includes('XCOMPOSEFILE') && !keyboardUnused(program)
+
+/**
+ * Whether the program makes a keymap of its own from a layout's name (GTK, imv), before the display's arrives: it stops
+ * where the keyboard data is not there. Only what it calls says so, as the function's name is in every program with
+ * libxkbcommon. A module that names no function counts as making none.
+ */
+export function makesKeymaps (/** @type {Buffer} */ program) {
+  if (program.includes('GTK_THEME')) return true
+  const name = 'xkb_keymap_new_from_names'
+  if (!program.includes(name) || keyboardUnused(program)) return false
+  try {
+    const { names, callers } = calls(program, (each) => each === name)
+    const from = [...callers.values()].flatMap((each) => [...each])
+    // Qt makes one only where a key comes before a keymap, and the display sends its keymap first. What else counts beside
+    // it is a call: the table of a program with GL or Wayland (gpu/opened.c) takes the function's address in each.
+    const isQt = (/** @type {number} */ index) => names.get(index)?.includes('createDefaultKeymap') === true
+    return from.some(isQt) ? from.some((index) => index !== -1 && !isQt(index)) : from.length > 0
+  } catch {
+    return false
+  }
+}
 
 const RECORDING = ['pa_simple_read', 'pa_stream_connect_record', 'snd_pcm_readi', 'snd_pcm_readn']
 

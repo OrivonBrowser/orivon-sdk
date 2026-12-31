@@ -13,12 +13,13 @@ export function linuxPlugin (project: Project): InstalledPlugin | undefined {
   const { dir } = linuxSite()
   const built = readLinuxRecord(project.stateDir)
   const program = block.program ?? built.program ?? USUAL_PROGRAM
-  const files = block.files ?? built.files
+  // A folder the block names comes beside what the project's build installed, as it would on Linux.
+  const files = block.files === undefined ? { files: built.files } : { files: block.files, installed: built.files }
   return {
     name: LINUX_NAME,
     version: SDK_VERSION,
     dir,
     module: './site.js',
-    options: { ...block, program, ...(files === undefined ? {} : { files }) }
+    options: { ...block, program, ...Object.fromEntries(Object.entries(files).filter(([, folder]) => folder !== undefined)) }
   }
 }

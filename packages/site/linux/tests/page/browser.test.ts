@@ -55,6 +55,21 @@ afterAll(async () => {
 })
 
 describe('the page', () => {
+  it('tells the display the clock of the programs before it hears the first of them', async () => {
+    // The runtime sets the clock while it starts the page's first program.
+    expect((await seen()).some((c) => c.call === 'connect')).toBe(false)
+    await page.evaluate(() => {
+      const scope = globalThis as any
+      scope[Symbol.for('orivon.shim.computer-start')] = { started: performance.timeOrigin - 5000 }
+      scope.children[0].emit('spawn')
+    })
+    await settle()
+    const clocks = (await seen()).filter((c) => c.call === 'clock').map((c) => c.args[0] as number)
+    expect(clocks).toHaveLength(3)
+    // The Worker's own time starts a little after the page's.
+    for (const clock of clocks) expect(clock >= 5000 && clock < 65_000).toBe(true)
+  })
+
   it('starts the Worker with the canvas and gives each program its sockets and environment', async () => {
     const calls = await seen()
     expect(calls.find((c) => c.call === 'create')?.args).toEqual([{ width: 800, height: 600, scale: 1 }, 'OffscreenCanvas'])
@@ -361,6 +376,14 @@ describe('the page', () => {
     expect(await page.textContent('[role="status"]')).toContain('sample ended with exit code 0')
   })
 
+  it('connects a later program at once, whose clock is known', async () => {
+    await clear()
+    await page.evaluate(() => { (globalThis as any).display.spawn('/later.wasm', [], { sha256: '0'.repeat(64) }) })
+    await settle()
+    expect((await seen()).filter((c) => c.call === 'connect')).toHaveLength(3)
+    await page.evaluate(() => { (globalThis as any).children.at(-1).emit('exit', 0, null) })
+  })
+
   it('gives the programs of two displays of one page X displays of their own', async () => {
     const numbers = await page.evaluate(async () => {
       const scope = globalThis as any
@@ -387,7 +410,7 @@ describe('the page', () => {
     })
     expect(said).toEqual(['the display was closed', 'the display was closed'])
     const released = (await inputs()).find((input) => input.type === 'key' && input.down === false)
-    const now = await page.evaluate(() => Math.round(performance.timeOrigin + performance.now()) >>> 0)
+    const now = await page.evaluate(() => Math.round(performance.timeOrigin + performance.now() - (globalThis as any)[Symbol.for('orivon.shim.computer-start')].started) >>> 0)
     expect(Math.abs(now - (released?.time as number))).toBeLessThan(60_000)
     await page.keyboard.up('a')
   })

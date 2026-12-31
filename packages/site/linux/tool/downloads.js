@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { LinuxError } from './errors.js'
 
 /** @typedef {(line: string) => void} Say */
-/** @typedef {{ sha256: string, size: number }} Entry */
+/** `from`: the release a file that has not changed since is still at. @typedef {{ sha256: string, size: number, from?: string }} Entry */
 /** @typedef {{ from: string, kit?: { from: string }, files: Record<string, Entry> }} Downloads */
 
 const TRIES = 5
@@ -84,7 +84,7 @@ async function attempt (url, part, size) {
 export async function fetched (name, { say, from, env = process.env, list = downloads() }) {
   const entry = list.files[name]
   if (entry === undefined) throw new LinuxError(`this version of orivon-sdk has no download named ${name}`)
-  const address = from || env.ORIVON_LINUX_FROM || (name.startsWith('orivon-wasix-') ? list.kit?.from : undefined) || list.from
+  const address = from || env.ORIVON_LINUX_FROM || (name.startsWith('orivon-wasix-') ? list.kit?.from : undefined) || entry.from || list.from
   const differs = (/** @type {string} */ where) => new LinuxError(`${where} is not the file this version of orivon-sdk was made with (its size or SHA-256 differs); nothing was unpacked`)
   if (!/^https?:/.test(address)) {
     const at = join(address, name)

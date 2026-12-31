@@ -7,7 +7,10 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync, crc32 } from 'node:zlib'
 import { build } from 'esbuild-wasm'
-import { chromium } from 'playwright'
+import { headless } from '../orivon/lib/headless.mjs'
+import { playwright } from '../run/lib/browser.mjs'
+
+await headless(import.meta.url)
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const lavapipe = process.env.LAVAPIPE ?? '/usr/share/vulkan/icd.d/lvp_icd.json'
@@ -48,6 +51,7 @@ async function inOrivon () {
   return { page: tab, close: async () => { await stop(); await on.close() } }
 }
 async function inChromium () {
+  const { chromium } = playwright()
   const executablePath = process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined)
   const browser = await chromium.launch({
   ...(executablePath ? { executablePath } : {}),

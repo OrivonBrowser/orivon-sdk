@@ -1,7 +1,7 @@
 // @ts-check
 // The compiler and the C library: the orivon-wasix kit that ORIVON_KIT names or that is on PATH, else the released one,
 // fetched once into the cache; its own orivon-setup fetches the compiler by its pins.
-import { existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { cacheBase, downloads, fetched } from './downloads.js'
 import { LinuxError } from './errors.js'
@@ -53,13 +53,19 @@ export async function ensureKit (/** @type {{ say: Say, env?: NodeJS.ProcessEnv 
 }
 
 const NO_SIBLING_CALLS = '+-fno-optimize-sibling-calls'
+/** The kits that give C++ tail calls and do not keep the compiler from making its own. A later one does. */
+const MAKES_TAIL_CALLS = /^orivon-wasix 0\.(3\.\d+|4\.[01])$/m
 
 /**
- * What the kit's compiler has to be told besides, in the variable clang reads its own extra options from. In a build with
- * exceptions the kit gives C++ tail calls, and its clang makes one where a struct is handed on by value as well: the
- * callee then reads the struct from a frame that is gone. Coroutines keep the tail calls they ask for by name.
+ * What an older kit's compiler (one of the developer's own, on PATH or named by ORIVON_KIT) has to be told besides, in the
+ * variable clang reads its own extra options from: in a build with exceptions it makes a tail call where a struct is handed
+ * on by value as well, and the callee then reads the struct from a frame that is gone. Coroutines keep the ones they ask for.
+ * @param {string} kit @param {NodeJS.ProcessEnv} [env]
+ * @returns {{ CCC_OVERRIDE_OPTIONS?: string }}
  */
-export function compilerEnv (env = process.env) {
+export function compilerEnv (kit, env = process.env) {
+  const version = join(kit, 'VERSION')
+  if (!existsSync(version) || !MAKES_TAIL_CALLS.test(readFileSync(version, 'utf8'))) return {}
   const own = env.CCC_OVERRIDE_OPTIONS
   // The # keeps clang from naming the options it adds on every line it compiles.
   if (own === undefined || own === '') return { CCC_OVERRIDE_OPTIONS: `# ${NO_SIBLING_CALLS}` }

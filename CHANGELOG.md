@@ -6,6 +6,51 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-31
+
+Programs written for Linux: what a person met in 0.10.0, mended. A site is built on orivon-shim 0.16.2 and with the
+compiler kit 0.4.2. A site built before keeps working as it is, and is built again to gain from this. The sets `base`,
+`libgl`, `sdl2` and `sdl3` are new; the others are those of 0.10.0. `libs add`, or the next build, takes the new ones.
+
+### Fixed
+
+- The window of a GTK 4 program fills the tab again. It was a small one in an empty tab, as that of any program that says at
+  its start that it is not maximized.
+- Games built with SDL 2 or SDL 3 find the files beside them again: `SDL_GetBasePath` named a folder that held the
+  program alone.
+- Video players and toolkits keep time: when a picture was shown, and when a key was pressed, was told on another clock
+  than the program's own.
+- A program no longer ends at its first window because the menus and pictures compiled into a library of its project were
+  left out (Mousepad), or because it makes a keymap itself without GTK (imv).
+- A dialog a program opens before its first window is no longer covered by it.
+- Settings kept in a folder of the program's own below `~/.config` are there at the next visit (Galculator).
+- GTK 4 shows what is composed with an input method while it is composed.
+- A text editor that asks for a fixed-width font the site does not have gets one, not a proportional one.
+- A program that a shell or a launcher starts from the site's files is given fonts, GTK's data and the keyboard data too.
+- A program of a page that was left no longer writes over the clipboard.
+- A graphics card lost while the display starts no longer leaves an empty tab.
+- Desktop OpenGL: a program that links a shader program twice no longer ends with a segmentation fault, and assembly
+  programs keep to their memory. A uniform given a value where it is declared, numbers written as `.5f` and `#if` on
+  `__VERSION__` compile.
+- GLUT: Shift, Ctrl and Alt, the wheel, held keys, and which window has the keyboard, as on Linux.
+- Vulkan: a written array of images that a shader indexes by its own value is refused by that name, and a program that ends
+  while the card works says no failure.
+- The tool: projects with precompiled headers build, and so do a CMake project that names a library `SHARED`, a C program
+  that links ICU with Meson, and a Makefile that builds by a `.DEFAULT` rule. A configure that stops is told its own
+  reason, and a doubled variable or a program the build runs itself is told what to do, in the words its build system takes.
+- The folder `linux.files` names comes beside what the build installed, no longer in its place.
+
+### Added
+
+- The `base` set has TurboJPEG's own API (`pkg-config libturbojpeg`).
+
+### Changed
+
+- A CMake or Meson project that makes several programs is asked to name one before it is compiled, not after.
+- A precompiled header is put in front of each source as text, which is slower to compile.
+- C++ needs no flag against the compiler's own tail calls any more: the kit 0.4.2 makes none. A kit of your own from 0.3.0
+  to 0.4.1 is still told so by `build` and `linux env`.
+
 ## [0.10.0] - 2026-12-31
 
 Programs written for Linux: what was left open after 0.8.0, mended. The libraries are built again with the compiler

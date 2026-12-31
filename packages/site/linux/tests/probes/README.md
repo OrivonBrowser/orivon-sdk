@@ -10,8 +10,9 @@ folders beside this one; `../orivon` holds the specs.
 | `core` | The surface protocols, event by event, beside Weston | `core/run.sh build <out>`, `core/run.sh linux <out> <name>` |
 | `data` | Clipboard, drag and drop, the person's files | `all.sh data`; its `obs` lines are compared by eye |
 | `display` | The window manager, endless output, broken requests | `all.sh display` |
+| `gestures` | Fingers, an input method, dead keys and a drag between two windows, in a GTK 3 or 4 program (`hands.c`) | `run-one.sh gestures/hands.mjs <hands.wasm> <out>` |
 | `gpulife` | The graphics card: the question, a lost device, resize, split view | `all.sh gpulife` |
-| `gtk3` | GTK 3's demos, widget factory and test suite | `gtk3/demos.sh`, `gtk3/suite.sh`, then the `.py` runners |
+| `gtk3` | GTK 3's demos, widget factory and test suite | `gtk3/demos.sh`, `gtk3/suite.sh`, then the `.py` runners; `gtk3/suite-tools.sh` builds GTK's own command-line tools and their checks |
 | `gtk3/tab` | GTK 3 in a tab: child windows, drag and drop, keys, a GtkGLArea | `all.sh gtk3/tab` |
 | `gtk3/loading` | GTK finding a program's own types, asking for an EGL device | `gtk3/loading/run.sh <out>` (sets `gl` with libGL, `gtk3`, `gtk4`) |
 | `gtk4` | GTK 4's demos and test suites | `gtk4/README.md` |
@@ -22,6 +23,7 @@ folders beside this one; `../orivon` holds the specs.
 | `life` | A program's life in a tab: leaving, closing, notifications | `life/programs.sh`, `life/run.mjs <browser checkout>` |
 | `opengl/desktop` | OpenGL 1.0 to 2.1 beside Mesa | `all.sh opengl/desktop` |
 | `opengl/es` | OpenGL ES 2 and 3 and EGL beside Mesa; `deqp/` the conformance suite | `all.sh opengl/es` |
+| `opengl/arb` | Assembly programs, the converter alone under the address sanitizer of this computer | `opengl/arb/run.sh <gl4es source>` |
 | `opengl/glsl` | GLSL turned into ESSL, case by case | `all.sh opengl/glsl` |
 | `opengl/loaders` | How programs find OpenGL: `dlopen`, glad, GLFW | `all.sh opengl/loaders` (needs `glad`) |
 | `opengl/webgl-differences` | Where WebGL 2 differs from OpenGL ES: buffers, feedback, queries | `all.sh opengl/webgl-differences` |

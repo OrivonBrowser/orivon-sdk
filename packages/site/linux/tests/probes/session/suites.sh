@@ -1,6 +1,6 @@
 #!/bin/bash
-# suites.sh <out>: builds what others wrote against the bus with the released kit, from pinned sources: D-Bus's
-# dbus-send, dbus-monitor and dbus-test-tool, GLib's gdbus and gio/tests/gdbus-*, libnotify's notify-send. Build only:
+# suites.sh <out> [peer]: builds what others wrote against the bus with the released kit, from pinned sources: D-Bus's
+# dbus-send, dbus-monitor and dbus-test-tool, GLib's gdbus and gio/tests/gdbus-*, libnotify's notify-send (with `peer`, only the three tests of two programs that talk with no bus). Build only:
 # run a program with tests/orivon/open.mjs ('{"fs":{}}'), several over one bus with drive.c. A gio test also needs
 # --env G_TEST_BUILDDIR=/orivon/app --files <out>/files. A test that stops the bus cannot run: a program cannot.
 set -eu
@@ -29,12 +29,20 @@ cd "$src/glib-2.82.5/gio"; : > config.h
 orivon-cc -O1 -I. -I../glib -DGETTEXT_PACKAGE='"glib20"' -DGLIB_LOCALE_DIR='"/usr/share/locale"' gdbus-tool.c -o "$out/bin/gdbus.wasm" $(flags gio-2.0 gio-unix-2.0)
 cd tests
 # The tests start a dbus-daemon of their own: the program uses the session's bus instead.
-for f in up down stop unset; do echo "void __wrap_g_test_dbus_$f(void) {}"; done > "$out/nodaemon.c"
-one () { # one <test>
-  orivon-cc -O1 -I. -I.. -I../.. -I../../glib -I../../../glib-2.82.5/gio -DG_LOG_DOMAIN='"GLib-GIO"' -DGETTEXT_PACKAGE='"glib20"' \
-    "gdbus-$1.c" gdbus-tests.c gdbus-sessionbus.c test-io-stream.c test-pipe-unix.c "$out/nodaemon.c" -o "$out/gio/$1.wasm" \
-    $(flags gio-2.0 gio-unix-2.0 dbus-1) -Wl,--wrap=g_test_dbus_up,--wrap=g_test_dbus_down,--wrap=g_test_dbus_stop,--wrap=g_test_dbus_unset > "$out/gio/$1.build" 2>&1 || echo "FAIL $1"
+for f in up down stop unset; do echo "void __wrap_g_test_dbus_$f(void *bus) {}"; done > "$out/nodaemon.c"
+# Two programs with no bus between them: gdbus-peer wants the code GLib generates for its example.
+gdbus-codegen --interface-prefix org.gtk.GDBus.Example.ObjectManager. --c-namespace Example --c-generate-object-manager --c-generate-autocleanup all \
+  --generate-c-code gdbus-object-manager-example/objectmanager-gen gdbus-object-manager-example/gdbus-example-objectmanager.xml
+one () { # one <test> [more sources]
+  local t=$1; shift
+  orivon-cc -O1 -I. -I.. -I../.. -I../../glib -I../../../glib-2.82.5/gio -I"$ORIVON_PREFIX/include/glib-2.0/gio" -DG_LOG_DOMAIN='"GLib-GIO"' -DGETTEXT_PACKAGE='"glib20"' \
+    "gdbus-$t.c" "$@" gdbus-tests.c gdbus-sessionbus.c test-io-stream.c test-pipe-unix.c "$out/nodaemon.c" -o "$out/gio/$t.wasm" \
+    $(flags gio-2.0 gio-unix-2.0 dbus-1) -Wl,--wrap=g_test_dbus_up,--wrap=g_test_dbus_down,--wrap=g_test_dbus_stop,--wrap=g_test_dbus_unset > "$out/gio/$t.build" 2>&1 || echo "FAIL $t"
 }
+cp file.c "$out/files/"   # gdbus-peer hands over an open file: run it with --env G_TEST_SRCDIR=/orivon/app
+peer () { one auth; one peer gdbus-object-manager-example/objectmanager-gen.c; one peer-object-manager; }
+if [ "${2:-}" = peer ]; then peer; exit; fi
+peer
 for t in testserver addresses message serialization error introspection connection names proxy export subscribe method-invocation \
   proxy-well-known-name proxy-unique-name connection-flush threading close-pending bz627724 non-socket sasl connection-slow overflow proxy-threads; do one $t; done
 cp "$out/gio/testserver.wasm" "$out/files/gdbus-testserver"; cp "$out/gio/threading.wasm" "$out/files/gdbus-threading"

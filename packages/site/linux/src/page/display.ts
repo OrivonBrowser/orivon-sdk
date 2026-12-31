@@ -15,6 +15,7 @@ import { lines } from './lines.js'
 import { ownFiles } from './own-files.js'
 import { gpuQuestion } from './gpu-ask.js'
 import { soundService } from '../sound/service.ts'
+import { furnish } from './home.js'
 import { gamepads } from './input/gamepad.js'
 import { Keyboard, time } from './input/keyboard.js'
 import { listenPointer } from './input/pointer.js'
@@ -23,6 +24,7 @@ import type { FromDisplay, ToDisplay } from './protocol.js'
 import { minimizedRow } from './minimized.js'
 import { watchSize, whenSized } from './size.js'
 import { ended, loading, statusOf } from './status.js'
+import { started } from '../steady.js'
 
 /** A service of the page besides the display, listening at a path of its own for every program. */
 export interface Service {
@@ -288,7 +290,10 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
     async start () {
       open()
       const app = await appOf()
-      if ((app.options.files?.length ?? 0) > 0 && await filesRefused(app.options.cwd ?? '/')) throw new Error(FILES_REFUSED)
+      if ((app.options.files?.length ?? 0) > 0) {
+        if (await filesRefused(app.options.cwd ?? '/')) throw new Error(FILES_REFUSED)
+        if (app.options.env?.HOME !== undefined) await furnish(app.options.env.HOME)
+      }
       open()
       return display.spawn(app.program, app.args, app.options)
     },
@@ -296,12 +301,13 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       open()
       const id = ++programs
       const sockets: { path: string, port: MessagePort }[] = []
+      const connects: Extract<ToDisplay, { type: 'connect' }>[] = []
       const socket = (path: string, give: (port: MessagePort) => void): void => {
         const { port1, port2 } = new MessageChannel()
         sockets.push({ path, port: port1 })
         give(port2)
       }
-      for (const path of [PATHS.wayland, PATHS.gpu, PATHS.xwm]) socket(path, (port) => { tell({ type: 'connect', path, program: id, port }, [port]) })
+      for (const path of [PATHS.wayland, PATHS.gpu, PATHS.xwm]) socket(path, (port) => { connects.push({ type: 'connect', path, program: id, port }) })
       for (const service of services) socket(service.path, (port) => { service.connect(port, id, { open: (url) => { chrome.open(url, holds(id)) }, holds }) })
 
       const child = spawn(program, [...args], {
@@ -314,6 +320,14 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
         inPage: { sha256, ...(gzip === undefined ? {} : { gzip }), ...(gzipOnly === true ? { gzipOnly } : {}), ...(files === undefined ? {} : { files }), ...(packs === undefined ? {} : { packs }), ...(ahead === undefined ? {} : { ahead }), sockets, devices: pads.devices(id) }
       } as SpawnOptions)
       children.add(child)
+      // The display is told the programs' clock before it hears a program: the runtime may set it only as it starts the
+      // page's first one, whose first frames would carry another. What that program says meanwhile waits in the ports.
+      const connect = (): void => {
+        const moment = started()
+        if (moment !== undefined) tell({ type: 'started', moment })
+        for (const each of connects.splice(0)) tell(each, [each.port])
+      }
+      if (started() !== undefined) connect()
       // The name the program reads as its own: a site's file is `app.wasm` whatever was built.
       const named = argv0 ?? program
       const name = named.slice(named.lastIndexOf('/') + 1)
@@ -321,7 +335,10 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       // opens a window has the line taken away some time after it started.
       const arriving = loading(element, name)
       awaited.set(id, arriving)
-      child.on('spawn', () => { setTimeout(arriving, WINDOWLESS_MS) })
+      child.on('spawn', () => {
+        connect()
+        setTimeout(arriving, WINDOWLESS_MS)
+      })
       let tail = ''
       const out = lines((text) => { console.log(text) })
       const err = lines((text) => { console.warn(text) })

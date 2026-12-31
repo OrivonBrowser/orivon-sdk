@@ -27,6 +27,10 @@ import type { ClipboardLink } from '../../seams.js'
 import { XwaylandWindows } from './xwayland.js'
 import { Frames, type Options, type Port, type Seeing, type Shell } from './types.js'
 import { type Window, Windows } from './windows.js'
+import { steady } from '../../steady.js'
+
+/** How long a press may be answered after the page lost the focus: as long as a browser lets a page act on one. */
+export const PRESS_AWAY_MS = 5000
 
 export class Server {
   readonly renderer: Renderer & Seeing
@@ -39,7 +43,7 @@ export class Server {
   readonly popups = new Set<Popup>()
   nextSurface = 1
   private nextSerial = 0
-  private readonly presses: { serial: number, client: Client }[] = []
+  private readonly presses: { serial: number, client: Client, at: number }[] = []
   private readonly budgets = new Map<number, Budget>()
   private reports = 0
   private readonly said = new Set<string>()
@@ -92,11 +96,16 @@ export class Server {
   serial (): number { return ++this.nextSerial >>> 0 }
   /** A serial of something the person did to a program, which it may answer with a grab or a copy. */
   pressed (serial: number, client: Client): void {
-    this.presses.push({ serial, client })
+    this.presses.push({ serial, client, at: performance.now() })
     if (this.presses.length > 32) this.presses.shift()
   }
 
-  wasPressed (serial: number, client: Client): boolean { return this.presses.some(p => p.serial === serial && p.client === client) }
+  /** A press counts for as long as the page has the focus. Once the person is elsewhere a program may still finish what it
+   *  was just asked, and with an older press it would write over what they copy there. */
+  wasPressed (serial: number, client: Client): boolean {
+    const since = this.seat.keyboard.pageFocused ? 0 : performance.now() - PRESS_AWAY_MS
+    return this.presses.some(p => p.serial === serial && p.client === client && p.at >= since)
+  }
 
   /** The server's end of one program's socket. */
   connect (port: Port, program: number): void {
@@ -241,7 +250,7 @@ export class Server {
     const window = hit?.part === 'client' ? this.windows.all.find(w => w.id === hit.window) : undefined
     if (window?.foreign?.drop !== undefined) { window.foreign.drop(offers, x, y); return }
     this.data.dropOutside(offers, { hit, surface: hit === undefined ? undefined : this.surfaces.get(hit.surface) },
-      () => { this.input({ type: 'pointer', kind: 'move', x, y, button: 0, time: (performance.timeOrigin + performance.now()) >>> 0 }) })
+      () => { this.input({ type: 'pointer', kind: 'move', x, y, button: 0, time: steady(performance.now()) >>> 0 }) })
   }
 
   close (): void {

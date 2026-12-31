@@ -1,0 +1,230 @@
+Assembly programs (GL_ARB_vertex_program, GL_ARB_fragment_program) wrote past their memory: with state.light, with many
+instructions or names, with texture 16, with a range past the end and with a text that is cut. So did a uniform array of 1000.
+
+diff --git a/src/gl/arbhelper.c b/src/gl/arbhelper.c
+index bf79c0e..8d9eeb5 100644
+--- a/src/gl/arbhelper.c
++++ b/src/gl/arbhelper.c
+@@ -14,7 +14,7 @@ void *resize(void** obj, size_t* cap, size_t esize) {
+ 	void *reloc = realloc(*obj, newSize);
+ 	if (reloc) {
+ 		*obj = reloc;
+-		*cap = newSize;
++		*cap = newSize / esize;
+ 	}
+ 	return reloc;
+ }
+@@ -374,7 +374,9 @@ int appendString(sCurStatus *curStatusPtr, const char *str, size_t strLen) {
+ 		return 1;
+ 	})
+ 	
+-	strcpy(curStatusPtr->outputEnd, str);
++	// No more than was asked for: a digit is given as the start of "0123456789".
++	memcpy(curStatusPtr->outputEnd, str, strLen);
++	curStatusPtr->outputEnd[strLen] = '\0';
+ 	curStatusPtr->outLen += strLen;
+ 	curStatusPtr->outLeft -= strLen;
+ 	curStatusPtr->outputEnd += strLen;
+diff --git a/src/gl/arbparser.c b/src/gl/arbparser.c
+index d43bc1b..8f5b55a 100644
+--- a/src/gl/arbparser.c
++++ b/src/gl/arbparser.c
+@@ -23,6 +23,11 @@
+ #define IS_NEW_STR_OR_SWIZZLE(str, t) (((str)[0] == ',') || ((t == 1) && IS_SWIZZLE(str)))
+ #define IS_NONE_OR_SWIZZLE (!newVar->strLen || IS_SWIZZLE(newVar->strParts[0]))
+ 
++// An index as it is read: past any there is, it stays there.
++static int addDigit(int index, char digit) {
++	return index >= 10000 ? index : index * 10 + digit - '0';
++}
++
+ ptrdiff_t getTokenLength(const sCurStatus* curStatus) {
+ 	return curStatus->endOfToken - curStatus->codePtr;
+ }
+@@ -35,8 +40,9 @@ eToken readNextToken(sCurStatus* curStatus) {
+ 	
+ 	switch (*curStatus->codePtr) {
+ 	case '\0':
++		// The end stays the end, however often it is read.
+ 		curStatus->curToken = TOK_NULL;
+-		curStatus->endOfToken = curStatus->codePtr + 1;
++		curStatus->endOfToken = curStatus->codePtr;
+ 		break;
+ 	case ' ':
+ 	case '\t':
+@@ -807,7 +813,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 						return NULL;
+ 					}
+ 					
+-					matrixNameMallocd = (char*)malloc((mtxNameLen + strlen(sln) + 8) * sizeof(char));
++					matrixNameMallocd = (char*)malloc(strlen(matrixName) + strlen(sln) + sizeof("gl_LightSource[]."));
+ 					sprintf(matrixNameMallocd, "gl_LightSource[%s].%s", sln, matrixName);
+ 					free(sln);
+ 					char **r = (char**)calloc(2, sizeof(char*));
+@@ -977,7 +983,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								return NULL;
+ 							}
+ 							++mvmtxsz;
+-							mvmtx = mvmtx * 10 + *numPtr - '0';
++							mvmtx = addDigit(mvmtx, *numPtr);
+ 						}
+ 						free(tok);
+ 						
+@@ -1029,7 +1035,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 							}
+ 							tok = popFIFO((sArray*)newVar);
+ 							for (char *numPtr = tok; *numPtr; ++numPtr) {
+-								start = start * 10 + *numPtr - '0';
++								start = addDigit(start, *numPtr);
+ 							}
+ 							free(tok);
+ 							
+@@ -1040,7 +1046,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								free(popFIFO((sArray*)newVar));
+ 								tok = popFIFO((sArray*)newVar);
+ 								for (char *numPtr = tok; *numPtr; ++numPtr) {
+-									end = end * 10 + *numPtr - '0';
++									end = addDigit(end, *numPtr);
+ 								}
+ 								free(tok);
+ 							} else {
+@@ -1099,7 +1105,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 							free(popFIFO((sArray*)newVar));
+ 							tok = popFIFO((sArray*)newVar);
+ 							for (char *numPtr = tok; *numPtr; ++numPtr) {
+-								start = start * 10 + *numPtr - '0';
++								start = addDigit(start, *numPtr);
+ 							}
+ 							free(tok);
+ 							
+@@ -1110,7 +1116,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								free(popFIFO((sArray*)newVar));
+ 								tok = popFIFO((sArray*)newVar);
+ 								for (char *numPtr = tok; *numPtr; ++numPtr) {
+-									end = end * 10 + *numPtr - '0';
++									end = addDigit(end, *numPtr);
+ 								}
+ 								free(tok);
+ 							} else {
+@@ -1163,7 +1169,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 							free(popFIFO((sArray*)newVar));
+ 							tok = popFIFO((sArray*)newVar);
+ 							for (char *numPtr = tok; *numPtr; ++numPtr) {
+-								start = start * 10 + *numPtr - '0';
++								start = addDigit(start, *numPtr);
+ 							}
+ 							free(tok);
+ 							
+@@ -1174,7 +1180,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								free(popFIFO((sArray*)newVar));
+ 								tok = popFIFO((sArray*)newVar);
+ 								for (char *numPtr = tok; *numPtr; ++numPtr) {
+-									end = end * 10 + *numPtr - '0';
++									end = addDigit(end, *numPtr);
+ 								}
+ 								free(tok);
+ 							} else {
+@@ -1213,7 +1219,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								return NULL;
+ 							}
+ 							++mvmtxsz;
+-							mvmtx = mvmtx * 10 + *numPtr - '0';
++							mvmtx = addDigit(mvmtx, *numPtr);
+ 						}
+ 						free(tok);
+ 						
+@@ -1253,7 +1259,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 							free(tok);
+ 							tok = popFIFO((sArray*)newVar);
+ 							for (char *numPtr = tok; *numPtr; ++numPtr) {
+-								start = start * 10 + *numPtr - '0';
++								start = addDigit(start, *numPtr);
+ 							}
+ 							free(tok);
+ 							
+@@ -1264,7 +1270,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 								free(popFIFO((sArray*)newVar));
+ 								tok = popFIFO((sArray*)newVar);
+ 								for (char *numPtr = tok; *numPtr; ++numPtr) {
+-									end = end * 10 + *numPtr - '0';
++									end = addDigit(end, *numPtr);
+ 								}
+ 								free(tok);
+ 							} else {
+@@ -1318,7 +1324,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 				tok = popFIFO((sArray*)newVar);
+ 				if ((tok[0] >= '0') && (tok[0] <= '9')) {
+ 					for (char *numPtr = tok; *numPtr; ++numPtr) {
+-						start = start * 10 + *numPtr - '0';
++						start = addDigit(start, *numPtr);
+ 					}
+ 					free(tok);
+ 					
+@@ -1328,7 +1334,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 						free(popFIFO((sArray*)newVar));
+ 						tok = popFIFO((sArray*)newVar);
+ 						for (char *numPtr = tok; *numPtr; ++numPtr) {
+-							end = end * 10 + *numPtr - '0';
++							end = addDigit(end, *numPtr);
+ 						}
+ 						free(tok);
+ 					} else {
+@@ -1368,7 +1374,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 				tok = popFIFO((sArray*)newVar);
+ 				if ((tok[0] >= '0') && (tok[0] <= '9')) {
+ 					for (char *numPtr = tok; *numPtr; ++numPtr) {
+-						start = start * 10 + *numPtr - '0';
++						start = addDigit(start, *numPtr);
+ 					}
+ 					free(tok);
+ 					
+@@ -1378,7 +1384,7 @@ char **resolveParam(sCurStatus_NewVar *newVar, int vertex, int type) {
+ 						free(popFIFO((sArray*)newVar));
+ 						tok = popFIFO((sArray*)newVar);
+ 						for (char *numPtr = tok; *numPtr; ++numPtr) {
+-							end = end * 10 + *numPtr - '0';
++							end = addDigit(end, *numPtr);
+ 						}
+ 						free(tok);
+ 					} else {
+@@ -3633,14 +3639,14 @@ void parseToken(sCurStatus* curStatusPtr, int vertex, char **error_msg, struct s
+ 					
+ 					char *idPtr = curStatusPtr->_fixedNewVar.strParts[2];
+ 					while ((*idPtr >= '0') && (*idPtr <= '9')) {
+-						id = id * 10 + *idPtr - '0';
++						id = addDigit(id, *idPtr);
+ 						++idPtr;
+ 					}
+ 					if (*idPtr != '\0') {
+ 						FAIL("Invalid texture ID");
+ 					}
+ 					
+-					if (id > MAX_TEX) {
++					if (id >= MAX_TEX) {
+ 						FAIL("Invalid texture ID (ID too big)");
+ 					}
+ 					
+diff --git a/src/gl/program.c b/src/gl/program.c
+index 7385e1e..78c9165 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -592,7 +592,7 @@ static void fill_program(program_t *glprogram)
+                     gluniform = kh_value(uniforms, k) = malloc(sizeof(uniform_t));
+                     memset(gluniform, 0, sizeof(uniform_t));
+                     if(j) {
+-                        gluniform->name = malloc(strlen(name)+1+5);
++                        gluniform->name = malloc(strlen(name)+13);
+                         sprintf(gluniform->name, "%s[%d]", name, j);
+                     } else
+                         gluniform->name = strdup(name);
+@@ -609,7 +609,9 @@ static void fill_program(program_t *glprogram)
+                     snprintf(element, sizeof element, "%s[%d]", name, j);
+                     gluniform->builtin = builtin_CheckUniform(glprogram, (array || size>1)?element:name, id, size-j);
+                     // TextureUnit grabbing...
+-                    if(type==GL_SAMPLER_CUBE) {
++                    if(tu_idx==MAX_TEX) {
++                        // no unit is left to look after
++                    } else if(type==GL_SAMPLER_CUBE) {
+                         glprogram->texunits[tu_idx].id = id;
+                         glprogram->texunits[tu_idx].type=TU_CUBE;
+                         glprogram->texunits[tu_idx].req_tu = glprogram->texunits[tu_idx].act_tu = 0;

@@ -123,8 +123,8 @@ Mesa. There is no colour index visual: `glIndex` is kept and told, and draws not
 
 A GLSL 1.10 or 1.20 shader is preprocessed and reaches the decoder as ESSL 3.00: the conversions of `int` to
 `float` that GLSL 1.20 makes are written out, a name ESSL 3.00 reserves is renamed (and still found under its own
-name), and `texture2D`, `shadow2D` and the rest call `texture`. The built-in state a shader reads is the fixed
-pipeline's, and one stage may be the program's with the other fixed. `tests/probes/opengl/glsl/` compares each with Mesa.
+name), a uniform's initializer is worked out and set after each link, and `texture2D`, `shadow2D` and the rest call
+`texture`. The built-in state a shader reads is the fixed pipeline's, and one stage may be the program's with the other fixed. `tests/probes/opengl/glsl/` compares each with Mesa.
 `noise1` to `noise4` give 0, as on Mesa.
 
 ## Programs

@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const FILE = new URL('../../downloads.json', import.meta.url)
 const list = JSON.parse(readFileSync(FILE, 'utf8'))
-const first = Object.keys(list.files).find((name) => name.startsWith('orivon-linux-'))
+const first = Object.keys(list.files).find((name) => name.startsWith('orivon-linux-') && list.files[name].from === undefined)
 
 const holds = async (address) => {
   const answer = await fetch(address + first, { headers: { range: 'bytes=0-0' } })
@@ -15,6 +15,8 @@ const holds = async (address) => {
 }
 
 async function found () {
+  // A release in which no library changed has none of its own: each file says where it is.
+  if (first === undefined) return list.from
   if (await holds(list.from)) return list.from
   for (let n = 9; n > 0; n--) {
     const address = `${list.from.replace(/\/$/, '')}-rc.${n}/`
@@ -24,5 +26,7 @@ async function found () {
 }
 
 list.from = process.argv[2] || await found()
+// A folder or address given by hand holds them all.
+if (process.argv[2]) for (const entry of Object.values(list.files)) delete entry.from
 writeFileSync(FILE, `${JSON.stringify(list, null, 2)}\n`)
-process.stdout.write(`the library archives come from ${list.from}\n`)
+process.stdout.write(first === undefined && !process.argv[2] ? 'every library archive is one of an earlier release\n' : `the library archives come from ${list.from}\n`)

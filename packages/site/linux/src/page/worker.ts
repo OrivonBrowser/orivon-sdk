@@ -5,6 +5,7 @@ import { again } from '../display/again.js'
 import { within } from '../display/vk/frame.js'
 import type { ClipboardLink } from '../seams.js'
 import type { CreateServer, DisplayServer, FromDisplay, PageLink, ToDisplay } from './protocol.js'
+import { tellStarted } from '../steady.js'
 
 export interface WorkerScope {
   onmessage: ((event: MessageEvent<ToDisplay>) => void) | null
@@ -73,6 +74,7 @@ export function serveDisplay (scope: WorkerScope, create: CreateServer): void {
       case 'input': to.input(message.event); break
       case 'resize': to.resize(message.size.width, message.size.height, message.size.scale); break
       case 'visible': to.visible(message.on); break
+      case 'started': tellStarted(message.moment); break
       case 'fullscreen': to.fullscreen(message.on); break
       case 'drop': to.drop(message.x, message.y, message.uris, message.text); break
       case 'clipboard-outside': {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // downloads.mjs <folder of archives> <release address> [--kit-from <address>] [--keep]: writes downloads.json, what a
-// package accepts, from the files of a folder. With --keep, names the folder lacks keep their entries.
+// package accepts, from the files of a folder. With --keep, names the folder lacks keep their entries, and the release they are at.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +20,11 @@ const files = Object.fromEntries(names.map((name) => {
   return [name, { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }]
 }))
 const out = values.out ?? AT
-const before = values.keep === true ? JSON.parse(readFileSync(out, 'utf8')).files : {}
-writeFileSync(out, `${JSON.stringify({ from: from.replace(/\/?$/, '/'), ...(values['kit-from'] === undefined ? {} : { kit: { from: values['kit-from'].replace(/\/?$/, '/') } }), files: { ...before, ...files } }, null, 2)}\n`)
+const address = from.replace(/\/?$/, '/')
+const old = values.keep === true ? JSON.parse(readFileSync(out, 'utf8')) : { files: {} }
+const before = Object.fromEntries(Object.entries(old.files).map(([name, entry]) => {
+  const at = entry.from ?? old.from
+  return [name, name.startsWith('orivon-wasix-') || at === address ? entry : { ...entry, from: at }]
+}))
+writeFileSync(out, `${JSON.stringify({ from: address, ...(values['kit-from'] === undefined ? (old.kit === undefined ? {} : { kit: old.kit }) : { kit: { from: values['kit-from'].replace(/\/?$/, '/') } }), files: { ...before, ...files } }, null, 2)}\n`)
 console.log(`downloads.json: ${names.length} files`)

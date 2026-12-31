@@ -1,0 +1,45 @@
+__VERSION__ is defined for #ifdef and defined(), and GL_ARB_draw_buffers is, as on Mesa.
+
+diff --git a/src/gl/glsl_pp.c b/src/gl/glsl_pp.c
+index 6ba697e..6d09c20 100644
+--- a/src/gl/glsl_pp.c
++++ b/src/gl/glsl_pp.c
+@@ -148,6 +148,11 @@ static void expand(pp_t *p, const char *s, glsl_buf_t *out, int depth, int line)
+     }
+ }
+ 
++// Whether a name is defined: those the language gives too.
++static int is_defined(pp_t *p, const char *s, size_t n) {
++    return find(p, s, n) || (n == 11 && !memcmp(s, "__VERSION__", 11)) || (n == 8 && (!memcmp(s, "__LINE__", 8) || !memcmp(s, "__FILE__", 8)));
++}
++
+ // The value of an #if line: integers, the operators of C, and `defined`.
+ typedef struct { const char *s; int bad; } expr_t;
+ static long value(expr_t *e, int level);
+@@ -203,7 +208,7 @@ static long condition(pp_t *p, const char *s, int line) {
+                 while (isspace((unsigned char)*e)) ++e;
+                 const char *name = e;
+                 while (glsl_idchar((unsigned char)*e)) ++e;
+-                puts_(&named, find(p, name, e - name) ? " 1 " : " 0 ");
++                puts_(&named, is_defined(p, name, e - name) ? " 1 " : " 0 ");
+                 while (isspace((unsigned char)*e)) ++e;
+                 if (paren && *e == ')') ++e;
+             } else glsl_put(&named, s, e - s);
+@@ -283,6 +288,8 @@ char *glsl_preprocess(const char *source, int version) {
+     // taken: bit 0, this branch is read; bit 1, one has been read already; bit 2, the outer one is read.
+     unsigned char stack[64];
+     int depth = 0, line = 0;
++    // As on Mesa: a shader asks for it before it writes gl_FragData.
++    define(&p, " GL_ARB_draw_buffers 1");
+     glsl_buf_t pending = {0};
+     for (char *at = text; !p.bad && *at;) {
+         char *end = strchr(at, '\n');
+@@ -307,7 +314,7 @@ char *glsl_preprocess(const char *source, int version) {
+                         while (isspace((unsigned char)*s)) ++s;
+                         char *e = s;
+                         while (glsl_idchar((unsigned char)*e)) ++e;
+-                        v = (find(&p, s, e - s) != NULL) == IS("ifdef");
++                        v = is_defined(&p, s, e - s) == IS("ifdef");
+                     }
+                 }
+                 if (depth == 64) p.bad = 1;

@@ -63,7 +63,10 @@ export class Programs {
       gl.attachShader(handle, shader)
     }
     gl.linkProgram(handle)
-    if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`the renderer's shaders did not link: ${gl.getProgramInfoLog(handle) ?? ''}`)
+    // A card that goes while they are linked fails them with nothing to say, before the context is known to be lost: what
+    // follows a loss puts it right. Shaders at fault have a log.
+    const why = gl.getProgramParameter(handle, gl.LINK_STATUS) || gl.isContextLost() ? '' : gl.getProgramInfoLog(handle) ?? ''
+    if (why !== '') throw new Error(`the renderer's shaders did not link: ${why}`)
     const at = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(handle, name)
     const program = { handle, uniforms: { dest: at('dest'), screen: at('screen'), map: at('map'), bounds: at('bounds'), plain: at('plain') } }
     this.built.set(key, program)

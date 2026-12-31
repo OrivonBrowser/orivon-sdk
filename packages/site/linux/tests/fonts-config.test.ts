@@ -24,6 +24,9 @@ describe.skipIf(!able)('the fonts of a site', () => {
   it.each(['Sans', 'sans-serif', 'Sans Serif', 'Arial', 'Cantarell', 'No Such Font', 'serif'])('answers %s with DejaVu Sans', (name) => {
     expect(family(name)).toBe('DejaVu Sans')
   })
+  it.each(['Source Code Pro', 'Courier New', 'Ubuntu Mono', 'Consolas'])('answers %s with the fixed-width face', (name) => {
+    expect(family(name)).toBe('DejaVu Sans Mono')
+  })
   it('keeps a font asked for by its name, and monospace', () => {
     expect(family('DejaVu Serif')).toBe('DejaVu Serif')
     expect(family('monospace')).toBe('DejaVu Sans Mono')

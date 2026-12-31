@@ -1,0 +1,8 @@
+[package]
+name = "ashy"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["linked", "std", "debug"] }
+[build-dependencies]
+pkg-config = "0.3"
