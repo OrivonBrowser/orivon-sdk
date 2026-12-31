@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { drawn } from '../run/open.mjs'
+import { drawn, loadsStill } from '../run/open.mjs'
 import { FLAGS } from '../orivon/lib/browser.mjs'
 import { listen } from '../orivon/lib/said.mjs'
 import { freePort, preview } from '../orivon/lib/site.mjs'
@@ -117,7 +117,7 @@ async function oneRun (run, flags) {
     if (!settled) throw new Error(`no tab shows ${site.url}`)
     await tab.page.setViewportSize({ width: 800, height: 600 })
     await waitFor(async () => {
-      const shot = await tab.page.screenshot().catch(() => undefined)
+      const shot = await loadsStill(tab.page) ? undefined : await tab.page.screenshot().catch(() => undefined)
       if (shot === undefined || !drawn(shot)) return said.exit !== null
       result.firstWindowMs = Date.now() - typed
       return true
