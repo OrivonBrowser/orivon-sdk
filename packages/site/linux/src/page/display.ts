@@ -301,12 +301,13 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       open()
       const id = ++programs
       const sockets: { path: string, port: MessagePort }[] = []
+      const connects: Extract<ToDisplay, { type: 'connect' }>[] = []
       const socket = (path: string, give: (port: MessagePort) => void): void => {
         const { port1, port2 } = new MessageChannel()
         sockets.push({ path, port: port1 })
         give(port2)
       }
-      for (const path of [PATHS.wayland, PATHS.gpu, PATHS.xwm]) socket(path, (port) => { tell({ type: 'connect', path, program: id, port }, [port]) })
+      for (const path of [PATHS.wayland, PATHS.gpu, PATHS.xwm]) socket(path, (port) => { connects.push({ type: 'connect', path, program: id, port }) })
       for (const service of services) socket(service.path, (port) => { service.connect(port, id, { open: (url) => { chrome.open(url, holds(id)) }, holds }) })
 
       const child = spawn(program, [...args], {
@@ -319,6 +320,14 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
         inPage: { sha256, ...(gzip === undefined ? {} : { gzip }), ...(gzipOnly === true ? { gzipOnly } : {}), ...(files === undefined ? {} : { files }), ...(packs === undefined ? {} : { packs }), ...(ahead === undefined ? {} : { ahead }), sockets, devices: pads.devices(id) }
       } as SpawnOptions)
       children.add(child)
+      // The display is told the programs' clock before it hears a program: the runtime may set it only as it starts the
+      // page's first one, whose first frames would carry another. What that program says meanwhile waits in the ports.
+      const connect = (): void => {
+        const moment = started()
+        if (moment !== undefined) tell({ type: 'started', moment })
+        for (const each of connects.splice(0)) tell(each, [each.port])
+      }
+      if (started() !== undefined) connect()
       // The name the program reads as its own: a site's file is `app.wasm` whatever was built.
       const named = argv0 ?? program
       const name = named.slice(named.lastIndexOf('/') + 1)
@@ -327,8 +336,7 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       const arriving = loading(element, name)
       awaited.set(id, arriving)
       child.on('spawn', () => {
-        const moment = started()
-        if (moment !== undefined) tell({ type: 'started', moment })
+        connect()
         setTimeout(arriving, WINDOWLESS_MS)
       })
       let tail = ''

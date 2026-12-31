@@ -1,5 +1,6 @@
 // A display Worker that draws nothing: it says on a channel everything the page asks of it, and does what it is told there.
 
+import { steady } from '../../src/steady.js'
 import { serveDisplay, type WorkerScope } from '../../src/page/worker.js'
 
 const channel = new BroadcastChannel('stand-in')
@@ -21,7 +22,7 @@ serveDisplay(self as unknown as WorkerScope, (canvas, page, size) => {
     else if (data.tell === 'paste') void page.clipboard.outside?.read('UTF8_STRING').then((bytes) => { seen('pasted', new TextDecoder().decode(bytes), page.clipboard.outside?.types) })
   }
   return {
-    connect: (path, port, program) => { seen('connect', path, program); port.close() },
+    connect: (path, port, program) => { seen('clock', steady(0)); seen('connect', path, program); port.close() },
     ended: (program) => { seen('ended', program) },
     input: (event) => { seen('input', event) },
     restore: (window) => { seen('restore', window) },

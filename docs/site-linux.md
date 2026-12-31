@@ -33,12 +33,13 @@ On Windows, build in WSL; a program already built, with `"build": false`, serves
 - A build that runs a program it has just compiled, a code generator for one, stops with `Exec format error`: that program is built for the web. Meson runs it with `wasix-run` (Node.js 24), which comes with `orivon-sdk` in the project's `node_modules/.bin`. For `make` and CMake, tell your computer's kernel once, in the project's folder and until it starts again, to hand such programs to `wasix-run`:
 
   ```bash
-  printf '#!/bin/sh\nexec %s --unmarked --dir / --cwd "$PWD" "$@"\n' "$PWD/node_modules/.bin/wasix-run" | sudo tee /usr/local/bin/orivon-run
+  printf '#!/bin/sh\nexec "%s" --unmarked --dir / --cwd "$PWD" "$@"\n' "$PWD/node_modules/.bin/wasix-run" | sudo tee /usr/local/bin/orivon-run
   sudo chmod +x /usr/local/bin/orivon-run
-  echo ':orivon:M::\x00asm::/usr/local/bin/orivon-run:' | sudo tee /proc/sys/fs/binfmt_misc/register
+  printf '%s\n' ':orivon:M::\x00asm::/usr/local/bin/orivon-run:' | sudo tee /proc/sys/fs/binfmt_misc/register
   ```
 
-- A variable that a header of old C defines is a `duplicate symbol`: `-fcommon` does nothing here. `"LDFLAGS=-Wl,--allow-multiple-definition"` in `linux.build.configure` takes the first.
+- A variable that a header of old C defines is a `duplicate symbol`: `-fcommon` does nothing here. The linker takes the first with a word in `linux.build.configure`, another for each build system: `"LDFLAGS=-Wl,--allow-multiple-definition"` for a configure script, `"-DCMAKE_EXE_LINKER_FLAGS=-Wl,--allow-multiple-definition"` for CMake, `"-Dc_link_args=-Wl,--allow-multiple-definition"` for Meson (`-Dcpp_link_args` in C++), `"QMAKE_LFLAGS+=-Wl,--allow-multiple-definition"` for qmake, and `"CC=orivon-cc -Wl,--allow-multiple-definition"` for a Makefile (`CXX=orivon-c++ ...` where that links), whose own `LDFLAGS` one given here would replace.
+- A precompiled header is put in front of every source as text, so a source that does not include it is built as on Linux, only slower. To build without it, `"-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON"` or `"-Db_pch=false"` in `linux.build.configure`; for qmake, take `precompile_header` out of the `.pro`.
 - The kit's compiler is clang, which trusts C's aliasing rules more than gcc does: old C that reads one struct through a pointer to another is built with no error and goes wrong as it runs (Grace drew no letters, with clang on Linux too). `"CFLAGS=-O2 -fno-strict-aliasing"` in `linux.build.configure`.
 - `configure` runs in `build/orivon`, apart from the sources. Where that build fails (a script that looks for a file beside itself without `$srcdir`), it is built in a copy of them, `build/orivon-src`, which takes your later changes. A folder already configured for your computer still stops: run `make distclean` first.
 - Qt's own tools, `lrelease` among them, come with the `qt6` set and are on the build's `PATH`.

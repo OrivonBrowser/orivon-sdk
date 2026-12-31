@@ -37,7 +37,7 @@ compiler kit 0.4.2. A site built before keeps working as it is, and is built aga
   while the card works says no failure.
 - The tool: projects with precompiled headers build, and so do a CMake project that names a library `SHARED`, a C program
   that links ICU with Meson, and a Makefile that builds by a `.DEFAULT` rule. A configure that stops is told its own
-  reason, and a doubled variable or a program the build runs itself is told what to do.
+  reason, and a doubled variable or a program the build runs itself is told what to do, in the words its build system takes.
 - The folder `linux.files` names comes beside what the build installed, no longer in its place.
 
 ### Added
@@ -47,6 +47,7 @@ compiler kit 0.4.2. A site built before keeps working as it is, and is built aga
 ### Changed
 
 - A CMake or Meson project that makes several programs is asked to name one before it is compiled, not after.
+- A precompiled header is put in front of each source as text, which is slower to compile.
 - C++ needs no flag against the compiler's own tail calls any more: the kit 0.4.2 makes none. A kit of your own from 0.3.0
   to 0.4.1 is still told so by `build` and `linux env`.
 

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { autogen } from './autogen.js'
+import { compiler, PCH_AS_TEXT } from './compiler.js'
 import { configureAndMake } from './configure.js'
 import { kindFor, proOf, setsOf, systemOf } from './detect.js'
 import { LinuxError } from './errors.js'
@@ -14,7 +15,7 @@ import { compilerEnv, ensureKit } from './kit.js'
 import { addLibs, pkgEnv, setsMark } from './libs.js'
 import { locked } from './lock.js'
 import { choose, CMAKE_QUERY, cmakeAhead, cmakeElsewhere, mesonAhead, natives, programs } from './product.js'
-import { resourceFlags } from './resources.js'
+import { besideResources, resourceFlags } from './resources.js'
 import { need, run } from './run.js'
 import { SETS } from './sets.js'
 
@@ -104,21 +105,6 @@ async function buildEnv (/** @type {Project} */ project, /** @type {NodeJS.Proce
   return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...(flags.length === 0 ? {} : { LDFLAGS: flags.join(' ') }), ...compilerEnv(kit, base), ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
 }
 
-/**
- * Meson reads a compiler's version from the first number it prints, and the kit's prints its driver's before clang's: a
- * project that asks for C17 or C++20 was told that this compiler has neither. It also writes the C++ library a .pc file
- * names as a path in the sysroot it was shown, and in the fork build a program with C++ in it is linked with another one's.
- */
-const compiler = (/** @type {string} */ name) => `#!/bin/sh
-if [ "$*" = --version ]; then ${name} --version | sed '1,/clang version/{/clang version/!d;}'; exit; fi
-for arg do
-  shift
-  case $arg in */sysroots/*/libc++.a) arg=-lc++ ;; */sysroots/*/libc++abi.a) arg=-lc++abi ;; esac
-  set -- "$@" "$arg"
-done
-exec ${name} "$@"
-`
-
 /** A second cross file for meson: the compiler as it reads it, and GLib's tools, which run while building and are this computer's. */
 export function mesonTools (/** @type {string} */ dir, /** @type {NodeJS.ProcessEnv} */ env) {
   const found = ['glib-mkenums', 'glib-genmarshal', 'glib-compile-resources', 'glib-compile-schemas', 'gdbus-codegen', 'wayland-scanner', 'msgfmt']
@@ -144,12 +130,6 @@ const autotoolsOf = (/** @type {string} */ text) => /** @type {[string, RegExp][
 const unexpanded = (/** @type {string} */ path) => read(path).match(/^\s*((AC|AM|IT|LT|PKG|GLIB|GTK)_[A-Z0-9_]+)\(/m)?.[1]
 
 /**
- * No precompiled headers: the kit's compiler compiles some files a second time with a flag the header was not made with, and clang then
- * refuses the header. A source that stands on its own is built the same without them.
- */
-export const NO_PCH = { meson: '-Db_pch=false', cmake: '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON', qmake: 'CONFIG-=precompile_header' }
-
-/**
  * `make -B` makes the Makefile itself again too, by a `.DEFAULT` rule where a project has one for the systems it builds on
  * (`make linux`), and stops there: an empty rule of its own leaves the file alone.
  * @param {string} dir
@@ -169,25 +149,30 @@ export function oneIsMeant (/** @type {Pick<Project, 'program' | 'name'>} */ pro
  * @param {Project} project @param {NodeJS.ProcessEnv} env
  * @returns {Promise<{ out: string, own?: boolean, install?: () => Promise<unknown> }>}
  */
-async function compile (project, env) {
-  const { dir, system, configure, say } = project
+export async function compile (project, env) {
+  const { dir, system, say } = project
+  const configure = besideResources(project.configure, ['meson', 'cmake', 'configure'].includes(system) ? resourceFlags(dir) : [])
   const out = join(dir, 'build/orivon')
   const stage = join(dir, 'build/orivon-stage')
   // What was configured with another compiler, other libraries or other arguments is configured again.
-  const stamp = JSON.stringify([NO_PCH, env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, setsMark(String(env.ORIVON_PREFIX), project.libs), ['qt', 'sdl', 'static'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
+  const stamp = JSON.stringify([PCH_AS_TEXT, compiler(''), env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, setsMark(String(env.ORIVON_PREFIX), project.libs), ['qt', 'sdl', 'static'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
   if (system !== 'make') {
     if (existsSync(out) && read(join(out, '.orivon-configured')) !== stamp) for (const old of [out, `${out}-src`]) rmSync(old, { recursive: true, force: true })
     mkdirSync(out, { recursive: true })
     writeFileSync(join(out, '.orivon-configured'), stamp)
   }
   if (system === 'meson') {
+    const log = () => read(join(out, 'meson-logs/meson-log.txt'))
     if (!existsSync(join(out, 'build.ninja'))) {
       await run('meson', ['setup', out, dir, '--cross-file', join(String(env.ORIVON_KIT), 'share/orivon.meson'), ...mesonTools(dir, env), `--prefix=${PREFIX}`, '--buildtype=release', '-Ddefault_library=static',
         // Every library here is static, and what its .pc file calls private is linked only when meson asks with --static.
-        '-Dprefer_static=true', NO_PCH.meson, ...configure], { cwd: dir, env, say, log: () => read(join(out, 'meson-logs/meson-log.txt')) })
+        '-Dprefer_static=true', ...configure], { cwd: dir, env, say, log })
+    } else {
+      // The list below is of the last configure: a meson.build that names other programs since is read first.
+      await run('ninja', ['-C', out, 'build.ninja'], { env, say, log })
     }
     oneIsMeant(project, out, mesonAhead(out, execFileSync('meson', ['introspect', '--targets', out], { env, encoding: 'utf8', maxBuffer: 1 << 28 })))
-    await run('ninja', ['-C', out], { env, say })
+    await run('ninja', ['-C', out], { env, say, system })
     return { out, install: () => run('meson', ['install', '-C', out, '--no-rebuild', '--destdir', stage], { env, say }) }
   }
   if (system === 'cmake') {
@@ -201,9 +186,9 @@ async function compile (project, env) {
     if (sdl && project.libs.includes('vulkan')) more.push('-DORIVON_VULKAN=ON')
     mkdirSync(join(out, dirname(CMAKE_QUERY)), { recursive: true })
     writeFileSync(join(out, CMAKE_QUERY), '')
-    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', NO_PCH.cmake, `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
+    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
     oneIsMeant(project, out, cmakeAhead(out))
-    await run('cmake', ['--build', out, '--parallel', '2'], { env, say })
+    await run('cmake', ['--build', out, '--parallel', '2'], { env, say, system })
     return { out, install: () => run('cmake', ['--install', out], { env: { ...env, DESTDIR: stage }, say }) }
   }
   if (system === 'configure') {
@@ -227,9 +212,9 @@ async function compile (project, env) {
       // -after: what a static Qt needs comes last on the link line, after what the project names.
       // Shared Qt loads the portal's platform theme when the session names it; a static one links it in, as cmake/qt-wayland.cmake does.
       const theme = existsSync(join(String(env.ORIVON_PREFIX), 'plugins/platformthemes/libqxdgdesktopportal.a')) ? ['QTPLUGIN.platformthemes+=qxdgdesktopportal'] : []
-      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', NO_PCH.qmake, ...theme, ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
+      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', ...PCH_AS_TEXT, ...theme, ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
     }
-    await run('make', ['-j2'], { cwd: out, env, say })
+    await run('make', ['-j2'], { cwd: out, env, say, system })
     return { out }
   }
   const mark = join(dir, 'build/.orivon-configured')
@@ -238,7 +223,7 @@ async function compile (project, env) {
     // Such a Makefile keeps paths of the libraries it was run with: with others, it starts again.
     if (existsSync(mark) && read(mark) !== stamp) await run('make', ['clean'], { cwd: dir, env, say })
     marked()
-    await run('make', ['-j2', ...configure], { cwd: dir, env, say })
+    await run('make', ['-j2', ...configure], { cwd: dir, env, say, system })
     return { out: join(dir, 'program'), own: true }
   }
   // A Makefile often says `pkg-config` where a build system takes $(PKG_CONFIG): that name answers for the kit's libraries too.
@@ -247,7 +232,7 @@ async function compile (project, env) {
   const shim = mkdtempSync(join(tmpdir(), 'pkg-config-'))
   try {
     writeFileSync(join(shim, 'pkg-config'), `#!/bin/sh\nPATH='${(env.PATH ?? '').replaceAll("'", "'\\''")}' exec orivon-pkg-config --static "$@"\n`, { mode: 0o755 })
-    await run('make', ['-j2', 'CC=orivon-cc', 'CXX=orivon-c++', 'AR=orivon-ar', 'RANLIB=orivon-ranlib', 'PKG_CONFIG=orivon-pkg-config --static', ...again, ...configure], { cwd: dir, env: { ...env, PATH: [shim, env.PATH ?? ''].join(delimiter) }, say })
+    await run('make', ['-j2', 'CC=orivon-cc', 'CXX=orivon-c++', 'AR=orivon-ar', 'RANLIB=orivon-ranlib', 'PKG_CONFIG=orivon-pkg-config --static', ...again, ...configure], { cwd: dir, env: { ...env, PATH: [shim, env.PATH ?? ''].join(delimiter) }, say, system })
     marked()
   } finally {
     rmSync(shim, { recursive: true, force: true })

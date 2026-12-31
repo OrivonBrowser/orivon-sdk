@@ -60,7 +60,12 @@ export function makesKeymaps (/** @type {Buffer} */ program) {
   const name = 'xkb_keymap_new_from_names'
   if (!program.includes(name) || keyboardUnused(program)) return false
   try {
-    return [...calls(program, (each) => each === name).callers.values()].some((from) => from.size > 0)
+    const { names, callers } = calls(program, (each) => each === name)
+    const from = [...callers.values()].flatMap((each) => [...each])
+    // Qt makes one only where a key comes before a keymap, and the display sends its keymap first. What else counts beside
+    // it is a call: the table of a program with GL or Wayland (gpu/opened.c) takes the function's address in each.
+    const isQt = (/** @type {number} */ index) => names.get(index)?.includes('createDefaultKeymap') === true
+    return from.some(isQt) ? from.some((index) => index !== -1 && !isQt(index)) : from.length > 0
   } catch {
     return false
   }

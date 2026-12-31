@@ -79,4 +79,9 @@ describe('a program that makes a keymap from a layout\'s name', () => {
     expect(makesKeymaps(Buffer.from('........GTK_THEME'))).toBe(true)
     expect(makesKeymaps(Buffer.from(`........${own}`))).toBe(false)
   })
+  it('is not Qt, which makes one only where the display sent none', () => {
+    const own = 'xkb_keymap_new_from_names', qt = '_ZN15QtWaylandClient19QWaylandInputDevice8Keyboard19createDefaultKeymapEv'
+    expect(makesKeymaps(program([[own], [qt, 0]]))).toBe(false)
+    expect(makesKeymaps(program([[own], [qt, 0], ['main', 0]]))).toBe(true)
+  })
 })

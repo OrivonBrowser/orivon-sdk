@@ -62,10 +62,22 @@ export function guessedNo (script, log) {
   return `configure cannot run its check here and answered "no" for itself (${name}). Where the program has what is asked for, say so: "linux": { "build": { "configure": ["${name}=yes"] } } in orivon.json`
 }
 
+/** How each build system is told to have the linker take the first of two definitions, in "linux.build.configure". */
+const TAKE_FIRST = {
+  meson: '"-Dc_link_args=-Wl,--allow-multiple-definition" ("-Dcpp_link_args=..." for a C++ program)',
+  cmake: '"-DCMAKE_EXE_LINKER_FLAGS=-Wl,--allow-multiple-definition"',
+  qmake: '"QMAKE_LFLAGS+=-Wl,--allow-multiple-definition"',
+  configure: '"LDFLAGS=-Wl,--allow-multiple-definition"',
+  make: '"CC=orivon-cc -Wl,--allow-multiple-definition" ("CXX=orivon-c++ ..." where that links: an LDFLAGS here takes the place of the Makefile\'s own)'
+}
+
 const set = (sets) => (name) => sets[name]
 
-/** @returns {string[]} one line each, what the log says is missing. */
-export function explain (log, provides = {}) {
+/**
+ * @param {string} log @param {Record<string, string>} [provides] @param {keyof typeof TAKE_FIRST} [system]
+ * @returns {string[]} one line each, what the log says is missing.
+ */
+export function explain (log, provides = {}, system = 'configure') {
   const found = new Map()
   const of = set(provides)
   const library = (name) => {
@@ -96,7 +108,7 @@ export function explain (log, provides = {}) {
   // The compiler's words name a variable the SDK sets itself: here the build is chosen in orivon.json.
   if (/fork\(\) is not in the "eh" build/.test(log)) add('fork', 'fork(): this program needs the build that can fork ("linux": { "build": { "kind": "fork" } } in orivon.json)')
   const twice = log.match(/wasm-ld: error: duplicate symbol: (\S+)/)?.[1]
-  if (twice !== undefined) add('duplicate', `${twice}: defined in several files. Where a header of old C defines it (gcc 10 and later ask for -fcommon, which does nothing here), let the linker take the first: "linux": { "build": { "configure": ["LDFLAGS=-Wl,--allow-multiple-definition"] } } in orivon.json`)
+  if (twice !== undefined) add('duplicate', `${twice}: defined in several files. Where a header of old C defines it (gcc 10 and later ask for -fcommon, which does nothing here), let the linker take the first: in "linux.build.configure" of orivon.json, ${TAKE_FIRST[system]}`)
   const ran = log.match(/([^\s:]+): (?:cannot execute binary file: )?Exec format error/)?.[1]
   if (ran !== undefined) add('ran', `${ran}: the build runs a program it has just compiled, and this computer runs no WebAssembly by itself: docs/site-linux.md, "Where the build differs", says how to have it do so`)
   return [...found.values()]

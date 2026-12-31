@@ -57,7 +57,10 @@ describe('the libraries a configure tried before it stopped', () => {
 
 describe('a build that stops for what WebAssembly is not', () => {
   it('is told what to do about a variable an old header defines, and a program the build runs', () => {
-    expect(explain('wasm-ld: error: duplicate symbol: prefs').join()).toContain('--allow-multiple-definition')
+    const twice = (system: 'meson' | 'cmake' | 'qmake' | 'configure' | 'make'): string => explain('wasm-ld: error: duplicate symbol: prefs', {}, system).join()
+    // Each takes the flag by a word of its own, and passes over or stops at the others'.
+    const words = { meson: '"-Dc_link_args=', cmake: '"-DCMAKE_EXE_LINKER_FLAGS=', qmake: '"QMAKE_LFLAGS+=', configure: '"LDFLAGS=', make: '"CC=orivon-cc ' } as const
+    for (const [system, word] of Object.entries(words)) expect(twice(system as keyof typeof words)).toContain(`${word}-Wl,--allow-multiple-definition"`)
     expect(explain('/bin/sh: 1: ./buildinfo: Exec format error').join()).toContain('./buildinfo: the build runs')
   })
 })

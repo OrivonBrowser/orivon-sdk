@@ -47,3 +47,31 @@ describe('a second window that draws before the first', () => {
     expect(server.windows.toplevels[1]?.surface.toplevel?.resource.id).toBe(second.toplevel)
   })
 })
+
+describe('the window that fills the canvas, shown again under a second that fills it too', () => {
+  it('comes up above that one, which would cover it whole', async () => {
+    const { server } = start()
+    server.resize(400, 300, 1)
+    const program = new Program(server)
+    const first = await window(program)
+    const second = await window(program)
+    program.request(second.toplevel, 'set_maximized')
+    await program.settle()
+    const acknowledge = (of: number): void => { program.request(of, 'ack_configure', program.of('configure').filter(e => e.id === of).at(-1)?.args[0] as number) }
+    acknowledge(second.xdg)
+    program.request(second.surface, 'commit')
+    program.request(first.surface, 'attach', null, 0, 0)
+    program.request(first.surface, 'commit')
+    await program.settle()
+    expect(server.windows.toplevels).toHaveLength(1)
+    program.request(first.surface, 'commit')
+    await program.settle()
+    acknowledge(first.xdg)
+    program.request(first.surface, 'attach', first.buffer, 0, 0)
+    program.request(first.surface, 'commit')
+    await program.settle()
+    const [under, over] = server.windows.toplevels
+    expect(over?.surface.toplevel?.resource.id).toBe(first.toplevel)
+    expect([under?.maximized, over?.maximized, over?.active]).toEqual([true, true, true])
+  })
+})
