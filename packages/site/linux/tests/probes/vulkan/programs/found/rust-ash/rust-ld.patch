@@ -1,0 +1,11 @@
+--- a/libexec/rust-ld
++++ b/libexec/rust-ld
+@@ -13,6 +13,8 @@
+ while IFS= read -r arg; do
+   line+=("$arg")
+   [ -z "$next" ] || { out=$arg next=; continue; }
++  # What a .pc file says to the compiler that links: it takes the prefix off and passes the rest, a word at each comma.
++  case $arg in -Wl,*) unset 'line[-1]'; IFS=, read -ra words <<< "${arg#-Wl,}"; line+=("${words[@]}"); continue ;; esac
+   case $arg in -o) next=yes ;; --no-entry) library=yes ;; esac
+ done < <(arguments "$@")
+ [ "${line[0]}" != -flavor ] || line=("${line[@]:2}")

@@ -14,7 +14,12 @@ esac
 $CC -O2 -I"$OUT" -I"$CLIENTS" "$HERE/beside.c" "$OUT/xdg-shell-protocol.c" -o "$OUT/beside$SUF" $FLAGS &
 $CC -O2 -I"$OUT" -I"$CLIENTS" "$HERE/never.c" "$OUT/xdg-shell-protocol.c" -o "$OUT/never$SUF" $(case $KIND in linux) pkg-config --cflags --libs wayland-client ;; wasm) orivon-pkg-config --static --cflags --libs wayland-client ;; esac) &
 $CC -O2 -I"$OUT" -I"$CLIENTS" "$HERE/victim.c" "$OUT/xdg-shell-protocol.c" -o "$OUT/victim$SUF" $VFLAGS -lpthread &
-for f in "$HERE"/flood-*.c "$HERE"/bomb.c; do n=$(basename "$f" .c); $CC -O2 -I"$OUT" -I"$HERE" -I"$HERE/../../../gpu" "$f" -o "$OUT/$n$SUF" & done
+for f in away:wayland-client "mute:wayland-client dbus-1" deaf:dbus-1; do n=${f%%:*}; P=${f#*:}
+  if [ "$KIND" = wasm ]; then L=$(orivon-pkg-config --static --cflags --libs $P); else L=$(pkg-config --cflags --libs $P); fi
+  case $P in *wayland*) shell=$OUT/xdg-shell-protocol.c ;; *) shell= ;; esac
+  $CC -O2 -I"$OUT" -I"$CLIENTS" "$HERE/$n.c" $shell -o "$OUT/$n$SUF" $L -lpthread &
+done
+for f in "$HERE"/flood-*.c "$HERE"/aim.c "$HERE"/bomb.c; do n=$(basename "$f" .c); $CC -O2 -I"$OUT" -I"$HERE" -I"$HERE/../../../gpu" "$f" -o "$OUT/$n$SUF" & done
 for f in "$HERE"/limit-*.c; do n=$(basename "$f" .c)
   case $n in limit-wl) P=wayland-client ;; limit-bus) P=dbus-1 ;; limit-snd) P="libpulse-simple libpulse" ;; limit-gl) P="egl glesv2" ;; limit-vk) P=vulkan ;; *) P= ;; esac
   if [ -z "$P" ]; then L= ; elif [ "$KIND" = wasm ]; then L=$(orivon-pkg-config --static --cflags --libs $P); else L=$(pkg-config --cflags --libs $P); fi

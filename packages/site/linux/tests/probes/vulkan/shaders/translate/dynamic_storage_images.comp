@@ -1,0 +1,6 @@
+#version 450
+// An array of storage pictures named by a number the shader reads (StorageImageArrayDynamicIndexing).
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0, rgba8) uniform image2D t[3];
+layout(set = 0, binding = 3) buffer O { uint which, o[8]; };
+void main() { for (int i = 0; i < 3; i++) { imageStore(t[(which + i) % 3], ivec2(1, i), vec4(1)); o[i] = packUnorm4x8(imageLoad(t[(which + i) % 3], ivec2(0))); } }

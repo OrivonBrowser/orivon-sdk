@@ -6,7 +6,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(mkdir -p "$1" && cd "$1" && pwd); side=${2:-both}; shift; [ $# -gt 0 ] && shift
-probes=${*:-pa_api play many alsa_api delay mic micgone drift kill tput pa_more alsa_trace alsa_rest beeps}
+probes=${*:-pa_api play many alsa_api delay mic micgone drift kill tput pa_more alsa_trace alsa_rest pa_exit beeps}
 sdk=${SDK:?the path of orivon-sdk.js}
 
 libs () { case $1 in alsa_api | delay | alsa_trace | alsa_rest) echo alsa ;; beeps) echo libpulse-simple libpulse ;; pa_more) echo libpulse libpulse-simple ;; play | mic | micgone | kill) echo libpulse-simple libpulse ;; *) echo libpulse ;; esac }
@@ -36,13 +36,13 @@ for p in $probes; do
     OTIME=400 bash "$here/../run-one.sh" "$out/wasm/$p.wasm" $(args "$p") --files "$out/files" --script "$out/steps.json" --timeout 320 --out "$out/$p" > "$out/$p.log" 2>&1 || true
     kill $(jobs -p) 2> /dev/null || true; wait
     case $p in
-      pa_more | alsa_trace | alsa_rest) ;;
+      pa_more | alsa_trace | alsa_rest | pa_exit) ;;
       beeps) sleep 1; python3 "$here/judge_beeps.py" "$out/beeps.wav" "$out/$p/output.txt" ;;
       *) grep -E '^(ok|not ok)' "$out/$p/output.txt" || echo "not ok $p.ran no output, see $out/$p.log" ;;
     esac
   fi
   # A trace probe is judged by the lines that differ; the beeps by a recording of the speakers, which needs them kept.
-  case $p in pa_more | alsa_trace | alsa_rest)
+  case $p in pa_more | alsa_trace | alsa_rest | pa_exit)
     [ "$side" != both ] || python3 "$here/diff_trace.py" "$out/linux/$p.out" "$out/$p/output.txt" ;;
   esac
 done

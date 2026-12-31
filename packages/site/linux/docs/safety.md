@@ -19,7 +19,8 @@ more. Everything here bounds this library as it is built today.
 - Read or draw another program's windows, or be given its input. Object ids are a connection's own.
 - Set the clipboard or the selection without the focus or a press of its own. The same holds for a menu that grabs and
   for an activation token: without either, the menu is dismissed and the token does nothing. A page that has lost the
-  focus has no program in front.
+  focus has no program in front, and a press made before counts for 5 seconds more: enough to finish a copy, not to
+  write over what the person copies elsewhere.
 - Read what the person copied elsewhere before the person pastes it in the page. From then on every program that is
   given the focus is offered it, as on Linux.
 - Make the display hold more than its share. A number a program says (a size, a count, a length) is checked

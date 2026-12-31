@@ -145,6 +145,12 @@ export class Windows {
     this.changed()
   }
 
+  /** Puts the window beneath every other. */
+  lower (window: Window): void {
+    this.stack = [window, ...this.stack.filter(w => w !== window)]
+    this.changed()
+  }
+
   move (window: Window, x: number, y: number): void {
     const dx = x - window.x, dy = y - window.y
     if (dx === 0 && dy === 0) return

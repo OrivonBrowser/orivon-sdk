@@ -9,6 +9,7 @@
 | `minimized.ts` | The row of titles of the windows put away, or waiting for the keyboard, each a button that brings its window back |
 | `drop.ts` | What a drop brought: text, and files as the person's own where the browser hands out a handle, else copies kept in `/orivon/app/drop/<year-month-day>/` |
 | `own-files.ts`, `own-folder.ts` | A file or folder of the person's as a path of the program: read when opened, saved over after the browser's question |
+| `home.ts` | The folders of a desktop's home (`.config`, `.local/share`, `.cache`), made before the program where the home is kept |
 | `clipboard.ts`, `chrome.ts`, `status.ts`, `size.ts` | Clipboard, title, cursor, fullscreen, links, what the person is told, the screen's density |
 | `gpu-ask.ts` | The question for the graphics card, asked by the page at the first Vulkan program, once the display's Worker has an adapter or has asked for it for 4 s |
 | `start.ts` | The page of a project with none of its own: it starts what `app.json` names |

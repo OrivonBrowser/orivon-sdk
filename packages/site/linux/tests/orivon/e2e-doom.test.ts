@@ -1,4 +1,4 @@
-// A game in a tab: it draws, sounds after a press, takes keys, and in a hidden tab it rests. The site is Chocolate Doom
+// A game in a tab: it draws, sounds after a press, takes keys, and in a hidden tab it goes on undrawn. The site is Chocolate Doom
 // of sites.mjs with Freedoom's data.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Page } from 'playwright'
@@ -73,7 +73,7 @@ describe.skipIf(!siteBuilt('doom'))('a game', () => {
     expect(loudest, on.lines.slice(-30).join('\n')).toBeGreaterThan(0.01)
   }, 90_000)
 
-  it('costs little in a hidden tab', async () => {
+  it('goes on in a hidden tab and is drawn again when it is back', async () => {
     const busy = async (): Promise<number> => { await tab(on, site.url); await delay(5000); return await tab(on, site.url) }
     const seen = await busy()
     await pressCommand(on.app, site.url, 'tab.new')

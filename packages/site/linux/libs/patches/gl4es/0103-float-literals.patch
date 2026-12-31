@@ -1,0 +1,89 @@
+A float literal is passed on as it is written: .5f became .5.00000 and 16777.2165 became 16777.2.
+
+diff --git a/src/gl/preproc.c b/src/gl/preproc.c
+index b73cd57..b21096e 100644
+--- a/src/gl/preproc.c
++++ b/src/gl/preproc.c
+@@ -145,14 +145,32 @@ eTokenType NextToken(char **p, uToken *tok) {
+     (*p)++;
+     char nextc = **p;
+     int nb = 0;
+-    int isfloat = 0;
+-    int isneg = 1;  // multiply by it...
+-    float fnb = 0.f;
+     int cnt = 0;
+-    float fcnt = 0.f;
+ 
+     tok->str[0]=c; tok->str[1]=0;
+ 
++    // A float is passed on as it is written, but for its suffix: read and printed again, all but six digits were lost.
++    {
++        const char *s = *p-1, *e = s;
++        while(*e>='0' && *e<='9') e++;
++        const int digits = e-s;
++        int point = *e=='.', power = 0;
++        if(point) for(e++; *e>='0' && *e<='9'; ) e++;
++        if((digits || e-s>1) && (*e=='e' || *e=='E')) {
++            const char *x = e+1+(e[1]=='-' || e[1]=='+');
++            if(*x>='0' && *x<='9') for(power = 1, e = x; *e>='0' && *e<='9'; ) e++;
++        }
++        const int suffix = *e=='f' || *e=='F';
++        if((digits || (point && e-s>1)) && (point || power || suffix) && e-s<MAXSTR-3) {
++            memcpy(tok->str, s, e-s);
++            strcpy(tok->str+(e-s), point || power ? "" : ".0");
++            tok->type = TK_FLOAT;
++            tok->real = strtof(s, NULL);
++            *p = (char*)e+suffix;
++            return tok->type;
++        }
++    }
++
+     switch (c) {
+         case 10:
+             if(nextc==13)
+@@ -201,42 +219,9 @@ eTokenType NextToken(char **p, uToken *tok) {
+                 sprintf(tok->str, "0x%x", nb);
+             } else {
+                 while(nextc>='0' && nextc<='9') { nb=nb*10+nextc-'0'; (*p)++; nextc=**p;}
+-                if(nextc=='.' || nextc=='f' || nextc=='e') {
+-                    isfloat = 1;
+-                    fnb=nb;
+-                    if(nextc=='.') {
+-                        (*p)++; nextc=**p;
+-                        fcnt = 0.1f;
+-                        while(nextc>='0' && nextc<='9') { 
+-                            fnb+=(nextc-'0')*fcnt;
+-                            fcnt/=10.f;
+-                            (*p)++; nextc=**p;
+-                        }
+-                    }
+-                    if(nextc=='e') {
+-                        // exponent
+-                        (*p)++; nextc=**p;
+-                        nb=0;
+-                        int expsign = 1;
+-                        if(nextc=='-' || nextc=='+') {
+-                            if(nextc=='-') expsign = -1;
+-                            (*p)++; nextc=**p;
+-                        }
+-                        while(nextc>='0' && nextc<='9') { nb=nb*10+nextc-'0'; (*p)++; nextc=**p;}
+-                        fnb *= powf(10, nb*expsign); // exp10f is a GNU extension
+-                    }
+-                    if(nextc=='f') {
+-                        (*p)++; nextc=**p;
+-                    }
+-                    fnb*=isneg;
+-                    tok->type = TK_FLOAT;
+-                    tok->real = fnb;
+-                    sprintf(tok->str, "%#g", fnb);
+-                } else {
+-                    tok->type = TK_INT;
+-                    tok->integer = nb;
+-                    sprintf(tok->str, "%d", nb);
+-                }
++                tok->type = TK_INT;
++                tok->integer = nb;
++                sprintf(tok->str, "%d", nb);
+             }
+             break;
+         case '/':

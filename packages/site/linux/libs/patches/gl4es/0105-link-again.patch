@@ -1,0 +1,34 @@
+A program linked again kept the uniforms of the link before, their names freed: the next look at a uniform ended the program.
+
+diff --git a/src/gl/program.c b/src/gl/program.c
+index ad6cf99..7385e1e 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -519,12 +519,10 @@ static void clear_program(program_t *glprogram)
+     // clear all Attrib location cache
+     if(glprogram->attribloc) {
+         attribloc_t *m;
+-        khint_t k;
+         int ret;
+         //attribloc->glname must not be freed
+-        kh_foreach(glprogram->attribloc, k, m,
++        kh_foreach_value(glprogram->attribloc, m,
+             free(m->name); free(m);
+-            kh_del(attribloclist, glprogram->attribloc, k);
+         )
+         kh_destroy(attribloclist, glprogram->attribloc);
+         khash_t(attribloclist) *attribloc = glprogram->attribloc = kh_init(attribloclist);
+@@ -535,11 +533,10 @@ static void clear_program(program_t *glprogram)
+     glprogram->num_uniform = 0;
+     if(glprogram->uniform) {
+         uniform_t *m;
+-        khint_t k;
+-        kh_foreach(glprogram->uniform, k, m,
++        kh_foreach_value(glprogram->uniform, m,
+             free(m->name); free(m);
+-            kh_del(uniformlist, glprogram->uniform, k);
+         )
++        kh_clear(uniformlist, glprogram->uniform);
+     }
+     glprogram->cache.size = 0;  // reset cache buffer
+ }

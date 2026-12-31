@@ -6,6 +6,7 @@ import { evdevCode } from './evdev.js'
 import { keymapText, SPARE_CODES, SPARE_COUNT } from './keymap.js'
 import { Layout } from './layout.js'
 import { type Modifiers, modifiersOf, type ModifierSource, NONE, sameModifiers } from './modifiers.js'
+import { steady } from '../../steady.js'
 
 export interface KeyLike extends ModifierSource {
   code: string
@@ -175,7 +176,7 @@ export class Keyboard {
 
 // An event's stamp counts from this page's start; a program compares it with frame times and CLOCK_MONOTONIC, whose
 // zero is the time origin's.
-export const time = (stamp: number): number => Math.round(performance.timeOrigin + stamp) >>> 0
+export const time = (stamp: number): number => Math.round(steady(stamp)) >>> 0
 
 const encoder = new TextEncoder()
 export const utf8Length = (text: string): number => encoder.encode(text).length

@@ -103,14 +103,13 @@ export const CONFIG = `<?xml version="1.0"?>
   <cachedir>/tmp/fontconfig</cachedir>
   <!-- The program host has a DejaVu Sans of its own here: listed once, from the faces above. -->
   <selectfont><rejectfont><glob>${FONT_DIR}/truetype/dejavu/DejaVuSans.ttf</glob></rejectfont></selectfont>
+  <!-- A fixed-width family that is not here is answered with one that is, as Linux's own settings do: GNOME's is Source Code Pro. -->
+${['mono', 'courier', 'source code', 'consolas', 'menlo', 'monaco', 'inconsolata'].map((name) => `  <match target="pattern"><test name="family" compare="contains"><string>${name}</string></test><edit name="family" mode="append_last"><string>monospace</string></edit></match>`).join('\n')}
   <match target="pattern">${['sans-serif', 'serif', 'monospace'].map((name) => `<test qual="all" name="family" compare="not_eq"><string>${name}</string></test>`).join('')}<edit name="family" mode="append_last"><string>sans-serif</string></edit></match>
 ${[['sans-serif', 'DejaVu Sans'], ['sans', 'DejaVu Sans'], ['Sans Serif', 'DejaVu Sans'], ['serif', 'DejaVu Sans'], ['monospace', 'DejaVu Sans Mono']]
     .map(([name, family]) => `  <alias binding="same"><family>${name}</family><prefer><family>${family}</family></prefer></alias>`).join('\n')}
 </fontconfig>
 `
-
-/** Whether the program holds GTK, which compiles a keymap of its own before the display's arrives and stops without one. */
-export const asksForKeyboard = (/** @type {Buffer} */ program) => program.includes('GTK_THEME')
 
 /** The keyboard data below `place` by path, or undefined where it holds none. */
 export function keyboard (/** @type {string} */ place) {

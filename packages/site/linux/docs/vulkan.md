@@ -107,7 +107,7 @@ Measured with `tests/vk/big.c` (a mapped buffer of 64 MiB, 4 KiB changed a frame
 | `CLAMP_TO_BORDER`, `MIRROR_CLAMP_TO_EDGE`, `mipLodBias` | Not in WebGPU: the edge texel is read where the border or the mirrored half would be, and the bias is left out. Each is said once |
 | Dual source blending (`VK_BLEND_FACTOR_SRC1_*`) | Not written; a pipeline that asks for it is refused |
 | A stencil reference or mask of its own for each face, where both faces read it | WebGPU has one of each. Where one face alone reads a value, that face's is used |
-| Arrays of buffers indexed by a variable | WebGPU has no binding arrays |
+| Arrays of buffers, or of storage images that are written, indexed by a variable | WebGPU has no binding arrays |
 | `gl_BaseVertex` and `gl_BaseInstance` (Direct3D's `SV_VertexID` and `SV_InstanceID` compile to them) | Read as 0. A direct draw that starts past the first vertex or instance with such a shader is left out; an indirect one is drawn and said |
 | In a shader: atomics on a storage image or on one component of a vector, `textureQueryLod`, `gl_HelperInvocation`, `interpolateAtCentroid` and its like | WGSL has no word for them; the pipeline is refused by that name |
 | `textureLod` or `textureGrad` of a shadow sampler | WebGPU compares at the first level only: that level is read, said once on the console. The bias of `texture()` with one is left out, and said |
@@ -125,6 +125,9 @@ The display holds 2 GiB of buffers, images and shaders and 16384 pipelines: past
 until it is started again; the page says so.
 
 Each says so once on the console, by the name a developer knows it by.
+
+A Rust program reaches Vulkan through `ash`. `wgpu` does not: it takes every 32-bit WebAssembly target for a web page and builds
+its WebGPU part, which asks for `wasm-bindgen`.
 
 ## Tests
 

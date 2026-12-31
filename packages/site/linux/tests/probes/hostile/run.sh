@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh <built> <out> [limits floods kills never early x11 bombs]: the probes of this folder in Orivon, with what `build.sh wasm
+# run.sh <built> <out> [limits floods kills never early x11 bombs others]: the probes of this folder in Orivon, with what `build.sh wasm
 # <built>` made. Tabs are opened by ../run-one.sh. One `ok` or `not ok` line a check.
 set -eu
 B=$(cd "${1:?the built programs}" && pwd); mkdir -p "${2:?a folder}"; O=$(cd "$2" && pwd); shift 2; HERE=$(cd "$(dirname "$0")" && pwd)
@@ -8,9 +8,9 @@ steps () { local f=$1; shift; printf '[%s]' "$(IFS=,; echo "$*")" > "$f"; }
 want () { printf '{"type":"expect","text":"%s","limit":%s}' "$1" "${2:-90000}"; }
 shot='{"type":"shot","name":"after"}'
 site () { node "$HERE/mean.mjs" "$B" "$O/$1.list.json" "$O/$1.steps.json" "$O/$1" > "$O/$1.log" 2>&1; }
-said () { grep -q -- "$2" "$O/$1/output.txt" 2> /dev/null && echo "ok $3 $4" || echo "not ok $3 $4 (see $O/$1/output.txt)"; }
+said () { grep -a -q -- "$2" "$O/$1/output.txt" 2> /dev/null && echo "ok $3 $4" || echo "not ok $3 $4 (see $O/$1/output.txt)"; }
 beside='{"file":"beside.wasm","args":["shm"]}'
-for part in ${@:-limits floods kills never early x11 bombs}; do
+for part in ${@:-limits floods kills never early x11 bombs others}; do
   case $part in
     limits)
       list=
@@ -25,7 +25,7 @@ for part in ${@:-limits floods kills never early x11 bombs}; do
       steps "$O/floods.steps.json" "$(want 'flood wl:' 300000)" "$(want 'flood gl:' 300000)" "$(want 'flood vk:' 300000)" "$(want 'flood snd:' 300000)" "$(want 'flood bus:' 300000)" '{"type":"sleep","ms":3000}' "$shot" '{"type":"click","x":450,"y":350}' '{"type":"key","key":"a"}' '{"type":"sleep","ms":2500}'
       site floods || true
       for id in wl:H018 gl:H019 vk:H020 snd:H021 bus:H022; do said floods "flood ${id%:*}: seeds" "${id#*:}" "the flood ran to its end"; done
-      said floods 'key shm 30' H018 'the program beside still takes keys' ;;
+      said floods 'key shm 30\|key gl 30\|text gtk a' H018 'the program beside still takes keys' ;;
     kills)
       echo "[$beside,{\"file\":\"beside.wasm\",\"args\":[\"gtk\"],\"after\":1000},{\"file\":\"victim.wasm\",\"times\":200,\"within\":2500,\"after\":3000},{\"file\":\"victim.wasm\",\"say\":\"final\",\"after\":3000}]" > "$O/kills.list.json"
       steps "$O/kills.steps.json" "$(want 'killing done' 600000)" '{"type":"sleep","ms":10000}' '{"type":"sleep","ms":10000}' "$shot"
@@ -55,6 +55,17 @@ for part in ${@:-limits floods kills never early x11 bombs}; do
       done
       said bomb-fork 'after all ended, one more is made' H031 'forks are refused, and one more is made once all ended'
       said bomb-threads 'bomb threads: made' H032 'threads are refused at the limit' ;;
+    others)
+      # What one program can do to another: name its objects, not answer, not read, and be there when the person is not.
+      echo "[$beside,{\"file\":\"mute.wasm\",\"after\":2000},{\"file\":\"aim.wasm\",\"after\":8000}]" > "$O/others.list.json"
+      steps "$O/others.steps.json" "$(want 'mute: silent')" "$(want ' H041 ' 200000)" '{"type":"click","x":300,"y":240}' '{"type":"key","key":"b"}' '{"type":"sleep","ms":6000}' "$shot" '{"type":"click","x":860,"y":600}' '{"type":"key","key":"a"}' '{"type":"sleep","ms":1500}' '{"type":"shot","name":"back"}'
+      site others || true
+      grep -E '^(not )?ok H0' "$O/others/output.txt" || true
+      said others 'key shm 30' H035 'the program beside a silent one takes keys'
+      steps "$O/deaf.json" "$(want 'join the bus again' 120000)"
+      bash "$run_one" "$B/deaf.wasm" --script "$O/deaf.json" --size 400x300 --out "$O/deaf" > "$O/deaf.log" 2>&1 || true
+      grep -E '^(not )?ok H0|^deaf' "$O/deaf/output.txt" || echo 'not ok H048 it did not run'
+      bash "$run_one" "$HERE/away.mjs" "$B/away.wasm" "$O/away" 2> "$O/away.log" || echo 'not ok H044 the run failed' ;;
     *) echo "no such part: $part" >&2; exit 64 ;;
   esac
 done

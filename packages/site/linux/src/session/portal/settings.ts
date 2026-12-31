@@ -32,6 +32,9 @@ export function table (s: Settings): Table {
     ['font-name', str(s.font)], ['document-font-name', str(s.font)], ['monospace-font-name', str(s.monospaceFont)],
     ['cursor-theme', str('Adwaita')], ['cursor-size', new Variant('i', 24)],
     ['text-scaling-factor', new Variant('d', s.textScale)], ['enable-animations', new Variant('b', !s.reducedMotion)],
+    // None named, so that GTK takes the display's: with the key left out GTK 4 takes "simple", which shows nothing of what a
+    // person composes with an input method.
+    ['gtk-im-module', str('')],
     ['font-antialiasing', str('grayscale')], ['font-hinting', str('slight')], ['font-rgba-order', str('rgb')]
   ])
   const wm = new Map<string, Variant>([['button-layout', str(':minimize,maximize,close')]])

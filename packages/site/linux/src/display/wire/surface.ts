@@ -11,6 +11,7 @@ import type { Subsurface } from './subsurface.js'
 import type { Toplevel } from './toplevel.js'
 import type { XdgSurface } from './xdg.js'
 import { checkViewport } from './viewport.js'
+import { steady } from '../../steady.js'
 
 /** Committed frame callbacks a surface may have unanswered; past it the oldest are answered, as a slow frame. */
 const MAX_FRAMES = 256
@@ -291,7 +292,7 @@ export class Surface {
 
   private done (callbacks: readonly Resource[], time: number): void {
     // Milliseconds on the program's monotonic clock, as a desktop compositor counts them.
-    const stamp = (performance.timeOrigin + time) >>> 0
+    const stamp = steady(time) >>> 0
     for (const callback of callbacks) wlCallbackSend.done(callback, stamp)
   }
 

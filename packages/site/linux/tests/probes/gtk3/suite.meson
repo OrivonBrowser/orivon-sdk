@@ -1,4 +1,4 @@
-project('gtk3suite', 'c')
+project('gtk3suite', 'c', 'cpp')
 deps = [dependency('gtk+-3.0'), dependency('gmodule-export-2.0')]
 inc = include_directories('.', 'gtk', 'testsuite/gtk')
 args = ['-DHAVE_UNIX_PRINT_WIDGETS', '-DGETTEXT_PACKAGE="gtk30"']
@@ -23,6 +23,7 @@ foreach n : [
     'grid',
     'gtkmenu',
     'icontheme',
+    'keyhash',
     'listbox',
     'notify',
     'no-gtk-init',
@@ -59,3 +60,8 @@ foreach n : [
   endif
   executable(n, src, c_args: args + extra, include_directories: inc, dependencies: deps)
 endforeach
+# What testsuite/tools runs, and the headers read as C++.
+foreach n : ['gtk-builder-tool', 'gtk-query-settings']
+  executable(n, 'gtk/' + n + '.c', c_args: args, include_directories: inc, dependencies: deps)
+endforeach
+executable('autotestkeywords', 'testsuite/gtk/autotestkeywords.cc', cpp_args: args + ['-I' + meson.current_source_dir() / 'testsuite/gtk/dummy-headers'], include_directories: inc, dependencies: deps)

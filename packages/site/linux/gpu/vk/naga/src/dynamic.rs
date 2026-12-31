@@ -81,6 +81,16 @@ impl Dynamic {
         let image = matches!(i.op, SAMPLED_IMAGE | IMAGE | 87..=98 | 103..=107);
         let at = if i.op == SAMPLED_IMAGE && i.args.get(3).is_some_and(|a| self.values.contains_key(a)) { 3 } else { 2 };
         let Some(many) = image.then(|| self.values.get(&i.args[at]).cloned()).flatten() else {
+            // A write, an atomic or a function's argument names one place: there is no result to select.
+            let named: &[u32] = match i.op {
+                99 => &i.args[..1],
+                IMAGE_TEXEL_POINTER => &i.args[2..3],
+                FUNCTION_CALL => &i.args[3..],
+                _ => &[],
+            };
+            if named.iter().any(|a| self.values.contains_key(a) || self.pointers.contains_key(a)) {
+                return Err("an array of images written, or handed on, by a value the shader works out: only reads are".into());
+            }
             return Ok(false);
         };
         if at == 3 && self.values.contains_key(&i.args[2]) {

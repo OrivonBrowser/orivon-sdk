@@ -34,7 +34,7 @@ await session({ program, out: `${out}/keys` }, async (t) => {
   check('keyboard.numlock.both-states', [first, typed(l)].filter((s) => s === '7').length === 1, [first, typed(l), l])
   execFileSync('setxkbmap', ['-layout', 'us', '-option', 'compose:menu'])
   await sleep(500)
-  l = await step(t, () => xdo('key', 'Menu', 'apostrophe', 'e'), 1200)
+  l = await step(t, () => xdo('key', 'Multi_key', 'apostrophe', 'e'), 1200)
   check('keyboard.compose', typed(l) === 'é', [typed(l), l])
   // Whether the browser composes at all in a field of its own, which says whose the failure is.
   await t.page.evaluate(() => { const own = document.body.appendChild(document.createElement('textarea')); own.id = 'own'; own.focus() })

@@ -5,6 +5,7 @@ import type { Resource } from './object.js'
 import { type Offered, type Source, port } from './selection.js'
 import type { Server } from './server.js'
 import type { Surface } from './surface.js'
+import { steady } from '../../steady.js'
 
 /** A program's source, or what was dropped on the page from outside (no resource). */
 type Dragged = Offered & { actions: number, resource?: Resource }
@@ -44,7 +45,7 @@ export class Drag {
     // The pointer may have gone on since the press: what is under it is told now, not at its next move. It is entered,
     // then moved over: a program answers the move with what it takes.
     if (finger !== undefined) return
-    const now = (performance.timeOrigin + performance.now()) >>> 0
+    const now = steady(performance.now()) >>> 0
     this.motion(now, pointer.under())
     this.motion(now, pointer.under())
   }

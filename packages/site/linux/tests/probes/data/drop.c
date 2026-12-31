@@ -1,6 +1,7 @@
 /* What is dropped from the computer onto a window: the types offered, every address, what each file holds, and saving
    over it in the way its name asks: ".trunc" truncates and writes, ".tmp" writes beside and renames over, ".map"
-   changes it through mmap, ".append" adds to it. Keys: r reads every dropped path again, s saves them all again. */
+   changes it through mmap, ".append" adds to it. Keys: r reads every dropped path again, s saves them all again,
+   w keeps the list of them in ./recent, as a program's list of recent files, which the next start reads and looks at. */
 #include "common.h"
 #include <dirent.h>
 #include <sys/stat.h>
@@ -44,7 +45,8 @@ static int hex (char c) { return c <= '9' ? c - '0' : (c | 32) - 'a' + 10; }
 static void on_key (Conn *c, uint32_t code) {
   if (code == 19) for (int i = 0; i < npaths; i++) look ("again", paths[i]);
   if (code == 31) for (int i = 0; i < npaths; i++) save (paths[i]);
-  if (code == 19 || code == 31) say ("key done %d", code);
+  if (code == 17) { FILE *f = fopen ("recent", "w"); for (int i = 0; f && i < npaths; i++) fprintf (f, "%s\n", paths[i]); say ("obs recent %s", f && !fclose (f) ? "kept" : strerror (errno)); }
+  if (code == 19 || code == 31 || code == 17) say ("key done %d", code);
 }
 
 static Offer *offer;
@@ -81,6 +83,8 @@ static void dd_drop (void *d, struct wl_data_device *dd) {
 int main (void) {
   setvbuf (stdout, NULL, _IOLBF, 0); signal (SIGPIPE, SIG_IGN); verbose = 0;
   Conn *a = connect_as ("A", 0); window (a, 1); wait_focus (a);
+  FILE *recent = fopen ("recent", "r"); char line[2048];
+  while (recent && fgets (line, sizeof line, recent)) { line[strcspn (line, "\n")] = 0; look ("recent", line); }
   say ("drop ready");
   for (;;) if (pump (1000, NULL, NULL, -1, NULL, NULL) == 0 && wl_display_get_error (a->display)) return 1;
 }

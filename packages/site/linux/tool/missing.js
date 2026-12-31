@@ -33,6 +33,35 @@ function headerLine (header) {
     : `${header}: a header of the set "${owner[1]}"${kind}: add it ("linux.build.libs" in orivon.json, or npx orivon-sdk linux libs add <set>)`
 }
 
+/**
+ * Where a configure stopped, what it tried before went well without: a library counts that its last check wanted, or that
+ * its own words name. Anywhere else, the whole log.
+ * @param {string} log
+ */
+function asked (log) {
+  const error = [...log.matchAll(/^configure:\d+: error: (.*)$/mg)].pop()
+  if (error === undefined) return log
+  const before = log.slice(0, error.index)
+  const last = before.slice([...before.matchAll(/^configure:\d+: checking /mg)].pop()?.index ?? 0)
+  const named = [...before.matchAll(/unable to find library -l([\w.+-]+)/g)].filter(([, name]) => name.length > 2 && error[1].toLowerCase().includes(name.toLowerCase()))
+  return [last, ...named.map(([line]) => line)].join('\n')
+}
+
+/**
+ * A configure that has to run a check's program cannot in a build for the web: it takes an answer written into it, often
+ * "no", and may stop on that. The line to write, where the script stopped below such an answer.
+ * @param {string} script configure's text @param {string} log config.log
+ * @returns {string | undefined}
+ */
+export function guessedNo (script, log) {
+  const at = Number([...log.matchAll(/^configure:(\d+): error: /mg)].pop()?.[1])
+  if (!(at > 0)) return undefined
+  const above = script.split('\n').slice(Math.max(0, at - 200), at).join('\n')
+  const name = [...above.matchAll(/"?\$cross_compiling"? = "?yes"?; then(?: :)?\s*\n\s*(\w+_cv_\w+)="?no"?\s*$/mg)].pop()?.[1]
+  if (name === undefined || !new RegExp(`^${name}=['"]?no`, 'm').test(log)) return undefined
+  return `configure cannot run its check here and answered "no" for itself (${name}). Where the program has what is asked for, say so: "linux": { "build": { "configure": ["${name}=yes"] } } in orivon.json`
+}
+
 const set = (sets) => (name) => sets[name]
 
 /** @returns {string[]} one line each, what the log says is missing. */
@@ -63,8 +92,12 @@ export function explain (log, provides = {}) {
   for (const [, header] of built.matchAll(/fatal error: '([^']+)' file not found/g)) add(header, headerLine(header))
   for (const [, name] of log.matchAll(/configure: error: ([\w.+-]+) (?:is )?(?:required|not found)/g)) if (TOOLS[name] !== undefined) add(name, tool(name))
   // The C library's own names appear where a configure only tries the compiler.
-  for (const [, name] of log.matchAll(/unable to find library -l([\w.+-]+)/g)) if (!/^(c|m|dl|rt|pthread|util|resolv|c\+\+|c\+\+abi|stdc\+\+)$/.test(name)) add(name, `lib${name}: ${library(name)}`)
+  for (const [, name] of asked(log).matchAll(/unable to find library -l([\w.+-]+)/g)) if (!/^(c|m|dl|rt|pthread|util|resolv|c\+\+|c\+\+abi|stdc\+\+)$/.test(name)) add(name, `lib${name}: ${library(name)}`)
   // The compiler's words name a variable the SDK sets itself: here the build is chosen in orivon.json.
   if (/fork\(\) is not in the "eh" build/.test(log)) add('fork', 'fork(): this program needs the build that can fork ("linux": { "build": { "kind": "fork" } } in orivon.json)')
+  const twice = log.match(/wasm-ld: error: duplicate symbol: (\S+)/)?.[1]
+  if (twice !== undefined) add('duplicate', `${twice}: defined in several files. Where a header of old C defines it (gcc 10 and later ask for -fcommon, which does nothing here), let the linker take the first: "linux": { "build": { "configure": ["LDFLAGS=-Wl,--allow-multiple-definition"] } } in orivon.json`)
+  const ran = log.match(/([^\s:]+): (?:cannot execute binary file: )?Exec format error/)?.[1]
+  if (ran !== undefined) add('ran', `${ran}: the build runs a program it has just compiled, and this computer runs no WebAssembly by itself: docs/site-linux.md, "Where the build differs", says how to have it do so`)
   return [...found.values()]
 }

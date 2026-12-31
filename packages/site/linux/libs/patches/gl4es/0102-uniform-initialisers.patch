@@ -1,0 +1,594 @@
+GLSL 1.20 gives a uniform a value where it is declared, which OpenGL ES refuses: the value is worked out, taken out of the
+source and set after each link. mat4x4 is a matrix in the conversions too.
+
+diff --git a/src/gl/glsl_convert.c b/src/gl/glsl_convert.c
+index 14bee3f..965afc1 100644
+--- a/src/gl/glsl_convert.c
++++ b/src/gl/glsl_convert.c
+@@ -6,6 +6,7 @@
+ #include <setjmp.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
+ #include "glsl_front.h"
+ 
+ enum { T_UNKNOWN, T_INT, T_FLOAT, T_BOOL, T_STRUCT, T_VOID, T_OTHER };
+@@ -16,7 +17,12 @@ typedef struct { const token_t *name; type_t t; char constant; } symbol_t;
+ typedef struct { const token_t *name; type_t ret, par[16]; int npar; } func_t;
+ typedef struct { const token_t *name; symbol_t field[64]; int nfield; } struct_t;
+ // A global's initializer that is no constant: from its '=' to its last token. ESSL takes it in main() alone.
+-typedef struct { const token_t *name; int from, to; } move_t;
++// Dropped where it is the initializer of a uniform.
++typedef struct { const token_t *name; int from, to, drop; } move_t;
++// A constant worked out: `count` elements of `cols` columns of `rows` components.
++enum { MOST_VALUES = 1024, MOST_DEEP = 64 };
++typedef struct { char base; int cols, rows, count, n, array; double v[MOST_VALUES]; } value_t;
++typedef struct { const token_t *name; value_t *value; } known_t;
+ typedef struct {
+     token_t *tok; int ntok, at;
+     symbol_t *sym; int nsym, csym;
+@@ -24,7 +30,11 @@ typedef struct {
+     struct_t *st[64]; int nst;
+     char **open, **close; int changes, depth;
+     jmp_buf fail;
+-    int body, main_brace, constant, storage, unsized, varies;
++    int body, main_brace, constant, storage, uniform, unsized, varies;
++    const token_t *type;
++    known_t known[128]; int nknown;
++    glsl_uniform_t *uniforms;
++    int want_uniforms, deep, dim_from, dim_to;
+     move_t moves[64]; int nmoves;
+ } conv_t;
+ 
+@@ -92,7 +102,7 @@ static type_t type_of(conv_t *c, const token_t *t) {
+     char last = t->s[t->n - 1];
+     int size = last >= '2' && last <= '4' ? last - '0' : 1;
+     if (named(t, "int") || one_of(t, "ivec2 ivec3 ivec4")) r.base = T_INT, r.size = size;
+-    else if (named(t, "float") || one_of(t, "vec2 vec3 vec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3")) r.base = T_FLOAT, r.size = size;
++    else if (named(t, "float") || one_of(t, "vec2 vec3 vec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4")) r.base = T_FLOAT, r.size = size;
+     else if (named(t, "bool") || one_of(t, "bvec2 bvec3 bvec4")) r.base = T_BOOL, r.size = size;
+     else if (named(t, "void")) r.base = T_VOID;
+     else if (t->n > 7 && (!memcmp(t->s, "sampler", 7))) r.base = T_OTHER;
+@@ -322,13 +332,215 @@ static node_t assignment(conv_t *c) {
+ 
+ static void skip_array(conv_t *c, type_t *t) {
+     while (accept(c, "[")) {
++        c->dim_from = c->at;
+         if (!is(c, "]")) assignment(c);
+         else c->unsized = 1;
++        c->dim_to = c->at;
+         need(c, "]");
+         t->array = 1;
+     }
+ }
+ 
++// ---- constant expressions: what a uniform is initialized with, and the constants it may name ----
++static int shape(const token_t *t, char *base, int *cols, int *rows) {
++    static const struct { const char *name; char base; char cols, rows; } all[] = {
++        {"float",'f',1,1},{"vec2",'f',1,2},{"vec3",'f',1,3},{"vec4",'f',1,4},{"int",'i',1,1},{"ivec2",'i',1,2},{"ivec3",'i',1,3},{"ivec4",'i',1,4},
++        {"bool",'b',1,1},{"bvec2",'b',1,2},{"bvec3",'b',1,3},{"bvec4",'b',1,4},{"mat2",'f',2,2},{"mat3",'f',3,3},{"mat4",'f',4,4},
++        {"mat2x2",'f',2,2},{"mat2x3",'f',2,3},{"mat2x4",'f',2,4},{"mat3x2",'f',3,2},{"mat3x3",'f',3,3},{"mat3x4",'f',3,4},{"mat4x2",'f',4,2},{"mat4x3",'f',4,3},{"mat4x4",'f',4,4}};
++    for (unsigned i = 0; i < sizeof all / sizeof *all; ++i)
++        if (named(t, all[i].name)) { *base = all[i].base; *cols = all[i].cols; *rows = all[i].rows; return 1; }
++    return 0;
++}
++static double as(char base, double v) { return base == 'f' ? v : base == 'b' ? v != 0 : trunc(v); }
++static int eval(conv_t *c, int *at, int end, int min, value_t *out);
++
++// The arguments of a constructor or function, from after its '(' to its ')'.
++static int arguments(conv_t *c, int *at, int end, value_t *args, int most) {
++    int n = 0;
++    if (*at < end && named(&c->tok[*at], ")")) { ++*at; return 0; }
++    for (; *at < end; ++*at) {
++        if (n == most || !eval(c, at, end, 0, &args[n++]) || *at >= end) return -1;
++        if (named(&c->tok[*at], ")")) { ++*at; return n; }
++        if (!named(&c->tok[*at], ",")) return -1;
++    }
++    return -1;
++}
++static int construct(char base, int cols, int rows, const value_t *args, int n, value_t *out) {
++    int need = cols * rows, have = 0;
++    out->base = base, out->cols = cols, out->rows = rows, out->count = 1, out->n = need, out->array = 0;
++    if (n == 1 && args->count == 1 && args->cols > 1 && cols > 1) {
++        for (int i = 0; i < need; ++i) {
++            int col = i / rows, row = i % rows;
++            out->v[i] = col < args->cols && row < args->rows ? args->v[col * args->rows + row] : col == row;
++        }
++        return 1;
++    }
++    if (n == 1 && args->n == 1) {
++        for (int i = 0; i < need; ++i) out->v[i] = cols == 1 || i / rows == i % rows ? as(base, args->v[0]) : 0;
++        return 1;
++    }
++    for (int k = 0; k < n; ++k) {
++        if (args[k].count != 1 || have >= need) return 0;
++        for (int i = 0; i < args[k].n && have < need; ++i) out->v[have++] = as(base, args[k].v[i]);
++    }
++    return have == need;
++}
++static int function(const token_t *name, const value_t *a, int n, value_t *out) {
++    static const struct { const char *name; double (*f)(double); } one[] = {{"sin",sin},{"cos",cos},{"tan",tan},{"asin",asin},{"acos",acos},{"atan",atan},
++        {"exp",exp},{"log",log},{"exp2",exp2},{"log2",log2},{"sqrt",sqrt},{"abs",fabs},{"floor",floor},{"ceil",ceil}};
++    static const struct { const char *name; double (*f)(double, double); } two[] = {{"pow",pow},{"min",fmin},{"max",fmax},{"atan",atan2}};
++    if (n < 1 || a->cols > 1 || a->count > 1 || a->base == 'b') return 0;
++    if (n == 2 && (a[1].cols > 1 || a[1].count > 1 || (a[1].n != a->n && a[1].n != 1))) return 0;
++    *out = *a;
++    out->base = 'f';
++    double turn = named(name, "radians") ? M_PI / 180 : named(name, "degrees") ? 180 / M_PI : 0;
++    if (n == 1 && turn != 0) { for (int i = 0; i < a->n; ++i) out->v[i] *= turn; return 1; }
++    if (n == 1 && (named(name, "normalize") || named(name, "length"))) {
++        double sum = 0;
++        for (int i = 0; i < a->n; ++i) sum += a->v[i] * a->v[i];
++        if (named(name, "length")) { out->rows = out->n = 1; out->v[0] = sqrt(sum); return 1; }
++        for (int i = 0; i < a->n; ++i) out->v[i] /= sqrt(sum);
++        return sum > 0;
++    }
++    if (n == 1) for (unsigned k = 0; k < sizeof one / sizeof *one; ++k)
++        if (named(name, one[k].name)) { for (int i = 0; i < a->n; ++i) out->v[i] = one[k].f(a->v[i]); return 1; }
++    if (n == 2) for (unsigned k = 0; k < sizeof two / sizeof *two; ++k)
++        if (named(name, two[k].name)) { for (int i = 0; i < a->n; ++i) out->v[i] = two[k].f(a->v[i], a[1].v[a[1].n == 1 ? 0 : i]); return 1; }
++    return 0;
++}
++static void single(value_t *out, char base, double v) {
++    out->base = base, out->cols = out->rows = out->count = out->n = 1, out->array = 0, out->v[0] = v;
++}
++static int operand_in(conv_t *c, int *at, int end, value_t *out);
++// Nested deeper than a program writes it, an initializer is left to the compiler.
++static int operand(conv_t *c, int *at, int end, value_t *out) {
++    int ok = c->deep < MOST_DEEP;
++    ++c->deep;
++    ok = ok && operand_in(c, at, end, out);
++    --c->deep;
++    return ok;
++}
++static int operand_in(conv_t *c, int *at, int end, value_t *out) {
++    if (*at >= end) return 0;
++    const token_t *t = &c->tok[*at];
++    char base; int cols, rows, ok = 0;
++    if (named(t, "-") || named(t, "+")) {
++        ++*at;
++        if (!operand(c, at, end, out) || out->base == 'b') return 0;
++        if (named(t, "-")) for (int i = 0; i < out->n; ++i) out->v[i] = -out->v[i];
++        return 1;
++    }
++    if (t->kind == 'i' || t->kind == 'f') {
++        single(out, t->kind, t->kind == 'i' ? (double)strtol(t->s, NULL, 0) : strtod(t->s, NULL));
++        ++*at, ok = 1;
++    } else if (named(t, "true") || named(t, "false")) {
++        single(out, 'b', named(t, "true"));
++        ++*at, ok = 1;
++    } else if (named(t, "(")) {
++        ++*at;
++        if (!eval(c, at, end, 0, out) || *at >= end || !named(&c->tok[(*at)++], ")")) return 0;
++        ok = 1;
++    } else if (t->kind == 'w') {
++        int constructs = shape(t, &base, &cols, &rows), array = 0;
++        ++*at;
++        if (constructs && *at < end && named(&c->tok[*at], "[")) {
++            array = 1;
++            while (*at < end && !named(&c->tok[*at], "]")) ++*at;
++            ++*at;
++        }
++        if (*at < end && named(&c->tok[*at], "(")) {
++            ++*at;
++            enum { MOST = 64 };
++            value_t *args = (value_t*)malloc(MOST * sizeof *args);
++            int n = args ? arguments(c, at, end, args, MOST) : -1;
++            if (n > 0 && constructs && array) {
++                ok = n * cols * rows <= MOST_VALUES;
++                for (int k = 0; ok && k < n; ++k) {
++                    ok = args[k].count == 1 && args[k].cols == cols && args[k].rows == rows;
++                    for (int i = 0; ok && i < cols * rows; ++i) out->v[k * cols * rows + i] = as(base, args[k].v[i]);
++                }
++                out->base = base, out->cols = cols, out->rows = rows, out->count = n, out->n = n * cols * rows, out->array = 1;
++            } else if (n > 0) ok = constructs ? construct(base, cols, rows, args, n, out) : function(t, args, n, out);
++            free(args);
++        } else if (!constructs) for (int i = c->nknown - 1; i >= 0 && !ok; --i)
++            if (same(c->known[i].name, t)) { *out = *c->known[i].value; ok = 1; }
++    }
++    // The components of a vector by name.
++    if (ok && *at + 1 < end && named(&c->tok[*at], ".")) {
++        const token_t *w = &c->tok[*at + 1];
++        double from[4]; static const char *sets[] = {"xyzw", "rgba", "stpq"}; int n = 0;
++        if (out->cols > 1 || out->count > 1 || out->rows < 2 || w->n > 4) return 0;
++        memcpy(from, out->v, sizeof from);
++        for (; n < w->n; ++n) {
++            const char *set = strchr(sets[0], w->s[0]) ? sets[0] : strchr(sets[1], w->s[0]) ? sets[1] : sets[2], *f = strchr(set, w->s[n]);
++            if (!f || f - set >= out->rows) return 0;
++            out->v[n] = from[f - set];
++        }
++        out->rows = out->n = n;
++        *at += 2;
++    }
++    return ok;
++}
++// + and - bind at 1, * and / at 2; any other operator leaves the initializer to the compiler.
++static int eval(conv_t *c, int *at, int end, int min, value_t *out) {
++    if (!operand(c, at, end, out)) return 0;
++    while (*at < end) {
++        const token_t *op = &c->tok[*at];
++        int level = named(op, "+") || named(op, "-") ? 1 : named(op, "*") || named(op, "/") ? 2 : 0;
++        if (!level) return named(op, ")") || named(op, ",");
++        if (level <= min) return 1;
++        ++*at;
++        value_t *b = (value_t*)malloc(sizeof *b);
++        int ok = b && eval(c, at, end, level, b) && out->count == 1 && b->count == 1 && out->base != 'b' && b->base != 'b' &&
++            (out->n == 1 || b->n == 1 || (out->cols == b->cols && out->rows == b->rows && !(op->s[0] == '*' && out->cols > 1)));
++        if (ok) {
++            int whole = out->base == 'i' && b->base == 'i', n = out->n > b->n ? out->n : b->n;
++            for (int i = n - 1; i >= 0; --i) {
++                double x = out->v[out->n == 1 ? 0 : i], y = b->v[b->n == 1 ? 0 : i];
++                if (whole && op->s[0] == '/' && y == 0) { ok = 0; break; }
++                double r = op->s[0] == '+' ? x + y : op->s[0] == '-' ? x - y : op->s[0] == '*' ? x * y : x / y;
++                out->v[i] = whole ? trunc(r) : r;
++            }
++            if (b->n > out->n) out->cols = b->cols, out->rows = b->rows;
++            out->n = n, out->base = whole ? 'i' : 'f';
++        }
++        free(b);
++        if (!ok) return 0;
++    }
++    return 1;
++}
++// Tokens from..to are what `name` begins with: kept where it is a constant, given to the program where it is a uniform. 1 for the latter.
++static int remember(conv_t *c, const token_t *type, const token_t *name, type_t t, int from, int to, int uniform) {
++    char base; int cols, rows, at = from;
++    if (!type || !shape(type, &base, &cols, &rows)) return 0;
++    value_t *v = (value_t*)malloc(sizeof *v);
++    if (!v || !eval(c, &at, to + 1, 0, v) || at != to + 1 || v->cols != cols || v->rows != rows || (base != v->base && !(base == 'f' && v->base == 'i'))) { free(v); return 0; }
++    // The size an array is declared with is the one it is given, or the compiler says so.
++    int fits = v->array == t.array;
++    if (fits && t.array && !c->unsized) {
++        value_t *size = (value_t*)malloc(sizeof *size);
++        int from = c->dim_from;
++        fits = size && eval(c, &from, c->dim_to, 0, size) && from == c->dim_to && size->base == 'i' && size->n == 1 && size->v[0] == v->count;
++        free(size);
++    }
++    if (!fits) { free(v); return 0; }
++    v->base = base;
++    if (!uniform) {
++        if (c->nknown == 128) { free(v); return 0; }
++        c->known[c->nknown++] = (known_t){name, v};
++        return 0;
++    }
++    glsl_uniform_t *u = (glsl_uniform_t*)malloc(sizeof *u + v->n * sizeof(double));
++    *u = (glsl_uniform_t){c->uniforms, strndup(name->s, name->n), base == 'f' ? 'f' : 'i', cols, rows, v->count};
++    memcpy(u->v, v->v, v->n * sizeof(double));
++    c->uniforms = u;
++    free(v);
++    return 1;
++}
++void glsl_free_uniforms(glsl_uniform_t **list) {
++    while (*list) { glsl_uniform_t *u = *list; *list = u->next; free(u->name); free(u); }
++}
++
+ static type_t specifier(conv_t *c);
+ // The declarators after a type, up to the ';'.
+ static void declarators(conv_t *c, type_t type, struct_t *into) {
+@@ -336,7 +548,8 @@ static void declarators(conv_t *c, type_t type, struct_t *into) {
+     do {
+         const token_t *name = word(c);
+         type_t t = type;
+-        int constant = c->constant, storage = c->storage;
++        int constant = c->constant, storage = c->storage, uniform = c->uniform;
++        const token_t *kind = c->type;
+         c->unsized = 0;
+         skip_array(c, &t);
+         if (into) {
+@@ -344,22 +557,29 @@ static void declarators(conv_t *c, type_t type, struct_t *into) {
+             into->field[into->nfield++] = (symbol_t){name, t};
+         } else add_symbol(c, name, t);
+         if (accept(c, "=")) {
+-            int from = c->at - 1;
++            int from = c->at - 1, dim_from = c->dim_from, dim_to = c->dim_to, unsized = c->unsized;
+             c->varies = 0;
+             node_t init = assignment(c);
++            c->dim_from = dim_from, c->dim_to = dim_to;
++            c->unsized |= unsized;
+             if (!t.array) give(c, t, &init);
+             if (!into && !c->body && !constant && !storage && !c->unsized && !c->main_brace && c->varies && c->nmoves < 64)
+-                c->moves[c->nmoves++] = (move_t){name, from, c->at - 1};
++                c->moves[c->nmoves++] = (move_t){name, from, c->at - 1, 0};
++            c->unsized = unsized;
++            if (!into && !c->body && (constant || (uniform && c->want_uniforms)) && c->nmoves < 64 && remember(c, kind, name, t, from + 1, c->at - 1, uniform))
++                c->moves[c->nmoves++] = (move_t){name, from, c->at - 1, 1};
+         }
+-        c->constant = constant, c->storage = storage;
++        c->constant = constant, c->storage = storage, c->uniform = uniform, c->type = kind;
+     } while (accept(c, ","));
+     need(c, ";");
+ }
+ 
+ static type_t specifier(conv_t *c) {
+-    c->constant = c->storage = 0;
++    c->constant = c->storage = c->uniform = 0;
++    c->type = NULL;
+     for (; one_of(&c->tok[c->at], qualifiers); ++c->at) {
+         if (named(&c->tok[c->at], "const")) c->constant = 1;
++        if (named(&c->tok[c->at], "uniform")) c->uniform = 1;
+         if (one_of(&c->tok[c->at], "uniform attribute varying in out")) c->storage = 1;
+     }
+     if (accept(c, "struct")) {
+@@ -375,6 +595,7 @@ static type_t specifier(conv_t *c) {
+     const token_t *name = word(c);
+     type_t t = type_of(c, name);
+     skip_array(c, &t);
++    c->type = name;
+     return t;
+ }
+ 
+@@ -480,15 +701,18 @@ static void mark(const conv_t *c, glsl_buf_t *out, const char **from, int i) {
+     if (c->close[i]) { const char *e = c->tok[i].s + c->tok[i].n; glsl_put(out, *from, e - *from); *from = e; glsl_put(out, c->close[i], strlen(c->close[i])); }
+ }
+ 
+-char *glsl_convert(const char *source) {
++char *glsl_convert(const char *source, glsl_uniform_t **uniforms) {
+     conv_t *c = (conv_t*)calloc(1, sizeof *c);
++    c->want_uniforms = uniforms != NULL;
+     tokenize(c, source);
+     c->open = (char**)calloc(c->ntok + 1, sizeof *c->open);
+     c->close = (char**)calloc(c->ntok + 1, sizeof *c->close);
+     char *result = NULL;
+     if (!setjmp(c->fail)) {
+         while (c->at < c->ntok) external(c);
+-        int moved = c->main_brace ? c->nmoves : 0;
++        // Those that go into main() stay where they are when there is no main() here.
++        int moved = 0, dropped = 0;
++        for (int i = 0; i < c->nmoves; ++i) if (c->moves[i].drop || c->main_brace) dropped += c->moves[i].drop, c->moves[moved++] = c->moves[i];
+         if (c->changes || moved) {
+             glsl_buf_t out = {0};
+             const char *from = source;
+@@ -501,12 +725,13 @@ char *glsl_convert(const char *source) {
+                     continue;
+                 }
+                 mark(c, &out, &from, i);
+-                if (moved && i == c->main_brace) {
++                if (moved > dropped && i == c->main_brace) {
+                     const char *e = c->tok[i].s + c->tok[i].n;
+                     glsl_put(&out, from, e - from);
+                     from = e;
+                     for (int k = 0; k < moved; ++k) {
+                         const move_t *v = &c->moves[k];
++                        if (v->drop) continue;
+                         const char *at = c->tok[v->from + 1].s;
+                         glsl_put(&out, " ", 1);
+                         glsl_put(&out, v->name->s, v->name->n);
+@@ -520,7 +745,10 @@ char *glsl_convert(const char *source) {
+             glsl_put(&out, from, strlen(from));
+             result = out.s;
+         }
++        if (uniforms) *uniforms = c->uniforms, c->uniforms = NULL;
+     }
++    glsl_free_uniforms(&c->uniforms);
++    for (int i = 0; i < c->nknown; ++i) free(c->known[i].value);
+     for (int i = 0; i < c->ntok; ++i) { free(c->open[i]); free(c->close[i]); }
+     for (int i = 0; i < c->nst; ++i) free(c->st[i]);
+     free(c->open);
+diff --git a/src/gl/glsl_front.h b/src/gl/glsl_front.h
+index b6c0bb0..6c188ab 100644
+--- a/src/gl/glsl_front.h
++++ b/src/gl/glsl_front.h
+@@ -10,8 +10,18 @@ int glsl_idchar(int c);
+ 
+ // The source with its macros expanded and its conditions decided, or NULL: then it is left as it was.
+ char *glsl_preprocess(const char *source, int version);
+-// The source with the int to float conversions of GLSL 1.20 written out, or NULL when there is nothing to write.
+-char *glsl_convert(const char *source);
++// A uniform with an initializer (GLSL 1.20), which OpenGL ES does not know: its value, to be set at each link.
++typedef struct glsl_uniform_s {
++    struct glsl_uniform_s *next;
++    char *name;
++    char base;              // 'f' float, 'i' int or bool
++    int cols, rows, count;  // rows components a column; count elements
++    double v[];
++} glsl_uniform_t;
++void glsl_free_uniforms(glsl_uniform_t **list);
++// The source with the int to float conversions of GLSL 1.20 written out and the initializers of uniforms taken out, or NULL
++// when there is nothing to write. `uniforms` may be NULL: then those initializers stay.
++char *glsl_convert(const char *source, glsl_uniform_t **uniforms);
+ // The converted ESSL 1.00 as ESSL 3.00, or NULL when it is not ESSL 1.00.
+ char *glsl_essl300(const char *source, int vertex);
+ // A name of the shader that OpenGL ES 3 reserves is written otherwise in what ES compiles: there and back.
+diff --git a/src/gl/program.c b/src/gl/program.c
+index a0e17e1..ad6cf99 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -17,6 +17,7 @@
+ #include "loader.h"
+ #include "shaderconv.h"
+ #include "fpe_shader.h"
++#include "uniform_es3.h"
+ 
+ //#define DEBUG
+ #ifdef DEBUG
+@@ -485,7 +486,7 @@ GLint APIENTRY_GL4ES gl4es_glGetUniformLocation(GLuint program, const GLchar *na
+         kh_foreach_value(glprogram->uniform, m,
+             if(strlen(m->name)==l && strncmp(m->name, name, l)==0) {
+                 res = m->id;
+-                if(index>m->size) {
++                if(index>=m->size) {
+                     res = -1;   // too big !
+                 } else
+                     res += index;
+@@ -762,6 +763,38 @@ void APIENTRY_GL4ES gl4es_glProgramBinary(GLuint program, GLenum binaryFormat, c
+         errorShim(GL_INVALID_OPERATION);
+ }
+ 
++// What the shaders give their uniforms to begin with (GLSL 1.20), set after each link. One the linker left out is not there,
++// and of an array only the elements up to the last one that is read are.
++static void set_initial(program_t *glprogram) {
++    khash_t(shaderlist) *shaders = glstate->glsl->shaders;
++    for (int i=0; i<glprogram->attach_size; i++) {
++        khint_t s = kh_get(shaderlist, shaders, glprogram->attach[i]);
++        for (const glsl_uniform_t *u = s==kh_end(shaders) ? NULL : kh_value(shaders, s)->uniforms; u; u = u->next) {
++            const int cells = u->cols*u->rows;
++            for (int k=0; k<u->count; k++) {
++                uniform_t *m, *found = NULL;
++                char element[176];
++                snprintf(element, sizeof element, k ? "%s[%d]" : "%s", u->name, k);
++                kh_foreach_value(glprogram->uniform, m, if (!strcmp(m->name, element)) { found = m; break; })
++                if (!found) continue;
++                GLfloat f[16];
++                GLint whole[4];
++                for (int n=0; n<cells; n++) if (u->base=='f') f[n] = u->v[k*cells+n]; else whole[n] = u->v[k*cells+n];
++                APPLY_PROGRAM(glprogram->id, glprogram);
++                // Each of these refuses a uniform of another type.
++                if (u->base!='f') GoUniformiv(glprogram, found->id, u->rows, 1, whole);
++                else if (u->cols==1) GoUniformfv(glprogram, found->id, u->rows, 1, f);
++                else if (u->cols!=u->rows) {
++                    static const GLenum type[3][3] = {{0, GL_FLOAT_MAT2x3, GL_FLOAT_MAT2x4}, {GL_FLOAT_MAT3x2, 0, GL_FLOAT_MAT3x4}, {GL_FLOAT_MAT4x2, GL_FLOAT_MAT4x3, 0}};
++                    gl4es_glProgramUniformRect(glprogram, found->id, type[u->cols-2][u->rows-2], f);
++                } else if (u->cols==2) GoUniformMatrix2fv(glprogram, found->id, 1, GL_FALSE, f);
++                else if (u->cols==3) GoUniformMatrix3fv(glprogram, found->id, 1, GL_FALSE, f);
++                else GoUniformMatrix4fv(glprogram, found->id, 1, GL_FALSE, f);
++            }
++        }
++    }
++}
++
+ void APIENTRY_GL4ES gl4es_glLinkProgram(GLuint program) {
+     DBG(printf("glLinkProgram(%d)\n", program);)
+     FLUSH_BEGINEND;
+@@ -828,6 +861,7 @@ void APIENTRY_GL4ES gl4es_glLinkProgram(GLuint program) {
+         DBG(printf(" link status = %d\n", glprogram->linked);)
+         if(glprogram->linked) {
+             fill_program(glprogram);
++            set_initial(glprogram);
+             noerrorShimNoPurge();
+         } else {
+             // should DBG the linker error?
+diff --git a/src/gl/shader.c b/src/gl/shader.c
+index fe72446..b1967d6 100644
+--- a/src/gl/shader.c
++++ b/src/gl/shader.c
+@@ -59,6 +59,9 @@ GLuint APIENTRY_GL4ES gl4es_glCreateShader(GLenum shaderType) {
+         free(glshader->source);
+         glshader->source = NULL;
+     }
++    glsl_free_uniforms(&glshader->uniforms);
++    glsl_free_uniforms(&glshader->sourced);
++    glshader->uncompiled = 0;
+     glshader->need.need_texcoord = -1;
+ 
+     // all done
+@@ -77,6 +80,8 @@ void actualy_deleteshader(GLuint shader) {
+                 free(glshader->source);
+             if(glshader->converted)
+                 free(glshader->converted);
++            glsl_free_uniforms(&glshader->uniforms);
++            glsl_free_uniforms(&glshader->sourced);
+             free(glshader);
+         }
+     }
+@@ -122,6 +127,12 @@ void APIENTRY_GL4ES gl4es_glCompileShader(GLuint shader) {
+     CHECK_SHADER(void, shader)
+ 
+     glshader->compiled = 1;
++    if(glshader->uncompiled) {
++        glsl_free_uniforms(&glshader->uniforms);
++        glshader->uniforms = glshader->sourced;
++        glshader->sourced = NULL;
++        glshader->uncompiled = 0;
++    }
+     LOAD_GLES2(glCompileShader);
+     if(gles_glCompileShader) {
+         gles_glCompileShader(glshader->id);
+@@ -153,6 +164,8 @@ void APIENTRY_GL4ES gl4es_glShaderSource(GLuint shader, GLsizei count, const GLc
+         return;
+     }
+     CHECK_SHADER(void, shader)
++    glsl_free_uniforms(&glshader->sourced);
++    glshader->uncompiled = 1;
+     // get the size of the shader sources and than concatenate in a single string
+     int l = 0;
+     for (int i=0; i<count; i++) l+=(length && length[i] >= 0)?length[i]:strlen(string[i]);
+@@ -176,7 +189,7 @@ void APIENTRY_GL4ES gl4es_glShaderSource(GLuint shader, GLsizei count, const GLc
+         if(glstate->glsl->es2 && !strncmp(glshader->source, "#version 100", 12))
+             glshader->converted = strdup(glshader->source);
+         else
+-            glshader->converted = ConvertShader(glshader->source, glshader->type==GL_VERTEX_SHADER?1:0, &glshader->need);
++            glshader->converted = ConvertShader(glshader->source, glshader->type==GL_VERTEX_SHADER?1:0, &glshader->need, &glshader->sourced);
+         if(strstr(glshader->source, "// gl4es flat\n") && glshader->converted)
+             glshader->converted = flat_shader(glshader->converted, glshader->type==GL_VERTEX_SHADER);
+         // send source to GLES2 hardware if any
+@@ -234,7 +247,8 @@ void redoShader(GLuint shader, shaderconv_need_t *need) {
+         return;
+     free(glshader->converted);
+     memcpy(&glshader->need, need, sizeof(shaderconv_need_t));
+-    glshader->converted = ConvertShader(glshader->source, glshader->type==GL_VERTEX_SHADER?1:0, &glshader->need);
++    glshader->converted = ConvertShader(glshader->source, glshader->type==GL_VERTEX_SHADER?1:0, &glshader->need, &glshader->sourced);
++    glshader->uncompiled = 1;
+     // send source to GLES2 hardware if any
+     gles_glShaderSource(shader, 1, (const GLchar * const*)((glshader->converted)?(&glshader->converted):(&glshader->source)), NULL);
+     // recompile...
+diff --git a/src/gl/shader.h b/src/gl/shader.h
+index 6f85d7c..2d9a42d 100644
+--- a/src/gl/shader.h
++++ b/src/gl/shader.h
+@@ -4,6 +4,7 @@
+ #include "khash.h"
+ #include "gles.h"
+ #include "oldprogram.h"
++#include "glsl_front.h"
+ #include <stdint.h>
+ 
+ typedef struct shaderconv_need_s {
+@@ -29,6 +30,9 @@ typedef struct shader_s {
+     oldprogram_t   *old;     // in case the shader is an old ARB ASM-like program
+     char*           source; // original source of the shader (or converted if coming from "old")
+     char*           converted;  // converted source (or null if nothing)
++    glsl_uniform_t* uniforms;   // the uniforms the compiled source initializes, set at each link
++    glsl_uniform_t* sourced;    // those of a source that is not compiled yet
++    int             uncompiled; // whether there is such a source
+     // shaderconv
+     shaderconv_need_t  need;    // the varying need / provide of the shader
+ } shader_t;
+diff --git a/src/gl/shaderconv.c b/src/gl/shaderconv.c
+index 4b7227d..1fba95d 100644
+--- a/src/gl/shaderconv.c
++++ b/src/gl/shaderconv.c
+@@ -439,8 +439,9 @@ static const char* gl4es_VertexAttrib = "_gl4es_VertexAttrib_";
+ char gl_VA[MAX_VATTRIB][32] = {0};
+ char gl4es_VA[MAX_VATTRIB][32] = {0};
+ 
+-char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
++char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need, glsl_uniform_t **uniforms)
+ {
++  if(uniforms) glsl_free_uniforms(uniforms);
+   #define ShadAppend(S) Tmp = gl4es_append(Tmp, &tmpsize, S)
+ 
+   if(gl_VA[0][0]=='\0') {
+@@ -480,7 +481,7 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
+         plain = strdup(pBuffer);
+       }
+       if(plain) {
+-        char* typed = glsl_convert(plain);
++        char* typed = glsl_convert(plain, uniforms);
+         if(typed) { free(plain); plain = typed; }
+         if(pBuffer!=pEntry) free(pBuffer);
+         pBuffer = plain;
+diff --git a/src/gl/shaderconv.h b/src/gl/shaderconv.h
+index ff6ed4c..290f68c 100644
+--- a/src/gl/shaderconv.h
++++ b/src/gl/shaderconv.h
+@@ -4,7 +4,7 @@
+ #include "gles.h"
+ #include "program.h"
+ 
+-char* ConvertShader(const char* pBuffer, int isVertex, shaderconv_need_t *need);
++char* ConvertShader(const char* pBuffer, int isVertex, shaderconv_need_t *need, glsl_uniform_t **uniforms);
+ 
+ int isBuiltinAttrib(const char* name);
+ int isBuiltinMatrix(const char* name);
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index 729561a..eb7d44b 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -929,6 +929,7 @@ void gl4es_glProgramUniformRect(struct program_s *glprogram, GLint location, GLe
+     khint_t k = kh_get(uniformlist, glprogram->uniform, location);
+     if (k==kh_end(glprogram->uniform)) return;
+     uniform_t *m = kh_value(glprogram->uniform, k);
++    if (m->type!=type) { errorShim(GL_INVALID_OPERATION); return; }
+     memcpy((char*)glprogram->cache.cache + m->cache_offs, value, uniformsize(type));
+     rect_PTR send = NULL;
+     switch (type) {

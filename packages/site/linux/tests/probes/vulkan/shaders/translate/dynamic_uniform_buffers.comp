@@ -1,0 +1,6 @@
+#version 450
+// An array of uniform buffers named by a number the shader reads (UniformBufferArrayDynamicIndexing).
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0) uniform U { uvec4 v; } u[3];
+layout(set = 0, binding = 3) buffer O { uint which, o[8]; };
+void main() { for (int i = 0; i < 3; i++) o[i] = u[(which + i) % 3].v.y; }

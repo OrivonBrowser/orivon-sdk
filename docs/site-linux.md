@@ -30,7 +30,16 @@ On Windows, build in WSL; a program already built, with `"build": false`, serves
 - Every library is static: a Makefile that links with `-l` alone names what each library needs in turn, as `-lcairo -lpixman-1 -lfreetype`, or asks `orivon-pkg-config --static --libs`.
 - A configure script that is not autoconf's gets the compiler in `CC`, `CXX` and their like but no `--host`, and may take your computer's compiler where it cannot run what it built: give it its own option for a cross build through `linux.build.configure`.
 - `wasm-ld: function signature mismatch` in a link means that call stops the program: declare the function as it is defined. A `wasm-opt` `parse exception` after it has the same cause.
-- A build that runs a program it has just compiled, a code generator for one, fails: that program is built for the web. Build it with your computer's compiler.
+- A build that runs a program it has just compiled, a code generator for one, stops with `Exec format error`: that program is built for the web. Meson runs it with `wasix-run` (Node.js 24), which comes with `orivon-sdk` in the project's `node_modules/.bin`. For `make` and CMake, tell your computer's kernel once, in the project's folder and until it starts again, to hand such programs to `wasix-run`:
+
+  ```bash
+  printf '#!/bin/sh\nexec %s --unmarked --dir / --cwd "$PWD" "$@"\n' "$PWD/node_modules/.bin/wasix-run" | sudo tee /usr/local/bin/orivon-run
+  sudo chmod +x /usr/local/bin/orivon-run
+  echo ':orivon:M::\x00asm::/usr/local/bin/orivon-run:' | sudo tee /proc/sys/fs/binfmt_misc/register
+  ```
+
+- A variable that a header of old C defines is a `duplicate symbol`: `-fcommon` does nothing here. `"LDFLAGS=-Wl,--allow-multiple-definition"` in `linux.build.configure` takes the first.
+- The kit's compiler is clang, which trusts C's aliasing rules more than gcc does: old C that reads one struct through a pointer to another is built with no error and goes wrong as it runs (Grace drew no letters, with clang on Linux too). `"CFLAGS=-O2 -fno-strict-aliasing"` in `linux.build.configure`.
 - `configure` runs in `build/orivon`, apart from the sources. Where that build fails (a script that looks for a file beside itself without `$srcdir`), it is built in a copy of them, `build/orivon-src`, which takes your later changes. A folder already configured for your computer still stops: run `make distclean` first.
 - Qt's own tools, `lrelease` among them, come with the `qt6` set and are on the build's `PATH`.
 - The libraries keep their protocol tables to themselves, so a program may carry a generated copy of its own of a protocol a toolkit speaks too (`xdg-shell` is the common one), as on Linux.
@@ -47,14 +56,14 @@ On Windows, build in WSL; a program already built, with `"build": false`, serves
 |---|---|
 | `program` | The WebAssembly program; left out where the build makes it |
 | `args`, `env` | What the program is started with |
-| `files` | A folder of data the program reads, shipped with the site |
+| `files` | A folder of data the program reads, shipped with the site. The program starts in `/orivon/app` and finds the folder there under its own name: with `"files": "wad"`, `wad/game.wad` |
 | `alone` | Patterns of files kept out of the packs, such as `["music/**"]` |
 | `microphone` | `true` where the program records and the build does not see it, as in an SDL program ([sound](../packages/site/linux/docs/sound.md)) |
 | `build` | `false`: nothing is built. `true` or left out: built where the folder has a build system and no `program` is written. An object says how: `libs` (sets), `kind` (`fork` or `eh`), `program`, `configure` (passed to your configure step) |
 
 A dependency that no set holds is named and the build stops. `kind` is `fork` for C programs and C toolkits and `eh` for C++ with exceptions (Qt); every object of a program is one kind.
 
-The site asks Orivon for a cross-origin isolated page, and for `fs` only where the program is given files. Both are printed when the manifest is written. Name a size with it, `capabilities.fs.quotaBytes` in orivon.json (1073741824 is 1 GiB), or a program writing in a loop can fill the person's disk: `build` and `check` say where none is named. For a site that people use already, name more than they keep: a person past the size can save nothing new. A program that reads the keyboard through `libxkbcommon`, linked with it or opened while it runs (`libxkbcommon.so.0`), is given one small file, and its site asks for `fs` too; one that only opens EGL's, Vulkan's or Wayland's libraries is not. A program given no files sees an empty folder in which it can make nothing: to look up a name answers `ENOENT`, to make one `EACCES`, even below `/tmp` and `/dev/shm`, so there is no POSIX shared memory and no gamepad; only devices with nothing stored, as `/dev/null`, `/dev/zero` and `/dev/urandom`, open. A program that needs either is given a folder, however small (`"files"`).
+The site asks Orivon for a cross-origin isolated page, and for `fs` only where the program is given files. Both are printed when the manifest is written. Name a size with it, `capabilities.fs.quotaBytes` in orivon.json (1073741824 is 1 GiB), or a program writing in a loop can fill the person's disk: `build` and `check` say where none is named. For a site that people use already, name more than they keep: a person past the size can save nothing new. A program that reads the keyboard through `libxkbcommon`, linked with it or opened while it runs (`libxkbcommon.so.0`), is given one small file (the keyboard data, where it makes a keymap itself), and its site asks for `fs` too; one that only opens EGL's, Vulkan's or Wayland's libraries is not. A program given no files sees an empty folder in which it can make nothing: to look up a name answers `ENOENT`, to make one `EACCES`, even below `/tmp` and `/dev/shm`, so there is no POSIX shared memory and no gamepad; only devices with nothing stored, as `/dev/null`, `/dev/zero` and `/dev/urandom`, open. A program that needs either is given a folder, however small (`"files"`).
 
 ## A page of your own
 

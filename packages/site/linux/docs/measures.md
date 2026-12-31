@@ -146,7 +146,7 @@ with a load of 8 to 40, so only the large differences mean something. "Back" is 
 | mpv `--vo=wlshm`, a 640x360 clip in a loop | 7010 ms | 1410 ms | 35 ms | 5950 ms | 202 ms |
 
 Seen again, none of them had anything uploaded or drawn while away (SDL 2 `--vsync`: one frame a second read before frames of a
-graphics decoder were left unread too). The GL programs drew one frame a second. Doom goes on with its game and mixes its sound;
+graphics decoder were left unread too). The GL programs drew one frame a second. Doom goes on with its game and mixes its sound (its music alone, made note by note, can take most of a core on a busy machine, seen or hidden; with `-nosound` no thread of a hidden tab takes more than 1%);
 mpv goes on decoding, which is its own work (in a background tab the browser also gives it less of a loaded processor).
 
 Video is decoded and scaled by WebAssembly, without the hand-written processor code of a Linux build, so a large video

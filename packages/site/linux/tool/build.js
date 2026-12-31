@@ -1,6 +1,7 @@
 // @ts-check
 // Fetches the compiler, the C library and the project's libraries, runs the project's own build with them, and lays the
 // program and what it reads while running into program/.
+import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
@@ -12,7 +13,8 @@ import { LinuxError } from './errors.js'
 import { compilerEnv, ensureKit } from './kit.js'
 import { addLibs, pkgEnv, setsMark } from './libs.js'
 import { locked } from './lock.js'
-import { choose, CMAKE_QUERY, cmakeElsewhere, natives, programs } from './product.js'
+import { choose, CMAKE_QUERY, cmakeAhead, cmakeElsewhere, mesonAhead, natives, programs } from './product.js'
+import { resourceFlags } from './resources.js'
 import { need, run } from './run.js'
 import { SETS } from './sets.js'
 
@@ -96,16 +98,25 @@ async function buildEnv (/** @type {Project} */ project, /** @type {NodeJS.Proce
   mkdirSync(own, { recursive: true })
   writeFileSync(join(own, 'strip'), STRIP, { mode: 0o755 })
   const path = `${own}${delimiter}${buildPath(kit, shown.ORIVON_PREFIX, dir, base.PATH)}`
+  // A Makefile's own LDFLAGS may be a default that one of the environment would take the place of; meson reads its cross file.
+  const flags = ['configure', 'cmake'].includes(project.system) && base.LDFLAGS === undefined ? resourceFlags(dir) : []
   // Every library here is static: a program links what a .pc file calls private too, which --static alone lists.
-  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...compilerEnv(base), ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
+  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...(flags.length === 0 ? {} : { LDFLAGS: flags.join(' ') }), ...compilerEnv(kit, base), ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
 }
 
 /**
  * Meson reads a compiler's version from the first number it prints, and the kit's prints its driver's before clang's: a
- * project that asks for C17 or C++20 was told that this compiler has neither.
+ * project that asks for C17 or C++20 was told that this compiler has neither. It also writes the C++ library a .pc file
+ * names as a path in the sysroot it was shown, and in the fork build a program with C++ in it is linked with another one's.
  */
 const compiler = (/** @type {string} */ name) => `#!/bin/sh
-if [ "$*" = --version ]; then ${name} --version | sed '1,/clang version/{/clang version/!d;}'; else exec ${name} "$@"; fi
+if [ "$*" = --version ]; then ${name} --version | sed '1,/clang version/{/clang version/!d;}'; exit; fi
+for arg do
+  shift
+  case $arg in */sysroots/*/libc++.a) arg=-lc++ ;; */sysroots/*/libc++abi.a) arg=-lc++abi ;; esac
+  set -- "$@" "$arg"
+done
+exec ${name} "$@"
 `
 
 /** A second cross file for meson: the compiler as it reads it, and GLib's tools, which run while building and are this computer's. */
@@ -122,7 +133,8 @@ export function mesonTools (/** @type {string} */ dir, /** @type {NodeJS.Process
     writeFileSync(at, compiler(String(name)), { mode: 0o755 })
     found.push(`${key} = '${at}'`)
   }
-  writeFileSync(file, `[binaries]\n${found.join('\n')}\n`)
+  const flags = resourceFlags(dir).map((flag) => `'${flag}'`).join(', ')
+  writeFileSync(file, `[binaries]\n${found.join('\n')}\n${flags === '' ? '' : `[built-in options]\nc_link_args = [${flags}]\ncpp_link_args = [${flags}]\n`}`)
   return ['--cross-file', file]
 }
 
@@ -130,6 +142,27 @@ export function mesonTools (/** @type {string} */ dir, /** @type {NodeJS.Process
 const autotoolsOf = (/** @type {string} */ text) => /** @type {[string, RegExp][]} */ ([['intltoolize', /(AC|IT)_PROG_INTLTOOL/], ['libtoolize', /(LT_INIT|AC_PROG_LIBTOOL)/], ['autopoint', /AM_GNU_GETTEXT/], ['gtkdocize', /GTK_DOC_CHECK/]])
   .flatMap(([tool, macro]) => (macro.test(text) ? [tool] : []))
 const unexpanded = (/** @type {string} */ path) => read(path).match(/^\s*((AC|AM|IT|LT|PKG|GLIB|GTK)_[A-Z0-9_]+)\(/m)?.[1]
+
+/**
+ * No precompiled headers: the kit's compiler compiles some files a second time with a flag the header was not made with, and clang then
+ * refuses the header. A source that stands on its own is built the same without them.
+ */
+export const NO_PCH = { meson: '-Db_pch=false', cmake: '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON', qmake: 'CONFIG-=precompile_header' }
+
+/**
+ * `make -B` makes the Makefile itself again too, by a `.DEFAULT` rule where a project has one for the systems it builds on
+ * (`make linux`), and stops there: an empty rule of its own leaves the file alone.
+ * @param {string} dir
+ */
+export function remade (dir) {
+  const file = ['GNUmakefile', 'makefile', 'Makefile'].find((name) => existsSync(join(dir, name)))
+  return file !== undefined && /^\.DEFAULT\s*:/m.test(read(join(dir, file))) ? [`--eval=${file}: ;`] : []
+}
+
+/** Stops before the compiler runs where the build makes several programs and nothing says which one is meant. */
+export function oneIsMeant (/** @type {Pick<Project, 'program' | 'name'>} */ project, /** @type {string} */ out, /** @type {string[]} */ ahead) {
+  if (project.program === undefined && ahead.length > 1 && choose(ahead, undefined, project.name) === undefined) throw new LinuxError(noChoice(out, ahead, undefined))
+}
 
 /**
  * Configures and compiles. Answers the folder that holds the products and, but for a Makefile, how to install them.
@@ -141,7 +174,7 @@ async function compile (project, env) {
   const out = join(dir, 'build/orivon')
   const stage = join(dir, 'build/orivon-stage')
   // What was configured with another compiler, other libraries or other arguments is configured again.
-  const stamp = JSON.stringify([env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, setsMark(String(env.ORIVON_PREFIX), project.libs), ['qt', 'sdl'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
+  const stamp = JSON.stringify([NO_PCH, env.ORIVON_KIT, env.ORIVON_PREFIX, env.PKG_CONFIG, configure, project.libs, setsMark(String(env.ORIVON_PREFIX), project.libs), ['qt', 'sdl', 'static'].map((name) => read(join(HERE, `cmake/${name}.cmake`)))])
   if (system !== 'make') {
     if (existsSync(out) && read(join(out, '.orivon-configured')) !== stamp) for (const old of [out, `${out}-src`]) rmSync(old, { recursive: true, force: true })
     mkdirSync(out, { recursive: true })
@@ -151,21 +184,25 @@ async function compile (project, env) {
     if (!existsSync(join(out, 'build.ninja'))) {
       await run('meson', ['setup', out, dir, '--cross-file', join(String(env.ORIVON_KIT), 'share/orivon.meson'), ...mesonTools(dir, env), `--prefix=${PREFIX}`, '--buildtype=release', '-Ddefault_library=static',
         // Every library here is static, and what its .pc file calls private is linked only when meson asks with --static.
-        '-Dprefer_static=true', ...configure], { cwd: dir, env, say, log: () => read(join(out, 'meson-logs/meson-log.txt')) })
+        '-Dprefer_static=true', NO_PCH.meson, ...configure], { cwd: dir, env, say, log: () => read(join(out, 'meson-logs/meson-log.txt')) })
     }
+    oneIsMeant(project, out, mesonAhead(out, execFileSync('meson', ['introspect', '--targets', out], { env, encoding: 'utf8', maxBuffer: 1 << 28 })))
     await run('ninja', ['-C', out], { env, say })
     return { out, install: () => run('meson', ['install', '-C', out, '--no-rebuild', '--destdir', stage], { env, say }) }
   }
   if (system === 'cmake') {
     const qt = project.libs.includes('qt6')
-    const more = qt ? [`-DQT_HOST_PATH=${join(String(env.ORIVON_PREFIX), 'host/linux-x64')}`, `-DCMAKE_PROJECT_INCLUDE=${join(HERE, 'cmake/qt-wayland.cmake')}`] : []
+    // CMake takes one file here until 3.29: Qt's includes the other.
+    const more = [`-DCMAKE_PROJECT_INCLUDE=${join(HERE, qt ? 'cmake/qt-wayland.cmake' : 'cmake/static.cmake')}`]
+    if (qt) more.push(`-DQT_HOST_PATH=${join(String(env.ORIVON_PREFIX), 'host/linux-x64')}`)
     const sdl = project.libs.some((name) => name.startsWith('sdl'))
     const toolchain = qt ? join(HERE, 'cmake/qt.cmake') : sdl ? join(HERE, 'cmake/sdl.cmake') : join(String(env.ORIVON_KIT), 'share/orivon.cmake')
     // CMake's FindVulkan carries no link flags, and SDL opens Vulkan by its soname: the driver linked in answers that only with these.
     if (sdl && project.libs.includes('vulkan')) more.push('-DORIVON_VULKAN=ON')
     mkdirSync(join(out, dirname(CMAKE_QUERY)), { recursive: true })
     writeFileSync(join(out, CMAKE_QUERY), '')
-    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
+    await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', NO_PCH.cmake, `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
+    oneIsMeant(project, out, cmakeAhead(out))
     await run('cmake', ['--build', out, '--parallel', '2'], { env, say })
     return { out, install: () => run('cmake', ['--install', out], { env: { ...env, DESTDIR: stage }, say }) }
   }
@@ -190,7 +227,7 @@ async function compile (project, env) {
       // -after: what a static Qt needs comes last on the link line, after what the project names.
       // Shared Qt loads the portal's platform theme when the session names it; a static one links it in, as cmake/qt-wayland.cmake does.
       const theme = existsSync(join(String(env.ORIVON_PREFIX), 'plugins/platformthemes/libqxdgdesktopportal.a')) ? ['QTPLUGIN.platformthemes+=qxdgdesktopportal'] : []
-      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', ...theme, ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
+      await run(join(String(env.ORIVON_PREFIX), 'bin/qmake'), [join(dir, pro), 'CONFIG+=release', NO_PCH.qmake, ...theme, ...configure, '-after', `QMAKE_LIBS+=${last}`], { cwd: out, env, say })
     }
     await run('make', ['-j2'], { cwd: out, env, say })
     return { out }
@@ -206,7 +243,7 @@ async function compile (project, env) {
   }
   // A Makefile often says `pkg-config` where a build system takes $(PKG_CONFIG): that name answers for the kit's libraries too.
   // Make does not see a library that changed: with another stamp than the last build's, everything is made again.
-  const again = read(mark) === stamp ? [] : ['-B']
+  const again = read(mark) === stamp ? [] : ['-B', ...remade(dir)]
   const shim = mkdtempSync(join(tmpdir(), 'pkg-config-'))
   try {
     writeFileSync(join(shim, 'pkg-config'), `#!/bin/sh\nPATH='${(env.PATH ?? '').replaceAll("'", "'\\''")}' exec orivon-pkg-config --static "$@"\n`, { mode: 0o755 })
@@ -286,7 +323,7 @@ export async function buildProgram (dir, options) {
 export function noChoice (/** @type {string} */ out, /** @type {string[]} */ found, /** @type {string | undefined} */ asked) {
   if (found.length === 0) return `the build made no program in ${out}: where the project puts it elsewhere, name the file ("linux.build.program" in orivon.json)`
   if (asked !== undefined) return `the build made no program "${asked}" ("linux.build.program" in orivon.json), only: ${found.join(', ')}`
-  return `the build made ${found.length} programs: name one ("linux.build.program" in orivon.json): ${found.join(', ')}`
+  return `the build makes ${found.length} programs: name one ("linux.build.program" in orivon.json): ${found.join(', ')}`
 }
 
 /** `make linux`: the same source for this computer. */

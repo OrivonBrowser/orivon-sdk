@@ -170,6 +170,11 @@ describe('Settings', () => {
     await expect(portal(c, 'Settings', 'ReadOne', 'ss', ['x', 'y'])).rejects.toThrow('NotFound')
   })
 
+  it('names no input method module, so that GTK 4 takes the display\'s and shows what is composed', async () => {
+    const { c } = await start()
+    expect((await portal(c, 'Settings', 'ReadOne', 'ss', ['org.gnome.desktop.interface', 'gtk-im-module']))[0]).toEqual(new Variant('s', ''))
+  })
+
   it('names the high contrast theme, light and dark, which is what GTK 3 reads', async () => {
     const { c, change } = await start()
     const theme = async (): Promise<unknown> => (await portal(c, 'Settings', 'ReadOne', 'ss', ['org.gnome.desktop.interface', 'gtk-theme']))[0]

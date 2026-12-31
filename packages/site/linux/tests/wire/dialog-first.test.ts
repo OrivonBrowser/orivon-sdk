@@ -31,3 +31,19 @@ describe('a dialog that draws before its parent', () => {
     expect(over?.active).toBe(true)
   })
 })
+
+describe('a second window that draws before the first', () => {
+  it('stays above it: the first fills the canvas and would cover it whole', async () => {
+    const { server } = start()
+    server.resize(400, 300, 1)
+    const program = new Program(server)
+    const first = await window(program, [], 64, false)
+    const second = await window(program)
+    program.request(first.xdg, 'ack_configure', program.of('configure').filter(e => e.id === first.xdg).at(-1)?.args[0] as number)
+    program.request(first.surface, 'attach', first.buffer, 0, 0)
+    program.request(first.surface, 'commit')
+    await program.settle()
+    expect(server.windows.toplevels.map(w => [w.maximized, server.windows.hidden(w)])).toEqual([[true, false], [false, false]])
+    expect(server.windows.toplevels[1]?.surface.toplevel?.resource.id).toBe(second.toplevel)
+  })
+})

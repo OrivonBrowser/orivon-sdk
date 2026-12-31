@@ -10,3 +10,4 @@ env=$(ORIVON_BUILD=fork node "$SDK" linux env)
 eval "$env"
 orivon-cc "$work/a.c" -o "$work/a.wasm"
 WORK="$work/cases" PROGRAM="$work/a.wasm" SDK="$SDK" node "$here/settings.mjs"
+sh "$here/pch.sh" "$work/pch"

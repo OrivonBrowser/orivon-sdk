@@ -73,7 +73,7 @@ export const PROVIDES = {
   'gtk4': 'gtk4', 'gtk+-3.0': 'gtk3', 'gtk+-wayland-3.0': 'gtk3', 'gdk-3.0': 'gtk3', 'gtk+-unix-print-3.0': 'gtk3', sdl2: 'sdl2', SDL2: 'sdl2', SDL2_image: 'sdl2', SDL2_ttf: 'sdl2', SDL2_mixer: 'sdl2', SDL2_net: 'sdl2', sdl3: 'sdl3', SDL3: 'sdl3', alsa: 'sdl3', libpulse: 'sdl3', 'libpulse-simple': 'sdl3',
   Qt6: 'qt6', Qt6Widgets: 'qt6', Qt6Core: 'qt6', Qt6Gui: 'qt6', Qt6Qml: 'qt6', Qt6Quick: 'qt6', Qt6Svg: 'qt6', egl: 'gl', glesv2: 'gl', 'wayland-egl': 'gl', OpenGL: 'libgl', gl: 'libgl', glut: 'libgl', GLUT: 'libgl', glu: 'libgl', GLU: 'libgl', vulkan: 'vulkan', Vulkan: 'vulkan', x11: 'x11', X11: 'x11', xcb: 'x11', xt: 'x11', xaw7: 'x11', xmu: 'x11', xext: 'x11', xpm: 'x11', xft: 'x11', xrender: 'x11', xrandr: 'x11', xi: 'x11', xinerama: 'x11', xcursor: 'x11', xfixes: 'x11', sm: 'x11', ice: 'x11', Xm: 'x11',
   sqlite3: 'base', SQLite3: 'base', hunspell: 'base', libutf8proc: 'base', 'libdecor-0': 'base', 'icu-uc': 'icu', 'icu-i18n': 'icu', 'icu-io': 'icu', ICU: 'icu',
-  'wayland-client': 'base', 'glib-2.0': 'base', 'gio-2.0': 'base', cairo: 'base', pango: 'base', pangocairo: 'base', 'dbus-1': 'base', zlib: 'base', libpng: 'base'
+  'wayland-client': 'base', 'glib-2.0': 'base', 'gio-2.0': 'base', cairo: 'base', pango: 'base', pangocairo: 'base', 'dbus-1': 'base', zlib: 'base', libpng: 'base', libjpeg: 'base', libturbojpeg: 'base'
 }
 
 /** The sets `names` stand on, in the order they are unpacked. */

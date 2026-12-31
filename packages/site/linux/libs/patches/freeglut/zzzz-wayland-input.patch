@@ -1,0 +1,420 @@
+Input under Wayland: shift, control and the other modifiers reach the key and glutGetModifiers, a held key repeats, a wheel's notch is one step with X's sign, and each event goes to the window it was made in. Upstream leaves the modifiers event empty and gives every event to the current window.
+diff --git a/src/wayland/fg_input_devices_wl.c b/src/wayland/fg_input_devices_wl.c
+index c16fbac..17aae3a 100644
+--- a/src/wayland/fg_input_devices_wl.c
++++ b/src/wayland/fg_input_devices_wl.c
+@@ -63,40 +63,68 @@ void fghPointerSetCursor( SFG_Window* window,
+ }
+ 
+ /*
+- * This function will interpret a keyboard keysym, and call the
+- * possible callbacks accordingly.
++ * The window of a surface the compositor names. Input goes there, whatever window the program made current meanwhile;
++ * a window that is gone has none.
+  */
+-void fghKeyboardInterpretKeysym(  SFG_Window* window,
+-                                  uint32_t key,
+-                                  xkb_keysym_t sym,
+-                                  uint32_t state )
+-{
+-    FGCBKeyboardUC keyboard_cb;
+-    FGCBSpecialUC special_cb;
+-    FGCBUserData keyboard_ud;
+-    FGCBUserData special_ud;
+-    char string[16];
+-    int special = -1;
+-
+-    /* GLUT API tells us to have two separate callbacks, one for
+-     * the ASCII translateable keypresses, and one for all the
+-     * others, which need to be translated to GLUT_KEY_Xs... */
+-    if( state )
++static SFG_Window* fghWindowIn( SFG_List* list, struct wl_surface* surface )
++{
++    SFG_Window *win, *child;
++    for( win = (SFG_Window*)list->First; win; win = (SFG_Window*)win->Node.Next )
+     {
+-        keyboard_cb = (FGCBKeyboardUC)( FETCH_WCB( *window, Keyboard ));
+-        special_cb  = (FGCBSpecialUC) ( FETCH_WCB( *window, Special  ));
+-        keyboard_ud = FETCH_USER_DATA_WCB( *window, Keyboard );
+-        special_ud  = FETCH_USER_DATA_WCB( *window, Special  );
++        if( win->Window.pContext.surface == surface )
++            return win;
++        if( ( child = fghWindowIn( &win->Children, surface ) ) )
++            return child;
+     }
+-    else
++    return NULL;
++}
++static struct wl_surface *fghPointerSurface, *fghKeyboardSurface, *fghTouchSurface;
++static SFG_Window* fghWindowOf( struct wl_surface* surface )
++{
++    return surface ? fghWindowIn( &fgStructure.Windows, surface ) : NULL;
++}
++
++/* What glutGetModifiers answers inside a callback, as under X. */
++static int fghModifiers( void )
++{
++    static const struct { const char* name; int bit; } of[] = {
++        { XKB_MOD_NAME_SHIFT, GLUT_ACTIVE_SHIFT }, { XKB_MOD_NAME_CAPS, GLUT_ACTIVE_SHIFT },
++        { XKB_MOD_NAME_CTRL, GLUT_ACTIVE_CTRL }, { XKB_MOD_NAME_ALT, GLUT_ACTIVE_ALT },
++        { XKB_MOD_NAME_LOGO, GLUT_ACTIVE_SUPER } };
++    struct xkb_state* state = fgDisplay.pDisplay.xkb_state;
++    int ret = 0;
++    unsigned int i;
++    for( i = 0; state && i < sizeof( of ) / sizeof( *of ); i++ )
++        if( xkb_state_mod_name_is_active( state, of[i].name, XKB_STATE_MODS_EFFECTIVE ) > 0 )
++            ret |= of[i].bit;
++    return ret;
++}
++#define INVOKE_INPUT(window,cbname,arg_list) do { \
++        fgState.Modifiers = fghModifiers( ); \
++        INVOKE_WCB( window, cbname, arg_list ); \
++        fgState.Modifiers = INVALID_MODIFIERS; } while( 0 )
++
++/*
++ * One key down or up: what types a character goes to the keyboard callback, every other key GLUT names to the special one.
++ */
++static void fghKeyboardTell( SFG_Window* window, uint32_t key, uint32_t state )
++{
++    struct xkb_state* xkb = fgDisplay.pDisplay.xkb_state;
++    uint32_t c = xkb_state_key_get_utf32( xkb, key + 8 );
++    int x = window->State.MouseX, y = window->State.MouseY, special = -1;
++
++    if( c > 0 )
+     {
+-        keyboard_cb = (FGCBKeyboardUC)( FETCH_WCB( *window, KeyboardUp ));
+-        special_cb  = (FGCBSpecialUC) ( FETCH_WCB( *window, SpecialUp  ));
+-        keyboard_ud = FETCH_USER_DATA_WCB( *window, KeyboardUp );
+-        special_ud  = FETCH_USER_DATA_WCB( *window, SpecialUp  );
++        /* The callback takes one byte, which is Latin-1 under X. */
++        if( c > 255 )
++            return;
++        if( state )
++            INVOKE_INPUT( *window, Keyboard, ( (unsigned char)c, x, y ) );
++        else
++            INVOKE_INPUT( *window, KeyboardUp, ( (unsigned char)c, x, y ) );
++        return;
+     }
+-
+-    switch( sym )
++    switch( xkb_state_key_get_one_sym( xkb, key + 8 ) )
+     {
+     case XKB_KEY_F1:        special = GLUT_KEY_F1;        break;
+     case XKB_KEY_F2:        special = GLUT_KEY_F2;        break;
+@@ -110,37 +138,79 @@ void fghKeyboardInterpretKeysym(  SFG_Window* window,
+     case XKB_KEY_F10:       special = GLUT_KEY_F10;       break;
+     case XKB_KEY_F11:       special = GLUT_KEY_F11;       break;
+     case XKB_KEY_F12:       special = GLUT_KEY_F12;       break;
++    case XKB_KEY_KP_Left:
+     case XKB_KEY_Left:      special = GLUT_KEY_LEFT;      break;
++    case XKB_KEY_KP_Right:
+     case XKB_KEY_Right:     special = GLUT_KEY_RIGHT;     break;
++    case XKB_KEY_KP_Up:
+     case XKB_KEY_Up:        special = GLUT_KEY_UP;        break;
++    case XKB_KEY_KP_Down:
+     case XKB_KEY_Down:      special = GLUT_KEY_DOWN;      break;
++    case XKB_KEY_KP_Page_Up:
+     case XKB_KEY_Page_Up:   special = GLUT_KEY_PAGE_UP;   break;
++    case XKB_KEY_KP_Page_Down:
+     case XKB_KEY_Page_Down: special = GLUT_KEY_PAGE_DOWN; break;
++    case XKB_KEY_KP_Home:
+     case XKB_KEY_Home:      special = GLUT_KEY_HOME;      break;
++    case XKB_KEY_KP_End:
+     case XKB_KEY_End:       special = GLUT_KEY_END;       break;
++    case XKB_KEY_KP_Insert:
+     case XKB_KEY_Insert:    special = GLUT_KEY_INSERT;    break;
+     case XKB_KEY_Num_Lock:  special = GLUT_KEY_NUM_LOCK;  break;
+-    case XKB_KEY_Begin:     special = GLUT_KEY_BEGIN;     break;
+-    case XKB_KEY_Delete:    special = GLUT_KEY_DELETE;    break;
++    case XKB_KEY_KP_Begin:  special = GLUT_KEY_BEGIN;     break;
++    case XKB_KEY_KP_Delete: special = GLUT_KEY_DELETE;    break;
+     case XKB_KEY_Shift_L:   special = GLUT_KEY_SHIFT_L;   break;
+     case XKB_KEY_Shift_R:   special = GLUT_KEY_SHIFT_R;   break;
+     case XKB_KEY_Control_L: special = GLUT_KEY_CTRL_L;    break;
+     case XKB_KEY_Control_R: special = GLUT_KEY_CTRL_R;    break;
+     case XKB_KEY_Alt_L:     special = GLUT_KEY_ALT_L;     break;
+     case XKB_KEY_Alt_R:     special = GLUT_KEY_ALT_R;     break;
++    case XKB_KEY_Meta_L:
++    case XKB_KEY_Super_L:   special = GLUT_KEY_SUPER_L;   break;
++    case XKB_KEY_Meta_R:
++    case XKB_KEY_Super_R:   special = GLUT_KEY_SUPER_R;   break;
+     }
++    if( special == -1 )
++        return;
++    if( state )
++        INVOKE_INPUT( *window, Special, ( special, x, y ) );
++    else
++        INVOKE_INPUT( *window, SpecialUp, ( special, x, y ) );
++}
+ 
+-    if( special_cb && (special != -1) )
+-    {
+-        fgSetWindow( window );
+-        special_cb( special, window->State.MouseX, window->State.MouseY, special_ud );
+-    }
+-    else if( keyboard_cb && (special == -1) )
++/*
++ * A held key repeats, which under Wayland is the program's to do: after 600 ms, 25 times a second. X tells each repeat
++ * as the key going up and down.
++ */
++static uint32_t fghHeldKey;
++static fg_time_t fghRepeatAt;
++extern fg_time_t fgPlatformSystemTime( void );
++
++/* The milliseconds until the next repeat, or -1 where no key is held. */
++int fghRepeatWait( void )
++{
++    fg_time_t now = fgPlatformSystemTime( );
++    if( ! fghHeldKey )
++        return -1;
++    return fghRepeatAt > now ? (int)( fghRepeatAt - now ) : 0;
++}
++void fghRepeatKey( void )
++{
++    SFG_Window* win = fghWindowOf( fghKeyboardSurface );
++    if( fghRepeatWait( ) != 0 )
++        return;
++    /* A program that was busy is not sent all it missed. */
++    fghRepeatAt = fgPlatformSystemTime( ) + 40;
++    if( ! win )
+     {
+-        fgSetWindow( window );
+-        xkb_keysym_to_utf8( sym, string, sizeof( string ) );
+-        keyboard_cb( string[0], window->State.MouseX, window->State.MouseY, keyboard_ud );
++        fghHeldKey = 0;
++        return;
+     }
++    if( fgState.KeyRepeat == GLUT_KEY_REPEAT_OFF || win->State.IgnoreKeyRepeat )
++        return;
++    fghKeyboardTell( win, fghHeldKey, 0 );
++    if( ( win = fghWindowOf( fghKeyboardSurface ) ) && fghHeldKey )
++        fghKeyboardTell( win, fghHeldKey, 1 );
+ }
+ 
+ 
+@@ -154,10 +224,11 @@ static void fghTouchDown( void* data, struct wl_touch* touch,
+                           int32_t id,
+                           wl_fixed_t x_w, wl_fixed_t y_w )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghTouchSurface = surface );
++    if( ! win ) return;
+     win->State.MouseX = wl_fixed_to_int( x_w );
+     win->State.MouseY = wl_fixed_to_int( y_w );
+-    INVOKE_WCB( *win, Mouse, ( GLUT_LEFT_BUTTON,
++    INVOKE_INPUT( *win, Mouse, ( GLUT_LEFT_BUTTON,
+                                GLUT_DOWN,
+                                win->State.MouseX,
+                                win->State.MouseY ) );
+@@ -166,8 +237,9 @@ static void fghTouchUp( void* data, struct wl_touch* touch,
+                         uint32_t serial, uint32_t time,
+                         int32_t id )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
+-    INVOKE_WCB( *win, Mouse, ( GLUT_LEFT_BUTTON,
++    SFG_Window* win = fghWindowOf( fghTouchSurface );
++    if( ! win ) return;
++    INVOKE_INPUT( *win, Mouse, ( GLUT_LEFT_BUTTON,
+                                GLUT_UP,
+                                win->State.MouseX,
+                                win->State.MouseY ) );
+@@ -176,10 +248,11 @@ static void fghTouchMotion( void* data, struct wl_touch* touch,
+                             uint32_t time, int32_t id,
+                             wl_fixed_t x_w, wl_fixed_t y_w )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghTouchSurface );
++    if( ! win ) return;
+     win->State.MouseX = wl_fixed_to_int( x_w );
+     win->State.MouseY = wl_fixed_to_int( y_w );
+-    INVOKE_WCB( *win, Motion, ( win->State.MouseX,
++    INVOKE_INPUT( *win, Motion, ( win->State.MouseX,
+                                 win->State.MouseY ) );
+ }
+ static void fghTouchFrame( void* data, struct wl_touch* touch )
+@@ -206,7 +279,8 @@ static void fghPointerEnter( void* data, struct wl_pointer* pointer,
+                              struct wl_surface* surface,
+                              wl_fixed_t x_w, wl_fixed_t y_w )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghPointerSurface = surface );
++    if( ! win ) return;
+     fghPointerSetCursor( win, pointer, serial );
+     win->State.MouseX = wl_fixed_to_int( x_w );
+     win->State.MouseY = wl_fixed_to_int( y_w );
+@@ -216,30 +290,34 @@ static void fghPointerLeave( void* data, struct wl_pointer* pointer,
+                              uint32_t serial,
+                              struct wl_surface* surface )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghPointerSurface );
++    fghPointerSurface = NULL;
++    if( ! win ) return;
+     INVOKE_WCB( *win, Entry, ( GLUT_LEFT ) );
+ }
+ static void fghPointerMotion( void* data, struct wl_pointer* pointer,
+                               uint32_t time,
+                               wl_fixed_t x_w, wl_fixed_t y_w )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghPointerSurface );
++    if( ! win ) return;
+     win->State.MouseX = wl_fixed_to_int( x_w );
+     win->State.MouseY = wl_fixed_to_int( y_w );
+ 
+     if ( win->Window.pContext.pointer_button_pressed )
+-      INVOKE_WCB( *win, Motion, ( win->State.MouseX,
++      INVOKE_INPUT( *win, Motion, ( win->State.MouseX,
+                                   win->State.MouseY ) );
+     else
+-      INVOKE_WCB( *win, Passive, ( win->State.MouseX,
++      INVOKE_INPUT( *win, Passive, ( win->State.MouseX,
+                                    win->State.MouseY ) );
+ }
+ static void fghPointerButton( void* data, struct wl_pointer* pointer,
+                               uint32_t serial, uint32_t time,
+                               uint32_t button, uint32_t state )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghPointerSurface );
+     int button_f;
++    if( ! win ) return;
+ 
+     switch( button )
+     {
+@@ -252,12 +330,16 @@ static void fghPointerButton( void* data, struct wl_pointer* pointer,
+     case BTN_MIDDLE:
+         button_f = GLUT_MIDDLE_BUTTON;
+         break;
++    default:
++        /* X numbers the buttons past the wheel's four from 8, and GLUT from 0. */
++        button_f = 7 + (int)( button - BTN_LEFT - 3 );
++        break;
+     }
+ 
+     win->Window.pContext.pointer_button_pressed =
+       state ? GL_TRUE : GL_FALSE;
+ 
+-    INVOKE_WCB( *win, Mouse, ( button_f,
++    INVOKE_INPUT( *win, Mouse, ( button_f,
+                                state ? GLUT_DOWN : GLUT_UP ,
+                                win->State.MouseX,
+                                win->State.MouseY ) );
+@@ -266,13 +348,29 @@ static void fghPointerAxis( void* data, struct wl_pointer* pointer,
+                             uint32_t time, uint32_t axis,
+                             wl_fixed_t value )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
+-    int direction = wl_fixed_to_int( value );
+-
+-    INVOKE_WCB( *win, MouseWheel, ( 0,
+-                                    direction ,
+-                                    win->State.MouseX,
+-                                    win->State.MouseY ) );
++    SFG_Window* win = fghWindowOf( fghPointerSurface );
++    static double turned[2];
++    const double notch = 15;
++    if( ! win || axis > 1 ) return;
++
++    /* A wheel's notch is one event; a touch pad's small steps are added up to one. Away from the person is +1. */
++    turned[axis] += wl_fixed_to_double( value );
++    while( turned[axis] >= notch || turned[axis] <= -notch )
++    {
++        int back = turned[axis] > 0;
++        turned[axis] += back ? -notch : notch;
++        /* Without a wheel callback a notch is a press of button 3 or 4, as GLUT always told it. The other axis is 5 and 6. */
++        if( axis == 0 && FETCH_WCB( *win, MouseWheel ) )
++            INVOKE_INPUT( *win, MouseWheel, ( 0, back ? -1 : 1, win->State.MouseX, win->State.MouseY ) );
++        else
++        {
++            int button = 3 + 2 * (int)axis + back;
++            INVOKE_INPUT( *win, Mouse, ( button, GLUT_DOWN, win->State.MouseX, win->State.MouseY ) );
++            INVOKE_INPUT( *win, Mouse, ( button, GLUT_UP, win->State.MouseX, win->State.MouseY ) );
++        }
++        if( ! ( win = fghWindowOf( fghPointerSurface ) ) )
++            return;
++    }
+ }
+ static const struct wl_pointer_listener fghPointerListener =
+ {
+@@ -309,13 +407,17 @@ static void fghKeyboardEnter( void* data, struct wl_keyboard* keyboard,
+                               uint32_t serial, struct wl_surface* surface,
+                               struct wl_array* keys )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghKeyboardSurface = surface );
++    if( ! win ) return;
+     INVOKE_WCB( *win, Entry, ( GLUT_ENTERED ) );
+ }
+ static void fghKeyboardLeave( void* data, struct wl_keyboard* keyboard,
+                               uint32_t serial, struct wl_surface* surface )
+ {
+-    SFG_Window* win = fgStructure.CurrentWindow;
++    SFG_Window* win = fghWindowOf( fghKeyboardSurface );
++    fghKeyboardSurface = NULL;
++    fghHeldKey = 0;
++    if( ! win ) return;
+     INVOKE_WCB( *win, Entry, ( GLUT_LEFT ) );
+ }
+ static void fghKeyboardKey( void* data, struct wl_keyboard* keyboard,
+@@ -323,18 +425,29 @@ static void fghKeyboardKey( void* data, struct wl_keyboard* keyboard,
+                             uint32_t key, uint32_t state )
+ {
+     SFG_PlatformDisplay* pDisplay = data;
+-    SFG_Window* win = fgStructure.CurrentWindow;
+-    const xkb_keysym_t* syms;
++    SFG_Window* win = fghWindowOf( fghKeyboardSurface );
++    if( ! win || ! pDisplay->xkb_state ) return;
+ 
+-    xkb_state_key_get_syms( pDisplay->xkb_state,
+-                            key + 8, &syms );
+-    fghKeyboardInterpretKeysym( win, key, syms[0], state );
++    if( ! state )
++    {
++        if( key == fghHeldKey )
++            fghHeldKey = 0;
++    }
++    else if( xkb_keymap_key_repeats( xkb_state_get_keymap( pDisplay->xkb_state ), key + 8 ) )
++    {
++        fghHeldKey = key;
++        fghRepeatAt = fgPlatformSystemTime( ) + 600;
++    }
++    fghKeyboardTell( win, key, state );
+ }
+ static void fghKeyboardModifiers( void* data, struct wl_keyboard* keyboard,
+                                   uint32_t serial, uint32_t mods_depr,
+                                   uint32_t mods_latch, uint32_t mods_lock,
+                                   uint32_t group )
+ {
++    SFG_PlatformDisplay* pDisplay = data;
++    if( pDisplay->xkb_state )
++        xkb_state_update_mask( pDisplay->xkb_state, mods_depr, mods_latch, mods_lock, 0, 0, group );
+ }
+ static const struct wl_keyboard_listener fghKeyboardListener =
+ {
+diff --git a/src/wayland/fg_main_wl.c b/src/wayland/fg_main_wl.c
+index a320c26..580486f 100644
+--- a/src/wayland/fg_main_wl.c
++++ b/src/wayland/fg_main_wl.c
+@@ -77,9 +77,12 @@ static void fghDispatch( int msec )
+         fgError( "the connection to the Wayland compositor was lost" );
+ }
+ 
++extern int fghRepeatWait( void );
++extern void fghRepeatKey( void );
+ void fgPlatformSleepForEvents( fg_time_t msec )
+ {
+-    fghDispatch( (int) msec );
++    int held = fghRepeatWait( );
++    fghDispatch( held >= 0 && (fg_time_t) held < msec ? held : (int) msec );
+ }
+ 
+ 
+@@ -87,6 +90,7 @@ void fgPlatformSleepForEvents( fg_time_t msec )
+ void fgPlatformProcessSingleEvent( void )
+ {
+     fghDispatch( 0 );
++    fghRepeatKey( );
+ }
+ 
+ void fgPlatformMainLoopPreliminaryWork( void )

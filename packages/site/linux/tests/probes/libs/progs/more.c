@@ -66,7 +66,8 @@ static void gl (struct wl_display *display) {
 static void gir (const char *dir) {
 	GError *e = NULL; GIRepository *r = gi_repository_new ();
 	gi_repository_prepend_search_path (r, dir);
-	P ("gir.require.absent", "%d %d", gi_repository_require (r, "NoSuch", "1.0", 0, &e) != NULL, e ? e->code : -1); g_clear_error (&e);
+	int found = gi_repository_require (r, "NoSuch", "1.0", 0, &e) != NULL;
+	P ("gir.require.absent", "%d %d", found, e ? e->code : -1); g_clear_error (&e);
 	P ("gir.require", "%d", gi_repository_require (r, "GLib", "2.0", 0, &e) != NULL);
 	if (e) { fprintf (stderr, "%s\n", e->message); g_clear_error (&e); return; }
 	P ("gir.loaded", "%d", gi_repository_is_registered (r, "GLib", "2.0"));

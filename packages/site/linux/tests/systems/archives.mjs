@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const FILE = new URL('../../downloads.json', import.meta.url)
 const list = JSON.parse(readFileSync(FILE, 'utf8'))
-const first = Object.keys(list.files).find((name) => name.startsWith('orivon-linux-'))
+const first = Object.keys(list.files).find((name) => name.startsWith('orivon-linux-') && list.files[name].from === undefined)
 
 const holds = async (address) => {
   const answer = await fetch(address + first, { headers: { range: 'bytes=0-0' } })
@@ -24,5 +24,7 @@ async function found () {
 }
 
 list.from = process.argv[2] || await found()
+// A folder or address given by hand holds them all.
+if (process.argv[2]) for (const entry of Object.values(list.files)) delete entry.from
 writeFileSync(FILE, `${JSON.stringify(list, null, 2)}\n`)
 process.stdout.write(`the library archives come from ${list.from}\n`)

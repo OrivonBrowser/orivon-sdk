@@ -145,7 +145,7 @@ export class Queue {
 
   /** A card that was lost ends what waits on it too, and the loss is said where it is heard (index.ts). */
   private failed (e: unknown): void {
-    if (!/Instance dropped|device (is|was) lost/i.test(String(e))) this.log(`a submit failed: ${String(e)}`)
+    if (!deviceGone(e)) this.log(`a submit failed: ${String(e)}`)
   }
 
   private add (serial: number, refused: Promise<GPUError | null>, failed: string | undefined, staging: GPUBuffer | undefined, before: GPUBuffer | undefined, total: number, readbacks: Range[], asked: Asked[]): void {
@@ -196,6 +196,9 @@ export class Queue {
     })
   }
 }
+
+/** Whether a wait ended because its device went: the card was lost, or the program ended or destroyed it with work under way. */
+export const deviceGone = (e: unknown): boolean => /Instance dropped|device (is|was) lost|unmapped before mapping|destroyed before mapping/i.test(String(e))
 
 /** Copies into `into` the bytes of `now` that are not as they were: the program's own writes elsewhere stay,
  *  in the very word the card wrote part of too. Read by words, which most of a buffer is equal by. */

@@ -1,6 +1,7 @@
 #!/bin/bash
 # translate.sh <naga.wasm> <work folder>: the shaders of translate/, each compiled, translated and given to Tint. All
-# print `ok` but int16.comp and storage_texel.comp, which are refused by name.
+# print `ok` but those that WebGPU cannot do, refused by name: int16, storage_texel, and an array of buffers, or of images
+# that are written, named by a number the shader reads (dynamic_storage_buffers, dynamic_uniform_buffers, dynamic_storage_images).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); w=$(mkdir -p "$2" && cd "$2" && pwd)
 for f in "$here"/translate/*; do

@@ -15,6 +15,7 @@ import { lines } from './lines.js'
 import { ownFiles } from './own-files.js'
 import { gpuQuestion } from './gpu-ask.js'
 import { soundService } from '../sound/service.ts'
+import { furnish } from './home.js'
 import { gamepads } from './input/gamepad.js'
 import { Keyboard, time } from './input/keyboard.js'
 import { listenPointer } from './input/pointer.js'
@@ -23,6 +24,7 @@ import type { FromDisplay, ToDisplay } from './protocol.js'
 import { minimizedRow } from './minimized.js'
 import { watchSize, whenSized } from './size.js'
 import { ended, loading, statusOf } from './status.js'
+import { started } from '../steady.js'
 
 /** A service of the page besides the display, listening at a path of its own for every program. */
 export interface Service {
@@ -288,7 +290,10 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
     async start () {
       open()
       const app = await appOf()
-      if ((app.options.files?.length ?? 0) > 0 && await filesRefused(app.options.cwd ?? '/')) throw new Error(FILES_REFUSED)
+      if ((app.options.files?.length ?? 0) > 0) {
+        if (await filesRefused(app.options.cwd ?? '/')) throw new Error(FILES_REFUSED)
+        if (app.options.env?.HOME !== undefined) await furnish(app.options.env.HOME)
+      }
       open()
       return display.spawn(app.program, app.args, app.options)
     },
@@ -321,7 +326,11 @@ export async function openDisplay (options: DisplayOptions = {}): Promise<Displa
       // opens a window has the line taken away some time after it started.
       const arriving = loading(element, name)
       awaited.set(id, arriving)
-      child.on('spawn', () => { setTimeout(arriving, WINDOWLESS_MS) })
+      child.on('spawn', () => {
+        const moment = started()
+        if (moment !== undefined) tell({ type: 'started', moment })
+        setTimeout(arriving, WINDOWLESS_MS)
+      })
       let tail = ''
       const out = lines((text) => { console.log(text) })
       const err = lines((text) => { console.warn(text) })

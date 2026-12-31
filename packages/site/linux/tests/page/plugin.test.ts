@@ -104,6 +104,36 @@ describe('what is served', () => {
     expect(CONFIG).toContain('<glob>/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf</glob>')
   })
 
+  it('holds what the build installed beside the folder the block names, whose files come first', async () => {
+    put('wad/level.wad', 'wad')
+    put('program/share/icons/a b.png', 'built')
+    const paths = async (options: Record<string, unknown>): Promise<{ paths: string[], data: string }> => {
+      const app = JSON.parse((await run({ program: 'app.wasm', ...options })).built.files['app.json'].toString())
+      return { paths: app.files.map((file: { path: string }) => file.path), data: app.env.XDG_DATA_DIRS }
+    }
+    expect(await paths({ files: 'wad', installed: 'program/share' })).toEqual({ paths: ['/orivon/app/share/icons/a b.png', '/orivon/app/wad/level.wad'], data: '/orivon/app/wad:/orivon/app/share:/usr/local/share:/usr/share' })
+    // Of the same name, once; a part of what was installed, that part alone; none installed, none looked for.
+    expect((await paths({ files: 'share', installed: 'program/share' })).paths).toEqual(['/orivon/app/share/icons/a b.png'])
+    expect((await paths({ files: 'program/share/icons', installed: 'program/share' })).paths).toEqual(['/orivon/app/icons/a b.png'])
+    expect((await paths({ files: 'wad', installed: 'gone' })).paths).toEqual(['/orivon/app/wad/level.wad'])
+  })
+
+  it('holds what a program among its files reads at its start, as a shell may start it', async () => {
+    const app = async (options: Record<string, unknown>): Promise<{ env: Record<string, string>, paths: string[] }> => {
+      const said = JSON.parse((await run({ program: 'app.wasm', ...options })).built.files['app.json'].toString())
+      return { env: said.env, paths: said.files.map((file: { path: string }) => file.path) }
+    }
+    const section = (text: string): Buffer => Buffer.from([0, text.length + 1, text.length, ...Buffer.from(text)])
+    put('tools/editor.wasm', Buffer.concat([plain, section('GTK_THEME'), section('fonts.conf')]))
+    const { env, paths } = await app({ files: 'tools' })
+    expect(env.FONTCONFIG_FILE).toBe('/orivon/app/fonts/fonts.conf')
+    expect(env.XKB_CONFIG_ROOT).toBe('/orivon/app/xkb')
+    expect(paths).toContain('/orivon/app/xkb/rules/evdev')
+    // The same of a program the build installed.
+    expect((await app({ installed: 'tools' })).env.FONTCONFIG_FILE).toBe('/orivon/app/fonts/fonts.conf')
+    expect((await app({ files: 'share' })).env.FONTCONFIG_FILE).toBeUndefined()
+  })
+
   it('holds a program with files under its own path too, the one already served, so that it can start itself by argv[0]', async () => {
     const { built } = await run({ program: 'app.wasm', files: 'share' })
     const app = JSON.parse(built.files['app.json'].toString())
