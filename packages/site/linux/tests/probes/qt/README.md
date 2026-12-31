@@ -9,3 +9,4 @@ of the `.expected` file beside them.
 | `dark` | The browser turning dark and light while a program runs reaches its windows |
 | `dialog` | Qt's own file dialog lists a folder of 300 files (the times are printed) |
 | `places` | Completing "/" in the file dialog gives what a listing of "/" holds; back and forward return (`found/root-listing.c` shows the listing of "/" alone) |
+| `updates` | A part of a widget asked to be drawn again is drawn, and is that part |

@@ -34,6 +34,9 @@ page refuses a program of another version and says so. `libs add`, or the next b
 - A site carries the descriptions of the settings schemas, so a settings editor can show them.
 - The page's sound clock sleeps after five seconds of silence instead of half a second, so a short sound is not cut.
 - The page says that a program is loading until its first window is on the screen.
+- C++ is built without tail calls of the compiler's own (`build` and `linux env` set `CCC_OVERRIDE_OPTIONS`): the compiler
+  of kit 0.4.0 makes them where a struct is handed on by value too, and the struct is then read as rubbish. A build that
+  calls the kit with neither needs `-fno-optimize-sibling-calls` in its C++ flags. Coroutines keep their tail calls.
 
 ### Fixed
 

@@ -30,6 +30,20 @@ describe('which copy of the program is asked for', () => {
     expect((await appOf()).options.gzipOnly).toBeUndefined()
   })
 
+  it('is left to the host where the server never answers', async () => {
+    const stop = new AbortController()
+    const limit = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal)
+    vi.stubGlobal('location', { search: '' })
+    vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => init?.method !== 'HEAD'
+      ? new Response(JSON.stringify(APP))
+      : await new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => { reject(new Error('aborted')) })
+        setTimeout(() => { stop.abort() }, 0)
+      }))
+    expect((await appOf()).options.gzipOnly).toBeUndefined()
+    limit.mockRestore()
+  })
+
   it('is left to the host where the server compresses, or says nothing', async () => {
     for (const head of [new Response(null, { headers: { 'content-encoding': 'br' } }), new Response(null, { status: 405 }), new Error('no')]) {
       site(head)

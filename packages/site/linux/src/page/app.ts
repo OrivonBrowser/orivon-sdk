@@ -25,13 +25,17 @@ export const APP_FILE = '/orivon-linux/app.json'
 /** A program of this site: a path from its root, never an address of another host (`//host/...`). */
 const OF_THE_SITE = /^(?:\/[\w.-]+)+\.wasm$/
 
+const HEAD_MS = 5000
+
 /**
  * Whether the server sends the program as it lies. The host would then ask for the program, and drop it for the gzip copy
  * once the answer's headers say so, with part of it already on the way: asked here with no body, it asks for one of them.
- * The copy has to be there: a site may have been published without it.
+ * The copy has to be there: a site may have been published without it. This saves traffic and no more, so a server that
+ * does not answer is not waited for: the program would never start, with nothing said.
  */
 async function onlyTheCopy (program: string, gzip: string): Promise<boolean> {
-  const head = async (path: string): Promise<Response | undefined> => await fetch(path, { method: 'HEAD' }).catch(() => undefined)
+  const signal = AbortSignal.timeout(HEAD_MS)
+  const head = async (path: string): Promise<Response | undefined> => await fetch(path, { method: 'HEAD', signal }).catch(() => undefined)
   const answer = await head(program)
   return answer?.ok === true && !answer.headers.has('content-encoding') && (await head(gzip))?.ok === true
 }

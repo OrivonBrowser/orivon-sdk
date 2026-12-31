@@ -51,3 +51,17 @@ export async function ensureKit (/** @type {{ say: Say, env?: NodeJS.ProcessEnv 
   }
   return kit
 }
+
+const NO_SIBLING_CALLS = '+-fno-optimize-sibling-calls'
+
+/**
+ * What the kit's compiler has to be told besides, in the variable clang reads its own extra options from. In a build with
+ * exceptions the kit gives C++ tail calls, and its clang makes one where a struct is handed on by value as well: the
+ * callee then reads the struct from a frame that is gone. Coroutines keep the tail calls they ask for by name.
+ */
+export function compilerEnv (env = process.env) {
+  const own = env.CCC_OVERRIDE_OPTIONS
+  // The # keeps clang from naming the options it adds on every line it compiles.
+  if (own === undefined || own === '') return { CCC_OVERRIDE_OPTIONS: `# ${NO_SIBLING_CALLS}` }
+  return { CCC_OVERRIDE_OPTIONS: own.includes(NO_SIBLING_CALLS) ? own : `${own} ${NO_SIBLING_CALLS}` }
+}

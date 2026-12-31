@@ -31,6 +31,9 @@ if [ "$(type -t wasm_env_file)" = function ]; then
   eval "linked_$(declare -f wasm_env_file)"
   wasm_env_file () {
     linked_wasm_env_file
+    # With exceptions the toolchain gives C++ tail calls, and this clang also makes one where a struct is handed on by value: the
+    # callee then reads it from the frame that is gone. Coroutines keep theirs, which are asked for by name.
+    echo "export CCC_OVERRIDE_OPTIONS='# +-fno-optimize-sibling-calls'" >> "$OUT/wasm-env.sh"
     local beside; beside=$(dirname "$(readlink -f "$OUT/llvm/bin/clang")")/../mended
     [ ! -d "$beside" ] || ln -sfn "$(readlink -f "$beside")" "$OUT/llvm/mended"
   }

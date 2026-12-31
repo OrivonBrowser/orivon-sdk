@@ -9,7 +9,7 @@ import { autogen } from './autogen.js'
 import { configureAndMake } from './configure.js'
 import { kindFor, proOf, setsOf, systemOf } from './detect.js'
 import { LinuxError } from './errors.js'
-import { ensureKit } from './kit.js'
+import { compilerEnv, ensureKit } from './kit.js'
 import { addLibs, pkgEnv, setsMark } from './libs.js'
 import { locked } from './lock.js'
 import { choose, CMAKE_QUERY, cmakeElsewhere, natives, programs } from './product.js'
@@ -97,7 +97,7 @@ async function buildEnv (/** @type {Project} */ project, /** @type {NodeJS.Proce
   writeFileSync(join(own, 'strip'), STRIP, { mode: 0o755 })
   const path = `${own}${delimiter}${buildPath(kit, shown.ORIVON_PREFIX, dir, base.PATH)}`
   // Every library here is static: a program links what a .pc file calls private too, which --static alone lists.
-  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
+  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...compilerEnv(base), ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
 }
 
 /**

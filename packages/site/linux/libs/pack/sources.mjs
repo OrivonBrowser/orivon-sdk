@@ -48,8 +48,8 @@ for (const set of names) {
   const work = mkdtempSync(join(tmpdir(), 'sources-'))
   const top = join(work, `orivon-linux-sources-${set}`)
   mkdirSync(top, { recursive: true })
-  const rows = [`# Sources of the LGPL and GPL components of the set "${set}"`, '', 'Each folder holds the released source as pinned, our patches to it, and the recipe that builds it. `common.sh`', 'is what every recipe is read with.', '', '| Component | Came from | Licence |', '|---|---|---|']
-  cpSync(join(libs, 'common.sh'), join(top, 'common.sh'))
+  const rows = [`# Sources of the LGPL and GPL components of the set "${set}"`, '', 'Each folder holds the released source as pinned, our patches to it, and the recipe that builds it. `common.sh`', 'and `source.sh` are what every recipe is read with.', '', '| Component | Came from | Licence |', '|---|---|---|']
+  for (const read of ['common.sh', 'source.sh']) cpSync(join(libs, read), join(top, read))
   // And what some of them run or read beside it.
   for (const part of ['scanner', 'exports', 'crate-licences.py', '../tests/gtk/suites.sh']) cpSync(join(libs, part), join(top, basename(part)), { recursive: true })
   // Qt's recipes are read with a file of their own, and take the mkspec and the scripts beside it.

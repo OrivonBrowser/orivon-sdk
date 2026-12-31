@@ -217,9 +217,11 @@ export class Toplevel {
     seat.opened(window, this.xdg.server.activation.takeFor(this.xdg.surface))
     if (seat.keyboard.window !== window) this.activate(false)
     this.adoptWaiting(window)
-    // The canvas may have changed while the program made its first picture, when it had no window to be told by.
-    const now = this.size()
-    if (this.filling && (now.width !== this.told.width || now.height !== this.told.height)) this.configure()
+    // The canvas may have changed while the program made its first picture, when it had no window to be told by. And a
+    // program may have made that picture before it read its first size, and resize only at the next one (vkcube).
+    const now = this.size(), drawn = window.geometry
+    const differs = (size: { width: number, height: number }): boolean => size.width !== now.width || size.height !== now.height
+    if (this.filling && (differs(this.told) || differs(drawn))) this.configure()
   }
 
   private place (window: Window): void {
