@@ -60,6 +60,8 @@ page refuses a program of another version and says so. `libs add`, or the next b
   server that does not compress no longer fetches a part of the program twice.
 - A tab resized while a program made its first picture is told to the program, which kept the old size before.
 - A Meson project may ask for C17 or C++20: it was told that the compiler had neither.
+- A CMake project that asks for TIFF is configured by CMake 3.31 and later too, where JPEG was said to be missing, and
+  what a static libtiff needs is linked with it.
 - A program held up for a moment (a busy computer) no longer writes a third of a second or more of sound too much.
 - GTK 3 loads its theme once, and a program's own theme is no longer drawn under Adwaita.
 - Vulkan: a shader may ask how long a texel buffer is, and one with a storage texel buffer is refused by that name.

@@ -4,7 +4,7 @@
 . "$(dirname "$0")/qt-common.sh"
 fetch_source () { qt_fetch qtimageformats 3cf5aaf5086bb9ee71f66ac9313b0728d21383bc865f6016d57a300eee45aa0b; }
 linux () { :; }
-wasm () { fetch_source; cross qtimageformats -DFEATURE_webp=ON -DFEATURE_system_webp=ON -DFEATURE_mng=OFF -DFEATURE_jasper=OFF; }
+wasm () { fetch_source; cross qtimageformats -DFEATURE_webp=ON -DFEATURE_system_webp=ON -DFEATURE_tiff=OFF -DFEATURE_mng=OFF -DFEATURE_jasper=OFF; }
 test_linux () { :; }
 test_host () { :; }
 steps_qt "$@"

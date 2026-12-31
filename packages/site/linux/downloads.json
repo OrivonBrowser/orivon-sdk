@@ -5,12 +5,12 @@
   },
   "files": {
     "orivon-linux-libs-base-eh.tar.xz": {
-      "sha256": "7289d0ea8772de9bea89356963c4dacadd87f247e878e251a902e9c9843dc8c7",
-      "size": 7063560
+      "sha256": "ad6c4b65024916feee015fc52637aa31547ff5d1e1ca5950a32709ba40b5351d",
+      "size": 7064092
     },
     "orivon-linux-libs-base-fork.tar.xz": {
-      "sha256": "5d102083319696d8ecf0f90d46cf27796f5905bae0c52e5be5bd25122ffeeb28",
-      "size": 11370244
+      "sha256": "06b819950f56a838e7022f9afab3e824cbb514fae002efafd69e3422b2e5b249",
+      "size": 11357880
     },
     "orivon-linux-libs-gl-eh.tar.xz": {
       "sha256": "92879e097796ebd023f41c0afddcbc2baccd2fa4a207d643c28b028289b6d5f3",
@@ -45,8 +45,8 @@
       "size": 971904
     },
     "orivon-linux-libs-qt6-eh.tar.xz": {
-      "sha256": "5a8396ad087c24c6601a5e8967d85071dd7cf0c26c8890ba09312e2485c6dc1b",
-      "size": 65478560
+      "sha256": "3cfcf15ec16ade082f27abdbd4c14e4cc9ae9ed7d9321938e760a93757a11e74",
+      "size": 65471824
     },
     "orivon-linux-libs-sdl2-fork.tar.xz": {
       "sha256": "59881d5e8b3a530dc018b6e12294c3462886aa52e5b1bd55f828c6f88ceb3fab",
@@ -85,7 +85,7 @@
       "size": 30341120
     },
     "orivon-linux-sources-qt6.tar": {
-      "sha256": "7886266310174875c7a65ae9487f72bd13402a48bc2ea5612865c9d094cada48",
+      "sha256": "bfe409055c8f107d11b930c2497a405ff5133eeacca6de856d2ce3c0a3d067f9",
       "size": 124979200
     },
     "orivon-linux-sources-sdl2.tar": {
