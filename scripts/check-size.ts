@@ -24,6 +24,9 @@ const TEST = /\.test\.[cm]?[tj]s$/
 // one file a group of interfaces, as long as the protocols are.
 const GENERATED = /^packages\/site\/linux\/src\/display\/wire\/gen\/[^/]+\.ts$/
 
+// What the display's scripts fetch or write beside themselves (.gitignore): archives of other projects, and the output of a run.
+const FETCHED = /^packages\/site\/linux\/build\/(?:protocols|run)\//
+
 export function countLines (text: string): number {
   if (text === '') return 0
   const lines = text.split('\n').length
@@ -33,7 +36,7 @@ export function countLines (text: string): number {
 export async function checkSize (root: string): Promise<Problem[]> {
   const problems: Problem[] = []
   for (const file of await walk(root)) {
-    if (isSyncOwned(file)) continue
+    if (isSyncOwned(file) || FETCHED.test(file)) continue
     if (PAGE.test(file)) {
       const { size } = await stat(join(root, file))
       if (size > PAGE_LIMIT_BYTES) {

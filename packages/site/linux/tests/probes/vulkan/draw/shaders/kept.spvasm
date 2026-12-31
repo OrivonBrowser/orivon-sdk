@@ -1,0 +1,41 @@
+; A depth the output is declared with and nothing is stored to, half of the fragments thrown away:
+; out float gl_FragDepth = 0.25; void main() { if (gl_FragCoord.x < 16) discard; o = vec4(1); }
+OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint Fragment %main "main" %coord %o %depth
+OpExecutionMode %main OriginUpperLeft
+OpExecutionMode %main DepthReplacing
+OpDecorate %coord BuiltIn FragCoord
+OpDecorate %o Location 0
+OpDecorate %depth BuiltIn FragDepth
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%float = OpTypeFloat 32
+%vec4 = OpTypeVector %float 4
+%uint = OpTypeInt 32 0
+%bool = OpTypeBool
+%in4 = OpTypePointer Input %vec4
+%in1 = OpTypePointer Input %float
+%out4 = OpTypePointer Output %vec4
+%out1 = OpTypePointer Output %float
+%zero = OpConstant %uint 0
+%half = OpConstant %float 16
+%one = OpConstant %float 1
+%quarter = OpConstant %float 0.25
+%white = OpConstantComposite %vec4 %one %one %one %one
+%coord = OpVariable %in4 Input
+%o = OpVariable %out4 Output
+%depth = OpVariable %out1 Output %quarter
+%main = OpFunction %void None %fn
+%begin = OpLabel
+%at = OpAccessChain %in1 %coord %zero
+%x = OpLoad %float %at
+%left = OpFOrdLessThan %bool %x %half
+OpSelectionMerge %rest None
+OpBranchConditional %left %gone %rest
+%gone = OpLabel
+OpKill
+%rest = OpLabel
+OpStore %o %white
+OpReturn
+OpFunctionEnd

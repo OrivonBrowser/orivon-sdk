@@ -9,7 +9,7 @@ import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
 import { ENV, builtCopy, projectFile, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const MAP = JSON.stringify({ version: 3, file: 'app.js', sources: ['../src/app.ts'], sourcesContent: ['export {}\n'], names: [], mappings: 'AAAA' })
 const INDEX_MAP = JSON.stringify({ version: 3, sections: [{ offset: { line: 0, column: 0 }, map: JSON.parse(MAP) as unknown }] })

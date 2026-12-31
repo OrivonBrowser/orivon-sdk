@@ -6,7 +6,7 @@ export const SLOTS = 16
  *  all programs of a page hold together is bounded too. `contexts`: WebGL contexts beside the renderer's. `kib`:
  *  OpenGL's images and buffers. `vulkan`: Vulkan connections. */
 export const PAGE = { contexts: 16, kib: 4 * 1024 * 1024, vulkan: 128 } as const
-export const PROGRAM = { contexts: 4, kib: 2 * 1024 * 1024, vulkan: 8 } as const
+export const PROGRAM = { contexts: 8, kib: 2 * 1024 * 1024, vulkan: 8 } as const
 export type Held = keyof typeof PAGE
 
 const ORDER: readonly Held[] = ['contexts', 'kib', 'vulkan']

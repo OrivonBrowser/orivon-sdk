@@ -35,7 +35,7 @@ claim('f5-inner-loop-keeps-its-condition', translate('inner_loop'), kept)
 claim('f5-inner-switch-keeps-its-condition', translate('inner_switch'), kept)
 claim('f6-label-shared-with-default', translate('default_shared'), (got) => got.ok && !/case 0, 2/.test(got.wgsl))
 claim('f6-into-a-default-that-is-last', translate('into_default_last'), (got) => got.ok)
-claim('f6-into-a-default-not-last-is-refused', translate('into_default_first'), (got) => !got.ok && /falls through into default/.test(got.error))
+claim('f6-into-a-default-that-is-not-last', translate('into_default_first'), (got) => got.ok && /select\(/.test(got.wgsl))
 claim('f8-atomic-load-alone-is-read-write', translate('atomic_load'), (got) => got.ok && /var<storage, read_write> \w+: Atom_1;/.test(got.wgsl))
 claim('f7-integer-gather-at-a-corner', translate('integer_texture'), (got) => got.ok && /textureGather/.test(got.wgsl) && !/>= 0\.5/.test(got.wgsl))
 // The view's red is its green, and its green is zero.

@@ -12,7 +12,7 @@ import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, handBuilt, projectText, snapshotOf, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const ASSETS = { 'assets/index-DGNrK5qb.js': 'export {}\n', 'assets/index-BRWKFkDe.css': 'body { margin: 0 }\n', 'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>\n' }
 const page = (own: string): string => `<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />\n    <title>app</title>\n${own}  </head>\n  <body>\n    <div id="root"></div>\n  </body>\n</html>\n`

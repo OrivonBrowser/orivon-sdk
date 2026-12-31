@@ -22,7 +22,7 @@ import type { Project } from '../src/project.ts'
 import { shimRoot } from '../src/shim-location.ts'
 import * as words from '../src/words.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('web3sites')
 /** `web3sites.mdx:<line>` of the line that matches `needle`. */

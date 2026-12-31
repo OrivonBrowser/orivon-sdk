@@ -1,11 +1,11 @@
-/* Names. They are the library's to give: the Worker makes the object when a record first names it. */
+/* Names. They are the library's to give (core.c): the Worker makes the object when a record first names it. */
 #include <stdlib.h>
 #include "internal.h"
 
-static void gen (GLsizei n, GLuint *names) {
+static void gen (uint32_t kind, GLsizei n, GLuint *names) {
   if (!orivon_gl_ctx) return;
   if (n < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
-  for (GLsizei i = 0; i < n; i++) names[i] = orivon_gl_name ();
+  for (GLsizei i = 0; i < n; i++) names[i] = orivon_gl_name (kind);
 }
 /* Delete records carry the kind and the names. */
 static void destroy (uint32_t kind, GLsizei n, const GLuint *names) {
@@ -18,18 +18,18 @@ static void destroy (uint32_t kind, GLsizei n, const GLuint *names) {
   }
 }
 
-GL_APICALL void GL_APIENTRY glGenBuffers (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenTextures (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenFramebuffers (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenRenderbuffers (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenVertexArrays (GLsizei n, GLuint *v) { gen (n, v); }
-GL_APICALL void GL_APIENTRY glGenQueries (GLsizei n, GLuint *v) { gen (n, v); }
+GL_APICALL void GL_APIENTRY glGenBuffers (GLsizei n, GLuint *v) { gen (IS_BUFFER, n, v); }
+GL_APICALL void GL_APIENTRY glGenTextures (GLsizei n, GLuint *v) { gen (IS_TEXTURE, n, v); }
+GL_APICALL void GL_APIENTRY glGenFramebuffers (GLsizei n, GLuint *v) { gen (IS_FRAMEBUFFER, n, v); }
+GL_APICALL void GL_APIENTRY glGenRenderbuffers (GLsizei n, GLuint *v) { gen (IS_RENDERBUFFER, n, v); }
+GL_APICALL void GL_APIENTRY glGenVertexArrays (GLsizei n, GLuint *v) { gen (IS_VERTEX_ARRAY, n, v); }
+GL_APICALL void GL_APIENTRY glGenQueries (GLsizei n, GLuint *v) { gen (IS_QUERY, n, v); }
 /* A sampler is one from the call that names it (the other kinds from their first bind): setting a default makes it. */
 GL_APICALL void GL_APIENTRY glGenSamplers (GLsizei n, GLuint *v) {
-  gen (n, v);
+  gen (IS_SAMPLER, n, v);
   for (GLsizei i = 0; i < n; i++) glSamplerParameteri (v[i], GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
 }
-GL_APICALL void GL_APIENTRY glGenTransformFeedbacks (GLsizei n, GLuint *v) { gen (n, v); }
+GL_APICALL void GL_APIENTRY glGenTransformFeedbacks (GLsizei n, GLuint *v) { gen (IS_TRANSFORM_FEEDBACK, n, v); }
 
 GL_APICALL void GL_APIENTRY glDeleteBuffers (GLsizei n, const GLuint *v) {
   struct orivon_context *c = orivon_gl_ctx;
@@ -42,15 +42,16 @@ GL_APICALL void GL_APIENTRY glDeleteBuffers (GLsizei n, const GLuint *v) {
       if (*slots[k] == id) *slots[k] = 0;
     for (int k = 0; k < ORIVON_ATTRIBS; k++)
       if (c->vao->attrib[k].buffer == id) c->vao->attrib[k].buffer = 0, c->vao->attrib[k].pointer = NULL;
-    pthread_mutex_lock (&orivon_gl_names);
+    orivon_gl_shared_lock ();
     for (struct orivon_buffer **at = &c->share->buffers[id % 64]; *at; at = &(*at)->next)
       if ((*at)->id == id) {
         struct orivon_buffer *b = *at;
         *at = b->next;
-        free (b->shadow), free (b->map), free (b);
+        orivon_gl_unmap (b);
+        free (b->shadow), free (b);
         break;
       }
-    pthread_mutex_unlock (&orivon_gl_names);
+    orivon_gl_shared_unlock ();
   }
   destroy (IS_BUFFER, n, v);
 }
@@ -76,7 +77,7 @@ GL_APICALL void GL_APIENTRY glDeleteTransformFeedbacks (GLsizei n, const GLuint 
 
 static GLuint create (uint16_t op, uint32_t type) {
   if (!orivon_gl_ctx) return 0;
-  GLuint name = orivon_gl_name ();
+  GLuint name = orivon_gl_name (IS_PROGRAM); /* shaders and programs share their names */
   uint32_t *w = orivon_gl_record (op, 8);
   if (!w) return 0;
   w[0] = name, w[1] = type;
@@ -109,13 +110,12 @@ GL_APICALL GLsync GL_APIENTRY glFenceSync (GLenum condition, GLbitfield flags) {
   if (!orivon_gl_ctx) return 0;
   if (condition != GL_SYNC_GPU_COMMANDS_COMPLETE) { orivon_gl_error (GL_INVALID_ENUM); return 0; }
   if (flags) { orivon_gl_error (GL_INVALID_VALUE); return 0; }
-  GLuint name = orivon_gl_name ();
+  GLuint name = orivon_gl_name (IS_SYNC);
   uint32_t *w = orivon_gl_record (OP_FenceCreate, 4);
   if (!w) return 0;
   w[0] = name;
   orivon_gl_end ();
-  struct orivon_name *n = orivon_gl_named (name, 1);
-  if (n) n->target = GL_SYNC_FENCE;
+  orivon_gl_know (IS_SYNC, name, GL_SYNC_FENCE);
   return (GLsync) (uintptr_t) name;
 }
 GL_APICALL void GL_APIENTRY glDeleteSync (GLsync sync) {
@@ -124,10 +124,7 @@ GL_APICALL void GL_APIENTRY glDeleteSync (GLsync sync) {
 }
 /* What a program hands over is copied at the call, so a fence has passed as soon as it can be asked about, and nothing it
  * may then reuse is still being read. Only reading a result back waits, in the call that reads it. */
-static int fence (GLsync sync) {
-  struct orivon_name *n = orivon_gl_named ((GLuint) (uintptr_t) sync, 0);
-  return n && n->target == GL_SYNC_FENCE;
-}
+static int fence (GLsync sync) { return orivon_gl_known (IS_SYNC, (GLuint) (uintptr_t) sync) == GL_SYNC_FENCE; }
 GL_APICALL GLenum GL_APIENTRY glClientWaitSync (GLsync sync, GLbitfield flags, GLuint64 timeout) {
   (void) timeout;
   if (fence (sync) && !(flags & ~(GLbitfield) GL_SYNC_FLUSH_COMMANDS_BIT)) return GL_ALREADY_SIGNALED;

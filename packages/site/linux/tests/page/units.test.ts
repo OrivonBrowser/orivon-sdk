@@ -176,6 +176,14 @@ describe('the Worker', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(said).toEqual([{ type: 'error', message: 'no WebGL2' }])
   })
+
+  it('ends where the page is closed before the display was started', () => {
+    let closed = 0
+    const scope: WorkerScope = { onmessage: null, postMessage: () => {}, close: () => { closed++ } }
+    serveDisplay(scope, () => { throw new Error('not asked') })
+    scope.onmessage?.({ data: { type: 'close' } } as MessageEvent)
+    expect(closed).toBe(1)
+  })
 })
 
 describe('a long name among copies', () => {

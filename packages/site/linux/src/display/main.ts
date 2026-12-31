@@ -18,6 +18,7 @@ serveDisplay(self as unknown as WorkerScope, async (canvas, page, size) => {
   const gpu = gpuSockets({
     frames: display.server.frames,
     log: (text) => { console.warn(text) },
+    lost: (text) => { page.error(text) },
     workerUrl: new URL('./gpu-worker.js', import.meta.url).href,
     translatorUrl: new URL('./naga.wasm', import.meta.url).href,
     gpu: async () => await page.gpu(),

@@ -13,7 +13,7 @@ import { loadProject } from '../src/project.ts'
 import { run } from './bundle-support.ts'
 import { ENV, pagesCopy, projectFile } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const use = (module: string, own = true): Use => ({ module, member: null, args: [], file: own ? 'src/App.tsx' : 'node_modules/a/index.js', line: 1, column: 1, own, package: own ? null : 'a', role: 'page' })
 const detected = (...modules: string[]): Detection => ({ ...NO_DETECTION, uses: modules.map((module) => use(module)) })

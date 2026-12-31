@@ -28,6 +28,7 @@ export class Playback {
   private lastRead = 0
   private lastDry = 0
   private outstanding = 0
+  private unanswered = 0        // requests since the client last wrote
   private started = false
   private announced = false
   corked: boolean
@@ -90,6 +91,7 @@ export class Playback {
   write (bytes: Uint8Array): void {
     // Below zero where the client writes more than it was asked for (SDL 2 does, it adds up the totals its callback is given):
     // the client's own count goes below zero too and calls nobody until it is asked for that much again, as a daemon asks.
+    this.unanswered = 0
     this.outstanding = Math.max(-this.attr.maxlength, this.outstanding - bytes.length)
     if (this.carry.length > 0) {
       const joined = new Uint8Array(this.carry.length + bytes.length)
@@ -160,7 +162,7 @@ export class Playback {
   }
 
   /** Looks at what the reader has done and says what follows. `latency`: seconds from the ring to the speaker. */
-  update (latency: number): void {
+  update (latency: number, streams = 1): void {
     this.sync()
     const { head } = this.ring
     let have = queued(this.ring)
@@ -189,7 +191,14 @@ export class Playback {
     }
     let want = this.attr.tlength + this.slack - have * this.size - this.outstanding
     want -= want % this.size
-    if (want >= this.attr.minreq) { this.outstanding += want; this.events.request(want) }
+    // Each request and its answer cross from the program to the page at a cost of their own. Where many streams play,
+    // each is asked for more at a time: still with most of its buffer to live on. One that waits to
+    // start needs the last of what fills it.
+    const least = !this.started ? this.attr.minreq : Math.max(this.attr.minreq, Math.min(this.attr.minreq * Math.ceil(streams / 4), (this.attr.tlength >> 2) - (this.attr.tlength >> 2) % this.size))
+    // A client that is held up answers none, and libpulse tells it the total of all at each: one that adds the totals up (SDL)
+    // then writes many times what was asked for. So each unanswered one is followed by one twice as large, to a quarter of the whole.
+    const step = Math.max(least, Math.min(least * 2 ** this.unanswered, (this.attr.tlength + this.slack) >> 2))
+    if (want >= step) { this.unanswered++; this.outstanding += want; this.events.request(want) }
     have = queued(this.ring)
     if (this.draining.length > 0 && have === 0) {
       const tags = this.draining
@@ -199,7 +208,7 @@ export class Playback {
       else answer()
     }
     // Wake when there is room for the next request, or else when the ring is empty.
-    const keep = Math.max(0, Math.floor((this.attr.tlength + this.slack - this.outstanding - this.attr.minreq) / this.size))
+    const keep = Math.max(0, Math.floor((this.attr.tlength + this.slack - this.outstanding - step) / this.size))
     const ahead = have > keep ? have - keep : have
     Atomics.store(head, H.wakeAt, (this.lastRead + Math.max(1, ahead)) | 0)
     Atomics.store(head, H.armed, this.playing && have > 0 ? 1 : 0)

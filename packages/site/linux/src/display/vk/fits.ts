@@ -2,6 +2,8 @@
 // buffer, a vertex binding with nothing bound, a dispatch of more groups than there may be. Each is cut to what
 // fits, or left out, so that one mistake costs its own triangles and not the device.
 
+import type { View } from './objects.ts'
+
 export interface Bound { size: number, offset: number }
 export interface Slots { layouts: readonly (GPUVertexBufferLayout | null)[], vertex: ReadonlyMap<number, Bound> }
 
@@ -30,3 +32,21 @@ export function held ({ layouts, vertex }: Slots, step: GPUVertexStepMode): numb
 
 /** `count` from `first`, cut to the `most` there is. */
 export const cut = (count: number, first: number, most: number): number => Math.max(0, Math.min(count, most - first))
+
+/** How a view is not what the shader declares, if it is not: what is read is undefined in Vulkan, and WebGPU takes the
+ *  whole submit for it. */
+export function unlike (view: View, { texture, storageTexture }: Omit<GPUBindGroupLayoutEntry, 'binding' | 'visibility'>): string | undefined {
+  const { format, gpu } = view.image
+  const wanted = texture?.viewDimension ?? storageTexture?.viewDimension
+  if (wanted !== undefined && view.desc.dimension !== undefined && view.desc.dimension !== wanted) return `a ${view.desc.dimension} image view where the shader reads ${wanted}`
+  if (storageTexture !== undefined) {
+    const own = view.desc.format ?? format.gpu
+    return own === storageTexture.format ? undefined : `a storage image of ${own} where the shader declares ${storageTexture.format}`
+  }
+  if (texture === undefined) return undefined
+  const many = gpu.sampleCount > 1
+  if (many !== (texture.multisampled === true)) return `an image of ${many ? 'several samples' : 'one sample'} where the shader reads one of ${many ? 'one' : 'several'}`
+  const own = format.depth === true && view.desc.aspect !== 'stencil-only' ? 'depth' : format.stencil === true ? 'uint' : format.sample
+  const read = texture.sampleType === 'unfilterable-float' ? 'float' : texture.sampleType ?? 'float'
+  return own === read || (own === 'depth' && read === 'float') ? undefined : `an image of ${own} texels where the shader reads ${read}`
+}

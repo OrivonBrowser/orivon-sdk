@@ -9,7 +9,7 @@
 #include "get-kinds.h"
 
 #define ORIVON_ATTRIBS 16
-/* Object names the library takes for itself: the buffers that client-side arrays are uploaded through. */
+/* Object names the library takes for itself, a context's own: the buffers that client-side arrays are uploaded through. */
 #define ORIVON_STREAM_ARRAY 0x7fff0000u
 #define ORIVON_STREAM_ELEMENTS 0x7fff0100u
 #define ORIVON_NULL_DATA 0xffffffffu
@@ -36,6 +36,7 @@ struct orivon_buffer {
   GLintptr map_offset;
   GLsizeiptr map_length;
   GLbitfield map_access;
+  const void *mapper; /* the context that mapped it: another that deletes the buffer leaves it the memory */
   struct orivon_buffer *next;
 };
 struct orivon_location {
@@ -45,21 +46,29 @@ struct orivon_location {
   struct orivon_location *next;
   char name[];
 };
+struct orivon_left { struct orivon_left *next; void *memory; };
 /* What contexts that share objects share. */
 struct orivon_share {
   int refs;
+  uint32_t used[IS_SYNC + 1];    /* the last name given of each kind that is shared */
   struct orivon_buffer *buffers[64];
   struct orivon_location *locations[64];
   struct orivon_name *names[64]; /* what kept.c knows of a name */
+  struct orivon_left *left;      /* mappings another context ended: the pointer their own context has stays good */
+  uint32_t links;                /* moved on by every link and delete of a program: a location asked before one is not kept */
   uint32_t fb_generation;        /* moved on by every call that can change a framebuffer's completeness */
 };
-/* Held for each walk of a share group's lists: threads with contexts of one group add to them and free from them. */
+/* The one lock of what contexts share: the lists, and every field of what is in them. A thread that deletes a buffer frees it
+ * under another that fills it, so the lock is held as long as a pointer from a list is used. It is taken before a
+ * record's lock (core.c), never within one. */
 extern pthread_mutex_t orivon_gl_names;
-/* A name the program bound or linked: a texture's target, or that a program is linked. */
+static inline void orivon_gl_shared_lock (void) { pthread_mutex_lock (&orivon_gl_names); }
+static inline void orivon_gl_shared_unlock (void) { pthread_mutex_unlock (&orivon_gl_names); }
+/* What the program's calls said of a name (kept.c): a texture's target, that a program is linked, that a fence is one. */
 struct orivon_name {
+  uint32_t kind; /* IS_TEXTURE, IS_PROGRAM or IS_SYNC */
   GLuint id;
-  GLenum target;
-  int linked;
+  GLenum known;
   struct orivon_name *next;
 };
 #define ORIVON_UNITS 32
@@ -78,6 +87,7 @@ struct orivon_pixels {
 struct orivon_context {
   uint32_t id, draw, read; /* context and surfaces, as the Worker numbers them */
   int version;             /* 2 or 3, as the program asked */
+  uint32_t used[IS_SYNC + 1]; /* the last name given of each kind that is the context's own */
   struct orivon_share *share;
   struct orivon_vao default_vao, *vaos, *vao;
   GLuint array_buffer, copy_read, copy_write, pack_buffer, unpack_buffer, uniform_buffer, feedback_buffer;
@@ -95,8 +105,8 @@ struct orivon_context {
 extern __thread struct orivon_context *orivon_gl_ctx;
 extern orivon_ring *orivon_gl_ring;
 orivon_ring *orivon_gl_connect (void);
-uint32_t orivon_gl_name (void);
-void orivon_gl_name_used (GLuint name);
+uint32_t orivon_gl_name (uint32_t kind); /* a new name of that kind (IS_BUFFER...) in the current context */
+void orivon_gl_name_used (uint32_t kind, GLuint name);
 void orivon_gl_forget (struct orivon_context *ctx);
 
 /* A record of the current context: NULL when there is none. End it with orivon_gl_end, or wait and orivon_gl_done. */
@@ -110,14 +120,18 @@ void orivon_gl_done (void);
 const void *orivon_gl_reply (void);
 
 /* `n` words, then data: in the record, or read from the program's memory while the call waits. */
+size_t orivon_gl_reach (const void *from); /* bytes from there to the end of the program's memory */
 void orivon_gl_send (uint16_t op, const uint32_t *words, int n, const void *data, size_t bytes);
 /* A Get record. The numbers of the answer go to `out` (at most `max`), its text to `text`. Answers the count of
  * numbers, or -1. */
 int orivon_gl_get (uint32_t kind, uint32_t a, uint32_t b, uint32_t c, const void *data, size_t bytes, double *out, int max, char *text, int text_max);
 void orivon_gl_error (GLenum error);
+int orivon_gl_limit (GLenum pname); /* one of the limits that never change (query.c) */
 void orivon_gl_say_once (int *said, const char *what);
 
+/* The buffer of a name. The shared lock is held by the caller, before and as long as the answer is used. */
 struct orivon_buffer *orivon_gl_buffer (GLuint id, int make);
+void orivon_gl_unmap (struct orivon_buffer *b); /* ends its mapping, under the shared lock too */
 GLuint *orivon_gl_binding (GLenum target);
 int orivon_gl_type_size (GLenum type);
 size_t orivon_gl_image_bytes (const struct orivon_pixels *p, int width, int height, int depth, GLenum format, GLenum type);
@@ -131,13 +145,13 @@ int orivon_gl_kept_is_cap (GLenum pname);
 /* What the display answered for a pname that only calls of kept.c change. */
 void orivon_gl_kept_learn (GLenum pname, const double *v, int n);
 void orivon_gl_kept_deleted (uint32_t kind, GLuint name);
-void orivon_gl_kept_linked (GLuint program);
-struct orivon_name *orivon_gl_named (GLuint id, int make);
+/* What is known of a name, 0 for nothing; setting 0 forgets it. */
+GLenum orivon_gl_known (uint32_t kind, GLuint id);
+void orivon_gl_know (uint32_t kind, GLuint id, GLenum known);
 
 void orivon_gl_track_BindBuffer (GLenum target, GLuint buffer);
 void orivon_gl_track_BindBufferBase (GLenum target, GLuint index, GLuint buffer);
 void orivon_gl_track_BindBufferRange (GLenum target, GLuint index, GLuint buffer, GLintptr offset, GLsizeiptr size);
-void orivon_gl_track_CopyBufferSubData (GLenum from, GLenum to, GLintptr at, GLintptr into, GLsizeiptr size);
 void orivon_gl_track_BindVertexArray (GLuint array);
 void orivon_gl_track_BindFramebuffer (GLenum target, GLuint framebuffer);
 void orivon_gl_track_BindTexture (GLenum target, GLuint texture);

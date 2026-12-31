@@ -18,7 +18,8 @@ import { loadProject } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { supportReport } from '../src/report/support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+// A build here takes a minute where the computer is busy or slow: the limit only catches a hang.
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('port-an-app')
 /** `port-an-app.mdx:<line>` of the line that matches `needle`. */
@@ -160,7 +161,7 @@ describe('start', () => {
   }))
 
   holds(`${where(/^`start` and `build` print the same two reports as for any Web3site/)} \`build\` prints the same two reports as \`start\` for FreeTube: the permissions, and the Node and Electron support whose lines the page shows`, withShim('electron/boot', async () => {
-    const [started, built] = await Promise.all([startOutput(freetubeProject()), runCli(writeFolder(freetubeProject()), ['build'], undefined, 60_000)])
+    const [started, built] = await Promise.all([startOutput(freetubeProject()), runCli(writeFolder(freetubeProject()), ['build'], undefined, 300_000)])
     expect(built.code, built.text).toBe(0)
     for (const header of ['Permissions', 'Node and Electron support']) {
       expect(blockAfter(started.text, header), `start prints ${header}`).not.toBe('')

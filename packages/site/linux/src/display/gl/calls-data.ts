@@ -12,12 +12,6 @@ function words<T extends Float32Array | Int32Array | Uint32Array> (make: new (b:
   return new make(at.buffer, at.byteOffset, at.length >>> 2)
 }
 
-/** A list of attachments: OpenGL ES has sixteen at most, and so does what the library sends. */
-function attachments (bytes: Uint8Array): Uint32Array {
-  if (bytes.length > 64) throw new BadRecord('more than 16 attachments')
-  return words(Uint32Array, bytes)
-}
-
 export function dataCalls (t: Table): void {
   const set = (op: number, n: number, run: (c: Ctx, a: Args) => void): void => { t[op] = { words: n, run } }
 
@@ -28,6 +22,7 @@ export function dataCalls (t: Table): void {
     else c.gl.bufferData(target, a.bytes(2), usage)
   })
   set(OP.glBufferSubData, 4, (c, a) => { c.gl.bufferSubData(a.u(0), a.u(1), a.bytes(2)) })
+  set(OP.glCopyBufferSubData, 5, (c, a) => { c.gl.copyBufferSubData(a.u(0), a.u(1), a.i(2), a.i(3), a.i(4)) })
   // What MapBufferRange reads back, written into the program's memory while it waits.
   set(OP.glMapBufferRange, 4, (c, a) => { c.gl.getBufferSubData(a.u(0), a.u(1), a.far(a.u(3), a.u(2))) })
 
@@ -64,11 +59,14 @@ export function dataCalls (t: Table): void {
   set(OP.glClearBufferuiv, 4, (c, a) => { c.gl.clearBufferuiv(a.u(0), a.i(1), words(Uint32Array, a.bytes(2))) })
 
   set(OP.glDrawBuffers, 2, (c, a) => {
-    let list: number[] = Array.from(attachments(a.bytes(0)))
+    const bytes = a.bytes(0)
+    // The library sends no more than the context has, 16 at most: a longer list is not the library's.
+    if (bytes.length > 64) throw new BadRecord('more than 16 draw buffers')
+    let list: number[] = Array.from(words(Uint32Array, bytes))
     // A surface with a framebuffer of its own answers for the drawing buffer.
     if (c.gl.getParameter(c.gl.DRAW_FRAMEBUFFER_BINDING) === c.draw?.back?.fbo && c.draw?.back !== undefined) list = list.map(b => b === c.gl.BACK ? c.gl.COLOR_ATTACHMENT0 : b)
     c.gl.drawBuffers(list)
   })
-  set(OP.glInvalidateFramebuffer, 3, (c, a) => { c.gl.invalidateFramebuffer(a.u(0), attachments(a.bytes(1))) })
-  set(OP.glInvalidateSubFramebuffer, 7, (c, a) => { c.gl.invalidateSubFramebuffer(a.u(0), attachments(a.bytes(5)), a.i(1), a.i(2), a.i(3), a.i(4)) })
+  set(OP.glInvalidateFramebuffer, 3, (c, a) => { c.gl.invalidateFramebuffer(a.u(0), words(Uint32Array, a.bytes(1))) })
+  set(OP.glInvalidateSubFramebuffer, 7, (c, a) => { c.gl.invalidateSubFramebuffer(a.u(0), words(Uint32Array, a.bytes(5)), a.i(1), a.i(2), a.i(3), a.i(4)) })
 }

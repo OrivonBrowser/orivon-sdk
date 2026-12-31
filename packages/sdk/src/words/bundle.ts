@@ -44,5 +44,6 @@ export const kuboAgrees = (cid: string): string => `Kubo agrees: ${cid}`
 export const kuboDiffers = (kubo: string, ours: string): string => `Kubo computes ${kubo} for the site folder and this SDK ${ours}: do not publish either until the difference is understood`
 export const kuboMissing = '--kubo: ipfs is not on the PATH, so the CID was not cross-checked'
 export const kuboFailed = (reason: string): string => `--kubo: ipfs could not hash the site folder: ${reason}`
+export const kuboNoStart = (why: string): string => `it could not be started (${why})`
 export const kuboExit = (command: string, status: number | null): string => `ipfs ${command} exited ${String(status)}`
 export const kuboNoCid = (printed: string): string => `it printed ${shown(printed)}, which is no CID`

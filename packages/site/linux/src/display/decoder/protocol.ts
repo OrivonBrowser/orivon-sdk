@@ -24,6 +24,8 @@ export type FromDecoder =
   | { type: 'probe', id: number, bitmap: ImageBitmap }
   | { type: 'more-highs' }
   | { type: 'log', text: string }
+  /** For the person to read: the program draws no more. */
+  | { type: 'lost', text: string }
   | { type: 'ended' }
 
 /** The high halves of frame tokens a decoder is given at a time; it asks for more below half. */

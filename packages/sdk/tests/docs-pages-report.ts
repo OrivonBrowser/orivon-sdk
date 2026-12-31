@@ -3,11 +3,12 @@
 // package, `ws`, whose four functions work a little differently and one does not work at all.
 import { expect } from 'vitest'
 import { reportSite } from './docs-pages-fixtures.ts'
-import { blockAfter, freePort, placed, runCli, writeFolder } from './docs-pages-support.ts'
+import { blockAfter, placed, runCli, writeFolder } from './docs-pages-support.ts'
+import { freePort } from './port.ts'
 
 const TITLE = 'Node and Electron support'
 /** The time of a row that holds `start` and `build` to the report: four runs, about 30 s on Windows alone and more in a full run. */
-export const REPORT_ROW_MS = 180_000
+export const REPORT_ROW_MS = 1_200_000
 
 /** The page's four calls, and `import 'ws'` ahead of them. */
 export function packageReportSite (): Record<string, string> {

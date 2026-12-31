@@ -1,0 +1,5 @@
+#version 450
+layout(location = 0) Q in vec4 a;
+layout(location = 2) Q in vec2 b[2];
+layout(location = 0) out vec4 o;
+void main() { o = gl_FragCoord.y < 16 ? a : vec4(b[0], b[1]); }

@@ -21,3 +21,4 @@ f=$(fc-match -f '%{file}' 'Noto Sans CJK JP') && case $f in *CJK*) cp "$f" "$fon
 cp /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf "$d/probe/extra/extra.ttf"
 mkdir -p "$d/probe/typelib"; cp /usr/lib/*/girepository-1.0/GLib-2.0.typelib "$d/probe/typelib/"
 node "$sdk" linux data base gtk3 "$d/usr/share" --kind fork > /dev/null
+cp "$(dirname "$0")/progs/res/words."{aff,dic} "$d/probe/"

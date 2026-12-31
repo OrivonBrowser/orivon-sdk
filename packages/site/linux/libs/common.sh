@@ -18,6 +18,7 @@ mkdir -p "$DEPS/.built" "$LDEPS/.built" "$PROG_OUT" "$WORK/dl" "$WORK/linux"
 [ -e "$PROG_OUT/deps" ] || ln -s "$DEPS" "$PROG_OUT/deps"
 [ -e "$PROG_OUT/dl" ] || ln -s "$WORK/dl" "$PROG_OUT/dl"
 . "$BW_ROOT/libc/orivon/programs/lang-glib/common.sh"
+. "$LIBS/source.sh"
 [ "$(id -u)" != 0 ] || chown -R orv "$DEPS/" "$LDEPS/" "$WORK/linux"
 # The eh build keeps C++ exceptions and needs no asyncify pass; wasm_env_file writes the fork values, which these lines replace.
 eval "c_$(declare -f wasm_env_file)"
@@ -34,21 +35,6 @@ export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig:$DEPS/share/pkgconfig:$BW_ROOT/bui
 END
 }
 
-# get <url> <sha256> [name]: fetched into the shared cache, checked, unpacked once into $1 (a folder the caller names).
-get () {
-  local file=$WORK/dl/${3:-${1##*/}}
-  [ -f "$file" ] || { curl -sSfL --connect-timeout 20 --max-time 900 --retry 3 -o "$file.part.$$" "$1" && mv "$file.part.$$" "$file"; } || return 1
-  echo "$2  $file" | sha256sum -c --status - || { echo "$file: the archive is not the pinned one" >&2; return 1; }
-  ARCHIVE=$file
-}
-# source_tree <dir>: the recipe's archive (URL, SUM) unpacked into <dir>, stripping its top folder, with libs/patches applied.
-source_tree () {
-  [ -f "$1/.unpacked" ] && return 0
-  get "$URL" "$SUM" "${FILE:-}" || return 1
-  rm -rf "$1"; mkdir -p "$1"; tar xf "$ARCHIVE" --strip-components=1 -C "$1" || return 1
-  local p; for p in "$LIBS/patches/$NAME"/*.patch; do [ -f "$p" ] || continue; patch -s -p1 -d "$1" < "$p" || return 1; done
-  touch "$1/.unpacked"
-}
 SRC_DIR=$WORK/src
 # An icon's editor data names a folder of its author's computer, which a program that carries the icon then names too.
 without_export_names () { grep -rlZ --include='*.svg' 'inkscape:export-filename' "$1" | xargs -0 -r sed -i 's/ *inkscape:export-filename="[^"]*"//g'; }

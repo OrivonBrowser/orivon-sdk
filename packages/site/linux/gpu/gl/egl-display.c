@@ -7,9 +7,12 @@
 __thread EGLint orivon_egl_error = EGL_SUCCESS;
 __thread struct orivon_display *orivon_egl_display;
 
-#define DISPLAYS 4
+/* A program has one for each Wayland connection it starts EGL on. They are never freed, as EGL has it; one past these takes
+ * the place of the one ended longest ago. */
+#define DISPLAYS 1024
 static struct orivon_display displays[DISPLAYS];
 static const void *natives[DISPLAYS];
+static uint32_t ended_at[DISPLAYS], ends;
 static int used;
 
 EGLBoolean orivon_egl_fail (EGLint error) {
@@ -47,12 +50,19 @@ int orivon_egl_known (struct orivon_handles *list, const void *object) {
 
 static EGLDisplay display_for (const void *native, int surfaceless) {
   orivon_egl_error = EGL_SUCCESS;
-  for (int i = 0; i < used; i++)
-    if (natives[i] == native && displays[i].surfaceless == surfaceless) return &displays[i];
-  if (used == DISPLAYS) return EGL_NO_DISPLAY;
-  natives[used] = native;
-  displays[used] = (struct orivon_display) { .surfaceless = surfaceless, .wl = (struct wl_display *) native };
-  return &displays[used++];
+  pthread_mutex_lock (&handles);
+  int at = -1;
+  for (int i = 0; i < used && at < 0; i++)
+    if (natives[i] == native && displays[i].surfaceless == surfaceless) at = i;
+  if (at < 0) {
+    if (used < DISPLAYS) at = used++;
+    else
+      for (int i = 0; i < DISPLAYS; i++)
+        if (!displays[i].initialized && displays[i].terminated && (at < 0 || ended_at[i] < ended_at[at])) at = i;
+    if (at >= 0) natives[at] = native, displays[at] = (struct orivon_display) { .surfaceless = surfaceless, .wl = (struct wl_display *) native };
+  }
+  pthread_mutex_unlock (&handles);
+  return at < 0 ? EGL_NO_DISPLAY : &displays[at];
 }
 
 EGLAPI EGLDisplay EGLAPIENTRY eglGetDisplay (EGLNativeDisplayType native) { return display_for ((const void *) native, 0); }
@@ -85,6 +95,7 @@ EGLAPI EGLBoolean EGLAPIENTRY eglTerminate (EGLDisplay dpy) {
   orivon_egl_let_windows_go (d);
   orivon_wayland_close (d);
   d->initialized = 0, d->terminated++;
+  ended_at[d - displays] = __atomic_add_fetch (&ends, 1, __ATOMIC_RELAXED);
   orivon_egl_error = EGL_SUCCESS;
   return EGL_TRUE;
 }

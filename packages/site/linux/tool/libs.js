@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, w
 import { delimiter, join, resolve } from 'node:path'
 import { cacheBase, downloads, fetched } from './downloads.js'
 import { LinuxError } from './errors.js'
-import { ensureKit, kitAt } from './kit.js'
+import { compilerEnv, ensureKit, kitAt } from './kit.js'
 import { locked } from './lock.js'
 import { archiveName, SETS, withNeeds } from './sets.js'
 import { unpackInto } from './unpack.js'
@@ -131,7 +131,7 @@ export async function environment (/** @type {Kind | undefined} */ kind, { say =
   const bin = join(kit, 'bin')
   const path = (env.PATH ?? '').split(delimiter)
   // CMake takes the variable where no -DCMAKE_TOOLCHAIN_FILE is given: without it, it builds for this computer.
-  return { ORIVON_KIT: kit, ORIVON_BUILD: chosen, CMAKE_TOOLCHAIN_FILE: join(kit, 'share/orivon.cmake'), ...pkgEnv(chosen, kit, env), ...(path.includes(bin) ? {} : { PATH: [bin, ...path].join(delimiter) }) }
+  return { ORIVON_KIT: kit, ORIVON_BUILD: chosen, ...compilerEnv(env), CMAKE_TOOLCHAIN_FILE: join(kit, 'share/orivon.cmake'), ...pkgEnv(chosen, kit, env), ...(path.includes(bin) ? {} : { PATH: [bin, ...path].join(delimiter) }) }
 }
 
 /**
@@ -173,8 +173,8 @@ export async function copyData (/** @type {readonly string[]} */ sets, /** @type
       const at = join(from, path)
       if (!existsSync(at)) continue
       const to = join(folder, path.replace(/^share\/?/, ''))
-      // Of the schemas only the compiled file is read; icon themes hold links, which a site cannot.
-      if (path.endsWith('schemas')) { mkdirSync(to, { recursive: true }); cpSync(join(at, 'gschemas.compiled'), join(to, 'gschemas.compiled')) } else if (readdirSync(at).length > 0) cpSync(at, to, { recursive: true, dereference: true })
+      // Of the schemas the compiled file, and the XML that holds the descriptions; icon themes hold links, which a site cannot.
+      if (path.endsWith('schemas')) { mkdirSync(to, { recursive: true }); for (const file of readdirSync(at)) if (file === 'gschemas.compiled' || file.endsWith('.xml')) cpSync(join(at, file), join(to, file)) } else if (readdirSync(at).length > 0) cpSync(at, to, { recursive: true, dereference: true })
     }
   }
 }

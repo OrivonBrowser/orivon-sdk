@@ -124,7 +124,7 @@ async function bothCards (name) {
   await forget()
   const got = await page.evaluate(([url, t]) => window.run(url, [], t, '?bothcards'), [`/wasm/${name}.wasm`, 60000])
   const stderr = Buffer.from(got.stderr, 'base64').toString()
-  const ok = got.exit === 0 && /card 0: .*first.*, integrated\ncard 1: .*second.*, discrete\ndevice on card 1\ndevice on card 0\n/.test(stderr)
+  const ok = got.exit === 0 && /card 0: .*first.*, integrated\ncard 1: .*second.*, discrete\nidentities: each its own\ndevice on card 1\ndevice on card 0\n/.test(stderr)
   console.log(`== ${name}@bothcards: exit ${got.exit}, ${Math.round(got.ms)} ms`)
   console.log(stderr.replace(/^/gm, '  '), got.logs)
   console.log(`  ${ok ? 'PASS' : 'FAIL'}`)

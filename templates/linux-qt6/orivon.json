@@ -7,5 +7,10 @@
       ],
       "kind": "eh"
     }
+  },
+  "capabilities": {
+    "fs": {
+      "quotaBytes": 1073741824
+    }
   }
 }

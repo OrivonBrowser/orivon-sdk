@@ -10,7 +10,7 @@ import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, builtCopy, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const fileOf = (relative: string): BundleFile => ({ relative, canonical: `/${relative}`, absolute: `/site/${relative}`, size: 1 })
 

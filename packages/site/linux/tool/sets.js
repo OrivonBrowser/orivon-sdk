@@ -15,6 +15,7 @@ export const SETS = {
       c('pixman', 'MIT'), c('fontconfig', 'MIT'), c('fribidi', lgpl), c('harfbuzz', 'MIT'), c('cairo', 'LGPL-2.1-only OR MPL-1.1'),
       c('pango', 'LGPL-2.0-or-later'), c('tiff', 'libtiff'), c('libwebp', 'BSD-3-Clause'), c('gdk-pixbuf', lgpl),
       c('graphene', 'MIT'), c('libepoxy', 'MIT'), c('libxml2', 'MIT'), c('atk', 'LGPL-2.1-or-later'),
+      c('sqlite', 'blessing (public domain)', 'sqlite3.c'), c('utf8proc', 'MIT'), c('hunspell', 'LGPL-2.1-or-later OR MPL-1.1'), c('libdecor', 'MIT'),
       c('shared-mime-info', 'GPL-2.0-or-later (data)'), c('hicolor-icon-theme', 'GPL-2.0-or-later (data)'),
       c('adwaita-icon-theme', 'LGPL-3.0-only OR CC-BY-SA-3.0 (data)'), c('gsettings-desktop-schemas', 'LGPL-2.1-or-later')
     ]
@@ -30,6 +31,10 @@ export const SETS = {
   vulkan: {
     about: 'libvulkan and its headers, over the display', kinds: ['fork', 'eh'], needs: ['base'], data: [],
     components: [c('vulkan-headers', 'Apache-2.0 OR MIT')]
+  },
+  icu: {
+    about: 'ICU: characters, locales, collation, dates and numbers, with its data linked into the program', kinds: ['fork', 'eh'], needs: ['base'], data: [],
+    components: [c('icu', 'Unicode-3.0')]
   },
   x11: {
     about: 'libX11, libxcb, the X toolkit, Athena and Motif widgets; the X server that runs their programs comes with the package', kinds: ['fork'], needs: ['base'], data: ['share/X11/locale'],
@@ -59,7 +64,7 @@ export const SETS = {
   qt6: {
     about: 'Qt 6 (Core, Gui, Widgets, Qt Quick, Controls, SQL with SQLite, SVG, Network with TLS and the Wayland platform), with the moc, rcc and uic of this computer (linux-x64)',
     kinds: ['eh'], needs: ['base', 'gl'], data: [],
-    components: [c('qtbase', 'LGPL-3.0-only'), c('qtdeclarative', 'LGPL-3.0-only'), c('qtsvg', 'LGPL-3.0-only'), c('qtshadertools', 'GPL-3.0-only (qsb, run while building)'), c('qtwayland', 'LGPL-3.0-only'), c('qttools', 'GPL-3.0-only (lrelease, run while building)'), c('openssl', 'Apache-2.0')]
+    components: [c('qtbase', 'LGPL-3.0-only'), c('qtdeclarative', 'LGPL-3.0-only'), c('qtsvg', 'LGPL-3.0-only'), c('qtimageformats', 'LGPL-3.0-only'), c('libwebp', 'BSD-3-Clause'), c('qtshadertools', 'GPL-3.0-only (qsb, run while building)'), c('qtwayland', 'LGPL-3.0-only'), c('qttools', 'GPL-3.0-only (lrelease, run while building)'), c('openssl', 'Apache-2.0')]
   }
 }
 
@@ -67,6 +72,7 @@ export const SETS = {
 export const PROVIDES = {
   'gtk4': 'gtk4', 'gtk+-3.0': 'gtk3', 'gtk+-wayland-3.0': 'gtk3', 'gdk-3.0': 'gtk3', 'gtk+-unix-print-3.0': 'gtk3', sdl2: 'sdl2', SDL2: 'sdl2', SDL2_image: 'sdl2', SDL2_ttf: 'sdl2', SDL2_mixer: 'sdl2', SDL2_net: 'sdl2', sdl3: 'sdl3', SDL3: 'sdl3', alsa: 'sdl3', libpulse: 'sdl3', 'libpulse-simple': 'sdl3',
   Qt6: 'qt6', Qt6Widgets: 'qt6', Qt6Core: 'qt6', Qt6Gui: 'qt6', Qt6Qml: 'qt6', Qt6Quick: 'qt6', Qt6Svg: 'qt6', egl: 'gl', glesv2: 'gl', 'wayland-egl': 'gl', OpenGL: 'libgl', gl: 'libgl', glut: 'libgl', GLUT: 'libgl', glu: 'libgl', GLU: 'libgl', vulkan: 'vulkan', Vulkan: 'vulkan', x11: 'x11', X11: 'x11', xcb: 'x11', xt: 'x11', xaw7: 'x11', xmu: 'x11', xext: 'x11', xpm: 'x11', xft: 'x11', xrender: 'x11', xrandr: 'x11', xi: 'x11', xinerama: 'x11', xcursor: 'x11', xfixes: 'x11', sm: 'x11', ice: 'x11', Xm: 'x11',
+  sqlite3: 'base', SQLite3: 'base', hunspell: 'base', libutf8proc: 'base', 'libdecor-0': 'base', 'icu-uc': 'icu', 'icu-i18n': 'icu', 'icu-io': 'icu', ICU: 'icu',
   'wayland-client': 'base', 'glib-2.0': 'base', 'gio-2.0': 'base', cairo: 'base', pango: 'base', pangocairo: 'base', 'dbus-1': 'base', zlib: 'base', libpng: 'base'
 }
 

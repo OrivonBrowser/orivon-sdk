@@ -1,0 +1,12 @@
+--- a/src/gui/kernel/qplatformtheme.cpp
++++ b/src/gui/kernel/qplatformtheme.cpp
+@@ -457,6 +457,9 @@
+     if (type == QPlatformTheme::SystemPalette) {
+         if (!d->systemPalette)
+             const_cast<QPlatformTheme *>(this)->d_ptr->initializeSystemPalette();
++        else
++            // Made from the colour scheme of the moment, which can change while a program runs.
++            *d->systemPalette = qt_fusionPalette();
+         return d->systemPalette;
+     }
+     return nullptr;

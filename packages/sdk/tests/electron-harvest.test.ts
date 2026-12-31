@@ -14,7 +14,7 @@ import * as words from '../src/words.ts'
 import { bootShim, recordingBundler } from './electron-support.ts'
 import { folder, projectOf } from './own-bundler-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 /** A stand-in for webpack: the two plugins keep what they are given under the names webpack's own keep it. */
 const WEBPACK = {

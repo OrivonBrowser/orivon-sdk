@@ -1,5 +1,6 @@
 /* Every physical device there is, and a device made on each in turn: a computer with two cards has two. */
 #include <stdio.h>
+#include <string.h>
 #include <vulkan/vulkan.h>
 
 int main(void) {
@@ -12,6 +13,17 @@ int main(void) {
     VkPhysicalDeviceProperties p;
     vkGetPhysicalDeviceProperties(gpus[i], &p);
     fprintf(stderr, "card %u: %s, %s\n", i, p.deviceName, p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? "discrete" : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? "integrated" : "other");
+  }
+  VkPhysicalDeviceIDProperties id[2];
+  for (uint32_t i = 0; i < n && i < 2; i++) {
+    id[i] = (VkPhysicalDeviceIDProperties){ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
+    VkPhysicalDeviceProperties2 p = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &id[i] };
+    vkGetPhysicalDeviceProperties2(gpus[i], &p);
+  }
+  if (n > 1) {
+    int same = !memcmp(id[0].deviceUUID, id[1].deviceUUID, VK_UUID_SIZE);
+    fprintf(stderr, "identities: %s\n", same ? "the same" : "each its own");
+    if (same) return 4;
   }
   /* The second, then the first: each takes the card over from the other. */
   for (uint32_t i = n; i-- > 0;) {

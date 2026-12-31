@@ -87,4 +87,13 @@ describe('checkSize', () => {
     })
     expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/p/README.md', 'packages/p/src/mine.ts'])
   })
+
+  it('leaves what the display fetches beside itself after a build alone', async () => {
+    const root = await makeTree({
+      'packages/site/linux/build/protocols/wayland/README.md': 'x'.repeat(PAGE_LIMIT_BYTES + 1),
+      'packages/site/linux/build/protocols/wayland/a.js': lines(SOURCE_LIMIT + 1),
+      'packages/site/linux/build/bundle.js': lines(SOURCE_LIMIT + 1)
+    })
+    expect((await checkSize(root)).map((p) => p.file)).toEqual(['packages/site/linux/build/bundle.js'])
+  })
 })

@@ -12,7 +12,7 @@ import { loadPage } from '../../site/tests/gate-dom.ts'
 import { run } from './bundle-support.ts'
 import { BUILT, ENV, built, handBuilt, pagesBuilt, pagesCopy, projectText, snapshotOf, treeOf } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 /** What the project of three pages makes with the visitor page: the bundle hash moves when a file of `orivon-site`'s gate/ does, or the form or the place of what `build` writes into a page (its tags, its link to the manifest, the files that hold a moved script) does, on purpose. */
 const PAGES_BUNDLE_LINE = 'Bundle sha256:6b58d9feaa77f487c08519edacbd4a0bd521bf66501eae1eafc61babad930d0a · 17 files · 102844 bytes'

@@ -3,16 +3,16 @@
 // program and what it reads while running into program/.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { autogen } from './autogen.js'
 import { configureAndMake } from './configure.js'
 import { kindFor, proOf, setsOf, systemOf } from './detect.js'
 import { LinuxError } from './errors.js'
-import { ensureKit } from './kit.js'
+import { compilerEnv, ensureKit } from './kit.js'
 import { addLibs, pkgEnv, setsMark } from './libs.js'
 import { locked } from './lock.js'
-import { choose, programs } from './product.js'
+import { choose, CMAKE_QUERY, cmakeElsewhere, natives, programs } from './product.js'
 import { need, run } from './run.js'
 import { SETS } from './sets.js'
 
@@ -97,18 +97,31 @@ async function buildEnv (/** @type {Project} */ project, /** @type {NodeJS.Proce
   writeFileSync(join(own, 'strip'), STRIP, { mode: 0o755 })
   const path = `${own}${delimiter}${buildPath(kit, shown.ORIVON_PREFIX, dir, base.PATH)}`
   // Every library here is static: a program links what a .pc file calls private too, which --static alone lists.
-  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
+  return /** @type {NodeJS.ProcessEnv} */ ({ ...base, ...compilerEnv(base), ...shown, ORIVON_KIT: kit, ORIVON_BUILD: kind, PKG_CONFIG: 'orivon-pkg-config --static', PATH: path })
 }
 
-/** GLib's tools run while building are this computer's: a second cross file names them to meson. */
-function hostTools (/** @type {string} */ dir, /** @type {NodeJS.ProcessEnv} */ env) {
+/**
+ * Meson reads a compiler's version from the first number it prints, and the kit's prints its driver's before clang's: a
+ * project that asks for C17 or C++20 was told that this compiler has neither.
+ */
+const compiler = (/** @type {string} */ name) => `#!/bin/sh
+if [ "$*" = --version ]; then ${name} --version | sed '1,/clang version/{/clang version/!d;}'; else exec ${name} "$@"; fi
+`
+
+/** A second cross file for meson: the compiler as it reads it, and GLib's tools, which run while building and are this computer's. */
+export function mesonTools (/** @type {string} */ dir, /** @type {NodeJS.ProcessEnv} */ env) {
   const found = ['glib-mkenums', 'glib-genmarshal', 'glib-compile-resources', 'glib-compile-schemas', 'gdbus-codegen', 'wayland-scanner', 'msgfmt']
     .flatMap((tool) => {
       const at = (env.PATH ?? '').split(delimiter).map((each) => join(each, tool)).find((each) => /^\/(usr|opt)\//.test(each) && existsSync(each))
       return at === undefined ? [] : [`${tool} = '${at}'`]
     })
   const file = join(dir, 'build/orivon-tools.ini')
-  mkdirSync(join(dir, 'build'), { recursive: true })
+  mkdirSync(join(dir, 'build/orivon-tools'), { recursive: true })
+  for (const [key, name] of [['c', 'orivon-cc'], ['cpp', 'orivon-c++']]) {
+    const at = join(dir, 'build/orivon-tools', String(name))
+    writeFileSync(at, compiler(String(name)), { mode: 0o755 })
+    found.push(`${key} = '${at}'`)
+  }
   writeFileSync(file, `[binaries]\n${found.join('\n')}\n`)
   return ['--cross-file', file]
 }
@@ -136,7 +149,7 @@ async function compile (project, env) {
   }
   if (system === 'meson') {
     if (!existsSync(join(out, 'build.ninja'))) {
-      await run('meson', ['setup', out, dir, '--cross-file', join(String(env.ORIVON_KIT), 'share/orivon.meson'), ...hostTools(dir, env), `--prefix=${PREFIX}`, '--buildtype=release', '-Ddefault_library=static',
+      await run('meson', ['setup', out, dir, '--cross-file', join(String(env.ORIVON_KIT), 'share/orivon.meson'), ...mesonTools(dir, env), `--prefix=${PREFIX}`, '--buildtype=release', '-Ddefault_library=static',
         // Every library here is static, and what its .pc file calls private is linked only when meson asks with --static.
         '-Dprefer_static=true', ...configure], { cwd: dir, env, say, log: () => read(join(out, 'meson-logs/meson-log.txt')) })
     }
@@ -150,6 +163,8 @@ async function compile (project, env) {
     const toolchain = qt ? join(HERE, 'cmake/qt.cmake') : sdl ? join(HERE, 'cmake/sdl.cmake') : join(String(env.ORIVON_KIT), 'share/orivon.cmake')
     // CMake's FindVulkan carries no link flags, and SDL opens Vulkan by its soname: the driver linked in answers that only with these.
     if (sdl && project.libs.includes('vulkan')) more.push('-DORIVON_VULKAN=ON')
+    mkdirSync(join(out, dirname(CMAKE_QUERY)), { recursive: true })
+    writeFileSync(join(out, CMAKE_QUERY), '')
     await run('cmake', ['-S', dir, '-B', out, `-DCMAKE_TOOLCHAIN_FILE=${toolchain}`, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DPKG_CONFIG_ARGN=--static', '-DCMAKE_SKIP_RPATH=ON', `-DCMAKE_INSTALL_PREFIX=${PREFIX}`, ...more, ...configure], { env, say })
     await run('cmake', ['--build', out, '--parallel', '2'], { env, say })
     return { out, install: () => run('cmake', ['--install', out], { env: { ...env, DESTDIR: stage }, say }) }
@@ -250,9 +265,12 @@ export async function buildProgram (dir, options) {
     let found = programs(out, project.system === 'make' ? since : 0)
     // A Makefile with nothing to do leaves the program of the run before: that is the one.
     if (found.length === 0 && project.system === 'make') found = programs(out, 0)
+    if (project.system === 'cmake') found = [...found, ...cmakeElsewhere(out)]
     let chosen = choose(found, project.program, project.name)
     // A project may put its program outside the build folder: the path then names it.
     if (chosen === undefined && project.program !== undefined && existsSync(resolve(at, project.program))) chosen = resolve(at, project.program)
+    const computers = found.length === 0 && chosen === undefined ? natives(out, project.system === 'make' ? since : 0) : []
+    if (computers.length > 0) throw new LinuxError(`the build made a program for this computer, not WebAssembly (${computers.join(', ')}): it calls the computer's own compiler, as a Makefile that names gcc or cc does; write $(CC) and $(CXX) there`)
     if (chosen === undefined) throw new LinuxError(noChoice(out, found, project.program))
     const name = basename(chosen).replace(/\.wasm$/, '')
     const program = `program/${name}.wasm`

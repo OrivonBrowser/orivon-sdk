@@ -32,7 +32,7 @@ The manifest is a JSON file a site serves at `/.well-known/orivon.json`. It says
   "version": "0.1.0",
   "entry": "index.html",
   "capabilities": {
-    "fs": {},
+    "fs": { "quotaBytes": 10485760 },
     "net": { "https": { "connect": ["api.acme.dev:443"] } }
   }
 }

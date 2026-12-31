@@ -21,6 +21,9 @@ const PAGE = '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,
 
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
+/** Whether the page still says that the program loads: those words are no window. */
+export const loadsStill = async (page) => await page.evaluate(() => document.querySelector('[role="progressbar"][aria-label^="Loading "]') !== null).catch(() => false)
+
 /** A picture has more than one colour in it. */
 export function drawn (bytes) {
   const { data } = decodePng(bytes)
@@ -89,7 +92,7 @@ export async function open (run, { before, keep, worker: eachWorker, screencast 
     // Reading the picture back costs more than drawing it: a measure of processor time asks for none.
     if (screencast) await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 10, maxWidth: 160, maxHeight: 120 })
     if (run.measure === true) {
-      while (Date.now() - from < 60000 && !drawn(await page.screenshot())) await page.waitForTimeout(100)
+      while (Date.now() - from < 60000 && (await loadsStill(page) || !drawn(await page.screenshot()))) await page.waitForTimeout(100)
       result.firstWindowMs = Date.now() - from
     }
     await takeSteps({ page, run: { ...run, again }, steps: run.steps ?? readSteps(run.script), result })

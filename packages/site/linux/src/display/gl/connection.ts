@@ -61,7 +61,7 @@ export class Connection implements Display {
     bufferCalls(this.table, once)
     textureCalls(this.table, n => new Uint8Array(this.buffer, this.start + RING.REPLY_AT, Math.min(n, RING.REPLY_BYTES)))
     programCalls(this.table, () => this.contexts.values(), once)
-    getCalls(this.table, a => { this.reply(a) })
+    getCalls(this.table, a => { this.reply(a) }, once)
     eglCalls(this.table, this.plain, this)
     integerCalls(this.table)
     derivativeCalls(this.table)

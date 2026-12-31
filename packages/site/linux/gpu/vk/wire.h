@@ -92,10 +92,12 @@ struct orivon_vk_hello {
   char name[128];
   uint32_t devices;  /* physical devices there are: 1, or 2 on a computer with two cards that both draw */
   uint32_t discrete; /* this one is the card of its own */
+  uint32_t subgroup_size; /* the most invocations of a subgroup, 0 with no HELLO_SUBGROUPS */
 };
 #define HELLO_BC 1u
 #define HELLO_DEPTH32_STENCIL8 2u
 #define HELLO_DEPTH_CLIP 4u
 #define HELLO_INDIRECT_FIRST_INSTANCE 8u
 #define HELLO_CLIP_DISTANCES 16u
+#define HELLO_SUBGROUPS 32u
 #endif

@@ -1,0 +1,1 @@
+[{"type":"expect","text":"scheme light window light","limit":60000},{"type":"scheme","value":"dark"},{"type":"sleep","ms":3000},{"type":"shot","name":"dark"},{"type":"scheme","value":"light"},{"type":"sleep","ms":3000},{"type":"shot","name":"light"}]

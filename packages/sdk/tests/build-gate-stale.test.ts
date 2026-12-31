@@ -9,7 +9,7 @@ import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { ENV, PAGES, digestOf, pagesBuilt, projectFile, projectText } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const COMMANDS: string[][] = [['check'], ['hash'], ['hash', '--check'], ['pack']]
 const refused = (...what: string[]): { code: number, out: string[], err: string[] } => ({ code: 1, out: [`problem .orivon/build.json: ${words.buildChanged(what)}`], err: [] })

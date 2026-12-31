@@ -15,6 +15,8 @@ const KINDS = {
   keydown: { key: text },
   keyup: { key: text },
   type: { text },
+  // One key of a layout that is not the US one, as the browser reports it: the physical key and what it types there.
+  press: { code: text, key: text, shift: (v) => v === undefined || typeof v === 'boolean' },
   resize: { width: (v) => num(v) && v >= 1, height: (v) => num(v) && v >= 1 },
   still: { quiet: (v) => v === undefined || num(v), limit: (v) => v === undefined || num(v) },
   shot: { name },

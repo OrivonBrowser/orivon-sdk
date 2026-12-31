@@ -20,9 +20,10 @@ built with these libraries. On Linux against Mesa's llvmpipe the groups compared
 | primitive_restart | enable of the fixed index; a draw of zero indices from memory | WebGL has no switch; the library sent an address | mended |
 | attribute_location | two attributes at one location | WebGL refuses the link | mended where a free location is left; the rest (every location taken, or matrices that overlap in part) refused |
 | buffer (ES 2 `write.use.index_array`, ES 3 `render_as_index_array`) | byte index 255 ends the primitive | WebGL restarts at the fixed index always | refused by WebGL (shown by widening the indices to 16 bits: the cases then pass, except where the fix for copy bindings was also needed) |
-| fragment_ops (836 of 1923) | different stencil reference or mask front and back; constant colour with constant alpha in one blend | WebGL refuses the draw or the call | refused by WebGL, said once on the console |
+| fragment_ops (836 of 1923) | different stencil reference or mask front and back; constant colour with constant alpha in one blend | WebGL refuses the draw or the call | stencil: mended, drawn once for each face; the blend: refused by WebGL, said once on the console |
 | state_query `depth_range_*` | near greater than far | WebGL refuses it | refused by WebGL |
 | fbo.completeness | a renderbuffer or texture format complete here and not on a driver, or another status | WebGL2's own completeness rules | refused by WebGL |
+| fbo with attachments of different sizes (Qt's `fboMRT` test) | the framebuffer is not complete (`GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS`) and nothing can be drawn into it; OpenGL ES 3.0 draws where all of them reach | WebGL2 asks for one size | refused by WebGL, said once on the console: give the pictures one size |
 | ES 3 fbo (28 of 2077): render, color | rendering into `GL_RGB16F` is an incomplete attachment | WebGL2 has no three-channel float colour buffer (traced on three cases; the others with the same message or `GL_INVALID_ENUM` are taken to be the same, provisional) | refused by WebGL |
 | transform_feedback, not supported | arrays captured; more components than the limit | WebGL does not capture arrays; its limits are smaller | refused by WebGL |
 | vertex_array_objects.all_attributes | a disabled integer attribute whose value was never set | WebGL wants the value's type to match the shader's | refused by WebGL, not mended |
@@ -44,6 +45,12 @@ built with these libraries. On Linux against Mesa's llvmpipe the groups compared
 
 What is done in WebGL's place (these, the second buffer of one name, the packed attributes, the swizzle, a moved
 attribute, `std140`) is said once on the console, under the name of the call.
+
+## Points and lines
+
+Desktop OpenGL draws wide lines and smooth points as Mesa does. The edge of a large or distance-attenuated point may
+fall one pixel row or column apart from Mesa's, since each rasteriser rounds it its own way. In OpenGL ES, `glLineWidth`
+over 1 draws one pixel wide, as `GL_ALIASED_LINE_WIDTH_RANGE` says, and `orivon-gl:` says so once on the console.
 
 ## Shaders of OpenGL ES 2
 
@@ -71,8 +78,8 @@ A program that ships ETC2 textures needs another form of them there.
 ## Texture swizzle
 
 A program costs nothing until it draws with a swizzled texture. Then it is linked again with each sample of a float
-sampler uniform passed through its swizzle; uniform values and locations are kept. A sampler handed to a function of
-the shader keeps its own order.
+sampler uniform passed through its swizzle, also in the functions a sampler is handed to; uniform values and locations are
+kept. The textures of an array of samplers keep their own order, which is said once on the console.
 
 ## Desktop OpenGL
 
@@ -89,6 +96,9 @@ A program that opens `libGL.so.1`, `libEGL.so.1`, `libGLESv2.so.2`, the Wayland 
 offer desktop OpenGL where `-lGL` stands before `-lEGL` on the link line, as `orivon-sdk linux pkg-config` and CMake's
 `OpenGL::GL` put it.
 
+There is no GLX. GLEW, built from its own source, is compiled with `-DGLEW_EGL -DGLEW_STATIC`: without the first it
+looks for `GL/glxew.h` and `X11/Xlib.h` and does not build.
+
 What it does not carry over WebGL 2. Each is said once on the console, under `LIBGL:`:
 
 | A program asks | What happens |
@@ -97,14 +107,17 @@ What it does not carry over WebGL 2. Each is said once on the console, under `LI
 | `glEnable(GL_POLYGON_STIPPLE)` | polygons are filled whole (line stipple is drawn) |
 | `glEnable(GL_FRAMEBUFFER_SRGB)` | nothing is encoded to sRGB; sRGB images loaded while it is on are not decoded, so they look as written |
 | `glReadPixels` of depth or stencil | `GL_INVALID_OPERATION`, nothing written |
-| `glTexImage3D` with a depth over 1 | the first slice alone is used |
+| `glTexImage3D` in a display list | the image is loaded when the list is made, not when it is called |
 | `GL_CLAMP_TO_BORDER` | the edge texel is used |
 | `GL_TEXTURE_LOD_BIAS` | not applied |
 | `glEnable(GL_LINE_SMOOTH)` | lines have no antialiasing of their own |
 | `GL_SAMPLES_PASSED` query | WebGL tells whether anything passed, not how many: a count other than 0 is not exact |
 
-Different front and back stencil masks or reference values are refused by WebGL itself (`GL_INVALID_OPERATION` at
-the draw). There is no colour index visual: `glIndex` is kept and told, and draws nothing of its own.
+Different front and back stencil masks or reference values, which WebGL refuses, are drawn once for each face: where
+front and back faces of one draw call overlap, every front face is written first. While transform feedback captures, such
+a draw is refused (`GL_INVALID_OPERATION`, said once). A quad of a `GL_QUAD_STRIP` is cut into triangles along the other diagonal than Mesa's, which OpenGL leaves open: it shows
+only where the four corners' colours or depths lie in no plane. A point of more than one pixel whose centre lies exactly between pixels is placed as OpenGL ES places it, one pixel from
+Mesa. There is no colour index visual: `glIndex` is kept and told, and draws nothing of its own.
 
 ### Shaders
 
@@ -112,8 +125,7 @@ A GLSL 1.10 or 1.20 shader is preprocessed and reaches the decoder as ESSL 3.00:
 `float` that GLSL 1.20 makes are written out, a name ESSL 3.00 reserves is renamed (and still found under its own
 name), and `texture2D`, `shadow2D` and the rest call `texture`. The built-in state a shader reads is the fixed
 pipeline's, and one stage may be the program's with the other fixed. `tests/probes/opengl/glsl/` compares each with Mesa.
-`noise1` to `noise4` give 0, as on Mesa. `texture3D` reads nothing (3D textures are kept as 2D here).
-`glUniformMatrix2x3fv` to `4x3fv` are not recorded into a display list.
+`noise1` to `noise4` give 0, as on Mesa.
 
 ## Programs
 

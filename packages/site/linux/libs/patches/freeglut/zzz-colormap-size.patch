@@ -1,0 +1,33 @@
+A window has no colour map: GLUT_WINDOW_COLORMAP_SIZE is 0, as under X for an RGBA window.
+
+diff --git a/src/wayland/fg_state_wl.c b/src/wayland/fg_state_wl.c
+index 06b9906..f367eee 100644
+--- a/src/wayland/fg_state_wl.c
++++ b/src/wayland/fg_state_wl.c
+@@ -124,24 +124,9 @@ int fgPlatformGlutGet ( GLenum eWhat )
+         }
+     }
+ 
+-    /* Colormap size is handled in a bit different way than all the rest */
++    /* EGL has no colour index visual: an RGBA window has no colour map. */
+     case GLUT_WINDOW_COLORMAP_SIZE:
+-    {
+-        if( fgStructure.CurrentWindow == NULL )
+-        {
+-            return 0;
+-        }
+-        else
+-        {
+-            int result = 0;
+-	    if ( ! eglGetConfigAttrib( fgDisplay.pDisplay.egl.Display,
+-                     fgStructure.CurrentWindow->Window.pContext.egl.Config,
+-                     EGL_BUFFER_SIZE, &result ) )
+-	      fgError( "eglGetConfigAttrib(EGL_BUFFER_SIZE) failed" );
+-
+-            return result;
+-        }
+-    }
++        return 0;
+ 
+     default:
+       return fghPlatformGlutGetEGL( eWhat );

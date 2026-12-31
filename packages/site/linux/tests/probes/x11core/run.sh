@@ -46,4 +46,4 @@ done
 run uni uni uni.json
 run mode mode mode.json
 run title title title.json   # look at title/titles.png: both title bars read as title.c writes them
-run latin latin latin.json --files "$out/join.files"   # says "pasted café ü"
+run latin latin latin.json --files "$out/join.files" --timeout 260   # says "pasted café ü"

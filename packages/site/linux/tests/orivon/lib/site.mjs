@@ -40,6 +40,16 @@ async function recordAgain (project) {
   writeFileSync(at, JSON.stringify(record, null, 2) + '\n')
 }
 
+/** Why `build` failed: a run keeps the first line, so it says how the command ended and the problems, the rest below. */
+export function buildFailure (/** @type {{ status?: number | null, signal?: string | null, message?: string, stdout?: unknown, stderr?: unknown }} */ error) {
+  const output = `${String(error.stdout ?? '')}${String(error.stderr ?? '')}`.trim()
+  const ended = error.signal ? `killed by ${error.signal}` : typeof error.status === 'number' ? `exit ${error.status}` : String(error.message)
+  const lines = output.split('\n')
+  const problems = lines.filter((line) => line.startsWith('problem '))
+  const why = problems.length > 0 ? problems.join(' | ') : lines.at(-1) || 'it said nothing'
+  return `orivon-sdk build failed (${ended}): ${why}\n${output}`.trim()
+}
+
 export async function makeSite (run, project) {
   rmSync(project, { recursive: true, force: true })
   mkdirSync(join(project, 'program'), { recursive: true })
@@ -56,7 +66,7 @@ export async function makeSite (run, project) {
   try {
     execFileSync(process.execPath, [SDK, 'build'], { cwd: project, encoding: 'utf8', stdio: 'pipe' })
   } catch (error) {
-    throw new Error(`orivon-sdk build failed: ${String(error.stdout ?? '')}${String(error.stderr ?? '')}`.trim(), { cause: error })
+    throw new Error(buildFailure(error), { cause: error })
   }
   if (run.files !== undefined) {
     atRoot(join(project, 'dist'), 'files')

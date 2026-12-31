@@ -1,0 +1,61 @@
+Every uniform a program asks for by index is there: members of the built-in state nothing reads are not counted in the index.
+
+diff --git a/src/gl/program.c b/src/gl/program.c
+index b6d4de2..a0e17e1 100644
+--- a/src/gl/program.c
++++ b/src/gl/program.c
+@@ -326,19 +326,22 @@ void APIENTRY_GL4ES gl4es_glGetActiveUniform(GLuint program, GLuint index, GLsiz
+     // look in uniform cache, that is filled when program is linked
+     if(glprogram->uniform) {
+         uniform_t *m;
++        // the elements of an array share its index: the one of the whole array is told
++        uniform_t *found = NULL;
+         kh_foreach_value(glprogram->uniform, m,
+-            if(m->internal_id == index) {
+-                if(type) *type = m->type;
+-                if(size) *size = m->size;
+-                if(length) *length = strlen(m->name);
+-                if(bufSize && name) {
+-                    strncpy(name, m->name, bufSize-1);
+-                    name[bufSize-1] = '\0';
+-                }
+-                DBG(printf(" found %s (%zd), type=%s, size=%d\n", m->name, strlen(m->name), PrintEnum(m->type), m->size);)
+-                return;
+-            }
++            if(m->internal_id == index && (!found || m->size > found->size))
++                found = m;
+         );
++        if(found) {
++            if(type) *type = found->type;
++            if(size) *size = found->size;
++            if(length) *length = strlen(found->name);
++            if(bufSize && name) {
++                strncpy(name, found->name, bufSize-1);
++                name[bufSize-1] = '\0';
++            }
++            return;
++        }
+     }
+     // end
+     DBG(printf(" not found\n");)
+@@ -596,7 +599,9 @@ static void fill_program(program_t *glprogram)
+                     } else
+                         gluniform->name = strdup(name);
+                     gluniform->id = id;
+-                    gluniform->internal_id = i;
++                    // The index a program asks by counts those that are there: a member of gl4es's arrays of built-in
++                    // state that no shader reads is listed by OpenGL ES with no location.
++                    gluniform->internal_id = glprogram->num_uniform;
+                     gluniform->size = size-j;
+                     gluniform->type = type;
+                     gluniform->cache_offs = uniform_cache+j*uniformsize(type);
+@@ -618,8 +623,8 @@ static void fill_program(program_t *glprogram)
+                         ++tu_idx;
+                     }
+                     DBG(printf(" uniform #%d : \"%s\"%s type=%s size=%d\n", id, gluniform->name, gluniform->builtin?" (builtin) ":"", PrintEnum(gluniform->type), gluniform->size);)
+-                    if(gluniform->size==1) ++glprogram->num_uniform;
+                 }
++                ++glprogram->num_uniform;
+                 uniform_cache += uniformsize(type)*size;
+             }
+         }

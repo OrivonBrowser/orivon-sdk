@@ -38,6 +38,33 @@ static void nested (void) {
   glEndList (); glEndList (); errors ("end_outside");
 }
 
+/* A list holds the call of another by name: made later, made again, or calling itself. */
+static void by_name (void) {
+  GLuint a = glGenLists (1), b = glGenLists (1);
+  glNewList (a, GL_COMPILE), box (-0.8f, 1, 0), glEndList ();
+  glNewList (b, GL_COMPILE), glCallList (a), glEndList ();
+  glNewList (a, GL_COMPILE), box (0, 0, 1), glEndList ();
+  glCallList (b), picture ("remade");
+  glDeleteLists (a, 1), begin_frame (), glCallList (b), picture ("child_deleted");
+  GLuint self = glGenLists (1);
+  glNewList (self, GL_COMPILE), box (-0.5f, 1, 1), glCallList (self), glEndList ();
+  begin_frame (), glCallList (self), picture ("itself"), errors ("itself");
+}
+
+static void rectangle_uniform (void) {
+  static const char *src = "#version 120\nuniform mat2x3 m; void main () { gl_FragColor = vec4 (m[0] * 0.5 + m[1] * 0.5, 1.0); }";
+  GLuint f = glCreateShader (GL_FRAGMENT_SHADER), p = glCreateProgram (), l = glGenLists (1);
+  glShaderSource (f, 1, &src, NULL), glCompileShader (f), glAttachShader (p, f), glLinkProgram (p), glUseProgram (p);
+  GLint at = glGetUniformLocation (p, "m");
+  GLfloat red[6] = { 1, 0, 0, 1, 0, 0 }, blue[6] = { 0, 0, 1, 0, 0, 1 };
+  glUniformMatrix2x3fv (at, 1, GL_FALSE, blue);
+  glNewList (l, GL_COMPILE), glUniformMatrix2x3fv (at, 1, GL_FALSE, red), glEndList ();
+  quad (-1, -1, 1, 1), picture ("before_call");
+  memset (red, 0, sizeof red);
+  glCallList (l), begin_frame (), quad (-1, -1, 1, 1), picture ("after_call");
+  glUseProgram (0), glDeleteProgram (p), glDeleteShader (f);
+}
+
 /* State set in a list, and the vertex data captured when it was made. */
 static void captured (void) {
   float v[] = { -0.8f, -0.8f, 0.8f, -0.8f, 0, 0.8f };
@@ -79,6 +106,6 @@ static void large (void) {
 }
 
 int main (int argc, char **argv) {
-  static const struct probe_case cases[] = { { "compile", compile }, { "nested", nested }, { "captured", captured }, { "large", large } };
+  static const struct probe_case cases[] = { { "compile", compile }, { "nested", nested }, { "byname", by_name }, { "rectuniform", rectangle_uniform }, { "captured", captured }, { "large", large } };
   return probe_main (argc, argv, cases, sizeof cases / sizeof *cases, reset_state);
 }

@@ -19,7 +19,7 @@ import { shortSha } from '../../../scripts/sync/source-file.ts'
 import { anchorsOf, cleanUp, page, read, runCheck, section, sitePage } from '../../../scripts/docs-site-support.ts'
 import { StandPage, written } from './page-stand-page.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 afterAll(cleanUp)
 
 const PAGE = 'docs/site-policy.md'

@@ -18,7 +18,7 @@ export class Keyboard {
   private map: Uint8Array | undefined
   private held = new Set<number>()
   private mods = { depressed: 0, latched: 0, locked: 0, group: 0 }
-  private pageFocused = true
+  pageFocused = true
   private program: number | undefined
   /** The window the keyboard belongs to, whether or not the page has the focus. */
   window: Window | undefined
@@ -135,6 +135,7 @@ export class Keyboard {
     if (this.entered === undefined) return
     const serial = this.server.serial()
     this.server.pressed(serial, this.entered.surface.resource.client)
+    if (event.down) this.server.textHold.keySent(this.entered.surface.resource.client)
     for (const keyboard of this.of(this.entered)) wlKeyboardSend.key(keyboard, serial, event.time >>> 0, event.code, event.down ? 1 : 0)
     if (event.down && this.entered.role === 'popup') this.server.hold.mark(this.entered.surface.resource.client)
   }

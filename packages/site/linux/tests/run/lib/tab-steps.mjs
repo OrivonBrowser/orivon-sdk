@@ -5,7 +5,10 @@ import { join, resolve } from 'node:path'
 
 const BUTTONS = { 1: 'left', 2: 'middle', 3: 'right' }
 
-/** Waits until two pictures `quiet` ms apart are the same, and says how long that took. */
+/** Whether the page still says it is loading the program: no window of it is there. */
+const loads = (page) => page.evaluate(() => globalThis.document?.querySelector('[role=progressbar][aria-label^="Loading "]') != null).catch(() => false)
+
+/** Waits until two pictures `quiet` ms apart are the same, of the program and not of the page's own words before it. */
 async function still (page, { quiet = 500, limit = 15000 }) {
   const from = Date.now()
   let last = await page.screenshot()
@@ -13,7 +16,7 @@ async function still (page, { quiet = 500, limit = 15000 }) {
   while (Date.now() - from < limit) {
     await page.waitForTimeout(100)
     const next = await page.screenshot()
-    if (!next.equals(last)) { last = next; since = Date.now() } else if (Date.now() - since >= quiet) return
+    if (!next.equals(last)) { last = next; since = Date.now() } else if (Date.now() - since >= quiet && !await loads(page)) return
   }
   throw new Error(`the picture did not stay still within ${limit} ms`)
 }
@@ -62,6 +65,14 @@ export async function takeSteps ({ page, run, steps, result }) {
       case 'keydown': await page.keyboard.down(step.key); break
       case 'keyup': await page.keyboard.up(step.key); break
       case 'type': await type(page, step.text); break
+      case 'press': {
+        const cdp = await page.context().newCDPSession(page)
+        const key = { code: step.code, key: step.key, modifiers: step.shift === true ? 8 : 0 }
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: step.key, unmodifiedText: step.key })
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+        await cdp.detach()
+        break
+      }
       case 'resize': await page.setViewportSize({ width: step.width, height: step.height }); break
       case 'scheme': await page.emulateMedia({ colorScheme: step.value }); break
       case 'restart': await page.evaluate(() => globalThis.harness.stop()); await run.again(); break

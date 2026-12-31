@@ -48,10 +48,42 @@ pub fn decoration_groups(m: &mut Module) {
 }
 
 /// What is translated and yet not as Vulkan has it, to be said once: WebGPU compares a depth texture at its first
-/// level only, so textureLod and textureGrad of a shadow sampler read that one.
+/// level only, so textureLod and textureGrad of a shadow sampler read that one, and takes no bias with one.
 pub fn warnings(m: &Module) -> Vec<&'static str> {
     let constants = m.constants();
     // OpImageSampleDrefExplicitLod and its Proj form: the operands after the mask are a Lod (2) or a Grad (4).
-    let other = m.code.iter().any(|i| matches!(i.op, 90 | 92) && i.args.len() > 6 && (i.args[5] & 4 != 0 || constants.get(&i.args[6]) != Some(&0)));
-    other.then_some("textureLod or textureGrad of a shadow sampler reads the first level: WebGPU compares no other").into_iter().collect()
+    let other = m.code.iter().any(|i| matches!(i.op, 90 | 94) && i.args.len() > 6 && (i.args[5] & 4 != 0 || constants.get(&i.args[6]) != Some(&0)));
+    let biased = m.code.iter().any(|i| matches!(i.op, 89 | 93) && i.args.get(5).is_some_and(|mask| mask & 1 != 0));
+    let biased = biased.then_some("texture() of a shadow sampler with a bias: WebGPU has none, and it is left out");
+    other.then_some("textureLod or textureGrad of a shadow sampler reads the first level: WebGPU compares no other").into_iter().chain(biased).collect()
+}
+
+/// Whether an image holds depths is a hint of its type that Vulkan makes nothing of. naga reads it as WGSL's depth
+/// texture, which has no integers and takes no ordinary sampler: only an image that is compared keeps it.
+pub fn depth_hints(m: &mut Module) {
+    if !m.all(TYPE_IMAGE, 8).any(|t| t.args[3] == 1) {
+        return;
+    }
+    let types = crate::emit::types_of(m);
+    let of: std::collections::HashMap<u32, u32> = m.all(TYPE_SAMPLED_IMAGE, 2).map(|t| (t.args[0], t.args[1])).collect();
+    let compared: HashSet<u32> = m
+        .code
+        .iter()
+        .filter(|i| matches!(i.op, 89 | 90 | 93 | 94 | 97) && i.args.len() > 2)
+        .filter_map(|i| types.get(&i.args[2]).and_then(|t| of.get(t)).copied())
+        .collect();
+    for t in m.code.iter_mut().filter(|t| t.op == TYPE_IMAGE && t.args.len() >= 8 && !compared.contains(&t.args[0])) {
+        t.args[3] = 0;
+    }
+}
+
+/// The bias of a comparison, which WGSL has not (`warnings` says it is left out).
+pub fn unbiased(m: &mut Module) {
+    for i in m.code.iter_mut().filter(|i| matches!(i.op, 89 | 93) && i.args.len() > 6 && i.args[5] & 1 != 0) {
+        i.args[5] &= !1;
+        i.args.remove(6);
+        if i.args[5] == 0 {
+            i.args.truncate(5);
+        }
+    }
 }

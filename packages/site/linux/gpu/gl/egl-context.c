@@ -50,6 +50,7 @@ static void release (struct egl_context *c) {
       for (struct orivon_location *l = s->locations[i], *next; l; l = next) next = l->next, free (l);
       for (struct orivon_name *n = s->names[i], *next; n; n = next) next = n->next, free (n);
     }
+    for (struct orivon_left *l = s->left, *next; l; l = next) next = l->next, free (l->memory), free (l);
     free (s);
   }
   for (struct orivon_vao *v = c->gl.vaos, *next; v; v = next) next = v->next, free (v);

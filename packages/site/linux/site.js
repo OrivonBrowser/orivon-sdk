@@ -6,9 +6,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { AHEAD_FILE, APP, inPack, aheadList, asksForCompose, asksForFonts, asksForKeyboard, asksForKeyboardFolder, CACHE_DIR, compose, FONT_DIR, fonts, KEYBOARD, keyboard, MOST_BYTES, MOST_FILES, served as servedFile, walk } from './serve/files.js'
+import { AHEAD_FILE, APP, inPack, aheadList, asksForFonts, asksForKeyboard, CACHE_DIR, compose, FONT_DIR, fonts, KEYBOARD, keyboard, MOST_BYTES, MOST_FILES, served as servedFile, walk } from './serve/files.js'
 import { mismatch } from './serve/linked.js'
-import { anyModule, isModule, records, startsPrograms, usesGlib, usesVulkan } from './serve/needs.js'
+import { anyModule, asksForCompose, asksForKeyboardFolder, isModule, records, startsPrograms, unlinkedGl, usesGlib, usesVulkan } from './serve/needs.js'
 import { gtkData, isGtk } from './serve/gtk.js'
 import { imports } from './serve/imports.js'
 import { carried, MOST_ASSET, strip } from './serve/small.js'
@@ -117,6 +117,8 @@ async function build (app, ready) {
   if (kind === 'unread') findings.push({ level: 'warning', file: shownProgram, what: words.unchecked })
   const linked = mismatch(bytes)
   if (linked !== undefined) return { findings: [problem(shownProgram, linked)] }
+  const libraries = unlinkedGl(bytes)
+  if (libraries.length > 0) findings.push({ level: 'warning', file: shownProgram, what: words.unlinkedGl(libraries) })
 
   const built = app.built ?? await builtDir()
   // Fetched once and only for a program that needs what it holds.

@@ -71,7 +71,7 @@ describe('the Workers one program may hold', () => {
     const { say, workers, sent } = page()
     for (let c = 1; c <= DECODERS_A_PROGRAM + 3; c++) open(say, c)
     expect(workers).toHaveLength(DECODERS_A_PROGRAM)
-    expect(closed(sent)).toEqual([5, 6, 7])
+    expect(closed(sent)).toEqual([9, 10, 11])
     expect(DECODERS_A_PROGRAM).toBeLessThan(SLOTS)
   })
 
@@ -79,7 +79,7 @@ describe('the Workers one program may hold', () => {
     const { say, workers, sent } = page()
     for (let c = 1; c <= DECODERS_A_PROGRAM; c++) open(say, c)
     said(workers[0]!, 1)
-    open(say, 9)
+    open(say, 20)
     expect(closed(sent)).toEqual([1])
     expect(workers[0]!.ended).toBe(true)
     expect(workers).toHaveLength(DECODERS_A_PROGRAM + 1)

@@ -72,6 +72,7 @@ export class Windows {
   drag: Window | undefined
   private next = 1
   private scheduled = false
+  private readonly seen = new Set<number>()
   private sent = ''
   private forced = false
   private row = '[]'
@@ -190,6 +191,11 @@ export class Windows {
     this.forced = false
     this.sent = json
     this.server.renderer.windows(list)
+    for (const window of this.stack) {
+      if (window.role !== 'toplevel' || !window.surface.mapped) continue
+      const program = this.server.programOf(window.surface.resource.client)
+      if (!this.seen.has(program)) { this.seen.add(program); this.server.shell.shown?.(program) }
+    }
     this.server.seat.pointer.refresh()
     const main = this.stack.find(w => w.role === 'toplevel')
     this.server.titled(main?.title ?? '')

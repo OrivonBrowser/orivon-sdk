@@ -282,6 +282,35 @@ static uint32_t *push(struct ovk_words *w, uint32_t n) {
   return w->items + w->n - n;
 }
 
+/* Names [start, end) of `b` to be read back. With `part` only what the card changed goes over the program's bytes. */
+static void readback(struct ovk_words *out, struct ovk_buffer *b, uint64_t start, uint64_t end, int part) {
+  uint32_t *w = push(out, 4);
+  if (!w) return;
+  w[0] = b->id;
+  w[1] = ovk_addr(b->memory->map + b->offset + start);
+  w[2] = (uint32_t)start | (uint32_t)part;
+  w[3] = (uint32_t)((end < b->size ? end : b->size) - start);
+}
+
+#define EDGED (2048u * 4) /* past so many words of readbacks a write is named whole: the display takes 4096 */
+
+/* What a copy wrote goes back whole, but for the words it began or ended inside: the rest of such a word is the
+ * program's, which it may write while the submit runs. */
+static void copied(struct ovk_words *out, struct ovk_buffer *b, uint64_t from, uint64_t to) {
+  uint64_t start = from & ~(uint64_t)3, end = (to + 3) & ~(uint64_t)3;
+  if (out->n < EDGED) {
+    if (from % 4) {
+      readback(out, b, start, start + 4, 1);
+      start += 4;
+    }
+    if (to % 4 && to < b->size && start < end) {
+      end -= 4;
+      readback(out, b, end, end + 4, 1);
+    }
+  }
+  if (start < end && start < b->size) readback(out, b, start, end, 0);
+}
+
 /* Joins the runs of one buffer into one where there are too many to name. */
 static void span(struct runs *r, size_t from) {
   if (r->n - from <= MAX_RUNS || pending(r->items[from].buffer, r->items[from].start, r->items[r->n - 1].end)) return;
@@ -336,11 +365,14 @@ int ovk_plan(struct ovk_access *all, size_t n, uint32_t serial, struct ovk_plan 
     span(&up, before);
   }
   /* Writes after every read: a submit's own writes do not keep its reads from being sent. */
-  for (size_t i = 0; i < m; i++) {
+  for (size_t i = 0, read = 0; i < m; i++) {
     struct ovk_access *a = &all[i];
     struct ovk_buffer *b = a->buffer;
+    /* A buffer's reads stand first among its accesses, in order, as its writes do: one pass over both. */
+    if (!i || all[i - 1].buffer != b) read = i;
     if ((a->kind != OVK_WRITE && a->kind != OVK_STORE) || !host(b)) continue;
-    if (!b->memory->map) {
+    int mapped = b->memory->map != 0;
+    if (!mapped) {
       void *unused;
       if (vkMapMemory(0, OVK_HANDLE(VkDeviceMemory, b->memory), 0, VK_WHOLE_SIZE, 0, &unused)) continue;
     }
@@ -351,12 +383,19 @@ int ovk_plan(struct ovk_access *all, size_t n, uint32_t serial, struct ovk_plan 
     if (a->end % 4 && a->end < b->size) unwritten(&up, b, end - 4, end < b->size ? end : b->size, 0);
     writes(b, start, end, serial);
     /* What a shader may write only in part is marked (bit 0 of the offset): the display then puts back over the
-     * program's bytes those the card changed, and no other. A copy that lands there writes it all. */
+     * program's bytes those the card changed, and no other. A copy that lands there writes it all. So is a copy
+     * into bytes the card was given first (rows padded past an image): what lies between stays the program's. */
     int part = a->kind == OVK_STORE;
     for (size_t k = 0; part && k < m; k++)
       if (all[k].kind == OVK_WRITE && all[k].buffer == b && all[k].start < end && all[k].end > start) part = 0;
-    uint32_t *w = push(&plan->readbacks, 4);
-    if (w) { w[0] = b->id; w[1] = ovk_addr(b->memory->map + b->offset + start); w[2] = (uint32_t)start | (uint32_t)part; w[3] = (uint32_t)((end < b->size ? end : b->size) - start); }
+    int given = 0;
+    if (a->kind == OVK_WRITE && mapped) {
+      while (all[read].buffer == b && all[read].kind == OVK_READ && all[read].end < a->end) read++;
+      given = all[read].buffer == b && all[read].kind == OVK_READ && all[read].start <= a->start;
+    }
+    if (part || given) readback(&plan->readbacks, b, start, end, 1);
+    else if (a->kind == OVK_STORE) readback(&plan->readbacks, b, start, end, 0);
+    else copied(&plan->readbacks, b, a->start, a->end);
   }
   for (size_t i = 0; i < up.n; i++) {
     struct ovk_buffer *b = up.items[i].buffer;

@@ -1,6 +1,6 @@
 # Qt 6.8 for the C library
 
-What the Qt recipes (`../qtbase.sh`, `qtshadertools.sh`, `qtdeclarative.sh`, `qtsvg.sh`, `qtwayland.sh`) share. Kind `eh`: C++ exceptions, no `fork()`.
+What the Qt recipes (`../qtbase.sh`, `qtshadertools.sh`, `qtdeclarative.sh`, `qtsvg.sh`, `qtimageformats.sh`, `qtwayland.sh`) share. Kind `eh`: C++ exceptions, no `fork()`.
 
 Nobody needs to build Qt twice: `W=<folder> tools/deps.sh get qt` puts both installations and all they link to into
 `$W/deps` (`eh/` and `qt-host/`), and the recipes and `programs/` find them there. `tools/deps.sh put qt` packs them anew;
@@ -10,7 +10,7 @@ Order, after `scripts/env.sh` of the C library is sourced and `SHIM` names the h
 
 1. This computer (the reference, and the host tools): `qtbase.sh linux`, then `qtshadertools.sh`, `qtsvg.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `linux`.
 2. In `$ORIVON_DEPS/eh` (default `$W/deps/eh`), already installed: zlib, libpng, FreeType, expat, fontconfig, xkbcommon, libwayland, D-Bus, and EGL and OpenGL ES from `gpu/gl/build.sh`. Hunspell for FeatherPad: `hunspell.sh wasm`.
-3. With the C library: `qtbase.sh wasm`, then `qtshadertools.sh`, `qtsvg.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `wasm`.
+3. With the C library: `qtbase.sh wasm`, then `qtshadertools.sh`, `qtsvg.sh`, `qtimageformats.sh`, `qtwayland.sh`, `qtdeclarative.sh`, each with `wasm`.
 
 | File | What it is |
 |---|---|

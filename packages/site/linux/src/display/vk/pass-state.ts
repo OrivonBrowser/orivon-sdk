@@ -4,6 +4,7 @@ import { aliasesOf, type Use } from './alias.ts'
 import { dynamicsOf, imagesOf, usesOf, type Bound } from './bind.ts'
 import type { Group } from './layouts.ts'
 import { cut, held } from './fits.ts'
+import type { LayerClear } from './clear.ts'
 import type { Buffer, Objects } from './objects.ts'
 import type { Area } from './pass.ts'
 import type { GraphicsPipeline, Pipeline } from './pipelines.ts'
@@ -105,12 +106,17 @@ export function cutter (pipeline: GraphicsPipeline, vertex: PassState['vertex'],
 /** The clears and rectangles of vkCmdClearAttachments, the rectangles cut to the pass. */
 export function readClears (r: Reader, width: number, height: number) {
   const clears = Array.from({ length: r.count(9) }, () => ({ aspect: r.u32(), index: r.u32(), value: new Uint32Array(r.list(4)) }))
-  const rects = Array.from({ length: r.count(64) }, () => r.list(4) as [number, number, number, number]).map(([x, y, w, h]): [number, number, number, number] => {
+  const rects: [number, number, number, number][] = []
+  const layered: LayerClear[] = []
+  for (let i = 0, n = r.count(64); i < n; i++) {
+    const [x, y, w, h, first, count] = r.list(6) as [number, number, number, number, number, number]
     const left = Math.min(x, width)
     const top = Math.min(y, height)
-    return [left, top, Math.min(w, width - left), Math.min(h, height - top)]
-  })
-  return { clears, rects }
+    const rect: [number, number, number, number] = [left, top, Math.min(w, width - left), Math.min(h, height - top)]
+    if (first === 0 && count > 0) rects.push(rect)
+    if (first + count > 1) layered.push({ clears, rect, first, count })
+  }
+  return { clears, rects, layered }
 }
 
 /** A draw that a shader reading its bases as 0 would get wrong is left out, and said. */

@@ -18,7 +18,7 @@ import { anchorsOf, section } from '../../../scripts/docs-site-support.ts'
 import { frozenCopy, run } from './bundle-support.ts'
 
 // Packing writes a CAR and builds run a command of their own: on a loaded machine that takes longer than five seconds.
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 /** The root of this repository, from this file's place. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))

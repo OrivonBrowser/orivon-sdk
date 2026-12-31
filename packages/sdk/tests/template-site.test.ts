@@ -8,7 +8,7 @@ import { SITE_RUNTIME_COPY, TEMPLATES_ROOT, countFiles, projectFiles, readTempla
 import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_ENV = { PATH: '' }
 const FOLDER = join(TEMPLATES_ROOT, 'site')

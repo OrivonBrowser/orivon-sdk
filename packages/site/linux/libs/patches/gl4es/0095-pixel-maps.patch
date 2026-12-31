@@ -1,0 +1,399 @@
+All ten pixel maps are kept and told, and there is no compressed image of one dimension.
+
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index df049d9..54d218a 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -392,35 +392,17 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+         case GL_INDEX_OFFSET:
+             *params = glstate->raster.index_offset;
+             break;
+-        case GL_PIXEL_MAP_S_TO_S_SIZE:
+-            *params = 1;
+-            break;
+         case GL_PIXEL_MAP_I_TO_I_SIZE:
+-            *params = glstate->raster.map_i2i_size;
+-            break;
++        case GL_PIXEL_MAP_S_TO_S_SIZE:
+         case GL_PIXEL_MAP_I_TO_R_SIZE:
+-            *params = glstate->raster.map_i2r_size;
+-            break;
+         case GL_PIXEL_MAP_I_TO_G_SIZE:
+-            *params = glstate->raster.map_i2g_size;
+-            break;
+         case GL_PIXEL_MAP_I_TO_B_SIZE:
+-            *params = glstate->raster.map_i2b_size;
+-            break;
+         case GL_PIXEL_MAP_I_TO_A_SIZE:
+-            *params = glstate->raster.map_i2a_size;
+-            break;
+         case GL_PIXEL_MAP_R_TO_R_SIZE:
+-            *params = 1;
+-            break;
+         case GL_PIXEL_MAP_G_TO_G_SIZE:
+-            *params = 1;
+-            break;
+         case GL_PIXEL_MAP_B_TO_B_SIZE:
+-            *params = 1;
+-            break;
+         case GL_PIXEL_MAP_A_TO_A_SIZE:
+-            *params = 1;
++            *params = glstate->raster.map_size[pname-GL_PIXEL_MAP_I_TO_I_SIZE];
+             break;
+         case GL_MAX_PIXEL_MAP_TABLE:
+             *params = MAX_MAP_SIZE;
+diff --git a/src/gl/glstate.c b/src/gl/glstate.c
+index 454f3c7..570138b 100644
+--- a/src/gl/glstate.c
++++ b/src/gl/glstate.c
+@@ -296,18 +296,8 @@ void* NewGLState(void* shared_glstate, int es2only) {
+     //raster & viewport
+     glstate->raster.raster_zoomx=1.0f;
+     glstate->raster.raster_zoomy=1.0f;
+-    glstate->raster.map_i2i_size=1;
+-    glstate->raster.map_i2r_size=1;
+-    glstate->raster.map_i2g_size=1;
+-    glstate->raster.map_i2b_size=1;
+-    glstate->raster.map_i2a_size=1;
+-    /*
+-    glstate->raster.map_s2s_size=1;
+-    glstate->raster.map_r2r_size=1;
+-    glstate->raster.map_g2g_size=1;
+-    glstate->raster.map_b2b_size=1;
+-    glstate->raster.map_a2a_size=1;
+-    */
++    for(int i=0; i<PIXEL_MAPS; ++i)
++        glstate->raster.map_size[i]=1;
+ 
+     // pack & unpack alignment
+     glstate->texture.pack_align = 4;
+diff --git a/src/gl/pixel.c b/src/gl/pixel.c
+index 02b2b4a..3551d04 100644
+--- a/src/gl/pixel.c
++++ b/src/gl/pixel.c
+@@ -1190,12 +1190,12 @@ bool pixel_convert(const GLvoid *src, GLvoid **dst,
+         for (int i = 0; i < height; i++) {
+             for (int j = 0; j < width; j++) {
+                 idx = (((*((GLubyte*)src_pos))<<glstate->raster.index_shift) + glstate->raster.index_offset);
+-                if (glstate->raster.map_i2i_size-1)
+-                    idx = glstate->raster.map_i2i[idx&(glstate->raster.map_i2i_size-1)];
+-                tmp[0] = glstate->raster.map_i2r[idx&(glstate->raster.map_i2r_size-1)];
+-                tmp[1] = glstate->raster.map_i2g[idx&(glstate->raster.map_i2g_size-1)];
+-                tmp[2] = glstate->raster.map_i2b[idx&(glstate->raster.map_i2b_size-1)];
+-                tmp[3] = glstate->raster.map_i2a[idx&(glstate->raster.map_i2a_size-1)];
++                if (glstate->raster.map_size[0]-1)
++                    idx = glstate->raster.map[0][idx&(glstate->raster.map_size[0]-1)];
++                tmp[0] = 255.0f*glstate->raster.map[2][idx&(glstate->raster.map_size[2]-1)];
++                tmp[1] = 255.0f*glstate->raster.map[3][idx&(glstate->raster.map_size[3]-1)];
++                tmp[2] = 255.0f*glstate->raster.map[4][idx&(glstate->raster.map_size[4]-1)];
++                tmp[3] = 255.0f*glstate->raster.map[5][idx&(glstate->raster.map_size[5]-1)];
+                 remap_pixel((const GLvoid *)tmp, (GLvoid *)dst_pos,
+                                 src_color, GL_FLOAT, dst_color, dst_type);
+                 src_pos += src_stride;
+diff --git a/src/gl/raster.c b/src/gl/raster.c
+index c7ad603..5d03b3a 100644
+--- a/src/gl/raster.c
++++ b/src/gl/raster.c
+@@ -615,190 +615,53 @@ void render_raster_list(rasterlist_t* rast) {
+ 	glstate->raster.rPos.y += rast->ymove;
+ }
+ 
+-int map_pixelmap(GLenum map, int* wf, int** size, void** array) {
+-	*wf = 1;
+-	switch (map) {
+-		case GL_PIXEL_MAP_I_TO_I:
+-			*wf = 0;
+-			*array = (void*)glstate->raster.map_i2i;
+-			*size = &glstate->raster.map_i2i_size;
+-			break;
+-		case GL_PIXEL_MAP_I_TO_R:
+-			*array = (void*)glstate->raster.map_i2r;
+-			*size = &glstate->raster.map_i2r_size;
+-			break;
+-		case GL_PIXEL_MAP_I_TO_G:
+-			*array = (void*)glstate->raster.map_i2g;
+-			*size = &glstate->raster.map_i2g_size;
+-			break;
+-		case GL_PIXEL_MAP_I_TO_B:
+-			*array = (void*)glstate->raster.map_i2b;
+-			*size = &glstate->raster.map_i2b_size;
+-			break;
+-		case GL_PIXEL_MAP_I_TO_A:
+-			*array = (void*)glstate->raster.map_i2a;
+-			*size = &glstate->raster.map_i2a_size;
+-			break;
+-		case GL_PIXEL_MAP_S_TO_S:
+-		case GL_PIXEL_MAP_R_TO_R:
+-		case GL_PIXEL_MAP_G_TO_G:
+-		case GL_PIXEL_MAP_B_TO_B:
+-		case GL_PIXEL_MAP_A_TO_A:
+-			// not handled
+-			noerrorShim();
+-			return 0;
+-		default:
+-			errorShim(GL_INVALID_ENUM);
+-			return 0;
+-	}
+-	return 1;
++// The map of this name: 0 to 9 in OpenGL's order, or -1 with the error said. The first two hold indices.
++static int pixel_map(GLenum map) {
++	const int i = (int)map-GL_PIXEL_MAP_I_TO_I;
++	if(i<0 || i>=PIXEL_MAPS) {
++		errorShim(GL_INVALID_ENUM);
++		return -1;
++	}
++	return i;
+ }
+ 
+-void APIENTRY_GL4ES gl4es_glPixelMapfv(GLenum map, GLsizei mapsize, const GLfloat *values) {
+-	if(mapsize>MAX_MAP_SIZE) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int need_pot = 0;
+-	if(map==GL_PIXEL_MAP_I_TO_I || map==GL_PIXEL_MAP_S_TO_S 
+-		|| map==GL_PIXEL_MAP_I_TO_R || map==GL_PIXEL_MAP_I_TO_G
+-		|| map==GL_PIXEL_MAP_I_TO_B || map==GL_PIXEL_MAP_I_TO_A)
+-		need_pot=1;
+-	if(need_pot && npot(mapsize)!=mapsize) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i]*255.0f;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i];
+-	}
+-	*size = mapsize;
+-}
+-void APIENTRY_GL4ES gl4es_glPixelMapuiv(GLenum map,GLsizei mapsize, const GLuint *values) {
+-	if(mapsize>MAX_MAP_SIZE) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int need_pot = 0;
+-	if(map==GL_PIXEL_MAP_I_TO_I || map==GL_PIXEL_MAP_S_TO_S 
+-		|| map==GL_PIXEL_MAP_I_TO_R || map==GL_PIXEL_MAP_I_TO_G
+-		|| map==GL_PIXEL_MAP_I_TO_B || map==GL_PIXEL_MAP_I_TO_A)
+-		need_pot=1;
+-	if(need_pot && npot(mapsize)!=mapsize) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i]>>24;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i];
+-	}
+-	*size = mapsize;
++// Takes `count` values of one type as they stand in a map: scale turns a colour of that type into 0 to 1.
++#define SET_MAP(suffix, T, scale) \
++void APIENTRY_GL4ES gl4es_glPixelMap##suffix(GLenum map, GLsizei mapsize, const T *values) { \
++	const int i = pixel_map(map); \
++	if(i<0) return; \
++	/* an index is looked up by its low bits, so those maps hold a power of two */ \
++	if(mapsize<1 || mapsize>MAX_MAP_SIZE || (i<6 && npot(mapsize)!=mapsize)) { \
++		errorShim(GL_INVALID_VALUE); \
++		return; \
++	} \
++	if (glstate->vao->unpack) values = (const T*)((const char*)glstate->vao->unpack->data + (uintptr_t)values); \
++	for (int k=0; k<mapsize; k++) { \
++		GLfloat v = (GLfloat)values[k]; \
++		if(i>=2) { v /= (scale); v = v<0.0f?0.0f:(v>1.0f?1.0f:v); } \
++		glstate->raster.map[i][k] = v; \
++	} \
++	glstate->raster.map_size[i] = mapsize; \
++	noerrorShim(); \
+ }
+-
+-void APIENTRY_GL4ES gl4es_glPixelMapusv(GLenum map,GLsizei mapsize, const GLushort *values) {
+-	if(mapsize>MAX_MAP_SIZE) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int need_pot = 0;
+-	if(map==GL_PIXEL_MAP_I_TO_I || map==GL_PIXEL_MAP_S_TO_S 
+-		|| map==GL_PIXEL_MAP_I_TO_R || map==GL_PIXEL_MAP_I_TO_G
+-		|| map==GL_PIXEL_MAP_I_TO_B || map==GL_PIXEL_MAP_I_TO_A)
+-		need_pot=1;
+-	if(need_pot && npot(mapsize)!=mapsize) {
+-		errorShim(GL_INVALID_VALUE);
+-		return;
+-	}
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i]>>8;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<mapsize; i++)
+-			p[i] = values[i];
+-	}
+-	*size = mapsize;
+-}
+-void APIENTRY_GL4ES gl4es_glGetPixelMapfv(GLenum map, GLfloat *data) {
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = p[i]/255.0f;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = p[i];
+-	}
+-}
+-void APIENTRY_GL4ES gl4es_glGetPixelMapuiv(GLenum map, GLuint *data) {
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = ((GLuint)(p[i]))<<24;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = p[i];
+-	}
+-}
+-void APIENTRY_GL4ES gl4es_glGetPixelMapusv(GLenum map, GLushort *data) {
+-	int wf = 1;
+-	void* array = NULL;
+-	int* size = NULL;
+-	if(!map_pixelmap(map, &wf, &size, &array))
+-		return;
+-	noerrorShim();
+-	if(wf) {
+-		GLfloat *p = (GLfloat*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = ((GLuint)(p[i]))<<8;
+-	} else {
+-		GLuint *p = (GLuint*)array;
+-		for (int i=0; i<*size; i++)
+-			data[i] = p[i];
+-	}
++SET_MAP(fv, GLfloat, 1.0f)
++SET_MAP(uiv, GLuint, 4294967295.0f)
++SET_MAP(usv, GLushort, 65535.0f)
++
++#define GET_MAP(suffix, T, scale) \
++void APIENTRY_GL4ES gl4es_glGetPixelMap##suffix(GLenum map, T *data) { \
++	const int i = pixel_map(map); \
++	if(i<0) return; \
++	if (glstate->vao->pack) data = (T*)((char*)glstate->vao->pack->data + (uintptr_t)data); \
++	for (int k=0; k<glstate->raster.map_size[i]; k++) { \
++		const double v = glstate->raster.map[i][k]; \
++		data[k] = (T)(i>=2?v*(scale):v); \
++	} \
++	noerrorShim(); \
+ }
++GET_MAP(fv, GLfloat, 1.0)
++GET_MAP(uiv, GLuint, 4294967295.0)
++GET_MAP(usv, GLushort, 65535.0)
+ 
+ 
+ //Direct wrapper
+diff --git a/src/gl/state.h b/src/gl/state.h
+index 73b2a6e..881509f 100644
+--- a/src/gl/state.h
++++ b/src/gl/state.h
+@@ -13,6 +13,8 @@
+ #include "texture.h"
+ #include "oldprogram.h"
+ 
++#define PIXEL_MAPS 10
++
+ typedef struct {
+     GLboolean line_stipple,
+               auto_normal,
+@@ -135,30 +137,9 @@ typedef struct {
+     GLint index_shift;
+     GLint index_offset;
+     int     map_color;
+-    int     map_i2i_size;
+-    int     map_i2r_size;
+-    int     map_i2g_size;
+-    int     map_i2b_size;
+-    int     map_i2a_size;
+-    /*
+-    int     map_s2s_size;
+-    int     map_r2r_size;
+-    int     map_g2g_size;
+-    int     map_b2b_size;
+-    int     map_a2a_size;
+-    */
+-    GLuint  map_i2i[MAX_MAP_SIZE];
+-    GLubyte map_i2r[MAX_MAP_SIZE];
+-    GLubyte map_i2g[MAX_MAP_SIZE];
+-    GLubyte map_i2b[MAX_MAP_SIZE];
+-    GLubyte map_i2a[MAX_MAP_SIZE];
+-    /*
+-    GLuint  map_s2s[MAX_MAP_SIZE];   
+-    GLubyte map_r2r[MAX_MAP_SIZE];
+-    GLubyte map_g2g[MAX_MAP_SIZE];
+-    GLubyte map_b2b[MAX_MAP_SIZE];
+-    GLubyte map_a2a[MAX_MAP_SIZE];
+-    */
++    // GL_PIXEL_MAP_I_TO_I to A_TO_A in OpenGL's order: indices as they are, colours from 0 to 1
++    int     map_size[PIXEL_MAPS];
++    GLfloat map[PIXEL_MAPS][MAX_MAP_SIZE];
+     GLubyte *data;
+     rasterlist_t immediate;
+     GLsizei raster_width;
+diff --git a/src/gl/texture_compressed.c b/src/gl/texture_compressed.c
+index 36bb55e..9773cee 100644
+--- a/src/gl/texture_compressed.c
++++ b/src/gl/texture_compressed.c
+@@ -469,6 +469,8 @@ void APIENTRY_GL4ES gl4es_glGetCompressedTexImage(GLenum target, GLint lod, GLvo
+ void APIENTRY_GL4ES gl4es_glCompressedTexImage1D(GLenum target, GLint level, GLenum internalformat,
+                             GLsizei width, GLint border,
+                             GLsizei imageSize, const GLvoid *data) {
++    // no compressed format of OpenGL has images of one dimension
++    if (isDXTc(internalformat)) { errorShim(GL_INVALID_ENUM); return; }
+                                 
+     gl4es_glCompressedTexImage2D(target, level, internalformat, width, 1, border, imageSize, data);
+ }
+@@ -476,6 +478,8 @@ void APIENTRY_GL4ES gl4es_glCompressedTexImage1D(GLenum target, GLint level, GLe
+ void APIENTRY_GL4ES gl4es_glCompressedTexSubImage1D(GLenum target, GLint level, GLint xoffset,
+                                GLsizei width, GLenum format, 
+                                GLsizei imageSize, const GLvoid *data) {
++    // no compressed format of OpenGL has images of one dimension
++    if (isDXTc(format)) { errorShim(GL_INVALID_ENUM); return; }
+ 
+     gl4es_glCompressedTexSubImage2D(target, level, xoffset, 0, width, 1, format, imageSize, data);
+ }

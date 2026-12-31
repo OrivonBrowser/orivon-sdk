@@ -8,6 +8,7 @@ DEPS=${DEPS_DIR:-$W/deps/$KIND}; LDEPS=${LDEPS:-$W/deps/sdl-linux}; STANDIN=${ST
 mkdir -p "$PROG_OUT" "$DEPS"
 [ -L "$PROG_OUT/deps" ] || { rm -rf "$PROG_OUT/deps"; ln -s "$DEPS" "$PROG_OUT/deps"; }
 . "$BLIB/libc/orivon/programs/lang-glib/common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/source.sh"
 . "$UILIBS/sdl-configured.sh"
 # What the sandbox builds with: our library's compiler for KIND, and the libraries of $DEPS (and, while a neighbour's library is
 # not built, of the stand-ins).

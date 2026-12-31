@@ -7,7 +7,7 @@ export const TOOLS = {
   make: 'make', cmake: 'cmake', meson: 'meson', ninja: 'ninja-build', 'pkg-config': 'pkg-config', autoreconf: 'autoconf automake libtool',
   'wayland-scanner': 'libwayland-bin', 'glib-compile-resources': 'libglib2.0-dev-bin', 'glib-compile-schemas': 'libglib2.0-bin',
   'glib-mkenums': 'libglib2.0-dev-bin', 'glib-genmarshal': 'libglib2.0-dev-bin', 'gdbus-codegen': 'libglib2.0-dev-bin',
-  msgfmt: 'gettext', intltoolize: 'intltool', libtoolize: 'libtool', xsltproc: 'xsltproc', perl: 'perl', gperf: 'gperf', bison: 'bison', flex: 'flex', aclocal: 'automake', automake: 'automake', autoconf: 'autoconf', autopoint: 'autopoint', gtkdocize: 'gtk-doc-tools', itstool: 'itstool', 'desktop-file-validate': 'desktop-file-utils', 'intltool-update': 'intltool', g_ir_scanner: 'gobject-introspection'
+  msgfmt: 'gettext', intltoolize: 'intltool', 'intltool-merge': 'intltool', 'update-desktop-database': 'desktop-file-utils', libtoolize: 'libtool', xsltproc: 'xsltproc', perl: 'perl', gperf: 'gperf', bison: 'bison', flex: 'flex', aclocal: 'automake', automake: 'automake', autoconf: 'autoconf', autopoint: 'autopoint', gtkdocize: 'gtk-doc-tools', itstool: 'itstool', 'desktop-file-validate': 'desktop-file-utils', 'intltool-update': 'intltool', g_ir_scanner: 'gobject-introspection'
 }
 
 /** Libraries a program commonly asks for that no set holds. */
@@ -64,5 +64,7 @@ export function explain (log, provides = {}) {
   for (const [, name] of log.matchAll(/configure: error: ([\w.+-]+) (?:is )?(?:required|not found)/g)) if (TOOLS[name] !== undefined) add(name, tool(name))
   // The C library's own names appear where a configure only tries the compiler.
   for (const [, name] of log.matchAll(/unable to find library -l([\w.+-]+)/g)) if (!/^(c|m|dl|rt|pthread|util|resolv|c\+\+|c\+\+abi|stdc\+\+)$/.test(name)) add(name, `lib${name}: ${library(name)}`)
+  // The compiler's words name a variable the SDK sets itself: here the build is chosen in orivon.json.
+  if (/fork\(\) is not in the "eh" build/.test(log)) add('fork', 'fork(): this program needs the build that can fork ("linux": { "build": { "kind": "fork" } } in orivon.json)')
   return [...found.values()]
 }

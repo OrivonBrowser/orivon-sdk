@@ -7,7 +7,7 @@ A program is built at one time, its page at another: a developer can rebuild one
 The OpenGL, desktop OpenGL and Vulkan libraries are linked into the program; their decoder is in the page. The first word a library says on `ORIVON_GPU` is its API and its version, `gl orivon-protocol-gl:<made>.<sum>`.
 
 - `<sum>` is over the library's sources that both sides must agree on: the ring (`gpu/ring*`), its own C sources and generated tables, and `orivon_frames_v1`, without comments and layout. `<made>` is when the sum last changed, which tells the older of two.
-- Nobody raises a number: `node gpu/protocol.mjs` rewrites `gpu/protocol.h`, `src/display/protocol.ts` and `plugin/protocol.js`. The libraries' `build.sh` and a unit test fail while they are stale.
+- Nobody raises a number: `node gpu/protocol.mjs` rewrites `gpu/protocol.h`, `src/display/protocol.ts` and `serve/protocol.js`. The libraries' `build.sh` and a unit test fail while they are stale.
 - A change to a library's code therefore refuses programs linked before it, also where the two would still have agreed. Link them again.
 
 | Meets | What happens |

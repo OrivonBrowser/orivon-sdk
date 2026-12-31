@@ -2,11 +2,14 @@
 // so a pipeline has variants, made at the first draw that needs one: a negative viewport, a reversed depth range, an indexed strip,
 // a depth bias, stencil masks, a texture that cannot be filtered, a swizzled view.
 
+import { formatsOf, otherwise, signsOf, widthsOf } from './agree.ts'
+import { coverageOf, STAND_IN } from './coverage.ts'
 import type { Outputs } from './attachments.ts'
+import { earlyOf, type Early } from './early.ts'
 import { bytesOf } from './fits.ts'
 import { BLEND, COMPARE, FACTOR, STENCIL, TOPOLOGY, VERTEX, FORMATS, type Format } from './formats.ts'
 import { arraysOf, Layouts, storesOf, type Group, type Stage } from './layouts.ts'
-import { NO_FLIP, REVERSE_Z, type EntryPoint, type Translated, type Translator } from './naga.ts'
+import { NO_FLIP, REVERSE_Z, type Agreed, type EntryPoint, type Translated, type Translator } from './naga.ts'
 import type { LayoutBinding, Objects } from './objects.ts'
 import { fail, must, type Reader } from './wire.ts'
 
@@ -14,8 +17,8 @@ interface Source { code: Uint32Array, name: string, spec: [number, number][] }
 interface Module { translated: Translated, entry: EntryPoint, module: GPUShaderModule }
 
 /** What the descriptors bound at a draw ask of the pipeline: "group.binding" names. */
-export interface Textures { unfilterable: ReadonlySet<string>, swizzles: ReadonlyMap<string, number> }
-export interface Draw extends Textures { flip: boolean, reversed: boolean, strip: GPUIndexFormat | undefined, bias: number[] | undefined, masks: number[] | undefined, formats?: (GPUTextureFormat | undefined)[] }
+export interface Textures { unfilterable: ReadonlySet<string>, swizzles: ReadonlyMap<string, number>, stored: ReadonlyMap<string, number> }
+export interface Draw extends Textures { flip: boolean, reversed: boolean, strip: GPUIndexFormat | undefined, bias: number[] | undefined, masks: number[] | undefined, /** Looks at the copy of the depth, or is the tests alone (early.ts). */ looks?: boolean, reference?: number | undefined, alone?: boolean, formats?: (GPUTextureFormat | undefined)[] }
 export interface Made<P> { gpu: P, groups: Group[] }
 
 export interface ComputePipeline { kind: 'compute', stores: number[], plain: Made<GPUComputePipeline>, variant: (t: Textures) => Made<GPUComputePipeline> }
@@ -37,9 +40,15 @@ export interface GraphicsPipeline {
   biased: boolean
   masked: boolean
   alphaConstant: boolean
+  /** Alpha to coverage with no colour attachment: the pass gets one that stands in (coverage.ts). */
+  standIn: boolean
   samples: number
   /** Whether a shader reads gl_BaseVertex or gl_BaseInstance, which is 0 to it. */
   zeroBase: boolean
+  /** What is to be made of tests that come before the shader. */
+  early: Early | undefined
+  /** Whether a draw may change the pass's depth or stencil. */
+  deepens: boolean
   outputs: Outputs
   variant: (draw: Draw) => Made<GPURenderPipeline>
 }
@@ -53,10 +62,10 @@ function refuse (what: string): never {
 const DUAL = 'dual source blending (VK_BLEND_FACTOR_SRC1_*, the dualSrcBlend feature)'
 const VARIANTS = 64
 export const NOTHING: GPUTextureFormat = 'depth16unorm'
-export const PLAIN: Textures = { unfilterable: new Set(), swizzles: new Map() }
+export const PLAIN: Textures = { unfilterable: new Set(), swizzles: new Map(), stored: new Map() }
 
 function keyOf (t: Textures): string {
-  return t.unfilterable.size === 0 && t.swizzles.size === 0 ? '' : `${[...t.unfilterable].sort().join()};${[...t.swizzles].sort().join()}`
+  return t.unfilterable.size === 0 && t.swizzles.size === 0 && t.stored.size === 0 ? '' : `${[...t.unfilterable].sort().join()};${[...t.swizzles].sort().join()};${[...t.stored].sort().join()}`
 }
 
 /** The newest of at most VARIANTS made things. */
@@ -86,7 +95,11 @@ export function cached<T> (cache: Map<string, T>, key: string, make: () => T): T
   return found
 }
 
-let saidConstant = false
+const said = new Set<string>()
+function once (what: string): void {
+  if (!said.has(what)) console.warn(`orivon vulkan: not supported: ${what}`)
+  said.add(what)
+}
 
 /** A WebGPU vertex slot: the program's binding that feeds it, and how far past that binding's offset it begins. */
 export interface Feed { slot: number, from: number, shift: number }
@@ -128,11 +141,20 @@ export function constantAlpha (targets: { blend: boolean, src: number, dst: numb
   const used = targets.filter(t => t.blend).flatMap(t => [t.src, t.dst])
   const alpha = used.some(k => k === 12 || k === 13)
   if (alpha && used.some(k => k === 10 || k === 11)) {
-    if (!saidConstant) console.warn('orivon vulkan: not supported: VK_BLEND_FACTOR_CONSTANT_ALPHA and CONSTANT_COLOR on colour channels of one pipeline')
-    saidConstant = true
+    once('VK_BLEND_FACTOR_CONSTANT_ALPHA and CONSTANT_COLOR on colour channels of one pipeline')
     return false
   }
   return alpha
+}
+
+/** The targets of a pipeline, made for the formats of the pass it is drawn in. One the pipeline does not write
+ *  is there for the pass's sake. */
+function retargeted (targets: (GPUColorTargetState | null)[], formats: (GPUTextureFormat | undefined)[]): (GPUColorTargetState | null)[] {
+  return Array.from({ length: Math.max(targets.length, formats.length) }, (_, i) => {
+    const t = targets[i], format = formats[i]
+    if (t) return { ...t, format: format ?? t.format }
+    return format === undefined ? null : { format, writeMask: 0 }
+  })
 }
 
 export class Pipelines {
@@ -161,12 +183,12 @@ export class Pipelines {
     return { code: module === 0 ? new Uint32Array() : this.objects.shaders.get(module), name, spec }
   }
 
-  private module (translate: Translator, source: Source, flags: number, arrays: number[], swizzles: ReadonlyMap<string, number>, widths: number[] = []): Module {
+  private module (translate: Translator, source: Source, flags: number, arrays: number[], swizzles: ReadonlyMap<string, number>, agreed: Agreed = {}): Module {
     let made = this.modules.get(source.code)
     if (made === undefined) this.modules.set(source.code, made = new Map())
     const swizzled = [...swizzles].flatMap(([at, s]) => [...at.split('.').map(Number), s])
-    return cached(made, JSON.stringify([source.name, source.spec, flags, arrays, swizzled, widths]), () => {
-      const translated = translate(source.code, source.spec, flags, arrays, swizzled, widths)
+    return cached(made, JSON.stringify([source.name, source.spec, flags, arrays, swizzled, agreed]), () => {
+      const translated = translate(source.code, source.spec, flags, arrays, swizzled, agreed)
       const entry = must(translated.entries.find(e => e.name === source.name), `entry point ${source.name}`)
       const module = this.device.createShaderModule({ code: translated.wgsl })
       // What the browser's compiler refuses is told only here: the pipeline's error says no more than "invalid".
@@ -183,7 +205,7 @@ export class Pipelines {
     const source = this.source(r, r.u32())
     const translate = await this.translator()
     const describe = (t: Textures): { descriptor: GPUComputePipelineDescriptor, groups: Group[], stores: number[] } => {
-      const { translated, entry, module } = this.module(translate, source, 0, arraysOf(layout), t.swizzles)
+      const { translated, entry, module } = this.module(translate, source, 0, arraysOf(layout), t.swizzles, formatsOf(t.stored))
       const stages: Stage[] = [{ translated, entry, visibility: GPUShaderStage.COMPUTE }]
       const built = this.layouts.build(stages, layout, t.unfilterable)
       return { descriptor: { layout: built.layout, compute: { module, entryPoint: source.name } }, groups: built.groups, stores: storesOf(stages, layout) }
@@ -279,40 +301,63 @@ export class Pipelines {
       ...(stencilOn && format.stencil === true ? { stencilFront: front_, stencilBack: back, stencilReadMask: masks[0] ?? readMask, stencilWriteMask: masks[1] ?? writeMask } : {}),
       ...(biasOn && triangles ? { depthBias: Math.round(bias[0] ?? 0), depthBiasClamp: bias[1] ?? 0, depthBiasSlopeScale: bias[2] ?? 0 } : {}),
     }
+    // WebGPU draws to something: a pipeline of no attachment at all draws to a depth nobody reads (pass.ts).
+    const bare = format === undefined && targets.every(t => t === null)
+    const { covers, standIn } = coverageOf(coverage, samples, colors[0], fragment !== undefined && !discard)
+    if (standIn) {
+      colors[0] = STAND_IN
+      targets[0] = { format: STAND_IN.gpu, writeMask: 0 }
+    }
     const translate = await this.translator()
     const arrays = arraysOf(layout)
-    const describe = (d: Draw): { descriptor: GPURenderPipelineDescriptor, groups: Group[], stores: number[], zeroBase: boolean } => {
+    const signs = signsOf(colors)
+    let early: Early | undefined
+    const describe = (d: Draw): { descriptor: GPURenderPipelineDescriptor, groups: Group[], fragment: Module | undefined, stores: number[], zeroBase: boolean } => {
       const flags = (d.flip ? 0 : NO_FLIP) | (d.reversed ? REVERSE_Z : 0)
-      const vs = this.module(translate, vertex, flags, arrays, d.swizzles)
-      const fs = fragment === undefined || discard ? undefined : this.module(translate, fragment, flags, arrays, d.swizzles, vs.entry.outputs)
+      const looks = d.looks === true && early !== undefined ? early.flags : 0
+      const formats = formatsOf(d.stored)
+      let vs = this.module(translate, vertex, flags, arrays, d.swizzles, formats)
+      const fs = fragment === undefined || discard ? undefined : this.module(translate, fragment, flags | looks, arrays, d.swizzles, { ...formats, widths: widthsOf(vs.entry), signs, ...(looks !== 0 && (early?.stencil ?? 0) > 0 ? { stencil: [early?.stencil ?? 0, d.masks?.[0] ?? readMask, d.reference ?? 0] } : {}) })
+      const reads = fs === undefined ? [] : otherwise(vs.entry, fs.entry)
+      if (reads.length > 0) vs = this.module(translate, vertex, flags, arrays, d.swizzles, { ...formats, reads })
       const used: Stage[] = [{ ...vs, visibility: GPUShaderStage.VERTEX }, ...(fs ? [{ ...fs, visibility: GPUShaderStage.FRAGMENT }] : [])]
       const built = this.layouts.build(used, layout, d.unfilterable)
       const descriptor: GPURenderPipelineDescriptor = {
         layout: built.layout,
         vertex: { module: vs.module, entryPoint: vertex.name, buffers },
         primitive: { topology, cullMode: cull === 1 ? 'front' : cull === 2 ? 'back' : 'none', frontFace: front, unclippedDepth: unclipped && this.device.features.has('depth-clip-control'), ...(d.strip !== undefined ? { stripIndexFormat: d.strip } : {}) },
-        multisample: { count: samples, mask: mask >>> 0, alphaToCoverageEnabled: coverage && samples > 1 },
+        multisample: { count: samples, mask: mask >>> 0, alphaToCoverageEnabled: covers && d.alone !== true },
       }
-      // WebGPU draws to something: a pipeline of no attachment at all draws to a depth nobody reads (pass.ts).
-      const bare = format === undefined && targets.every(t => t === null)
       const depth: GPUDepthStencilState | undefined = bare ? { format: NOTHING, depthCompare: 'always', depthWriteEnabled: false } : depthStencil(d.bias ?? fixedBias, d.masks ?? [])
+      // The tests that follow change the stencil, once: here they are only made.
+      if (depth !== undefined && early?.again === true && d.alone !== true && stencilOn && format?.stencil === true) {
+        const only = (face?: GPUStencilFaceState): GPUStencilFaceState => ({ compare: face?.compare ?? 'always' })
+        Object.assign(depth, { depthWriteEnabled: false, stencilFront: only(depth.stencilFront), stencilBack: only(depth.stencilBack) })
+      }
       if (depth !== undefined) descriptor.depthStencil = depth
-      const made = d.formats === undefined ? targets : targets.map((t, i) => t && { ...t, format: d.formats?.[i] ?? t.format })
-      if (fs !== undefined && fragment !== undefined) descriptor.fragment = { module: fs.module, entryPoint: fragment.name, targets: made }
+      const made = d.formats === undefined ? targets : retargeted(targets, d.formats)
+      if (fs !== undefined && fragment !== undefined && d.alone !== true) descriptor.fragment = { module: fs.module, entryPoint: fragment.name, targets: made }
       // WebGPU holds a pipeline to the colour attachments of its pass: one with no fragment shader (a depth prepass)
       // has a shader that writes nothing to them.
-      else if (targets.some(t => t !== null)) descriptor.fragment = { module: this.writesNothing(), entryPoint: 'nothing', targets: made.map(t => t && { format: t.format, writeMask: 0 }) }
-      return { descriptor, groups: built.groups, stores: storesOf(used, layout), zeroBase: used.some(u => u.translated.zeroBase === true) }
+      else if (made.some(t => t !== null)) descriptor.fragment = { module: this.writesNothing(), entryPoint: 'nothing', targets: made.map(t => t && { format: t.format, writeMask: 0 }) }
+      return { descriptor, groups: built.groups, fragment: fs, stores: storesOf(used, layout), zeroBase: used.some(u => u.translated.zeroBase === true) }
     }
-    const variantKey = (d: Draw): string => `${d.flip},${d.reversed},${d.strip ?? ''},${biasOn ? d.bias?.join() ?? '' : ''},${stencilOn ? d.masks?.join() ?? '' : ''},${keyOf(d)},${d.formats?.join() ?? ''}`
+    const variantKey = (d: Draw): string => `${d.flip},${d.reversed},${d.strip ?? ''},${biasOn ? d.bias?.join() ?? '' : ''},${stencilOn ? d.masks?.join() ?? '' : ''},${keyOf(d)},${d.formats?.join() ?? ''},${d.looks === true && (early?.stencil ?? 0) > 0 ? `${d.reference}` : d.looks === true},${d.alone === true}`
     const usual: Draw = { ...PLAIN, flip: true, reversed: false, strip: undefined, bias: fixedBias, masks: stencilOn ? [readMask, writeMask] : undefined }
-    const first = describe(usual)
+    let first = describe(usual)
+    const found = earlyOf(first.fragment?.entry, first.fragment?.translated.early?.discards, { format, depth: test, writes: test && write, compare, stencil: stencilOn ? [front_, back].map(f => COMPARE.indexOf(f.compare ?? 'always')) as [number, number] : undefined, samples, biased: biasOn })
+    early = found.early
+    if (found.said !== undefined) once(found.said)
+    // Known only now: the tests of the first variant may be otherwise for it.
+    if (early?.again === true) first = describe(usual)
     const plain = { gpu: await this.device.createRenderPipelineAsync(first.descriptor), groups: first.groups }
     const variants = new Map([[variantKey(usual), plain]])
     return {
       kind: 'graphics',
       stores: first.stores,
       zeroBase: first.zeroBase,
+      early,
+      deepens: (format?.depth === true && test && write) || (stencilOn && format?.stencil === true),
       layouts: buffers,
       feeds,
       plain,
@@ -324,6 +369,7 @@ export class Pipelines {
       biased: biasOn && triangles,
       masked: stencilOn,
       alphaConstant: constantAlpha(blends),
+      standIn,
       samples,
       outputs: { colors, depth: format?.gpu, samples },
       variant: draw => cached(variants, variantKey(draw), () => {

@@ -11,7 +11,7 @@ orivon_ring *orivon_gl_ring;
 
 /* Held from the choice of context to the end of its record, so that no other thread's record comes between. */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static uint32_t last_context, names = 1;
+static uint32_t last_context, syncs;
 
 orivon_ring *orivon_gl_connect (void) {
   pthread_mutex_lock (&lock);
@@ -20,10 +20,23 @@ orivon_ring *orivon_gl_connect (void) {
   return orivon_gl_ring;
 }
 
-uint32_t orivon_gl_name (void) { return __atomic_fetch_add (&names, 1, __ATOMIC_RELAXED); }
+/* As on a driver, each kind of object has names of its own, from 1: what contexts share those of the share group, what they do
+ * not those of the context. A fence is a pointer, and the only one of its value in the program. */
+static uint32_t *names_of (struct orivon_context *c, uint32_t kind) {
+  switch (kind) {
+    case IS_SYNC: return &syncs;
+    case IS_FRAMEBUFFER: case IS_VERTEX_ARRAY: case IS_QUERY: case IS_TRANSFORM_FEEDBACK: return &c->used[kind];
+    case IS_SHADER: return &c->share->used[IS_PROGRAM];
+    default: return &c->share->used[kind];
+  }
+}
+uint32_t orivon_gl_name (uint32_t kind) { return __atomic_add_fetch (names_of (orivon_gl_ctx, kind), 1, __ATOMIC_RELAXED); }
 /* A program may bind a name it chose itself: none of those is given out later. */
-void orivon_gl_name_used (GLuint name) {
-  if (name >= __atomic_load_n (&names, __ATOMIC_RELAXED) && name < ORIVON_STREAM_ARRAY) __atomic_store_n (&names, name + 1, __ATOMIC_RELAXED);
+void orivon_gl_name_used (uint32_t kind, GLuint name) {
+  if (!orivon_gl_ctx) return;
+  uint32_t *used = names_of (orivon_gl_ctx, kind), last = __atomic_load_n (used, __ATOMIC_RELAXED);
+  /* Only ever upwards: another thread may be given names meanwhile. */
+  while (name > last && name < ORIVON_STREAM_ARRAY && !__atomic_compare_exchange_n (used, &last, name, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) ;
 }
 
 /* The calls after which a framebuffer may be complete where it was not, or the other way round. */
@@ -81,7 +94,7 @@ static uint32_t *record (struct orivon_context *ctx, uint16_t op, uint16_t flags
   double bound = 1;
   if (ctx && orivon_gl_first_draw && frames (op) && orivon_gl_kept_get ((GLenum) frames (op), &bound) == 1 && bound == 0) orivon_gl_first_draw ();
   pthread_mutex_lock (&lock);
-  if (orivon_gl_ctx && reshapes (op)) orivon_gl_ctx->share->fb_generation++;
+  if (orivon_gl_ctx && reshapes (op)) __atomic_add_fetch (&orivon_gl_ctx->share->fb_generation, 1, __ATOMIC_RELAXED);
   if (ctx && !certain (op)) ctx->doubt = 1;
   if (ctx && last_context != ctx->id) {
     uint32_t *w = orivon_ring_begin (orivon_gl_ring, OP_MakeCurrent, 0, 12);
@@ -138,8 +151,19 @@ void orivon_gl_say_once (int *said, const char *what) {
   *said = 1;
 }
 
+/* A count that is wrong may name more bytes than the program has memory: none of them is read. */
+size_t orivon_gl_reach (const void *from) {
+#ifdef __wasm__
+  return (size_t) ((uint64_t) __builtin_wasm_memory_size (0) * 65536 - (uintptr_t) from);
+#else
+  (void) from;
+  return SIZE_MAX;
+#endif
+}
+
 void orivon_gl_send (uint16_t op, const uint32_t *words, int n, const void *data, size_t bytes) {
   static int said;
+  if (data && bytes > orivon_gl_reach (data)) { orivon_gl_error (GL_OUT_OF_MEMORY); return; }
   int far = data && bytes > ORIVON_RING_INLINE_MAX;
   if (far && !(orivon_gl_ring && orivon_ring_direct (orivon_gl_ring))) {
     orivon_gl_say_once (&said, "data over 64 KiB cannot be read where this program's memory is not shared with the display");

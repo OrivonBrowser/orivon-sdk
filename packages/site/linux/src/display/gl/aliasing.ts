@@ -70,14 +70,14 @@ export function aliasingCalls (t: Table, say: Say): void {
   }
   wrap(OP.glBindAttribLocation, (c, a, call) => {
     void call()
-    const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+    const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
     if (program === undefined) return
     let names = bound.get(program)
     if (names === undefined) { names = new Map(); bound.set(program, names) }
     if (names.size < 64) names.set(a.text(2), a.u(1))
   })
   wrap(OP.glLinkProgram, (c, a, call) => {
-    const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+    const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
     // Where a name was moved before, it goes back first: this link may not need it moved.
     if (program !== undefined) for (const [name, alias] of aliases.get(program) ?? []) c.gl.bindAttribLocation(program, alias.asked, name)
     void call()

@@ -5,7 +5,8 @@
 
 GL_APICALL void GL_APIENTRY glShaderSource (GLuint shader, GLsizei count, const GLchar *const *string, const GLint *length) {
   if (!orivon_gl_ctx) return;
-  if (count < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  if (count < 0 || !string) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  for (GLsizei i = 0; i < count; i++) if (!string[i]) { orivon_gl_error (GL_INVALID_OPERATION); return; }
   size_t total = 0;
   for (GLsizei i = 0; i < count; i++) total += length && length[i] >= 0 ? (size_t) length[i] : strlen (string[i]);
   char *source = malloc (total + 1);
@@ -68,7 +69,7 @@ GL_APICALL void GL_APIENTRY glGetProgramiv (GLuint program, GLenum pname, GLint 
   double v;
   if (orivon_gl_get (GET_PROGRAM, program, pname, 0, NULL, 0, &v, 1, NULL, 0) != 1) return;
   *params = (GLint) v;
-  if (pname == GL_LINK_STATUS && v != 0) orivon_gl_kept_linked (program);
+  if (pname == GL_LINK_STATUS && v != 0) orivon_gl_know (IS_PROGRAM, program, 1);
 }
 GL_APICALL void GL_APIENTRY glGetAttachedShaders (GLuint program, GLsizei max, GLsizei *count, GLuint *shaders) {
   double v[8];
@@ -92,23 +93,26 @@ static GLint location_of (uint32_t kind, GLuint program, const GLchar *name) {
   unsigned h = program + kind;
   for (const char *s = name; *s; s++) h = h * 31 + (unsigned char) *s;
   struct orivon_location **bucket = &c->share->locations[h % 64];
-  pthread_mutex_lock (&orivon_gl_names);
+  orivon_gl_shared_lock ();
   struct orivon_location *found = *bucket;
   while (found && !(found->kind == kind && found->program == program && !strcmp (found->name, name))) found = found->next;
   GLint known = found ? found->location : 0;
-  pthread_mutex_unlock (&orivon_gl_names);
+  uint32_t links = c->share->links;
+  orivon_gl_shared_unlock ();
   if (found) return known;
   double v[2] = { -1, 0 };
   if (orivon_gl_get (kind, program, 0, 0, name, strlen (name), v, 2, NULL, 0) != 2) return -1;
   GLint location = (GLint) v[0];
   if (v[1] == 0) return location; /* not linked: the question is an error each time */
-  orivon_gl_kept_linked (program);
+  orivon_gl_know (IS_PROGRAM, program, 1);
   struct orivon_location *l = malloc (sizeof *l + strlen (name) + 1);
   if (l) {
     l->kind = kind, l->program = program, l->location = location, strcpy (l->name, name);
-    pthread_mutex_lock (&orivon_gl_names);
-    l->next = *bucket, *bucket = l;
-    pthread_mutex_unlock (&orivon_gl_names);
+    orivon_gl_shared_lock ();
+    /* Another thread may have linked it anew since it was asked. */
+    if (links == c->share->links) l->next = *bucket, *bucket = l;
+    else free (l);
+    orivon_gl_shared_unlock ();
   }
   return location;
 }
@@ -141,6 +145,10 @@ GET_UNIFORM_V (glGetUniformfv, GLfloat)
 GET_UNIFORM_V (glGetUniformiv, GLint)
 GET_UNIFORM_V (glGetUniformuiv, GLuint)
 
+/* Names or indices asked about in one record; the numbers one answer has at most (connection.ts). */
+#define AT_ONCE 64
+#define ANSWERED 1024
+
 /* Several names as one text, a line each. */
 static char *lines (GLsizei count, const GLchar *const *names, size_t *bytes) {
   size_t total = 0;
@@ -157,7 +165,9 @@ static char *lines (GLsizei count, const GLchar *const *names, size_t *bytes) {
 }
 GL_APICALL void GL_APIENTRY glTransformFeedbackVaryings (GLuint program, GLsizei count, const GLchar *const *varyings, GLenum mode) {
   size_t bytes = 0;
-  if (count < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  /* Before a name is read: the array need not hold a count that is too large. */
+  if (mode != GL_INTERLEAVED_ATTRIBS && mode != GL_SEPARATE_ATTRIBS) { orivon_gl_error (GL_INVALID_ENUM); return; }
+  if (count < 0 || (mode == GL_SEPARATE_ATTRIBS && count > orivon_gl_limit (GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS))) { orivon_gl_error (GL_INVALID_VALUE); return; }
   char *text = lines (count, varyings, &bytes);
   if (!text) return;
   uint32_t words[2] = { program, mode };
@@ -165,25 +175,33 @@ GL_APICALL void GL_APIENTRY glTransformFeedbackVaryings (GLuint program, GLsizei
   free (text);
 }
 GL_APICALL void GL_APIENTRY glGetUniformIndices (GLuint program, GLsizei count, const GLchar *const *names, GLuint *indices) {
-  size_t bytes = 0;
-  double v[64];
-  if (count < 0 || count > 64) { orivon_gl_error (GL_INVALID_VALUE); return; }
-  char *text = lines (count, names, &bytes);
-  if (!text) return;
-  int n = orivon_gl_get (GET_UNIFORM_INDICES, program, 0, 0, text, bytes, v, 64, NULL, 0);
-  free (text);
-  for (int i = 0; i < n && i < count; i++) indices[i] = (GLuint) v[i];
+  double v[AT_ONCE];
+  if (count < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  for (GLsizei at = 0; at < count; at += AT_ONCE) {
+    size_t bytes = 0;
+    GLsizei some = count - at < AT_ONCE ? count - at : AT_ONCE;
+    char *text = lines (some, names + at, &bytes);
+    if (!text) return;
+    int n = orivon_gl_get (GET_UNIFORM_INDICES, program, 0, 0, text, bytes, v, AT_ONCE, NULL, 0);
+    free (text);
+    if (n <= 0) return;
+    for (int i = 0; i < n && i < some; i++) indices[at + i] = (GLuint) v[i];
+  }
 }
 GL_APICALL void GL_APIENTRY glGetActiveUniformsiv (GLuint program, GLsizei count, const GLuint *indices, GLenum pname, GLint *params) {
-  double v[64];
-  if (count < 0 || count > 64) { orivon_gl_error (GL_INVALID_VALUE); return; }
-  int n = orivon_gl_get (GET_ACTIVE_UNIFORMS, program, pname, 0, indices, (size_t) count * 4, v, 64, NULL, 0);
-  for (int i = 0; i < n && i < count; i++) params[i] = (GLint) v[i];
+  double v[AT_ONCE];
+  if (count < 0) { orivon_gl_error (GL_INVALID_VALUE); return; }
+  for (GLsizei at = 0; at < count; at += AT_ONCE) {
+    GLsizei some = count - at < AT_ONCE ? count - at : AT_ONCE;
+    int n = orivon_gl_get (GET_ACTIVE_UNIFORMS, program, pname, 0, indices + at, (size_t) some * 4, v, AT_ONCE, NULL, 0);
+    if (n <= 0) return;
+    for (int i = 0; i < n && i < some; i++) params[at + i] = (GLint) v[i];
+  }
 }
 GL_APICALL void GL_APIENTRY glGetActiveUniformBlockiv (GLuint program, GLuint block, GLenum pname, GLint *params) {
-  double v[64];
-  int n = orivon_gl_get (GET_BLOCK_PARAM, program, block, pname, NULL, 0, v, 64, NULL, 0);
-  for (int i = 0; i < n; i++) params[i] = (GLint) v[i];
+  double v[ANSWERED];
+  int n = orivon_gl_get (GET_BLOCK_PARAM, program, block, pname, NULL, 0, v, ANSWERED, NULL, 0);
+  for (int i = 0; i < n && i < ANSWERED; i++) params[i] = (GLint) v[i];
 }
 GL_APICALL void GL_APIENTRY glGetActiveUniformBlockName (GLuint program, GLuint block, GLsizei bufSize, GLsizei *length, GLchar *name) {
   char text[1024];

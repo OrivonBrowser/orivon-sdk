@@ -75,6 +75,13 @@ export class Seat {
     this.keyboard.focus(held ? menu : window)
   }
 
+  /** Whether a window of this surface that opened now would take the keyboard, as `opened` decides: with no token. */
+  wouldTake (surface: Surface, parent: Window | undefined): boolean {
+    if (!this.keyboard.pageFocused || (parent !== undefined && this.server.windows.hidden(parent))) return false
+    const held = this.keyboard.window
+    return held === undefined || this.server.programOf(held.surface.resource.client) === this.server.programOf(surface.resource.client)
+  }
+
   /**
    * A window opens, or an X one asks to come to the front. It takes the keyboard where nothing has it, or where its own program
    * has it, or with `token`, the program whose live activation token it named. Else it waits, so that no key goes astray.

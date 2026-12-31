@@ -1,9 +1,9 @@
 // The Get record: what a program asks of WebGL, answered as numbers and a text.
 import { OP } from './gen/ops.ts'
 import { GET, IS } from './get-kinds.ts'
-import type { Ctx, Kind } from './group.ts'
+import type { Ctx, Kind, Say } from './group.ts'
 import { breathe, type Args, type Table } from './wire.ts'
-import { doomed, uniformLocation } from './calls-program.ts'
+import { doomed, linkLog, uniformLocation } from './calls-program.ts'
 import { askedLocation } from './aliasing.ts'
 import { rangeAsked } from './blocks.ts'
 import { swizzleOf } from './swizzle.ts'
@@ -40,7 +40,7 @@ export const size = (s: string | null): number => {
 function programParameter (c: Ctx, program: WebGLProgram, pname: number): number[] {
   const gl = c.gl
   const longest = (count: number, name: (i: number) => string | undefined): number => Array.from({ length: count }, (_, i) => size(name(i) ?? '')).reduce((a, b) => Math.max(a, b), 0)
-  if (pname === 0x8b84) return [size(gl.getProgramInfoLog(program))]
+  if (pname === 0x8b84) return [size(linkLog(c, program))]
   if (pname === 0x8b87) return [longest(gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number, i => gl.getActiveUniform(program, i)?.name)]
   if (pname === 0x8b8a) return [longest(gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) as number, i => gl.getActiveAttrib(program, i)?.name)]
   if (pname === 0x8c76) return [longest(gl.getProgramParameter(program, gl.TRANSFORM_FEEDBACK_VARYINGS) as number, i => gl.getTransformFeedbackVarying(program, i)?.name)]
@@ -50,11 +50,11 @@ function programParameter (c: Ctx, program: WebGLProgram, pname: number): number
   return numbers(c, gl.getProgramParameter(program, pname))
 }
 
-export function getCalls (t: Table, reply: Reply): void {
+export function getCalls (t: Table, reply: Reply, say: Say): void {
   t[OP.Get] = {
     words: 6,
     run: async (c, a) => {
-      const answer = await get(c, a)
+      const answer = await get(c, a, say)
       reply(answer)
     },
   }
@@ -69,9 +69,19 @@ function ofDefault (c: Ctx, pname: number): number[] | undefined {
   return gl.getParameter(pname) === gl.NONE ? [gl.NONE] : [gl.BACK]
 }
 
+/** What framebuffer 0 has, where it is a framebuffer of the surface's own. */
+function ofSurface (c: Ctx, target: number, attachment: number, pname: number): Answer | undefined {
+  const gl = c.gl, read = target === gl.READ_FRAMEBUFFER, back = (read ? c.read : c.draw)?.back
+  if (back === undefined || gl.getParameter(read ? gl.READ_FRAMEBUFFER_BINDING : gl.DRAW_FRAMEBUFFER_BINDING) !== back.fbo) return undefined
+  const at = attachment === gl.BACK ? gl.COLOR_ATTACHMENT0 : attachment === gl.DEPTH ? gl.DEPTH_ATTACHMENT : attachment === gl.STENCIL ? gl.STENCIL_ATTACHMENT : 0
+  if (at === 0) { c.fail(gl.INVALID_ENUM); return { numbers: [] } }
+  const seen = gl.getFramebufferAttachmentParameter(target, at, pname) as number
+  return { numbers: [pname === gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE && seen !== gl.NONE ? gl.FRAMEBUFFER_DEFAULT : seen] }
+}
+
 const restart = (c: Ctx): number => c.state.get(OP.glEnable * 0x400000 + 0x8d69)?.op === OP.glEnable ? 1 : 0
 
-async function get (c: Ctx, a: Args): Promise<Answer> {
+async function get (c: Ctx, a: Args, say: Say): Promise<Answer> {
   const gl = c.gl, kind = a.u(0), x = a.u(1), y = a.u(2), z = a.u(3)
   const text = (): string => new TextDecoder().decode(a.here(6, a.u(4)).slice())
   const one = (n: number): Answer => ({ numbers: [n] })
@@ -106,7 +116,7 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
       return y === 0x8b80 && doomed.has(p) ? one(1) : { numbers: programParameter(c, p, y) }
     }
     case GET.SHADER_LOG: return { numbers: [], text: gl.getShaderInfoLog(c.shader(x)) ?? '' }
-    case GET.PROGRAM_LOG: return { numbers: [], text: gl.getProgramInfoLog(c.program(x)) ?? '' }
+    case GET.PROGRAM_LOG: return { numbers: [], text: linkLog(c, c.program(x)) }
     // With a location goes whether the program is linked: the library keeps the answer only then.
     case GET.UNIFORM_LOCATION: {
       const p = c.program(x), at = uniformLocation(c, p, text())
@@ -129,8 +139,13 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
     }
     case GET.TEX_PARAM: return { numbers: numbers(c, swizzleOf(gl, x, y) ?? gl.getTexParameter(x, y)) }
     case GET.RENDERBUFFER_PARAM: return { numbers: numbers(c, gl.getRenderbufferParameter(x, y)) }
-    case GET.ATTACHMENT: return { numbers: numbers(c, gl.getFramebufferAttachmentParameter(x, y, z)) }
-    case GET.FRAMEBUFFER_STATUS: return one(gl.checkFramebufferStatus(x))
+    case GET.ATTACHMENT: return ofSurface(c, x, y, z) ?? { numbers: numbers(c, gl.getFramebufferAttachmentParameter(x, y, z)) }
+    case GET.FRAMEBUFFER_STATUS: {
+      const status = gl.checkFramebufferStatus(x)
+      // An enum of OpenGL ES 2, which ES 3.0 no longer has a reason for.
+      if (status === gl.FRAMEBUFFER_INCOMPLETE_DIMENSIONS) say('glCheckFramebufferStatus: a framebuffer with pictures of different sizes is not supported: WebGL draws to none')
+      return one(status)
+    }
     case GET.CURRENT_ATTRIB: return { numbers: numbers(c, gl.getVertexAttrib(x, gl.CURRENT_VERTEX_ATTRIB)) }
     case GET.PRECISION: {
       const f = gl.getShaderPrecisionFormat(x, y)
@@ -147,7 +162,7 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
       return { numbers: z === 0x9380 ? [samples.length] : Array.from(samples) }
     }
     case GET.SYNC_STATUS: {
-      const s = c.group.objects.sync.get(x) as WebGLSync | undefined
+      const s = c.objects.sync.get(x) as WebGLSync | undefined
       return s === undefined ? { numbers: [] } : { numbers: numbers(c, gl.getSyncParameter(s, y)) }
     }
     case GET.WAIT_SYNC: return one(await wait(c, x, y, z))
@@ -179,7 +194,7 @@ async function get (c: Ctx, a: Args): Promise<Answer> {
     case GET.BLOCK_NAME: return { numbers: [], text: gl.getActiveUniformBlockName(c.program(x), y) ?? '' }
     case GET.ATTACHED_SHADERS: return { numbers: (gl.getAttachedShaders(c.program(x)) ?? []).map(s => c.group.name(s)) }
     case GET.IS: {
-      const object = c.group.objects[IS_KIND[x] ?? 'buffer'].get(y)
+      const object = c.objects[IS_KIND[x] ?? 'buffer'].get(y)
       return one(object !== undefined ? 1 : 0)
     }
     case GET.IS_ENABLED: return one(x === 0x8d69 ? restart(c) : gl.isEnabled(x) ? 1 : 0)
@@ -205,7 +220,7 @@ const turn = async (from: number): Promise<void> => {
 
 /** WebGL tells of a fence only between tasks, so the wait lets the Worker breathe. */
 async function wait (c: Ctx, name: number, flags: number, milliseconds: number): Promise<number> {
-  const gl = c.gl, sync = c.group.objects.sync.get(name) as WebGLSync | undefined
+  const gl = c.gl, sync = c.objects.sync.get(name) as WebGLSync | undefined
   if (sync === undefined) { c.fail(gl.INVALID_VALUE); return gl.WAIT_FAILED }
   gl.flush()
   if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) return gl.ALREADY_SIGNALED

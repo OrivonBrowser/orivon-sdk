@@ -35,8 +35,8 @@ more. Everything here bounds this library as it is built today.
 | Surfaces: rectangles a `wl_region` is made of; frame callbacks, or feedbacks, asked for and not yet committed | 256; 64 |
 | Bus connections, match rules, bytes of messages still arriving | 64, 2048, 64 MiB |
 | A bus message handed to another program | 8 MiB |
-| OpenGL: WebGL contexts of one program, all its processes together (a browser keeps four in a Worker); of a page | 4; 16 |
-| Processes that draw with OpenGL or Vulkan at once, each in a Worker of its own: of one program; of a page | 4; 16 |
+| OpenGL: WebGL contexts of one program, all its processes together (a browser keeps four in a Worker); of a page | 8; 16 |
+| Processes that draw with OpenGL or Vulkan at once, each in a Worker of its own: of one program; of a page | 8; 16 |
 | OpenGL: images and buffers on the card, of one program; of a page | 2 GiB; 4 GiB |
 | Frames drawn that no commit has taken: pixels of one graphics connection; of all | 64 million; 192 million |
 | Vulkan: connections of one program; memory of buffers, images and shaders (each connection) | 8; 2 GiB |

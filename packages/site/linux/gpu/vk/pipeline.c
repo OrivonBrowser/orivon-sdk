@@ -78,6 +78,7 @@ OVK VkResult VKAPI_CALL vkCreateFramebuffer(VkDevice d, const VkFramebufferCreat
   self->n = i->attachmentCount;
   self->width = i->width;
   self->height = i->height;
+  self->layers = i->layers;
   self->views = calloc(i->attachmentCount + 1, sizeof *self->views);
   if (!self->views) return VK_ERROR_OUT_OF_HOST_MEMORY;
   for (uint32_t k = 0; k < i->attachmentCount; k++) self->views[k] = OVK_OBJECT(ovk_view, i->pAttachments[k]);

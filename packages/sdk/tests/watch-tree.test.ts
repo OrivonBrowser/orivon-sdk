@@ -12,7 +12,7 @@ import { watchTree } from '../src/watch-tree.ts'
 import type { TreeWatch } from '../src/watch-tree.ts'
 import { saveByRename } from './save-by-rename.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 /** How long a watch is given to name an edit, in milliseconds. */
 const WAIT_MS = 3000

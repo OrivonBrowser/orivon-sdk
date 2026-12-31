@@ -703,17 +703,6 @@ GL_APICALL void GL_APIENTRY glClearBufferfi (GLenum buffer, GLint drawbuffer, GL
   _w[3] = (uint32_t) stencil;
   orivon_gl_end ();
 }
-GL_APICALL void GL_APIENTRY glCopyBufferSubData (GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size) {
-  orivon_gl_track_CopyBufferSubData (readTarget, writeTarget, readOffset, writeOffset, size);
-  uint32_t *_w = orivon_gl_record (OP_glCopyBufferSubData, 20);
-  if (!_w) return;
-  _w[0] = (uint32_t) readTarget;
-  _w[1] = (uint32_t) writeTarget;
-  _w[2] = (uint32_t) readOffset;
-  _w[3] = (uint32_t) writeOffset;
-  _w[4] = (uint32_t) size;
-  orivon_gl_end ();
-}
 GL_APICALL void GL_APIENTRY glUniformBlockBinding (GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) {
   uint32_t *_w = orivon_gl_record (OP_glUniformBlockBinding, 12);
   if (!_w) return;

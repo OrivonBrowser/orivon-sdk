@@ -1,8 +1,11 @@
 // The bind groups of a draw or a dispatch, from the sets bound and the pipeline's layout.
 
 import type { Use } from './alias.ts'
+import { storedAs } from './agree.ts'
+import { unlike } from './fits.ts'
 import { overlaps, type Range } from './scope.ts'
 import type { Shared } from './commands.ts'
+import { isBefore, type Before } from './early.ts'
 import { slot, IDENTITY, type Image, type Set, type Write } from './objects.ts'
 import type { Group, Entry } from './layouts.ts'
 import type { Textures } from './pipelines.ts'
@@ -66,19 +69,25 @@ export const storedImages = (groups: Group[], sets: (Bound | undefined)[]): Writ
 export function texturesOf (shared: Shared, groups: Group[], sets: (Bound | undefined)[]): Textures {
   let unfilterable: globalThis.Set<string> | undefined
   let swizzles: Map<string, number> | undefined
+  let stored: Map<string, number> | undefined
   const floats = shared.device.features.has('float32-filterable')
   groups.forEach((group, g) => {
     for (const e of group.entries) {
-      if (e.type !== 'texture') continue
+      if (e.type !== 'texture' && e.type !== 'storage-texture') continue
       const write = sets[g]?.set.writes.get(slot(e.vk, e.element))
       const view = write?.view
       if (view === undefined) continue
       const format = view.image.format
+      if (e.layout.storageTexture !== undefined) {
+        const own = storedAs(view.desc.format ?? format.gpu, e.layout.storageTexture.format)
+        if (own !== undefined) (stored ??= new Map()).set(`${g}.${e.binding}`, own)
+        continue
+      }
       if ((format.depth === true && view.desc.aspect !== 'stencil-only') || (!floats && format.gpu.endsWith('32float'))) (unfilterable ??= new globalThis.Set()).add(`${g}.${e.binding}`)
       if (view.swizzle !== IDENTITY) (swizzles ??= new Map()).set(`${g}.${e.binding}`, view.swizzle)
     }
   })
-  return { unfilterable: unfilterable ?? new globalThis.Set(), swizzles: swizzles ?? new Map() }
+  return { unfilterable: unfilterable ?? new globalThis.Set(), swizzles: swizzles ?? new Map(), stored: stored ?? new Map() }
 }
 
 export interface Binder {
@@ -106,8 +115,8 @@ export function usesOf (groups: Group[], sets: (Bound | undefined)[]): Use[] {
 }
 
 /** False when a set the pipeline needs is not bound or not written. `moved` names, by "group.binding", the buffers
- *  read from a copy that stands for the bytes (alias.ts). */
-export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEncoder, groups: Group[], sets: (Bound | undefined)[], moved?: ReadonlyMap<string, GPUBufferBinding>): boolean {
+ *  read from a copy that stands for the bytes (alias.ts); `before` is the depth and stencil before the draw (early.ts). */
+export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEncoder, groups: Group[], sets: (Bound | undefined)[], moved?: ReadonlyMap<string, GPUBufferBinding>, before?: Before): boolean {
   return groups.every((group, g) => {
     const bound = sets[g]
     const offsets: number[] = []
@@ -119,7 +128,7 @@ export function bind (b: Binder, pass: GPURenderPassEncoder | GPUComputePassEnco
         offsets.push(push.offset)
       } else offsets.push(bound === undefined || moved?.has(`${g}.${entry.binding}`) === true ? 0 : offsetOf(bound, entry))
     }
-    const made = groupOf(b, group, g, bound, push?.gpu, moved)
+    const made = groupOf(b, group, g, bound, push?.gpu, moved, before)
     if (made === undefined) return false
     pass.setBindGroup(g, made, offsets)
     return true
@@ -136,10 +145,9 @@ function resourceOf (b: Binder, e: Entry, write: Write | undefined): GPUBindingR
   if (e.type === 'sampler') return write.sampler && (e.unfilterable ? objects.nearest(write.sampler) : write.sampler.gpu)
   if (write.texels !== undefined) return texels(b.frame, write.texels)
   if (e.type === 'texture' || e.type === 'storage-texture') {
-    // A view of another shape than the shader reads (a 1D image kept as 2D) would cost the whole submit.
-    const wanted = e.layout.texture?.viewDimension ?? e.layout.storageTexture?.viewDimension
-    if (write.view !== undefined && wanted !== undefined && write.view.desc.dimension !== undefined && write.view.desc.dimension !== wanted) {
-      b.frame.log(`a ${write.view.desc.dimension} image view where the shader reads ${wanted} is left out with its draw`)
+    const why = write.view && unlike(write.view, e.layout)
+    if (why !== undefined) {
+      b.frame.log(`${why} is left out with its draw`)
       return undefined
     }
     return write.view && (e.type === 'storage-texture' ? objects.storageView(write.view) : objects.textureView(write.view, true))
@@ -156,7 +164,7 @@ export function rangeOf (e: Entry, write: Write): { buffer: GPUBuffer, offset: n
   return { buffer: gpu, offset: write.offset, size: Math.min(Math.max(Math.ceil(write.size / to) * to, e.size), gpu.size - write.offset) }
 }
 
-function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, push: GPUBuffer | undefined, moved?: ReadonlyMap<string, GPUBufferBinding>): GPUBindGroup | undefined {
+function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, push: GPUBuffer | undefined, moved?: ReadonlyMap<string, GPUBufferBinding>, before?: Before): GPUBindGroup | undefined {
   const { device, ids, empty, pushOnly, counter } = b.shared
   if (group.entries.length === 0) {
     let none = empty.get(group.layout)
@@ -164,7 +172,7 @@ function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, 
     return none
   }
   if (push !== undefined && !ids.has(push)) ids.set(push, ++counter.value)
-  const copies = group.entries.map(e => moved?.get(`${g}.${e.binding}`))
+  const copies = group.entries.map(e => isBefore(g, e.binding) ? before?.view(e.binding) : moved?.get(`${g}.${e.binding}`))
   const key = `${group.key}|${push === undefined ? '' : ids.get(push)}`
   const cache = bound?.set.groups ?? pushOnly
   // A texel buffer's texture is filled again in each submit that binds it. A group that reads a copy is not kept: it
@@ -182,7 +190,7 @@ function groupOf (b: Binder, group: Group, g: number, bound: Bound | undefined, 
     const copy = copies[i]
     const resource = copy === undefined ? resourceOf(b, e, write) : copy
     if (resource === undefined) {
-      b.frame.log(`a draw with nothing written at set ${g} binding ${e.vk}`)
+      if (write === undefined) b.frame.log(`a draw with nothing written at set ${g} binding ${e.vk}`)
       return undefined
     }
     entries.push({ binding: e.binding, resource })

@@ -17,7 +17,16 @@ fetch_step () {
   mkdir -p "$WORK/rustbin" "$HOMES"; [ -x "$CARGO" ] || cp "$(rustc --print sysroot)/bin/cargo" "$CARGO" || return 1
   source_tree "$(tree_of)" || return 1
   # libs/patches/librsvg names the WASIX fork of libc at one commit, in Cargo.toml and in the lock.
-  (cd "$(tree_of)" && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target wasm32-wasip1 && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target x86_64-unknown-linux-gnu)
+  (cd "$(tree_of)" && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target wasm32-wasip1 && CARGO_HOME=$HOMES "$CARGO" fetch --locked --target x86_64-unknown-linux-gnu) && wide_time
+}
+# glib-sys declares g_date_set_time_t with a long, which is 32 bits here, where time_t is 64: every link with GLib warned, and
+# a call would have trapped. Its one caller converts to whatever the declaration says.
+wide_time () {
+  local file found=
+  for file in "$HOMES"/registry/src/*/glib-sys-0.19.0/src/lib.rs; do
+    [ -f "$file" ] && sed -i 's/\(fn g_date_set_time_t(date: \*mut GDate, timet: \)c_long)/\1i64)/' "$file" && grep -q 'fn g_date_set_time_t.*timet: i64)' "$file" && found=yes
+  done
+  [ -n "$found" ] || { echo "librsvg: glib-sys does not declare g_date_set_time_t as the mend expects" >&2; return 1; }
 }
 pc_file () { # pc_file <prefix line> <file>
   cat > "$2" <<END

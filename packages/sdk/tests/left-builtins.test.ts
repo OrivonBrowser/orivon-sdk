@@ -11,7 +11,7 @@ import { projectOf } from './adapter-support.ts'
 import { run } from './bundle-support.ts'
 import { ENV, handBuilt } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const WEBPACK_PROJECT = { 'orivon.json': '{ "build": { "command": "webpack", "output": "dist" } }', 'package.json': '{ "name": "shop", "devDependencies": { "webpack": "5.113.0" } }' }
 

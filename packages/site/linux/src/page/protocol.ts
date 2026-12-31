@@ -39,6 +39,7 @@ export type FromDisplay =
   | { type: 'wake-lock', on: boolean }
   | { type: 'open', url: string }
   | { type: 'keyboard', program: number | undefined }
+  | { type: 'shown', program: number }
   | { type: 'text-input', caret: TextCaret }
   | { type: 'clipboard-offer', types: string[] }
   | { type: 'clipboard-data', id: number, bytes: Uint8Array | undefined }
@@ -63,6 +64,8 @@ export interface PageLink {
   open (url: string): void
   /** The number of the program the keyboard belongs to. */
   keyboard (program: number | undefined): void
+  /** The first window of the program of this number is on the screen. */
+  shown (program: number): void
   textInput (caret: TextCaret): void
   error (message: string): void
 }

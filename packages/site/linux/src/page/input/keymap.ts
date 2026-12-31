@@ -8,7 +8,7 @@ export const SPARE_COUNT = 48
 export const SPARE_CODES: readonly number[] = Array.from({ length: 74 }, (_, i) => 174 + i).filter((code) => !EVDEV_CODES.has(code)).slice(0, SPARE_COUNT)
 
 const keysym = (char: string | undefined): string =>
-  char === undefined ? 'NoSymbol' : `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
+  char === undefined || char === '' ? 'NoSymbol' : `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`
 
 const NAMED: [string, string][] = [
   ['Escape', 'Escape'], ['Backspace', 'BackSpace'], ['Enter', 'Return'], ['Space', 'space'], ['ControlLeft', 'Control_L'], ['ControlRight', 'Control_R'],

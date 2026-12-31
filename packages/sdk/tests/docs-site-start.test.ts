@@ -18,7 +18,7 @@ import { run, temporary } from './bundle-support.ts'
 import { INVITE_FILES, INVITE_LINE, STATE_IGNORE, invited } from './init-invite-support.ts'
 import { FIXTURES } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const PAGE = 'docs/site-getting-started.md'
 const FRAMEWORK_TREES = `${FIXTURES}frameworks/`

@@ -1,9 +1,11 @@
 // Copies, blits and clears. WebGPU asks that rows of a buffer copy start 256 bytes apart: where a
 // program's do not, the rows go through a buffer that has them so.
 
+import type { ByteCopy } from './bytes.ts'
 import { writeDepth } from './depth.ts'
 import type { Format } from './formats.ts'
 import { align, type Buffer, type BufferView, type Image } from './objects.ts'
+import { move, partial, readPart, writePart, type Part, type Rows } from './rows.ts'
 import type { Reader } from './wire.ts'
 import { fail } from './wire.ts'
 
@@ -58,12 +60,29 @@ const copySize = (image: Image, g: Region): GPUExtent3DStrict => {
 const at = (image: Image, g: Region, aspect: GPUTextureAspect): GPUTexelCopyTextureInfo =>
   ({ texture: image.gpu, mipLevel: g.mip, origin: { x: g.x, y: g.y, z: image.dim === '3d' ? g.z : g.layer }, aspect })
 
-export function bufferToImage (frame: Frame, buffer: Buffer, image: Image, g: Region): void {
+const partOf = (g: Region, s: number): Part => ({ mip: g.mip, layer: g.layer + s, x: g.x, y: g.y, width: g.width, height: g.height })
+const rowsOf = (buffer: GPUBuffer, offset: number, l: ReturnType<typeof layoutOf>, s: number): Rows => ({ buffer, offset: offset + s * l.rowsPerImage * l.row, step: l.row })
+
+/** The program's own bytes in a buffer of this submit's, where the card does not have them. */
+function uploaded (frame: Frame, data: Uint8Array): GPUBuffer {
+  const temp = frame.device.createBuffer({ size: align(data.length, 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
+  new Uint8Array(temp.getMappedRange()).set(data)
+  temp.unmap()
+  frame.scratch.push(temp)
+  return temp
+}
+
+export function bufferToImage (frame: Frame, bytes: ByteCopy, buffer: Buffer, image: Image, g: Region): void {
   const l = layoutOf(image, g)
   const length = ((l.slices - 1) * l.rowsPerImage + l.rows - 1) * l.row + l.rowBytes
   if (g.offset + length > buffer.gpu.size) fail('a copy past the end of its buffer')
   const host = frame.host(buffer, g.offset, length)
   if (l.aspect === 'depth-only' && image.format.gpu.startsWith('depth32float')) return depthToImage(frame, buffer, image, g, l, host)
+  if (partial(image, partOf(g, 0))) {
+    const from = host === undefined ? buffer.gpu : uploaded(frame, host)
+    for (let s = 0; s < l.slices; s++) writePart(frame, bytes, image, partOf(g, s), l.aspect, rowsOf(from, host === undefined ? g.offset : 0, l, s))
+    return
+  }
   if (host !== undefined) {
     frame.flush()
     frame.device.queue.writeTexture(at(image, g, l.aspect), host, { bytesPerRow: l.row, rowsPerImage: l.rowsPerImage }, copySize(image, g))
@@ -102,95 +121,23 @@ function depthToImage (frame: Frame, buffer: Buffer, image: Image, g: Region, l:
   }
 }
 
-export function imageToBuffer (frame: Frame, image: Image, buffer: Buffer, g: Region): void {
+export function imageToBuffer (frame: Frame, bytes: ByteCopy, image: Image, buffer: Buffer, g: Region): void {
   const l = layoutOf(image, g)
   if (g.offset + ((l.slices - 1) * l.rowsPerImage + l.rows - 1) * l.row + l.rowBytes > buffer.gpu.size) fail('a copy past the end of its buffer')
   // Said and left out: a refused copy would take the whole device with it.
   if (image.format.gpu.startsWith('depth24') && l.aspect !== 'stencil-only') return frame.log('a copy of 24-bit depth to a buffer')
+  if (partial(image, partOf(g, 0))) {
+    for (let s = 0; s < l.slices; s++) readPart(frame, bytes, image, partOf(g, s), l.aspect, rowsOf(buffer.gpu, g.offset, l, s))
+    return
+  }
   if ((l.row % 256 === 0 || (l.rows === 1 && l.slices === 1)) && g.offset % l.bpb === 0 && g.offset % 4 === 0) {
     frame.encoder().copyTextureToBuffer(at(image, g, l.aspect), { buffer: buffer.gpu, offset: g.offset, bytesPerRow: align(l.row, 256), rowsPerImage: l.rowsPerImage }, copySize(image, g))
     return
   }
-  if (l.rowBytes % 4 !== 0 || g.offset % 4 !== 0 || l.row % 4 !== 0) return frame.log('a copy from an image to rows that are not a multiple of 4 bytes')
   const step = align(l.rowBytes, 256)
   frame.spend(l.rows * l.slices * Math.max(1, step / 1024))
   const temp = frame.device.createBuffer({ size: step * l.rows * l.slices, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST })
   frame.scratch.push(temp)
   frame.encoder().copyTextureToBuffer(at(image, g, l.aspect), { buffer: temp, bytesPerRow: step, rowsPerImage: l.rows }, copySize(image, g))
-  for (let s = 0; s < l.slices; s++) {
-    for (let y = 0; y < l.rows; y++) {
-      frame.encoder().copyBufferToBuffer(temp, (s * l.rows + y) * step, buffer.gpu, g.offset + (s * l.rowsPerImage + y) * l.row, l.rowBytes)
-    }
-  }
-}
-
-/** Integers are not filtered, so they are fetched: the texel the box's place falls in. */
-const blit = (sample: Format['sample'], opaque: boolean, limit: string): string => `
-struct P { src: vec4f }
-@group(0) @binding(0) var s: sampler;
-@group(0) @binding(1) var t: texture_2d<${sample === 'float' ? 'f32' : sample === 'uint' ? 'u32' : 'i32'}>;
-@group(0) @binding(2) var<uniform> p: P;
-struct V { @builtin(position) at: vec4f, @location(0) uv: vec2f }
-@vertex fn vs(@builtin(vertex_index) i: u32) -> V {
-  let c = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
-  return V(vec4f(c.x * 2.0 - 1.0, 1.0 - c.y * 2.0, 0.0, 1.0), mix(p.src.xy, p.src.zw, c));
-}
-@fragment fn fs(v: V) -> @location(0) vec4<${sample === 'float' ? 'f32' : sample === 'uint' ? 'u32' : 'i32'}> {
-  return ${sample === 'float' ? opaque ? 'vec4f(textureSampleLevel(t, s, v.uv, 0.0).rgb, 1.0)' : 'textureSampleLevel(t, s, v.uv, 0.0)' : `clamp(textureLoad(t, vec2i(clamp(v.uv * vec2f(textureDimensions(t)), vec2f(0.0), vec2f(textureDimensions(t)) - 1.0)), 0), ${limit})`};
-}`
-
-/** The least and most a channel of an integer format holds, as WGSL arguments of clamp. */
-export function holds (format: GPUTextureFormat): string {
-  const signed = format.endsWith('sint'), v = signed ? 'vec4i' : 'vec4u'
-  if (format === 'rgb10a2uint') return 'vec4u(0u), vec4u(1023u, 1023u, 1023u, 3u)'
-  const bits = /(8|16|32)/.exec(format)?.[1] ?? '32'
-  const most = 2 ** (Number(bits) - (signed ? 1 : 0)) - 1
-  return signed ? `${v}(${-most - 1}), ${v}(${most})` : `${v}(0u), ${v}(${most}u)`
-}
-
-export interface Box { mip: number, layer: number, x0: number, y0: number, x1: number, y1: number }
-
-export class Blitter {
-  private readonly device: GPUDevice
-  private readonly pipelines = new Map<string, GPURenderPipeline>()
-
-  constructor (device: GPUDevice) {
-    this.device = device
-  }
-
-  draw (frame: Frame, src: Image, from: Box, dst: Image, to: Box, linear: boolean): void {
-    const sample = src.format.sample
-    if (sample !== dst.format.sample || src.format.depth === true || (linear && sample !== 'float')) return frame.log('a blit of a depth image, or between integers and others, that scales or converts')
-    if (src.dim === '3d' || dst.dim === '3d') return frame.log('a blit of a 3D image that scales or converts')
-    if ((dst.gpu.usage & GPUTextureUsage.RENDER_ATTACHMENT) === 0 || (src.gpu.usage & GPUTextureUsage.TEXTURE_BINDING) === 0) return frame.log('a blit between images that cannot be drawn')
-    const opaque = src.format.opaque === true
-    const key = `${dst.format.gpu} ${String(opaque)}`
-    let pipeline = this.pipelines.get(key)
-    if (pipeline === undefined) {
-      const module = this.device.createShaderModule({ code: blit(sample, opaque, sample === 'float' ? '' : holds(dst.format.gpu)) })
-      pipeline = this.device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: dst.format.gpu }] } })
-      this.pipelines.set(key, pipeline)
-    }
-    const width = Math.max(1, src.width >> from.mip)
-    const height = Math.max(1, src.height >> from.mip)
-    // The destination box is drawn left to right, top to bottom; a mirrored one swaps the source edges.
-    const u = [from.x0 / width, from.x1 / width]
-    const v = [from.y0 / height, from.y1 / height]
-    if (to.x0 > to.x1) u.reverse()
-    if (to.y0 > to.y1) v.reverse()
-    const uniform = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
-    new Float32Array(uniform.getMappedRange()).set([u[0] ?? 0, v[0] ?? 0, u[1] ?? 1, v[1] ?? 1])
-    uniform.unmap()
-    frame.scratch.push(uniform)
-    const one = (image: Image, mip: number, layer: number): GPUTextureView => image.gpu.createView({ dimension: '2d', baseMipLevel: mip, mipLevelCount: 1, baseArrayLayer: layer, arrayLayerCount: 1 })
-    const pass = frame.encoder().beginRenderPass({ colorAttachments: [{ view: one(dst, to.mip, to.layer), loadOp: 'load', storeOp: 'store' }] })
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, this.device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [...(sample === 'float' ? [{ binding: 0, resource: this.device.createSampler({ magFilter: linear ? 'linear' : 'nearest', minFilter: linear ? 'linear' : 'nearest' }) }] : []), { binding: 1, resource: one(src, from.mip, from.layer) }, { binding: 2, resource: { buffer: uniform } }],
-    }))
-    pass.setViewport(Math.min(to.x0, to.x1), Math.min(to.y0, to.y1), Math.abs(to.x1 - to.x0), Math.abs(to.y1 - to.y0), 0, 1)
-    pass.draw(3)
-    pass.end()
-  }
+  for (let s = 0; s < l.slices; s++) move(frame, bytes, { buffer: temp, offset: s * l.rows * step, step }, rowsOf(buffer.gpu, g.offset, l, s), l.rowBytes, l.rows)
 }

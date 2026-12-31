@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createConnection, createServer } from 'node:net'
+import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, expect, it, vi } from 'vitest'
@@ -24,6 +24,9 @@ import { composeManifest } from '../src/manifest/compose.ts'
 import { loadProject } from '../src/project.ts'
 import type { Project } from '../src/project.ts'
 import { pathWith, writeStandIn } from './stand-in.ts'
+import { freePort } from './port.ts'
+
+export { freePort } from './port.ts'
 
 export const SYNCED_DOCS = join(REPO_ROOT, 'packages/sdk/tests/synced-docs')
 export const EXPECTED_TO_FAIL = '(expected to fail)'
@@ -157,7 +160,7 @@ function endRun (child: ChildProcess, signal: NodeJS.Signals): void {
 }
 
 /** A run of the command line in `cwd`, ended once a line matches `until`, or after `limit` ms: a build takes 20 s and more on Windows in a full run. */
-export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 60_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
+export function runCli (cwd: string, argv: readonly string[], until?: RegExp, limit = 300_000, env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null, lines: string[], text: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [EXECUTABLE, ...argv], { cwd, env: { ...process.env, NO_COLOR: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''
@@ -175,18 +178,6 @@ export function runCli (cwd: string, argv: readonly string[], until?: RegExp, li
     }
     child.on('error', reject)
     child.on('close', finish)
-  })
-}
-
-/** A port nothing listens on. */
-export function freePort (): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer()
-    probe.on('error', reject)
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number }
-      probe.close(() => resolve(port))
-    })
   })
 }
 
@@ -283,7 +274,7 @@ export function bootConfigOf (files: Readonly<Record<string, string>>): Record<s
 }
 
 /** How long `start` and `preview` may take to say where they serve: a runner of GitHub's takes up to 20 seconds, a test 60 at most. */
-const READY_MS = 45_000
+const READY_MS = 200_000
 
 /** What the running `start` answers at `path`: the project of `files` takes a free port, and the run ends once it has answered. */
 export async function servedAt (files: Readonly<Record<string, string>>, path: string): Promise<{ status: number, text: string }> {

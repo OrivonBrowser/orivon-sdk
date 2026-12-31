@@ -59,7 +59,9 @@ export class Layout {
       this.keys.set(code, [])
       return true
     }
-    // Chromium says U+0000 for a character it cannot name (per mille on a Greek layout).
+    // Chromium says U+0000 where AltGr types nothing (a Hebrew board), and for a character it cannot name (per mille on a
+    // Greek one): nothing is typed there, not the key's plain character.
+    if (altGr && this.altGr && key === '\0' && US.has(code)) return this.empty(code, shift ? 3 : 2)
     if (!US.has(code) || [...key].length !== 1 || key === ' ' || /\p{Cc}/u.test(key)) return false
     // With Caps Lock the case of `key` says nothing about the level.
     const flipped = capsLock && key.toLowerCase() !== key.toUpperCase()
@@ -71,6 +73,14 @@ export class Layout {
     this.keys.set(code, levels)
     this.named.delete(code)
     if (altGr) this.altGr = true
+    return true
+  }
+
+  private empty (code: string, level: number): boolean {
+    const levels = [...this.levels(code)]
+    if (levels[level] !== undefined) return false
+    levels[level] = ''
+    this.keys.set(code, levels)
     return true
   }
 

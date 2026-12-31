@@ -20,7 +20,8 @@ import { shimFile, shimRowsOf, withShimSource } from './docs-pages-shim.ts'
 import { SYNCED_DOCS, at, atPort, bootConfigOf, detected, fails, freePort, holds, initIn, manifestOf, pageOf, plainSite, projectOf, runCli, templateDir, treeOf, whilePreviewing, writeFolder, writeFolderWithVite } from './docs-pages-support.ts'
 import * as words from '../src/words.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+// A build here takes a minute where the computer is busy or slow: the limit only catches a hang.
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('web3sites')
 /** `web3sites.mdx:<line>` of the line that matches `needle`. */

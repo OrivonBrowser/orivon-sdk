@@ -18,6 +18,8 @@ export function fitted (pipeline: Outputs, target: Target): 'same' | 'cannot' | 
     const made = pipeline.colors[i]
     const given = target.colors[i]
     if (made?.gpu === given?.gpu) continue
+    // A stand-in attachment is one no pipeline need write.
+    if (made === undefined && i === 0 && target.spare === true) { other = true; continue }
     if (made === undefined || given === undefined || made.sample !== given.sample) return 'cannot'
     other = true
   }

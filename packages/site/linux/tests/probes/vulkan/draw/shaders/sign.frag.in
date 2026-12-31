@@ -1,0 +1,4 @@
+#version 450
+// Integers of one signedness written to an attachment that may hold the other.
+layout(location = 0) out T o;
+void main() { o = T(7, 100, int(gl_FragCoord.x), int(gl_FragCoord.y)); }

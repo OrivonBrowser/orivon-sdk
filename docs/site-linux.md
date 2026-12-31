@@ -34,7 +34,7 @@ On Windows, build in WSL; a program already built, with `"build": false`, serves
 - `configure` runs in `build/orivon`, apart from the sources. Where that build fails (a script that looks for a file beside itself without `$srcdir`), it is built in a copy of them, `build/orivon-src`, which takes your later changes. A folder already configured for your computer still stops: run `make distclean` first.
 - Qt's own tools, `lrelease` among them, come with the `qt6` set and are on the build's `PATH`.
 - The libraries keep their protocol tables to themselves, so a program may carry a generated copy of its own of a protocol a toolkit speaks too (`xdg-shell` is the common one), as on Linux.
-- A program that opens `libEGL`, `libGLESv2`, `libGL` (`libOpenGL`, `libGLX`), `libwayland-client`, `libwayland-cursor`, `libwayland-egl`, `libxkbcommon` or `libvulkan` while running (`dlopen` of `libEGL.so.1`) is answered with what is linked into it: link the set as well. Any other library or plugin opened while running is not there.
+- A program that opens `libEGL`, `libGLESv2`, `libGL` (`libOpenGL`, `libGLX`), `libwayland-client`, `libwayland-cursor`, `libwayland-egl`, `libxkbcommon` or `libvulkan` while running (`dlopen` of `libEGL.so.1`) is answered with what is linked into it: link the set as well. Any other library or plugin opened while running is not there. Where none of `libGL`, `libEGL` and `libGLESv2` is linked, the program is told `this program is linked statically: it loads no shared library`: add `-lGL` or `-lEGL` (`-lGLESv2`) to what it links, even where it calls no function of them, as GLFW's examples do; `orivon-sdk build` warns where it sees such a program.
 
 ## The `linux` block
 
@@ -54,7 +54,7 @@ On Windows, build in WSL; a program already built, with `"build": false`, serves
 
 A dependency that no set holds is named and the build stops. `kind` is `fork` for C programs and C toolkits and `eh` for C++ with exceptions (Qt); every object of a program is one kind.
 
-The site asks Orivon for a cross-origin isolated page, and for `fs` only where the program is given files. Both are printed when the manifest is written. A program that opens libraries while it runs (`dlopen` of Wayland's, EGL's or the keyboard's) is given the site's file storage, and its site asks for it, also where it reads no keyboard. A program given no files has no file system at all: `open` and `stat` answer `EACCES` even below `/tmp` and `/dev/shm`, so there is no POSIX shared memory and no gamepad; only devices with nothing stored, as `/dev/null`, `/dev/zero` and `/dev/urandom`, open. A program that needs either is given a folder, however small (`"files"`).
+The site asks Orivon for a cross-origin isolated page, and for `fs` only where the program is given files. Both are printed when the manifest is written. Name a size with it, `capabilities.fs.quotaBytes` in orivon.json (1073741824 is 1 GiB), or a program writing in a loop can fill the person's disk: `build` and `check` say where none is named. For a site that people use already, name more than they keep: a person past the size can save nothing new. A program that reads the keyboard through `libxkbcommon`, linked with it or opened while it runs (`libxkbcommon.so.0`), is given one small file, and its site asks for `fs` too; one that only opens EGL's, Vulkan's or Wayland's libraries is not. A program given no files sees an empty folder in which it can make nothing: to look up a name answers `ENOENT`, to make one `EACCES`, even below `/tmp` and `/dev/shm`, so there is no POSIX shared memory and no gamepad; only devices with nothing stored, as `/dev/null`, `/dev/zero` and `/dev/urandom`, open. A program that needs either is given a folder, however small (`"files"`).
 
 ## A page of your own
 
@@ -88,4 +88,4 @@ Meson takes no compiler from the environment: name the kit's cross file, `meson 
 
 ## What is supported
 
-The libraries and what differs from Linux are in [Linux programs: libraries and differences](site-linux-libraries.md).
+The libraries are in [Linux programs: libraries](site-linux-libraries.md), and what behaves unlike Linux and the limits in [Linux programs: differences and limits](site-linux-differences.md).

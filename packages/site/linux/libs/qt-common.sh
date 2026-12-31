@@ -7,6 +7,8 @@
 PROG_OUT=${PROG_OUT:-$W/build/qt}
 . "$LIBC_REPO/libc/orivon/programs/lang-glib/common.sh"
 RECIPES=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# Over the first_errors of the C library, which does not know meson's "ERROR:".
+. "$RECIPES/source.sh"
 DEPS=${DEPS:-$W/deps}
 # A machine that took Qt with `tools/deps.sh get qt` has the reference and its tools beside the libraries.
 QT_HOST=${QT_HOST:-$([ -x "$DEPS/qt-host/libexec/moc" ] && echo "$DEPS/qt-host" || echo "$OUT/host")}

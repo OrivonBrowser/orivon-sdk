@@ -1,0 +1,35 @@
+x
+
+diff --git a/src/gl/uniform.c b/src/gl/uniform.c
+index 09f759c..729561a 100644
+--- a/src/gl/uniform.c
++++ b/src/gl/uniform.c
+@@ -893,9 +893,28 @@ static void uniform_rect(GLenum type, int columns, int rows, void (*send)(GLint,
+     errorGL();
+ }
+ typedef void (APIENTRY_GLES *rect_PTR)(GLint, GLsizei, GLboolean, const GLfloat*);
++
++// In a list being made the call is kept with its values, one block that is freed with the list.
++static void record_rect(void (APIENTRY *again)(GLint, GLsizei, GLboolean, const GLfloat*), int cells,
++                        GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) {
++    const size_t size = count>0?(size_t)count*cells*sizeof(GLfloat):0;
++    glUniformMatrix4fv_PACKED *call = malloc(sizeof(*call)+size);
++    call->format = glUniformMatrix4fv_FORMAT;
++    call->func = again;
++    call->args.a1 = location;
++    call->args.a2 = count;
++    call->args.a3 = transpose;
++    call->args.a4 = (GLfloat*)(call+1);
++    memcpy(call+1, value, size);
++    glPushCall(call);
++}
+ #define RECT(T, C, R) \
+ typedef rect_PTR glUniformMatrix##T##fv_PTR; \
+ void APIENTRY_GL4ES gl4es_glUniformMatrix##T##fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { \
++    if (glstate->list.compiling && glstate->list.active) { \
++        record_rect(gl4es_glUniformMatrix##T##fv, C*R, location, count, transpose, value); \
++        return; \
++    } \
+     LOAD_GLES2(glUniformMatrix##T##fv); \
+     uniform_rect(GL_FLOAT_MAT##T, C, R, gles_glUniformMatrix##T##fv, location, count, transpose, value); \
+ } \

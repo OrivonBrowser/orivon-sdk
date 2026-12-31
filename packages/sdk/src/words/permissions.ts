@@ -58,6 +58,7 @@ export const warnOneHost = (host: string, path: string, port: string): string =>
 export const WARN_WEBVIEW = 'the site is not in the code, so detection declares nothing for this <webview>: add its origin to web.embed.origins under capabilities in orivon.json, such as "https://example.com"'
 
 /** A file the code writes, or sizes, with a size it sets. */
+export const QUOTA_UNSET = 'the site may write files and names no size (fs.quotaBytes under capabilities in orivon.json): without one, a program in a loop fills the person\'s disk. 1073741824 is 1 GiB; for a site that people use already, name more than they keep, since a person past the size can save nothing new'
 export const WARN_QUOTA = 'a size is your decision, so detection asks for no set amount of disk space: to have one, add quotaBytes to fs under capabilities in orivon.json, such as 1073741824 for 1 GiB'
 
 /** A module that main, the preload or a process loads by a name the code computes as it runs. */

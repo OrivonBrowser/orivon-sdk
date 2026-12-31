@@ -1,4 +1,4 @@
-// A browser with its card switched off, so with no WebGL2: the page says once that no window can be drawn. Electron has
+// A browser with its card switched off, so with no WebGL2: the page itself tells the person that no window can be drawn. Electron has
 // no switch that takes only WebGPU or only WebGL2 away; split.mjs removes navigator.gpu from the page instead.
 import { check, note, run } from './lib.mjs'
 
@@ -13,15 +13,15 @@ await run(import.meta.url, Object.fromEntries(Object.entries(CASES).map(([name, 
   await b.delay(2000)
   const has = await b.page(gl.url).evaluate(() => [!!navigator.gpu, !!new OffscreenCanvas(1, 1).getContext('webgl2')]).catch((e) => e.message)
   note(`page has [WebGPU, WebGL2] ${JSON.stringify(has)}`)
-  const asked = await b.answer('Allow', 8000)
-  await b.delay(8000)
-  note(`asked ${asked}; program: ${tail(b, gl.url)}`)
+  // The question of a first visit and the one for the card are two panels: both are answered.
+  const asked = b.allowAll()
+  const onPage = async (url) => await b.page(url)?.evaluate(() => document.body.innerText).catch(() => '') ?? ''
+  const told = async (url) => await b.wait(async () => /no WebGL2, so no window can be drawn/.test(await onPage(url)), 40_000)
+  check('n-noaccel', await told(gl.url), `asked ${asked.length}; the page says: ${(await onPage(gl.url)).trim()}`)
   await b.shot(b.page(gl.url), `absent-${name}-gpu`).catch(() => note('no picture of the tab'))
-  const said = b.text(gl.url)
-  check('n-noaccel', /init (ok|fail)/.test(said) || /cannot be drawn/.test(said), tail(b, gl.url))
+  note(`program: ${tail(b, gl.url)}`)
   const shm = await s.site('shm', [], { name: `${name}shm` })
   await b.open(shm.url, true)
-  await b.delay(6000)
+  check('n-noaccel-shm', await told(shm.url), `the page says: ${(await onPage(shm.url)).trim()}`)
   await b.shot(b.page(shm.url), `absent-${name}-shm`).catch(() => note('no picture of the tab'))
-  note(`shm: ${tail(b, shm.url)}`)
 }])))

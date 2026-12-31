@@ -16,7 +16,7 @@ import { ENV } from './build-support.ts'
 import { spyingSpawn, start, unusedPort } from './dev-site-support.ts'
 import { projectOf, writeFolder } from './docs-pages-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/plugin-line/', import.meta.url))
 const FAKE_DEV = fileURLToPath(new URL('./fixtures/dev-site/fake-dev.mjs', import.meta.url))

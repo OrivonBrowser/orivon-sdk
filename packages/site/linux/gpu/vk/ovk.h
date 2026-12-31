@@ -98,7 +98,7 @@ struct ovk_pass {
   VkAttachmentDescription *attach;
   struct ovk_pass_sub *subs;
 };
-struct ovk_framebuffer { uint32_t n, width, height; struct ovk_view **views; int imageless; };
+struct ovk_framebuffer { uint32_t n, width, height, layers; struct ovk_view **views; int imageless; };
 enum ovk_fence_state { OVK_UNSIGNALED, OVK_PENDING, OVK_SIGNALED };
 struct ovk_fence { enum ovk_fence_state state; uint32_t serial; };
 

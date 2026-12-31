@@ -291,3 +291,17 @@ describe('the good fixture on disk', () => {
     expect(memorySite({}).files()).toEqual([])
   })
 })
+
+describe('check and the size of storage', () => {
+  it('warns where a site may write files and names no size', async () => {
+    for (const [fs, warned] of [[{}, true], [{ quotaBytes: 1 }, false]] as const) {
+      const folder = copyOfGood()
+      const at = join(folder, 'site', MANIFEST_PATH)
+      const manifest = JSON.parse(readFileSync(at, 'utf8')) as { capabilities?: Record<string, unknown> }
+      writeFileSync(at, JSON.stringify({ ...manifest, capabilities: { ...manifest.capabilities, fs } }))
+      const { io, out } = capture(folder)
+      await run(parsed(), io)
+      expect(out.join('\n').includes('names no size')).toBe(warned)
+    }
+  })
+})

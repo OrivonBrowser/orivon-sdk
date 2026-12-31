@@ -1,0 +1,5 @@
+#version 450
+// An output of fewer components than the attachment has: the others are undefined, and masked away by the pipeline.
+layout(location = 0) in vec4 c;
+layout(location = 0) out T o;
+void main() { o = X; }

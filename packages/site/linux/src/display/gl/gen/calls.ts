@@ -88,7 +88,6 @@ export function scalarCalls (t: Table): void {
   t[OP.glUniform3ui] = { words: 4, run: (c, a) => c.gl.uniform3ui(c.location(a.i(0)), a.u(1), a.u(2), a.u(3)) }
   t[OP.glUniform4ui] = { words: 5, run: (c, a) => c.gl.uniform4ui(c.location(a.i(0)), a.u(1), a.u(2), a.u(3), a.u(4)) }
   t[OP.glClearBufferfi] = { words: 4, run: (c, a) => c.gl.clearBufferfi(a.u(0), a.i(1), a.f(2), a.i(3)) }
-  t[OP.glCopyBufferSubData] = { words: 5, run: (c, a) => c.gl.copyBufferSubData(a.u(0), a.u(1), a.i(2), a.i(3), a.i(4)) }
   t[OP.glUniformBlockBinding] = { words: 3, run: (c, a) => c.gl.uniformBlockBinding(c.program(a.u(0)), a.u(1), a.u(2)) }
   t[OP.glBindSampler] = { words: 2, run: (c, a) => c.gl.bindSampler(a.u(0), c.sampler(a.u(1)) as WebGLSampler) }
   t[OP.glSamplerParameteri] = { words: 3, run: (c, a) => c.gl.samplerParameteri(c.sampler(a.u(0)) as WebGLSampler, a.u(1), a.i(2)) }

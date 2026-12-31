@@ -17,6 +17,8 @@ export interface Shell {
   wakeLock?: (on: boolean) => void
   /** The number of the program the keyboard belongs to. */
   keyboard?: (program: number | undefined) => void
+  /** The number of a program whose first window is on the screen. */
+  shown?: (program: number) => void
 }
 
 /** Frames of one decoder connection that no wl_buffer has taken yet. */

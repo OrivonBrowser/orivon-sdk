@@ -7,7 +7,7 @@ import { findTarget, knownTargets, loadCompat } from '../compat.ts'
 import type { CompatEntry } from '../compat.ts'
 import { refuseStale } from '../bundle/build-record.ts'
 import { largePictures } from '../bundle/visitor-pictures.ts'
-import { countOf, isFields, problem } from '../findings.ts'
+import { countOf, isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import { entryShapeRule, rootShapeRule, typeOf } from '../integration-shape.ts'
 import { placeOf } from '../json-position.ts'
@@ -157,5 +157,7 @@ export async function run (parsed: Parsed, io: Io, entries: readonly CompatEntry
   const result = await checkManifest({ manifest: read.manifest, site, config: settings, built: located.site.maker !== undefined, entries, target, scoreHints })
   const gate = gateOf(settings)
   const pictures = gate.mode === 'off' ? [] : largePictures(project.dir, gate)
-  return report(io, [...fromPlugins, ...read.problems, ...result.findings, ...pictures], { result, developerMode: target.developerMode === true, scoreHints })
+  const fs = isFields(read.manifest['capabilities']) ? read.manifest['capabilities']['fs'] : undefined
+  const unsized = isFields(fs) && fs['quotaBytes'] === undefined ? [warning(located.site.name, words.QUOTA_UNSET)] : []
+  return report(io, [...fromPlugins, ...read.problems, ...result.findings, ...pictures, ...unsized], { result, developerMode: target.developerMode === true, scoreHints })
 }

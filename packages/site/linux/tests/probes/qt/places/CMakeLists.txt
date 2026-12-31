@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(places CXX)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_CXX_STANDARD 17)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+qt_add_executable(places places.cpp)
+target_link_libraries(places PRIVATE Qt6::Widgets Qt6::Test)

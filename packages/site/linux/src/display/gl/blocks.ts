@@ -197,7 +197,7 @@ export function blockCalls (t: Table, say: Say): void {
   })
   for (const op of [OP.glLinkProgram, OP.glUniformBlockBinding])
     wrap(op, (c, a, call) => {
-      const program = c.group.objects.program.get(a.u(0)) as WebGLProgram | undefined
+      const program = c.objects.program.get(a.u(0)) as WebGLProgram | undefined
       if (program !== undefined) needs.delete(program)
       return call()
     })

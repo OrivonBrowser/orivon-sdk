@@ -10,7 +10,7 @@ set -eu
 : "${ORIVON_B:?a checkout of the C library}" "${SHIM:?a checkout of orivon-shim}"
 ui=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:?build.sh <out> [set...]}; shift
-[ $# != 0 ] || set -- kit base gl libgl sdl3 sdl2 vulkan x11 gtk3 gtk4 qt6 runtime sources
+[ $# != 0 ] || set -- kit base icu gl libgl sdl3 sdl2 vulkan x11 gtk3 gtk4 qt6 runtime sources
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 export W=${ORIVON_LIBS_BUILD:-/tmp/orivon-libs-build}
 mkdir -p "$W/lists" "$W/log" "$W/tmp"
@@ -18,7 +18,7 @@ export TMPDIR=$W/tmp
 # What one set alone needs is asked of a run that builds it, so that it does not stop hours in.
 more=; [ $# != 0 ] || more='cargo rustc dpkg-deb mkfontdir rsync bison'
 for set; do case $set in gtk3 | gtk4) more="$more cargo rustc" ;; x11) more="$more dpkg-deb mkfontdir rsync bison" ;; esac; done
-for tool in gcc meson ninja cmake pkg-config wayland-scanner glib-compile-schemas xkbcli gperf xz gdk-pixbuf-pixdata gtk4-encode-symbolic-svg sassc $more; do command -v $tool > /dev/null || { echo "build.sh: $tool is not installed" >&2; exit 1; }; done
+for tool in gcc meson ninja cmake pkg-config tclsh wayland-scanner glib-compile-schemas xkbcli gperf xz gdk-pixbuf-pixdata gtk4-encode-symbolic-svg sassc $more; do command -v $tool > /dev/null || { echo "build.sh: $tool is not installed" >&2; exit 1; }; done
 # shared-mime-info makes its database with a program of this computer, which reads XML.
 pkg-config --exists libxml-2.0 || { echo "build.sh: libxml2-dev is not installed" >&2; exit 1; }
 
@@ -93,6 +93,7 @@ libgl () { # libgl <kind>: desktop OpenGL by gl4es, then GLU over it
   recipe "$1" gl4es fetch wasm && recipe "$1" glu fetch wasm && recipe "$1" freeglut fetch wasm
 }
 vulkan () { bash "$ui/gpu/vk/build.sh" "$1" "$W/deps/$1"; }
+icu () { recipe "$1" icu fetch wasm; }
 # The X libraries, Motif, and the server with what it starts from. x11-apps and xterm are programs, not for a set.
 x11 () {
   ORIVON_SKIP="x11-apps xterm" bash "$ui/libs/x11-all.sh" fetch wasm && recipe fork motif fetch wasm
@@ -129,7 +130,7 @@ qmake_of_set () { # qmake_of_set <eh>
 }
 qt () {
   recipe eh openssl fetch wasm && recipe eh qtbase fetch linux wasm && recipe eh qtshadertools fetch linux wasm && recipe eh qtsvg fetch linux wasm \
-    && recipe eh qtdeclarative fetch linux wasm && recipe eh qtwayland fetch linux wasm && recipe eh qttools fetch linux || return 1
+    && recipe eh qtimageformats fetch wasm && recipe eh qtdeclarative fetch linux wasm && recipe eh qtwayland fetch linux wasm && recipe eh qttools fetch linux || return 1
   # moc, rcc and uic of this computer go with the libraries they belong to.
   local host=$W/deps/eh/host/linux-x64; mkdir -p "$host/lib"
   local d; for d in bin libexec mkspecs metatypes modules lib/cmake; do [ ! -d "$W/build/qt/host/$d" ] || cp -a "$W/build/qt/host/$d" "$host/$(dirname $d)/"; done
@@ -147,7 +148,7 @@ one () { # one <set> <kind>
   local set=$1 kind=$2
   case $set in
     base) step base-$kind base $kind; snap $kind base-$kind; without_others base $kind base-$kind; step pack-base-$kind pack base $kind '' base-$kind ;;
-    gl | libgl) first $kind before-$set-$kind $set; step $set-$kind $set $kind; snap $kind $set-$kind; without_others $set $kind $set-$kind; step pack-$set-$kind pack $set $kind before-$set-$kind $set-$kind ;;
+    gl | libgl | icu) first $kind before-$set-$kind $set; step $set-$kind $set $kind; snap $kind $set-$kind; without_others $set $kind $set-$kind; step pack-$set-$kind pack $set $kind before-$set-$kind $set-$kind ;;
     vulkan)
       first $kind before-vulkan-$kind vulkan
       step vulkan-headers-$kind env W="$W" ORIVON_KINDS=$kind ORIVON_LIBS_DL="$W/build/$kind/dl" bash "$ui/libs/vulkan-headers.sh"
@@ -186,7 +187,7 @@ forks=(); ehs=(); wants_kit=; wants_runtime=; wants_sources=; named=()
 for set in "$@"; do
   case $set in
     kit) wants_kit=1 ;;
-    base | gl | libgl | vulkan) forks+=("$set"); ehs+=("$set") ;;
+    base | icu | gl | libgl | vulkan) forks+=("$set"); ehs+=("$set") ;;
     qt6) ehs+=("$set") ;;
     x11 | sdl2 | sdl3 | gtk3 | gtk4) forks+=("$set") ;;
     runtime) wants_runtime=1 ;;
@@ -234,3 +235,5 @@ node "$ui/libs/pack/check-paths.mjs" "${archives[@]}" --root "$W" --root "$BW_RO
 printf 'check %s s\n' $(($(date +%s) - start)) >> "$out/times.txt"
 ls -l "$out"; cat "$out/times.txt"
 [ $failed = 0 ] || { cat "$out/paths.txt" >&2; exit 1; }
+# An object no engine would compile makes a program that never starts.
+node "$ui/libs/pack/check-valid.mjs" "${archives[@]}"

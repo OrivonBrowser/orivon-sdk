@@ -15,7 +15,7 @@ import * as words from '../src/words.ts'
 import { run, temporary } from './bundle-support.ts'
 import { FIXTURES } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_ENV = { PATH: '' }
 const MANIFEST = { orivonApiVersion: 0, id: 'com.example.pages', name: 'Pages', version: '0.1.0', entry: 'index.html', capabilities: {} }

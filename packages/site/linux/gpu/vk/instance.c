@@ -183,6 +183,7 @@ OVK void VKAPI_CALL vkGetPhysicalDeviceProperties(VkPhysicalDevice gpu, VkPhysic
   p->apiVersion = API;
   p->driverVersion = 1;
   p->vendorID = VK_VENDOR_ID_MESA + 1; /* none of PCI's: there is no card to name */
+  p->deviceID = gpu->index;
   p->deviceType = h->software ? VK_PHYSICAL_DEVICE_TYPE_CPU : h->discrete ? VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU : VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
   snprintf(p->deviceName, sizeof p->deviceName, "Orivon WebGPU (%s)", h->name);
   memcpy(p->pipelineCacheUUID, "orivon-webgpu-01", VK_UUID_SIZE);
@@ -200,7 +201,7 @@ OVK void VKAPI_CALL vkGetPhysicalDeviceFeatures(VkPhysicalDevice gpu, VkPhysical
 }
 
 /* The structures a pNext chain asks for. What is not listed stays as the caller left it. */
-static void chain(void *next) {
+static void chain(const struct orivon_vk_hello *h, void *next) {
   for (VkBaseOutStructure *s = next; s; s = s->pNext) {
     switch ((int)s->sType) {
       case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES: {
@@ -236,7 +237,14 @@ static void chain(void *next) {
         break;
       case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES: {
         VkPhysicalDeviceSubgroupProperties *d = (void *)s;
-        d->subgroupSize = 1; d->supportedStages = 0; d->supportedOperations = 0; d->quadOperationsInAllStages = 0;
+        int has = !!(h->features & HELLO_SUBGROUPS);
+        /* Of a card with several sizes the largest, as Linux's drivers say: a shader's own gl_SubgroupSize is the real one. */
+        d->subgroupSize = has ? h->subgroup_size : 1;
+        d->supportedStages = has ? VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT : 0;
+        /* All but the clustered ones, which WGSL has not. */
+        d->supportedOperations = has ? VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_ARITHMETIC_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT |
+          VK_SUBGROUP_FEATURE_SHUFFLE_BIT | VK_SUBGROUP_FEATURE_SHUFFLE_RELATIVE_BIT | VK_SUBGROUP_FEATURE_QUAD_BIT : 0;
+        d->quadOperationsInAllStages = 0;
         break;
       }
       case 1000163000 /* portability subset features */: {
@@ -287,7 +295,7 @@ int ovk_features_offered(VkPhysicalDevice gpu, const VkDeviceCreateInfo *info) {
     }
     if (!n) continue;
     struct { VkBaseOutStructure head; VkBool32 is[15]; } offered = { .head = { .sType = s->sType } };
-    chain(&offered);
+    chain(ovk_of(gpu), &offered);
     const VkBool32 *want = (const VkBool32 *)(s + 1);
     for (size_t i = 0; i < n; i++)
       if (want[i] && !offered.is[i]) return 0;
@@ -298,11 +306,15 @@ int ovk_features_offered(VkPhysicalDevice gpu, const VkDeviceCreateInfo *info) {
 }
 OVK void VKAPI_CALL vkGetPhysicalDeviceProperties2(VkPhysicalDevice gpu, VkPhysicalDeviceProperties2 *p) {
   vkGetPhysicalDeviceProperties(gpu, &p->properties);
-  chain(p->pNext);
+  chain(ovk_of(gpu), p->pNext);
+  /* Each card has an identity of its own: a program tells them apart by it, and finds the same one again. */
+  for (VkBaseOutStructure *s = p->pNext; s; s = s->pNext)
+    if (s->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES)
+      ((VkPhysicalDeviceIDProperties *)s)->deviceUUID[VK_UUID_SIZE - 1] = (uint8_t)('1' + gpu->index);
 }
 OVK void VKAPI_CALL vkGetPhysicalDeviceFeatures2(VkPhysicalDevice gpu, VkPhysicalDeviceFeatures2 *f) {
   vkGetPhysicalDeviceFeatures(gpu, &f->features);
-  chain(f->pNext);
+  chain(ovk_of(gpu), f->pNext);
 }
 
 static const VkQueueFamilyProperties family = { VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT, 1, 0, { 1, 1, 1 } };
@@ -361,7 +373,7 @@ OVK VkResult VKAPI_CALL vkGetPhysicalDeviceImageFormatProperties(VkPhysicalDevic
   p->maxArrayLayers = type == VK_IMAGE_TYPE_3D ? 1 : h->max_layers;
   if (linear) p->maxMipLevels = p->maxArrayLayers = 1;
   p->sampleCounts = VK_SAMPLE_COUNT_1_BIT;
-  if (!linear && !ovk_one_sample(format) && type == VK_IMAGE_TYPE_2D && !(flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) && (usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))) p->sampleCounts |= VK_SAMPLE_COUNT_4_BIT;
+  if (!linear && !ovk_one_sample(format) && type == VK_IMAGE_TYPE_2D && !(flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) && !(usage & VK_IMAGE_USAGE_STORAGE_BIT) && (can & (VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))) p->sampleCounts |= VK_SAMPLE_COUNT_4_BIT;
   p->maxResourceSize = 1u << 31; /* the least a driver may say; a larger allocation still fails when made */
   return VK_SUCCESS;
 }

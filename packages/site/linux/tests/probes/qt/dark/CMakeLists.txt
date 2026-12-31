@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(dark CXX)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_CXX_STANDARD 17)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+qt_add_executable(dark dark.cpp)
+target_link_libraries(dark PRIVATE Qt6::Widgets)

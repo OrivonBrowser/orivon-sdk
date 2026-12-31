@@ -1,0 +1,8 @@
+<!doctype html>
+<!-- On a Greek layout (setxkbmap gr) Shift+AltGr+5 types the per mille sign, U+2030, in every Linux program. Chromium gives
+     the page a keydown whose key is U+0000 and puts nothing in the field: the page has no way to know the character.
+     Seen in Chromium 159 with no other software around it. -->
+<meta charset="utf-8"><input autofocus><pre id="heard"></pre>
+<script>
+addEventListener('keydown', (event) => { heard.textContent += `${event.code} U+${event.key.codePointAt(0).toString(16).padStart(4, '0')}\n` })
+</script>

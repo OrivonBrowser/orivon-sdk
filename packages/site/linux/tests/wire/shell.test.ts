@@ -36,6 +36,26 @@ describe('a popup', () => {
   })
 })
 
+describe('the first window, which fills the canvas', () => {
+  const sizes = (program: Program, toplevel: number): unknown[] => program.of('configure').filter(e => e.id === toplevel).map(e => e.args.slice(0, 2))
+
+  it('is told its size once more when its first picture has another', async () => {
+    const { server } = start()
+    server.resize(400, 300, 1)
+    const program = new Program(server)
+    const { toplevel } = await window(program)
+    expect(sizes(program, toplevel)).toEqual([[400, 300], [400, 300]])
+  })
+
+  it('is told no more when its first picture fills the canvas', async () => {
+    const { server } = start()
+    server.resize(64, 64, 1)
+    const program = new Program(server)
+    const { toplevel } = await window(program)
+    expect(sizes(program, toplevel)).toEqual([[64, 64]])
+  })
+})
+
 describe('a second window that is maximized with the display\'s frame', () => {
   it('keeps the title bar above it, and gives it back its place', async () => {
     const { server, renderer } = start()

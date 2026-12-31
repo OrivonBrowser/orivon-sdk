@@ -146,13 +146,16 @@ static void draw_elements (GLenum mode, GLsizei count, GLenum type, const void *
   /* Nothing to draw from the program's memory: WebGL would take its address for an offset into no buffer. */
   if (!element && count == 0) return;
   if (count > 0 && client_arrays ()) {
-    size_t bytes = (size_t) count * (size_t) orivon_gl_type_size (type);
     const uint8_t *seen = indices;
+    size_t vertices = 0;
     if (element) {
+      orivon_gl_shared_lock ();
       struct orivon_buffer *b = orivon_gl_buffer (element, 0);
-      seen = b && b->shadow && offset + bytes <= (size_t) b->size ? b->shadow + offset : NULL;
+      seen = b && b->shadow && (uint64_t) offset + (uint64_t) count * (uint64_t) orivon_gl_type_size (type) <= (uint64_t) b->size ? b->shadow + offset : NULL;
     }
-    if (seen) upload_arrays (highest (seen, count, type) + 1, instances > 0 ? (size_t) instances : 0);
+    if (seen) vertices = highest (seen, count, type) + 1;
+    if (element) orivon_gl_shared_unlock ();
+    if (vertices) upload_arrays (vertices, instances > 0 ? (size_t) instances : 0);
   }
   if (!element && count > 0 && indices) {
     bind (GL_ELEMENT_ARRAY_BUFFER, ORIVON_STREAM_ELEMENTS);

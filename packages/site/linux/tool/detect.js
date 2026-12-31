@@ -44,6 +44,7 @@ const ASKS = {
   gtk4: /\bgtk4\b/, gtk3: /\bgtk\+-(wayland-)?3\.0\b|PKG_CHECK_MODULES[^)]*gtk\+-3/i, qt6: /\bQt6\b|\bqt6\b|qt_add_executable|find_package\s*\(\s*(QT|Qt\$)/,
   sdl3: /\bsdl3\b|\bSDL3\b/, sdl2: /\bsdl2\b|\bSDL2\b|sdl2-config|AM_PATH_SDL2/, gl: asked(/dependency\('(egl|glesv2|epoxy|wayland-egl)'|\bOpenGL::(EGL|GLES)|pkg_check_modules[^)]*\b(egl|glesv2)\b/, 'egl|glesv2|epoxy|wayland-egl'),
   libgl: asked(/dependency\('(gl|glu|opengl)'|\bOpenGL::(GL|GLU)\b|-lGLU?(?![\w])|pkg_check_modules[^)]*\bgl[u]?\b|AC_CHECK_LIB\(\s*\[?GLU?\b/, 'gl|glu'),
+  icu: asked(/dependency\('icu-(uc|i18n|io)'|find_package\s*\(\s*ICU\b|-licu(uc|i18n|io)\b|PKG_CHECK_MODULES[^)]*\bicu-/, 'icu-uc|icu-i18n|icu-io'),
   vulkan: asked(/dependency\('vulkan'|find_package\s*\(\s*Vulkan|-lvulkan|pkg_check_modules[^)]*\bvulkan\b|\bVulkan::Vulkan\b/, 'vulkan'),
   x11: /dependency\('(x11|xt|xaw7|xcb|xext)'|find_package\s*\(\s*X11\b|-lX11\b|-lXt\b|-lXm\b|-lXaw\b|-lxcb\b|AC_PATH_XT?RA\b|AC_PATH_XTRA|AC_PATH_X\b|PKG_CHECK_MODULES[^)]*[\s,\[](x11|xt|xaw7|xcb)\b|pkg-config[^\n]*[\s](x11|xt|xaw7|xcb)\b/i
 }

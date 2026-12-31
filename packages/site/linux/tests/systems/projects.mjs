@@ -73,8 +73,8 @@ export const PROJECTS = {
     const configure = ['CPPFLAGS=-DHAVE_GRANTPT_PTY_ISATTY=1 -D_POSIX_SOURCE -D_GNU_SOURCE', `LIBS=${libs}`, '--enable-wide-chars', '--enable-256-color',
       '--disable-setuid', '--disable-setgid', '--without-utempter', '--enable-freetype', '--with-terminal-type=xterm-256color',
       '--with-app-defaults=/orivon/app/share/X11/app-defaults']
-    // The X server of a site has no `misc-fixed` font, which xterm asks for by default: the server's own `fixed` is named.
-    project(dir, 'xterm', { args: ['-fn', 'fixed'], env: SHELL, build: { libs: ['x11'], kind: 'fork', program: 'xterm', configure } })
+    // No font is named: xterm asks for `fixed`, and the X server of a site serves it from the misc-fixed fonts.
+    project(dir, 'xterm', { env: SHELL, build: { libs: ['x11'], kind: 'fork', program: 'xterm', configure } })
   },
 
   /** A Makefile: vkcube of Vulkan-Tools with volk, which opens libvulkan.so.1 as on Linux. */

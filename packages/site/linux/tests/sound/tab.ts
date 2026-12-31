@@ -119,7 +119,7 @@ const MIC = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stre
   const rate = (await t.page.evaluate(() => window.contextState())).rate
   const info = await t.client('pactl', ['info'])
   check('pactl info', info.code === 0, `${info.seconds.toFixed(2)} s`)
-  const sleeping = await (async () => { await wait(1200); return t.page.evaluate(() => window.contextState()) })()
+  const sleeping = await (async () => { await wait(5500); return t.page.evaluate(() => window.contextState()) })()
   check('nothing playing, the context sleeps', sleeping.state === 'suspended', sleeping.state)
 
   await t.page.evaluate(() => window.heard())

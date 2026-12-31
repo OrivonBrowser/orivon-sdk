@@ -42,6 +42,11 @@ Counts are of the `fork` build; `eh` gave the same for libxkbcommon, fontconfig,
 | GLib | 2.82.5 | LGPL-2.1-or-later | C library's recipe | C library's recipe |
 | libdbus | 1.14.10 | AFL-2.1 or GPL-2.0-or-later | C library's recipe | C library's recipe |
 | libxml2 | 2.13.5 | MIT | C library's recipe | C library's recipe |
+| ICU | 76.1 | Unicode-3.0 | not run | not run |
+| SQLite | 3.45.1 | public domain | not run | not run |
+| utf8proc | 2.9.0 | MIT | not run | not run |
+| Hunspell | 1.7.2 | LGPL-2.1-or-later or MPL-1.1 | not run | not run |
+| libdecor | 0.2.2 | MIT | not run | not run |
 | libwayland | 1.23.1 | MIT | 25 of 25 | 21 of 24: two compare a function's address with 0x1 to 0x3, which a function's address here can be; one expects a read of address 0 to fault |
 | wayland-protocols | 1.45 | MIT | 173 of 173 | data |
 | xkeyboard-config | 2.41 | MIT and others (its COPYING) | data | data |

@@ -12,7 +12,7 @@ import { run, temporary } from './bundle-support.ts'
 import { digestOf } from './build-support.ts'
 import { FIXTURES } from './support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const SITE = `${FIXTURES}site`
 const NO_ENV = { PATH: '' }

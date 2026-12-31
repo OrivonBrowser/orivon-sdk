@@ -14,7 +14,8 @@ export const MAX_COPIED = 1 << 28
 /** Kinds that cost more than an entry in a table, or are walked for every event. */
 const FEW: Readonly<Record<string, number>> = {
   wl_surface: 512, wl_subsurface: 512, xdg_surface: 128, xwayland_surface_v1: 256, wl_buffer: 8192,
-  wl_registry: 64, wl_output: 64, wl_seat: 64, wl_keyboard: 64, wl_pointer: 64, wl_touch: 64,
+  // Wayland has no request that ends a registry, and starting EGL takes one: a program that starts it often gets EACH.
+  wl_output: 64, wl_seat: 64, wl_keyboard: 64, wl_pointer: 64, wl_touch: 64,
   wl_data_device: 64, wl_data_source: 256, wl_data_offer: 256, zwp_primary_selection_device_v1: 64,
   zwp_primary_selection_source_v1: 256, zwp_primary_selection_offer_v1: 256, zwp_relative_pointer_v1: 64,
   zwp_text_input_v3: 64, zxdg_output_v1: 64,

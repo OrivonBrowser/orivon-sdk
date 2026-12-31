@@ -2,10 +2,15 @@
 // inside the pass is drawn.
 
 import type { Format } from './formats.ts'
+import type { View } from './objects.ts'
 import type { Frame } from './transfer.ts'
 
-export interface Target { colors: (Format | undefined)[], depth: Format | undefined, samples: number }
+/** `spare`: the first colour attachment is a stand-in that is not the program's (coverage.ts). */
+export interface Target { colors: (Format | undefined)[], depth: Format | undefined, samples: number, spare?: boolean }
 export interface Clear { aspect: number, index: number, value: Uint32Array }
+/** What a clear of the layers past the first is drawn to: the pass's attachments and how many layers it has. */
+export interface Surfaces { colors: (View | undefined)[], depth: View | undefined, target: Target, layers: number, width: number, height: number }
+export interface LayerClear { clears: Clear[], rect: number[], first: number, count: number }
 
 const shader = (location: number, sample: Format['sample']): string => `
 struct P { color: vec4u, depth: f32 }
@@ -64,6 +69,31 @@ export class Clearer {
         pass.setScissorRect(x, y, w, h)
         pass.draw(3)
       }
+    }
+  }
+}
+
+/** Clears the layers past the first. No draw reaches them (no shader here picks a layer), so each is cleared in a
+ *  pass of its own, apart from the one that draws. */
+export function clearLayers (frame: Frame, clearer: Clearer, to: Surfaces, list: LayerClear[]): void {
+  const layer = (view: View, z: number): GPURenderPassColorAttachment['view'] => view.image.dim === '3d'
+    ? view.image.gpu.createView({ format: view.desc.format as GPUTextureFormat, dimension: '3d', baseMipLevel: view.desc.baseMipLevel ?? 0, mipLevelCount: 1 })
+    : view.image.gpu.createView({ ...view.desc, dimension: '2d', baseArrayLayer: (view.desc.baseArrayLayer ?? 0) + z, arrayLayerCount: 1, aspect: 'all' })
+  const layersOf = (view: View): number => view.image.dim === '3d' ? Math.max(1, view.image.depth >> (view.desc.baseMipLevel ?? 0)) - (view.desc.baseArrayLayer ?? 0) : view.desc.arrayLayerCount ?? 1
+  const most = Math.min(to.layers, ...[...to.colors, to.depth].flatMap(v => v === undefined ? [] : [layersOf(v)]))
+  for (const { clears, rect, first, count } of list) {
+    for (let z = Math.max(1, first); z < Math.min(first + count, most); z++) {
+      frame.spend(to.width * to.height * to.target.samples / 512)
+      const descriptor: GPURenderPassDescriptor = {
+        colorAttachments: to.colors.map(v => v === undefined ? null : { view: layer(v, z), loadOp: 'load', storeOp: 'store', ...(v.image.dim === '3d' ? { depthSlice: (v.desc.baseArrayLayer ?? 0) + z } : {}) }),
+      }
+      if (to.depth !== undefined) {
+        const { depth, stencil } = to.depth.image.format
+        descriptor.depthStencilAttachment = { view: layer(to.depth, z), ...(depth === true ? { depthLoadOp: 'load', depthStoreOp: 'store' } : {}), ...(stencil === true ? { stencilLoadOp: 'load', stencilStoreOp: 'store' } : {}) }
+      }
+      const pass = frame.encoder().beginRenderPass(descriptor)
+      clearer.draw(frame, pass, to.target, clears, [rect], to.width, to.height)
+      pass.end()
     }
   }
 }

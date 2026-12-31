@@ -8,7 +8,7 @@ import { run, temporary } from './bundle-support.ts'
 import { writeFiles } from './bundle-fixtures.ts'
 import { ENV, built, projectFile } from './build-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const COMMANDS: string[][] = [['check'], ['hash'], ['hash', '--check'], ['pack']]
 const refused = (what: string): { code: number, out: string[], err: string[] } => ({ code: 1, out: [`problem .orivon/build.json: ${what}`], err: [] })

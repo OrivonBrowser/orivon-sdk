@@ -14,4 +14,23 @@ describe('the digest of a plugin', () => {
     writeFiles(root, { 'lib/tests/c.js': 'used' })
     expect(packageHash(root)).not.toBe(first)
   })
+
+  it('is the same for two checkouts that built their bundle at different times', () => {
+    const one = temporary()
+    const two = temporary()
+    const source = { 'site.js': 'export default {}\n', 'build/bundle.js': 'export {}\n', 'src/a.ts': 'export {}\n' }
+    writeFiles(one, { ...source, 'dist/stamp.json': '{"stamp":"here"}', 'build/protocols/x.xml': '<a/>' })
+    writeFiles(two, { ...source, 'dist/stamp.json': '{"stamp":"there"}', 'dist-coverage/x.js': 'y' })
+    expect(packageHash(two)).toBe(packageHash(one))
+    writeFiles(two, { 'src/a.ts': 'changed\n' })
+    expect(packageHash(two)).not.toBe(packageHash(one))
+  })
+
+  it('counts dist/ in a package that holds only what was built', () => {
+    const root = temporary()
+    writeFiles(root, { 'dist/lib.js': 'a' })
+    const first = packageHash(root)
+    writeFiles(root, { 'dist/lib.js': 'b' })
+    expect(packageHash(root)).not.toBe(first)
+  })
 })

@@ -6,6 +6,69 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-31
+
+Programs written for Linux: what was left open after 0.8.0, mended. The libraries are built again with the compiler
+kit 0.4.0, and a site is built on orivon-shim 0.16.1. A site built before keeps working as it is. A program linked
+before with the OpenGL, Vulkan or desktop OpenGL libraries must be built again with the libraries of this release: the
+page refuses a program of another version and says so. `libs add`, or the next build, takes the new sets.
+
+### Added
+
+- ICU has a set of its own, `icu`. SQLite, hunspell, utf8proc and libdecor are in the `base` set.
+- Qt reads WebP pictures, and its network module lists the certificate-only TLS backend too.
+- Vulkan: subgroup operations in compute and fragment shaders, where the graphics card has them.
+- OpenGL ES: pictures in the BGRA order (`GL_EXT_texture_format_BGRA8888`, `GL_EXT_read_format_bgra`), and of one and
+  two channels by their unsized names (`GL_EXT_texture_rg`).
+- Desktop OpenGL: whole 3D textures, feedback mode, pixel maps, pixel transfer on draws and reads, `##` in a shader's
+  macros, and different stencil values for front and back faces.
+- One program may draw with OpenGL or Vulkan from eight processes at once.
+
+### Changed
+
+- `build` and `check` say where a site asks for files and names no size for them (`fs.quotaBytes`): a program in a loop
+  could fill the person's disk. No size is put in by itself.
+- A program that only opens the libraries of EGL, Vulkan or Wayland by name no longer makes its site ask to store files:
+  only one that reads the keyboard through `libxkbcommon` does. A program that saves files and has no `files` folder
+  needs one, or `fs` under `capabilities` in `orivon.json`.
+- A site carries the descriptions of the settings schemas, so a settings editor can show them.
+- The page's sound clock sleeps after five seconds of silence instead of half a second, so a short sound is not cut.
+- The page says that a program is loading until its first window is on the screen.
+- C++ is built without tail calls of the compiler's own (`build` and `linux env` set `CCC_OVERRIDE_OPTIONS`): the compiler
+  of kit 0.4.0 makes them where a struct is handed on by value too, and the struct is then read as rubbish. A build that
+  calls the kit with neither needs `-fno-optimize-sibling-calls` in its C++ flags. Coroutines keep their tail calls.
+
+### Fixed
+
+- OpenGL: two threads that change the same objects, or a count past its array, no longer end the program. Each kind of
+  object has names of its own. A multisampled window shows what is drawn. A texture keeps its swizzle in the functions
+  of a shader. A program may start and end EGL as often as it likes. After the graphics card was lost, the page says so.
+- Desktop OpenGL: nested and named display lists, sizes of mipmap levels, compressed 3D images, the light of a curved
+  surface, and what a GLUT program is told about its window.
+- Vulkan: an image bound that is not what the shader declares, a shader module of no code, and a copy of a part of a
+  depth, stencil or multisampled image no longer cost the device. Queries count over every pass. Every layer of a
+  framebuffer is cleared. Early fragment tests come before the shader. What a program writes to coherent memory while a
+  copy runs beside it stays. Two stages that say otherwise about a value are linked, and very many indirect draws are fast.
+- X11: a block of memory the server freed twice at every start, and the keymap of a US keyboard compiled anew at every
+  start, which cost about two seconds.
+- GTK: a new window is drawn in use from its first picture, GTK 3 follows high contrast, and a committed
+  text no longer overtakes the keys typed before it.
+- Qt: a text of an input method no longer overtakes the keys typed before it, and the window colours follow a light or
+  dark switch while the program runs.
+- Letters drawn for an LCD screen are those of Ubuntu's FreeType.
+- A key typed with AltGr where the person's layout has nothing there types nothing.
+- The tool: a CMake program outside the build folder is found; a build that called this computer's compiler, a program
+  that forks in the `eh` build and one that opens libGL or libEGL with none linked are told what to do; a site built by
+  one checkout of the SDK is previewed by another; `pack --kubo` says why `ipfs` did not start; and the first visit to a
+  server that does not compress no longer fetches a part of the program twice.
+- A tab resized while a program made its first picture is told to the program, which kept the old size before.
+- A Meson project may ask for C17 or C++20: it was told that the compiler had neither.
+- A CMake project that asks for TIFF is configured by CMake 3.31 and later too, where JPEG was said to be missing, and
+  what a static libtiff needs is linked with it.
+- A program held up for a moment (a busy computer) no longer writes a third of a second or more of sound too much.
+- GTK 3 loads its theme once, and a program's own theme is no longer drawn under Adwaita.
+- Vulkan: a shader may ask how long a texel buffer is, and one with a storage texel buffer is refused by that name.
+
 ## [0.9.0] - 2026-12-30
 
 A site is built on orivon-shim 0.15.0, where every part of the page "Supported WASIX functions" was run in a tab and

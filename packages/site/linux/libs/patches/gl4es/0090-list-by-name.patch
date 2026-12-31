@@ -1,0 +1,37 @@
+x
+
+diff --git a/src/gl/gl4es.c b/src/gl/gl4es.c
+index 80e4755..595d95a 100644
+--- a/src/gl/gl4es.c
++++ b/src/gl/gl4es.c
+@@ -873,14 +873,29 @@ AliasExport(void,glEndList,,());
+ renderlist_t* append_calllist(renderlist_t *list, renderlist_t *a);
+ void APIENTRY_GL4ES gl4es_glCallList(GLuint list) {
+ 	noerrorShim();
++    // A list being made calls the other by its name: what that name holds when this one is called, made by then or
++    // made again since. Between glBegin and glEnd it can only add its vertices, so those are taken now.
++    if (glstate->list.compiling && glstate->list.active && !glstate->list.begin) {
++        PACKED_void_GLuint *call = malloc(sizeof(PACKED_void_GLuint));
++        call->format = FORMAT_void_GLuint;
++        call->func = gl4es_glCallList;
++        call->args.a1 = list;
++        glPushCall(call);
++        return;
++    }
+     if (glstate->list.active) {
+         glstate->list.active = append_calllist(glstate->list.active, gl4es_glGetList(list));
+ 		return;
+ 	}
+     // TODO: the output of this call can be compiled into another display list
+     renderlist_t *l = gl4es_glGetList(list);
+-    if (l)
++    // lists that call each other are followed 64 deep, OpenGL's least bound
++    static int depth = 0;
++    if (l && depth<64) {
++        ++depth;
+         draw_renderlist(l);
++        --depth;
++    }
+ }
+ AliasExport(void,glCallList,,(GLuint list));
+ 

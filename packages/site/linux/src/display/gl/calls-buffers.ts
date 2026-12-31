@@ -140,6 +140,11 @@ export function bufferCalls (t: Table, say: Say): void {
     if (entry !== undefined) set(op, entry.words, (c, a) => { void entry.run(c, a); then(c, a) })
   }
   // WebGL restarts primitives at the fixed index always, and has no switch for it: the switch is only remembered.
+  const width = t[OP.glLineWidth]
+  if (width !== undefined) set(OP.glLineWidth, width.words, (c, a) => {
+    if (a.f(0) > 1) say('glLineWidth over 1: WebGL draws every line one pixel wide')
+    void width.run(c, a)
+  })
   for (const op of [OP.glEnable, OP.glDisable]) {
     const entry = t[op]
     if (entry !== undefined) set(op, entry.words, (c, a) => {

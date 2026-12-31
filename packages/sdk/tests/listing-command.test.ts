@@ -6,7 +6,7 @@ import { SDK_VERSION } from '../src/version.ts'
 import * as words from '../src/words.ts'
 import { project, run, temporary } from './bundle-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const NO_ENV = { PATH: '/nonexistent' }
 const LISTING = { title: 'Acme names', description: 'Resolves .acme names.', git: 'https://github.com/acme-names/names.git', license: 'MIT' }

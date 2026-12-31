@@ -104,6 +104,26 @@ static void feedback (void) {
   if (n > 0) floats ("buffer", buf, n < 24 ? n : 24);
 }
 
+static void feedback_kinds (void) {
+  static const GLfloat at[] = { -0.5f, -0.5f, 0.5f, -0.5f, 0, 0.5f };
+  GLfloat buf[64];
+  GLuint l = glGenLists (1);
+  glNewList (l, GL_COMPILE), glPassThrough (3), glBegin (GL_LINES), glVertex2f (-0.5f, 0), glVertex2f (2, 0), glEnd (), glEndList ();
+  glFeedbackBuffer (64, GL_2D, buf), glRenderMode (GL_FEEDBACK);
+  glCallList (l), glBegin (GL_POINTS), glVertex2f (0.25f, 0.25f), glVertex2f (3, 3), glEnd ();
+  glVertexPointer (2, GL_FLOAT, 0, at), glEnableClientState (GL_VERTEX_ARRAY), glDrawArrays (GL_TRIANGLES, 0, 3), glDisableClientState (GL_VERTEX_ARRAY);
+  GLint n = glRenderMode (GL_RENDER);
+  VAL ("count %d", n);
+  /* Which of the two line tokens a first segment has, Mesa and the specification tell differently. */
+  for (int i = 0; i < n; i++) if (buf[i] == GL_LINE_RESET_TOKEN) buf[i] = GL_LINE_TOKEN;
+  if (n > 0) floats ("buffer", buf, n);
+  glEnable (GL_CULL_FACE), glCullFace (GL_FRONT);
+  glRenderMode (GL_FEEDBACK), quad (-0.5f, -0.5f, 0.5f, 0.5f), VAL ("culled %d", glRenderMode (GL_RENDER));
+  glDisable (GL_CULL_FACE), glCullFace (GL_BACK);
+  glFeedbackBuffer (3, GL_2D, buf), glRenderMode (GL_FEEDBACK), quad (-1, -1, 1, 1), VAL ("overflow %d", glRenderMode (GL_RENDER));
+  picture ("untouched");
+}
+
 static void evaluators (void) {
   static const GLfloat curve[4][3] = { { -0.8f, -0.8f, 0 }, { -0.4f, 0.8f, 0 }, { 0.4f, -0.8f, 0 }, { 0.8f, 0.8f, 0 } };
   static const GLfloat patch[2][2][3] = { { { -0.8f, -0.8f, 0 }, { 0.6f, -0.6f, 0 } }, { { -0.6f, 0.6f, 0 }, { 0.8f, 0.8f, 0 } } };
@@ -192,6 +212,6 @@ static void pbo (void) {
 
 int main (int argc, char **argv) {
   static const struct probe_case cases[] = { { "raster", raster }, { "bitmap", bitmaps }, { "copypixels", copy_pixels }, { "transfer", transfer }, { "readformats", read_formats }, { "accum", accum },
-    { "selection", selection }, { "feedback", feedback }, { "evaluators", evaluators }, { "attribstack", attrib_stack }, { "arrays", arrays }, { "buffers", buffers }, { "pbo", pbo } };
+    { "selection", selection }, { "feedback", feedback }, { "feedbackkinds", feedback_kinds }, { "evaluators", evaluators }, { "attribstack", attrib_stack }, { "arrays", arrays }, { "buffers", buffers }, { "pbo", pbo } };
   return probe_main (argc, argv, cases, sizeof cases / sizeof *cases, reset_state);
 }

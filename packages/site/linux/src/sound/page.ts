@@ -22,7 +22,9 @@ export interface Sound {
 }
 
 const PRESS = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const
-const IDLE = 500   // ms of silence before the context sleeps
+// ms of silence before the context sleeps: a daemon suspends an idle device after 5 s, and waking takes long enough on
+// some computers to make a beep late.
+const IDLE = 5000
 
 export async function startSound (options: SoundOptions): Promise<Sound> {
   const context = options.context ?? new AudioContext({ latencyHint: 'interactive' })
@@ -55,7 +57,7 @@ export async function startSound (options: SoundOptions): Promise<Sound> {
   const listen = (on: boolean): void => {
     for (const type of PRESS) on ? addEventListener(type, press, true) : removeEventListener(type, press, true)
   }
-  // Runs while a program plays or records, and sleeps a little after the last one stopped.
+  // Runs while a program plays or records, and sleeps a while after the last one stopped.
   const settle = (): void => {
     if (sleep !== undefined) clearTimeout(sleep)
     sleep = undefined

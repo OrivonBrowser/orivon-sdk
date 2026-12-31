@@ -37,8 +37,11 @@ for (const [name, args, holds] of cases) {
   await session({ program, out: `${out}/${name}`, args }, async (t) => {
     const at = await t.screenAt()
     xdo('mousemove', String(at.x + 400), String(at.y + 300))
-    await sleep(800)
-    const seen = await cursor(t)
+    // The program answers the pointer's arrival: on a busy computer that takes seconds, so it is waited for.
+    const from = Date.now()
+    let seen = await cursor(t)
+    while (!holds(seen) && Date.now() - from < 15000) { await sleep(100); seen = await cursor(t) }
+    console.log(`obs cursor.${name} after ${Date.now() - from} ms`)
     check(`cursor.${name}`, holds(seen), seen)
     if (name.startsWith('animated')) {
       await sleep(2500)

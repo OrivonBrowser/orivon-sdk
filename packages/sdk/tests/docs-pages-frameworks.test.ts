@@ -23,7 +23,8 @@ import { lineHolding, svelteHeldInState, vueHeldIn } from './detect-cells-fixtur
 import { ANGULAR_PROJECT } from './docs-pages-fixtures.ts'
 import { NAVIGATION, at, detected, freePort, getAs, holds, pageOf, plainSite, projectOf, rowAt, runCli, templateText, templateWith, treeOf, whilePreviewing, writeFolder } from './docs-pages-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+// A build here takes a minute where the computer is busy or slow: the limit only catches a hang.
+vi.setConfig({ testTimeout: 300_000 })
 
 const page = await pageOf('frameworks')
 /** The first example of the Web3sites page in `framework` and `lang`: a component that runs a server held in a plain variable. */
@@ -542,13 +543,13 @@ describe('Svelte', () => {
   holds(`${where(/^Add `plugins: \[orivon\(\)\]` before `sveltekit\(\)`.*stops `build` and `start` without it, with a problem that names the line to add\.$/)} a page that imports a Node or Electron module stops build and start when the config has no plugins: [orivon()], with a problem that names the line to add, and the commands do not run; the same project whose page imports none builds`, async () => {
     const importing = pluginLineProject('sveltekit-without', 'build')
     for (const command of ['build', 'start']) {
-      const run = await runCli(importing, [command], undefined, 60_000)
+      const run = await runCli(importing, [command], undefined, 300_000)
       expect(run.code, `${command}: ${run.text}`).toBe(1)
       expect(run.lines.find((line) => line.startsWith('problem ')), command).toContain("import { orivon } from 'orivon-sdk/vite' and put orivon() in the plugins of the config, before sveltekit()")
       expect(existsSync(join(importing, 'ran.txt')), `${command} ran the command`).toBe(false)
     }
     const quiet = pluginLineProject('sveltekit-without', 'build', '<p>No Node module here.</p>\n')
-    const built = await runCli(quiet, ['build'], undefined, 60_000)
+    const built = await runCli(quiet, ['build'], undefined, 300_000)
     expect(built.code, built.text).toBe(0)
     expect(existsSync(join(quiet, 'ran.txt'))).toBe(true)
   }, 120_000)
@@ -594,14 +595,14 @@ describe('Other frameworks', () => {
       const project = (variant: string): string => pluginLineProject(`${name}-${variant}`, one.output)
       const without = project('without')
       for (const command of ['build', 'start']) {
-        const run = await runCli(without, [command], undefined, 60_000)
+        const run = await runCli(without, [command], undefined, 300_000)
         expect(run.code, `${name} ${command}: ${run.text}`).toBe(1)
         expect(run.lines.find((line) => line.startsWith('problem '))?.startsWith(`problem ${one.config}:${String(one.line)}: `), `${name} ${command}: ${run.text}`).toBe(true)
         expect(run.text, name).toContain("import { orivon } from 'orivon-sdk/vite'")
         expect(existsSync(join(without, 'ran.txt')), `${name} ${command} ran the command`).toBe(false)
       }
       const built = project('with')
-      const run = await runCli(built, ['build'], undefined, 60_000)
+      const run = await runCli(built, ['build'], undefined, 300_000)
       expect(run.code, `${name}: ${run.text}`).toBe(0)
       expect(existsSync(join(built, 'ran.txt')), `${name} built`).toBe(true)
     }

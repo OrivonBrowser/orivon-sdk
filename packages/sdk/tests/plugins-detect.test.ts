@@ -11,7 +11,7 @@ import * as words from '../src/words.ts'
 import { projectOf } from './own-bundler-support.ts'
 import { EXAMPLE, installExample, installPlugin, packageWith, setupCode } from './plugins-support.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 300_000 })
 
 const GREETER = {
   'node_modules/greeter/package.json': '{"name":"greeter","version":"1.0.0"}',

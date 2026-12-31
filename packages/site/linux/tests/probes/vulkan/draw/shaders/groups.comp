@@ -1,0 +1,43 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_vote : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+#extension GL_KHR_shader_subgroup_shuffle : require
+#extension GL_KHR_shader_subgroup_shuffle_relative : require
+#extension GL_KHR_shader_subgroup_quad : require
+// Every subgroup operation, each invocation's answers in 80 words of its own, for groups.c to work out again.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0) buffer B { uint o[]; };
+layout(push_constant) uniform P { uint some; } p;
+uint n = 0u, base;
+void put(uint x) { o[base + n] = x; n++; }
+void main() {
+  uint me = gl_LocalInvocationIndex, id = gl_SubgroupInvocationID;
+  base = me * 80u;
+  // With `some`, two of three invocations take part.
+  if (p.some != 0u && me % 3u == 1u) { o[base] = 0xffffffffu; return; }
+  uint u = (me * 2654435761u) >> 3; int i = int(u) - 0x10000000; float f = float(i) * 0.25;
+  put(gl_SubgroupSize); put(id); put(subgroupBroadcastFirst(me)); put(u);
+  put(subgroupAdd(u)); put(subgroupMul(u | 1u)); put(uint(subgroupMin(i))); put(uint(subgroupMax(i)));
+  put(subgroupAnd(u)); put(subgroupOr(u)); put(subgroupXor(u)); put(floatBitsToUint(subgroupMin(f))); put(floatBitsToUint(subgroupMax(f)));
+  put(subgroupInclusiveAdd(u)); put(subgroupInclusiveMul(u | 1u)); put(uint(subgroupInclusiveMin(i))); put(uint(subgroupInclusiveMax(i)));
+  put(subgroupInclusiveAnd(u)); put(subgroupInclusiveOr(u)); put(subgroupInclusiveXor(u)); put(floatBitsToUint(subgroupInclusiveMin(f))); put(floatBitsToUint(subgroupInclusiveMax(f)));
+  put(subgroupExclusiveAdd(u)); put(subgroupExclusiveMul(u | 1u)); put(uint(subgroupExclusiveMin(i))); put(uint(subgroupExclusiveMax(i)));
+  put(subgroupExclusiveAnd(u)); put(subgroupExclusiveOr(u)); put(subgroupExclusiveXor(u)); put(floatBitsToUint(subgroupExclusiveMin(f))); put(floatBitsToUint(subgroupExclusiveMax(f)));
+  uvec3 w = subgroupExclusiveMin(uvec3(u, u ^ 0xffffu, u >> 4)); put(w.x); put(w.y); put(w.z);
+  bool odd = (u & 1u) != 0u;
+  put(uint(subgroupAll(odd))); put(uint(subgroupAny(odd))); put(uint(subgroupAllEqual(u))); put(uint(subgroupAllEqual(p.some))); put(uint(subgroupAllEqual(vec2(p.some, 3)))); put(uint(subgroupAllEqual(odd)));
+  put(uint(subgroupElect()));
+  uvec4 b = subgroupBallot(odd);
+  put(b.x); put(b.y | b.z | b.w); put(uint(subgroupInverseBallot(b))); put(uint(subgroupBallotBitExtract(b, 1u)));
+  put(subgroupBallotBitCount(b)); put(subgroupBallotInclusiveBitCount(b)); put(subgroupBallotExclusiveBitCount(b));
+  uvec4 past = b | ~gl_SubgroupLeMask & ~gl_SubgroupGeMask | uvec4(0, 0, 0, 0x80000000u); put(subgroupBallotFindLSB(past)); put(subgroupBallotFindMSB(past));
+  put(subgroupBroadcast(u, 2u)); put(uint(subgroupBroadcastFirst(odd))); put(subgroupShuffle(u, id ^ 1u)); put(subgroupShuffleXor(u, 2u)); put(subgroupShuffleUp(u, 1u)); put(subgroupShuffleDown(u, 1u));
+  put(uint(subgroupAnd(odd))); put(uint(subgroupOr(odd))); put(uint(subgroupXor(odd))); put(uint(subgroupInclusiveXor(odd))); put(uint(subgroupExclusiveOr(odd)));
+  put(gl_SubgroupEqMask.x); put(gl_SubgroupGeMask.x); put(gl_SubgroupGtMask.x); put(gl_SubgroupLeMask.x); put(gl_SubgroupLtMask.x);
+  put(subgroupQuadBroadcast(u, 3u)); put(subgroupQuadSwapHorizontal(u)); put(subgroupQuadSwapVertical(u)); put(subgroupQuadSwapDiagonal(u));
+  // What one invocation stores another of the subgroup reads after the barrier.
+  o[5120u + me] = u; subgroupBarrier(); subgroupMemoryBarrierBuffer();
+  put(o[5120u + subgroupBroadcastFirst(me)]); put(gl_NumSubgroups * 0u + gl_SubgroupID * 0u + 7u);
+}

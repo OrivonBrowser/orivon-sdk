@@ -43,8 +43,10 @@ for a program that speaks X11 and no Wayland, and for one that can start program
 
 ## Fonts
 
-Xwayland has `fixed` and `cursor` built in. A program that asks for another core font falls back to them, as Linux without
-`xfonts` does; to have them, serve the font files and add `-fp` to `ORIVON_XWAYLAND_ARGS`.
+A site serves the core fonts Ubuntu's `xfonts-base` and `xfonts-75dpi` give an X server, with their aliases (`fixed`, which
+a program like xterm asks for when told nothing, is one of `misc`), and names both folders with `-fp`
+(`libs/xfonts.sh`, `serve/x11.js`). A font is fetched when a program opens it. The two fonts built into the server,
+`fixed` and `cursor`, are what is left where the folders are not served.
 
 ## What is not there
 
@@ -60,4 +62,5 @@ resizes. `_NET_SUPPORTED` names what works.
 | `tests/xwm/tab.sh` | X programs in a tab, their pictures against the same programs on Xvfb; `SCRIPT=tests/xwm/steps/xterm.json` types, copies, pastes, opens a menu and resizes |
 | `tests/xwm/clipboard.sh` | Copy and paste between a Wayland program, xterm and the page |
 | `tests/xwm/x11perf.sh` | Every x11perf test completes in the tab where it does on Xvfb; no pixels are compared |
+| `tests/xwm/checked.sh` | The patched X server, built for this computer with AddressSanitizer, over many starts and ends |
 | `tests/xwm/first.mjs` | The time from `spawn` to the first window |

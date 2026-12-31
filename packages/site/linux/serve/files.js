@@ -121,9 +121,6 @@ export function keyboard (/** @type {string} */ place) {
 /** What libxkbcommon reads to find the Compose table of the person's locale. A locale without one of its own uses English. */
 export const COMPOSE_FILES = ['compose.dir', 'locale.alias', 'en_US.UTF-8/Compose']
 
-/** Whether the program composes keys itself (Qt): it names the variable that points at a Compose file. */
-export const asksForCompose = (/** @type {Buffer} */ program) => program.includes('XCOMPOSEFILE')
-
 /** The Compose data below `place` by path, or undefined where it holds none. */
 export function compose (/** @type {string} */ place) {
   return !COMPOSE_FILES.every((name) => existsSync(join(place, name))) ? undefined : new Map(COMPOSE_FILES.map((name) => [name, readFileSync(join(place, name))]))
@@ -140,9 +137,6 @@ export function fonts (/** @type {string} */ place) {
   if (existsSync(cache)) for (const name of readdirSync(cache)) made.set(`cache/${name}`, readFileSync(join(cache, name)))
   return made
 }
-
-/** Whether the program holds libxkbcommon, which makes no context, and so reads no key, where its data folder is missing. */
-export const asksForKeyboardFolder = (/** @type {Buffer} */ program) => program.includes('XKB_CONFIG_ROOT') || program.includes('share/X11/xkb')
 
 /** The keymap comes from the display, so the folder only has to be there. */
 export const KEYBOARD = /** @type {const} */ (['usr/share/X11/xkb/README', 'the display gives the keymap\n'])

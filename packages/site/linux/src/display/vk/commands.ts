@@ -1,27 +1,28 @@
 // The commands of the command buffers of one submit, encoded for WebGPU. State that Vulkan keeps apart
 // from its passes is kept here and applied at the draw that needs it.
 
+import { ahead } from './ahead.ts'
 import { aliasesOf, type Copies, type Use } from './alias.ts'
 import { fitted } from './attachments.ts'
 import { bind, imageClash, imagesOf, texturesOf, usesOf, type Binder, type Bound, type Written } from './bind.ts'
 import { fill, stale as texelsToFill } from './texel.ts'
+import { standingIn } from './coverage.ts'
+import { CLASH, WORK } from './limits.ts'
 import { PassScope, resumed } from './scope.ts'
-import { Clearer, type Target } from './clear.ts'
+import { Clearer, clearLayers, type LayerClear, type Surfaces, type Target } from './clear.ts'
 import { transfer, type Tools } from './encode-transfer.ts'
+import { Before, tested } from './early.ts'
 import type { Fans } from './fan.ts'
 import { basedAt, bindSets, copiedBack, cutter, drawUses, readClears, setState, variantOf, type Point } from './pass-state.ts'
 import type { PushRing } from './push.ts'
+import { Running, type Sums } from './query.ts'
 import type { Buffer, Objects, QueryPool } from './objects.ts'
-import { nothingOf, readPass, seenNothing, type Area } from './pass.ts'
+import { nothingOf, readPass, type Area } from './pass.ts'
 import type { ComputePipeline, GraphicsPipeline, Made, Pipeline } from './pipelines.ts'
 import type { Frame } from './transfer.ts'
 import { CMD, fail, must, PUSH_BYTES, Reader } from './wire.ts'
 
-const CLASH = 'a buffer range bound twice as writable storage is left out of its draw or dispatch: WebGPU refuses it'
-/** The most one submit may ask for of what Frame.spend counts: a second or so of this Worker, a GiB of buffers. */
-const WORK = 1 << 20
-
-export interface Shared extends Tools { device: GPUDevice, objects: Objects, pipelines: Map<number, Pipeline>, push: PushRing, ids: WeakMap<GPUBuffer, number>, counter: { value: number }, pushOnly: Map<string, GPUBindGroup>, clearer: Clearer, fans: Fans, copies: Copies, empty: Map<GPUBindGroupLayout, GPUBindGroup> }
+export interface Shared extends Tools { device: GPUDevice, objects: Objects, pipelines: Map<number, Pipeline>, push: PushRing, ids: WeakMap<GPUBuffer, number>, counter: { value: number }, pushOnly: Map<string, GPUBindGroup>, clearer: Clearer, sums: Sums, fans: Fans, copies: Copies, empty: Map<GPUBindGroupLayout, GPUBindGroup> }
 
 export class Commands {
   private command: GPUCommandEncoder | undefined
@@ -43,6 +44,8 @@ export class Commands {
   private readonly pushData = new Uint8Array(PUSH_BYTES)
   private pushAt: { gpu: GPUBuffer, offset: number } | undefined
   private current: Made<GPURenderPipeline> | undefined
+  /** The buffer of indirect arguments that the state now set was looked at with. */
+  private argsSeen: GPUBuffer | undefined
   /** Whether the program's index buffer is set on the pass, which then reads it. */
   private indexSet = false
   /** What follows the command just read, once it is encoded. */
@@ -58,20 +61,23 @@ export class Commands {
   readonly frame: Frame
   private readonly binder: Binder
   /** The occlusion queries ended in this submit, for the queue to read. */
-  readonly ended: { pool: QueryPool, query: number }[] = []
+  readonly ended = new Map<QueryPool, Set<number>>()
+  private readonly queries: Running
   private passQueries: QueryPool | undefined
   private descriptor: GPURenderPassDescriptor | undefined
-  /** A query begun outside a render pass: WebGPU has queries inside one alone, so each pass until its end has it. */
-  private around: { pool: QueryPool, query: number, passes: number } | undefined
   /** Whether commands of this submit have written buffers, so that a texel buffer is read where they stand. */
   private stored = false
   private readonly scope = new PassScope()
-  private querying = false
-  /** The lists of the indexed fans of the pass, by where their draw stands in the stream. */
+  private surfaces: Surfaces | undefined
+  /** Clears of layers past the first that wait for their pass to end. */
+  private layered: LayerClear[] = []
+  /** The depth and stencil of the pass as they were before the next draw. */
+  private readonly before = new Before()
+  /** Of the indexed fans of the pass (ahead.ts). */
   private lists = new Map<number, GPUBuffer>()
   private at = 0
-  /** The samples of the first draw of the pass: a pass with no attachment says none of its own. */
   private samples = 1
+  private standIn = false
 
   constructor (shared: Shared, frame: Omit<Frame, 'encoder' | 'flush' | 'device' | 'filled' | 'spend'>) {
     this.shared = shared
@@ -79,6 +85,7 @@ export class Commands {
     const spend = (units: number): void => { if ((left -= units) < 0) fail('too many copies and clears in one submit') }
     this.frame = { ...frame, device: shared.device, encoder: () => this.encoder(), flush: () => this.flush(), filled: new Set(), spend }
     this.binder = { shared, frame: this.frame, push: () => (this.pushAt ??= shared.push.put(this.pushData)) }
+    this.queries = new Running(shared.sums, this.frame, () => nothingOf(this.frame, 1)(1, 1))
   }
 
   encoder (): GPUCommandEncoder {
@@ -112,41 +119,16 @@ export class Commands {
     }
   }
 
-  /** What the pass that begins needs made before it: its query set and its indexed fans' lists. */
+  /** What the pass that begins needs made before it (ahead.ts). */
   private ahead (stream: Uint32Array, from: number): void {
-    this.lists.clear()
-    this.passQueries = this.around?.pool
-    let pipeline = this.graphicsPoint.pipeline
-    let index = this.index
-    let samples: number | undefined
-    this.samples = 1
-    for (let at = from; at + 2 <= stream.length;) {
-      const op = (stream[at] ?? 0) & 0xffff
-      const bytes = stream[at + 1] ?? 0
-      // The next pass ends the look as well as this one's end: each command is looked ahead at once.
-      if (op === CMD.endRendering || op === CMD.beginRendering || bytes < 8 || bytes % 8 !== 0 || at + bytes / 4 > stream.length) return
-      const r = new Reader(stream.subarray(at + 2, at + bytes / 4))
-      if (op === CMD.bindPipeline && r.u32() === 0) pipeline = this.shared.pipelines.get(r.u32())
-      else if (op === CMD.draw || op === CMD.drawIndexed || op === CMD.drawIndirect) {
-        if (pipeline?.kind === 'graphics' && samples === undefined) this.samples = samples = pipeline.samples
-        if (op === CMD.drawIndexed) this.fanList(at, r, pipeline, index)
-      } else if (op === CMD.bindIndex) index = { buffer: this.shared.objects.buffers.get(r.u32()), offset: r.u64(), format: r.u32() === 1 ? 'uint32' : 'uint16' }
-      else if (op === CMD.beginQuery) {
-        const pool = this.shared.objects.queryPools.get(r.u32())
-        if (this.passQueries !== undefined && this.passQueries !== pool) this.frame.log('two query pools in one render pass')
-        this.passQueries ??= pool
-      }
-      at += bytes / 4
-    }
-  }
-
-  private fanList (at: number, r: Reader, pipeline: Pipeline | undefined, index: Commands['index']): void {
-    if (pipeline?.kind !== 'graphics' || !pipeline.fan || index === undefined) return
-    const [count, , first] = r.list(3) as [number, number, number]
-    const wide = index.format === 'uint32'
-    const start = index.offset / (wide ? 4 : 2) + first
-    if (count >= 3 && (this.fanned += count) > 1 << 24) fail('too many indices of triangle fans in one submit')
-    if (count >= 3 && (start + count) * (wide ? 4 : 2) <= index.buffer.gpu.size) this.lists.set(at, this.shared.fans.indexed(this.encoder(), index.buffer.gpu, start, count, wide, pipeline.restart, this.frame.scratch))
+    const bound = { pipeline: this.graphicsPoint.pipeline, index: this.index, spanning: this.queries.spanning }
+    const found = ahead(stream, from, this.shared, this.frame, bound, indices => {
+      if ((this.fanned += indices) > 1 << 24) fail('too many indices of triangle fans in one submit')
+    })
+    this.passQueries = found.queries
+    this.samples = found.samples
+    this.lists = found.lists
+    this.standIn = found.standIn
   }
 
   private dirty (): void { this.graphicsPoint.dirty = true }
@@ -155,12 +137,7 @@ export class Commands {
     const { objects } = this.shared
     switch (op) {
       case CMD.beginRendering: return this.begin(r)
-      case CMD.endRendering:
-        if (this.around !== undefined && this.querying) this.render?.endOcclusionQuery()
-        this.querying = false
-        this.render?.end()
-        this.render = undefined
-        return
+      case CMD.endRendering: return this.finish()
       case CMD.bindPipeline: {
         const point = r.u32() === 1 ? this.computePoint : this.graphicsPoint
         point.pipeline = must(this.shared.pipelines.get(r.u32()), 'pipeline')
@@ -252,12 +229,12 @@ export class Commands {
         const offset = r.u64()
         const count = r.count(1024)
         this.indirect += count
-        if (this.indirect > 1 << 18) fail('too many indirect draws in one submit')
         const stride = r.u32()
         const indexed = r.u32() !== 0
         const length = (count - 1) * stride + (indexed ? 20 : 16)
         if (count === 0) return
         if (offset + length > buffer.gpu.size) return this.frame.log('an indirect draw past the end of its buffer is left out')
+        if (this.indirect > 1 << 22) return this.frame.log('indirect draws past the first 4,194,304 of one submit are left out')
         const args = { buffer: buffer.gpu, offset, length }
         const pass = this.drawing(indexed, args)
         if (pass === undefined) return
@@ -290,26 +267,18 @@ export class Commands {
       case CMD.beginQuery: {
         const pool = objects.queryPools.get(r.u32())
         const query = r.u32()
-        if (this.render === undefined && query < pool.count) {
-          this.around = { pool, query, passes: 0 }
-          return
-        }
-        if (this.render === undefined || pool !== this.passQueries || query >= pool.count) return this.frame.log('a query that is not of this render pass')
-        this.render.beginOcclusionQuery(query)
-        this.querying = true
+        if (this.render === undefined && query < pool.count) return this.queries.beginAround(pool, query)
+        if (this.render === undefined || query >= pool.count) return this.frame.log('a query that is not of this render pass')
+        if (pool !== this.passQueries) this.otherPool(pool)
+        this.queries.begin(this.render, pool, query)
         return
       }
       case CMD.endQuery: {
         const pool = objects.queryPools.get(r.u32())
         const query = r.u32()
-        const around = this.around?.pool === pool && this.around.query === query
-        if (around && this.around?.passes === 0) seenNothing(this.encoder(), nothingOf(this.frame, 1)(1, 1), pool.set, query)
-        if (around) this.around = undefined
-        else if (!this.querying || query >= pool.count) return
-        else this.render?.endOcclusionQuery()
-        this.querying = false
-        if (this.ended.length >= 4096) fail('more than 4096 occlusion queries in one submit')
-        this.ended.push({ pool, query })
+        if (query >= pool.count || !this.queries.end(this.render, pool, query)) return
+        const ended = this.ended.get(pool) ?? new Set<number>()
+        this.ended.set(pool, ended.add(query))
         pool.ended.add(query)
         return
       }
@@ -332,18 +301,20 @@ export class Commands {
     this.width = pass.width
     this.height = pass.height
     this.area = pass.area
-    this.target = pass.target
+    this.target = this.standIn ? standingIn(this.frame, pass, this.samples) : pass.target
     this.written = pass.written
+    this.surfaces = pass.surfaces
+    this.layered = []
+    if (pass.surfaces.layers > 1 && pass.layered.length > 0) {
+      const whole = [pass.area.x, pass.area.y, pass.area.width, pass.area.height]
+      clearLayers(this.frame, this.shared.clearer, pass.surfaces, [{ clears: pass.layered, rect: whole, first: 1, count: pass.surfaces.layers - 1 }])
+    }
     if (this.passQueries !== undefined) pass.descriptor.occlusionQuerySet = this.passQueries.set
     this.render = this.encoder().beginRenderPass(pass.descriptor)
     this.descriptor = pass.descriptor
+    this.before.begin(pass.depth)
     this.scope.clear()
-    this.querying = false
-    if (this.around !== undefined && this.around.pool === this.passQueries) {
-      if (++this.around.passes === 2) this.frame.log('an occlusion query around several render passes answers for the last one alone')
-      this.render.beginOcclusionQuery(this.around.query)
-      this.querying = true
-    }
+    this.queries.begun(this.render, this.passQueries)
     this.current = undefined
     this.indexSet = false
     this.graphicsPoint.dirty = true
@@ -351,11 +322,43 @@ export class Commands {
   }
 
   private clearAttachments (r: Reader): void {
-    const pass = this.render ?? fail('vkCmdClearAttachments outside a render pass'), { clears, rects } = readClears(r, this.width, this.height)
+    const pass = this.render ?? fail('vkCmdClearAttachments outside a render pass'), { clears, rects, layered } = readClears(r, this.width, this.height)
+    this.layered.push(...layered)
     this.shared.clearer.draw(this.frame, pass, this.target, clears, rects, this.width, this.height)
+    this.before.stale = true
     // The clear used the pass's state: the next draw sets the program's again.
     this.current = undefined
     this.graphicsPoint.dirty = true
+  }
+
+  private finish (): void {
+    if (this.render !== undefined) this.queries.finishPass(this.render)
+    this.render = undefined
+    if (this.layered.length > 0 && this.surfaces !== undefined) clearLayers(this.frame, this.shared.clearer, this.surfaces, this.layered)
+    this.layered = []
+  }
+
+  /** Ends the pass to encode between it and the one that goes on from it (resume). */
+  private pause (): void {
+    this.queries.endPass(this.render ?? fail('a draw outside a render pass'))
+  }
+
+  private resume (): GPURenderPassEncoder {
+    const pass = this.render = this.encoder().beginRenderPass(resumed(this.descriptor ?? fail('a pass with no beginning')))
+    this.current = undefined
+    this.indexSet = false
+    this.graphicsPoint.dirty = true
+    this.scope.clear()
+    this.queries.begun(pass, this.passQueries, true)
+    return pass
+  }
+
+  /** A pass of WebGPU counts for one set of queries: at a query of another pool it is ended and gone on with. */
+  private otherPool (pool: QueryPool): void {
+    this.pause()
+    this.passQueries = pool
+    ;(this.descriptor ?? fail('a pass with no beginning')).occlusionQuerySet = pool.set
+    this.resume()
   }
 
   /** The pass to draw in, its state set. `args` of an indirect draw is moved to a copy where its shaders write it. */
@@ -368,8 +371,9 @@ export class Commands {
     const flip = (this.viewport?.[3] ?? 1) >= 0
     const reversed = (this.viewport?.[4] ?? 0) > (this.viewport?.[5] ?? 1)
     const strip = indexed && pipeline.strip ? this.index?.format : undefined
-    // An indirect draw reads a buffer of its own, which the pass may have written.
-    if (args === undefined && !point.dirty && this.current !== undefined && (strip === undefined || strip === this.strip) && (!indexed || this.indexSet)) return pass
+    // An indirect draw reads a buffer of its own, which the pass may have written: looked at once for each buffer,
+    // for a program may record hundreds of thousands of them one after another.
+    if ((args === undefined || args.buffer === this.argsSeen) && !point.dirty && this.current !== undefined && (strip === undefined || strip === this.strip) && (!indexed || this.indexSet)) return pass
     this.strip = strip
     const fit = fitted(pipeline.outputs, this.target)
     if (fit === 'cannot') {
@@ -380,7 +384,9 @@ export class Commands {
     const textures = texturesOf(this.shared, pipeline.plain.groups, point.sets)
     const bias = pipeline.biased ? this.bias : undefined
     const masks = pipeline.masked ? this.masks : undefined
-    const made = variantOf(() => pipeline.variant({ ...textures, flip, reversed, strip, bias, masks, ...(formats === undefined ? {} : { formats }) }), m => { this.frame.log(m) })
+    const looks = pipeline.early?.looks === true
+    const draw = { ...textures, flip, reversed, strip, bias, masks, looks, reference: looks ? this.reference : undefined, ...(formats === undefined ? {} : { formats }) }
+    const made = variantOf(() => pipeline.variant(draw), m => { this.frame.log(m) })
     if (made === undefined) return undefined
     const clash = imageClash(made.groups, point.sets, this.written)
     if (clash !== undefined) {
@@ -394,47 +400,41 @@ export class Commands {
       return undefined
     }
     let moved: Map<string, GPUBufferBinding> | undefined
-    const stale = this.querying || !this.stored ? [] : texelsToFill(this.frame, made.groups, point.sets)
-    if (shared.length > 0 || own || stale.length > 0 || this.scope.conflicts(used)) {
+    const copied = looks && this.before.stale
+    const stale = !this.stored ? [] : texelsToFill(this.frame, made.groups, point.sets)
+    if (shared.length > 0 || own || copied || stale.length > 0 || this.scope.conflicts(used)) {
       // The pass is ended, for the copies to be made and for WebGPU to count its buffers anew.
-      if (this.querying) {
-        this.frame.log('a draw in an occlusion query that reads a buffer or an image written in its pass, or writes one read, is left out')
-        return undefined
-      }
-      pass.end()
+      this.pause()
       const encoder = this.encoder()
       if (shared.length > 0) moved = new Map(shared.map((u, i) => [u.at, this.shared.copies.of(this.frame, encoder, u.buffer, u.offset, u.size, u.type, i, u.least, u.bound)]))
       if (args !== undefined && own) Object.assign(args, { buffer: this.shared.copies.of(this.frame, encoder, args.buffer, args.offset, args.length, 'indirect', 0).buffer, offset: 0 })
       for (const v of stale) fill(this.frame, encoder, v)
-      pass = this.render = encoder.beginRenderPass(resumed(this.descriptor ?? fail('a pass with no beginning')))
-      this.current = undefined
-      this.indexSet = false
-      this.scope.clear()
+      if (copied) this.before.take(this.frame, encoder)
+      pass = this.resume()
     }
     // What is read from a copy is not read from the buffer.
     this.scope.add(moved === undefined ? used : { ...used, ...unmoved(moved) })
+    this.argsSeen = own ? undefined : args?.buffer
     if (made !== this.current) pass.setPipeline(made.gpu)
     this.current = made
     this.after = this.writtenBack(shared, moved)
-    if (!bind(this.binder, pass, made.groups, point.sets, moved)) return undefined
+    if (!bind(this.binder, pass, made.groups, point.sets, moved, this.before)) return undefined
+    if (pipeline.deepens) this.before.stale = true
     if (uses.some(u => u.type === 'storage') || (used.stored?.length ?? 0) > 0) this.wrote()
     setState(pass, pipeline, { vertex: this.vertex, index, viewport: this.viewport, scissor: this.scissor, blend: this.blend, reference: this.reference, area: this.area, width: this.width, height: this.height })
     if (index !== undefined) this.indexSet = true
     // A texel buffer that what was just written fills is stale for the next draw, which looks again.
-    point.dirty = moved !== undefined || (!this.querying && this.stored && texelsToFill(this.frame, made.groups, point.sets).length > 0)
-    return pass
+    point.dirty = moved !== undefined || pipeline.early !== undefined || (this.stored && texelsToFill(this.frame, made.groups, point.sets).length > 0)
+    return pipeline.early?.again === true ? tested(pass, made.gpu, pipeline.variant({ ...draw, alone: true }).gpu) : pass
   }
 
   /** What a draw wrote into the copy of a short block goes back after it, between this pass and the next. */
   private writtenBack (shared: Use[], moved: Map<string, GPUBufferBinding> | undefined): (() => void) | undefined {
     const back = copiedBack(shared, moved, () => this.encoder())
     return back && (() => {
-      this.render?.end()
+      this.pause()
       back()
-      this.render = this.encoder().beginRenderPass(resumed(this.descriptor ?? fail('a pass with no beginning')))
-      this.current = undefined
-      this.indexSet = false
-      this.scope.clear()
+      this.resume()
     })
   }
 
@@ -490,8 +490,7 @@ export class Commands {
 
   /** Ends the submit: what was encoded goes to the queue, with `last` added to it. */
   end (last: (encoder: GPUCommandEncoder) => void): void {
-    this.render?.end()
-    this.render = undefined
+    this.finish()
     last(this.encoder())
     this.flush()
   }
