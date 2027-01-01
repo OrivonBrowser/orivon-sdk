@@ -44,8 +44,14 @@ async function portOf (root: string, parsed: Parsed, io: Io, question: ServerQue
   return { port, from }
 }
 
-/** The exit code; undefined for a project that is no server this knows, which `init` goes on with as any other. */
-export function initServer (root: string, pkg: Fields, parsed: Parsed, io: Io, question: ServerQuestion): Promise<number> | undefined {
+/** The file `package.json`'s `start` runs with node, where it is a server; undefined for any other project. */
+export function nodeServerOf (root: string, pkg: Fields): string | undefined {
+  const line = serverStart(root, pkg)
+  return line?.runner === 'node' && readServerCode(root, line.run).serves ? line.run : undefined
+}
+
+/** The exit code; undefined for a project that is no server this knows, which `init` goes on with as any other. `runner` is the installed plugin that runs the project itself. */
+export function initServer (root: string, pkg: Fields, parsed: Parsed, io: Io, question: ServerQuestion, runner?: string): Promise<number> | undefined {
   const line = serverStart(root, pkg)
   if (line === undefined) return undefined
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
@@ -56,7 +62,7 @@ export function initServer (root: string, pkg: Fields, parsed: Parsed, io: Io, q
   const code = readServerCode(root, line.run)
   if (line.runner === 'node') {
     if (!code.serves) return undefined
-    io.out(words.findingLine(problem(PACKAGE_FILE, words.initServerNode(line.run))))
+    io.out(words.findingLine(problem(PACKAGE_FILE, words.initServerNode(line.run, runner))))
     return Promise.resolve(1)
   }
   return write()

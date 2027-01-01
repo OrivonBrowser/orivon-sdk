@@ -140,7 +140,8 @@ Back up the key `release ipns` makes: only it can update the address. See [publi
 |---|---|
 | Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
 | A folder of plain pages | `init` where `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
-| A Bare server with its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
+| A Node.js project | `npm install orivon-node-wasm` in its folder, then `npx orivon-sdk build` (*provisional*) |
+| A Bare server with its own pages | `npm install orivon-bare-wasm`, then `orivon-sdk init` ([how](docs/site-server.md)) |
 | `site` | `init my-site --template site`: one page that saves a note privately, no build |
 | `pear-desktop` | A Pear desktop app (*provisional*): Electron main, page and Hyperswarm Bare worker, as WebAssembly |
 | `node` | Node.js (*provisional*) |
@@ -161,7 +162,7 @@ Or a new Web3site from a framework template:
 | Svelte | `web3site-svelte` | `web3site-svelte-js` |
 | Next.js | `web3site-next` | `web3site-next-js` |
 
-A plugin adds to what `build` makes. A Pear desktop app takes one (*provisional*): `npm i orivon-bare-wasm`. See [plugins](docs/plugins.md).
+A [plugin](docs/plugins.md) adds to what `build` makes.
 [Frameworks for a site](docs/site-frameworks.md) has a row for each framework `init` knows, and
 [Templates](docs/templates.md) says what each needs. The others write
 [integrations](INTEGRATIONS.md#what-you-can-build).

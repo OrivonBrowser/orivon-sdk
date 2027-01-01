@@ -14,10 +14,14 @@ The site's page is the plugin's: it starts the program, shows what it prints, an
 
 ```bash
 npm install
-npx orivon-sdk build    # dist-orivon/ holds the site
+npx orivon-sdk build      # dist-orivon/ holds the site
+npx orivon-sdk preview    # serves that site on your computer: open the address in Orivon
+npx orivon-sdk start      # both in one command: run it again after a change of the program
 ```
 
 ## What the plugin does
+
+**Every visitor can read all that ships**: keep no password or key in the folder.
 
 It ships the folder as it is, `node_modules` included, and leaves out `.git`, every `.env*` file, what `orivon.ignore`
 names (a file, or `orivon.ignore` in `package.json`, read as `.npmignore` is), the build tools and machine code. What

@@ -68,24 +68,53 @@ export function installedPlugins (project: PluginsOf): InstalledPlugin[] {
   return linux === undefined ? listed : [...listed, linux]
 }
 
-/**
- * The folder of pages a plugin brings for a project whose orivon.json says nothing of its site: `orivon.pages` of the plugin's
- * package.json, a folder below the package with an index page. The first plugin that has one is taken, in the order they are
- * listed. A project that `ownSite` finds a page or a framework in keeps them, unless the plugin runs the project itself: then
- * they are the program's.
- */
-export function pluginPages (project: PluginsOf, ownSite: () => boolean): { dir: string, runsProject: boolean } | undefined {
-  let own: boolean | undefined
-  for (const plugin of installedPlugins(project)) {
-    if (plugin.options === false || typeof plugin.pages !== 'string') continue
-    if (!plugin.runsProject && (own ??= ownSite())) continue
-    const folder = resolve(plugin.dir, plugin.pages)
-    if (!folder.startsWith(resolve(plugin.dir) + sep)) continue
-    try {
-      if (statSync(join(folder, 'index.html')).isFile()) return { dir: folder, runsProject: plugin.runsProject }
-    } catch {
-      // No page there: the plugin brings none.
-    }
+/** What a project says of its own site, asked as a plugin's pages are looked for. */
+export interface OwnSite {
+  /** Whether orivon.json says what a project that a plugin runs is made from instead. */
+  written: boolean
+  /** Whether the project has a page or a framework of its own. */
+  found: () => boolean
+}
+
+/** The pages a plugin brings, and the plugin. */
+export interface PluginPages {
+  dir: string
+  name: string
+  runsProject: boolean
+  /** Where another plugin brings pages too: what the site is made of without this one. */
+  other?: OtherPages
+}
+
+/** Another plugin's pages, by its name, or the project's own page or framework. */
+export type OtherPages = { plugin: string } | 'own'
+
+/** The folder of `plugin.pages`, where it is one below the package with an index page. */
+function pagesIn (plugin: InstalledPlugin): string | undefined {
+  if (plugin.options === false || typeof plugin.pages !== 'string') return undefined
+  const folder = resolve(plugin.dir, plugin.pages)
+  if (!folder.startsWith(resolve(plugin.dir) + sep)) return undefined
+  try {
+    return statSync(join(folder, 'index.html')).isFile() ? folder : undefined
+  } catch {
+    return undefined
   }
-  return undefined
+}
+
+/**
+ * The pages a plugin brings for a project: `orivon.pages` of the plugin's package.json, a folder below the package with an index
+ * page. A plugin that runs the project itself is asked first, and a page or a framework of the project is then the program's; one
+ * that only brings pages gives them to a project that has none. Of two alike the one listed first is taken.
+ */
+export function pluginPages (project: PluginsOf, own: OwnSite): PluginPages | undefined {
+  const bring = installedPlugins(project).flatMap((plugin) => {
+    const dir = pagesIn(plugin)
+    return dir === undefined ? [] : [{ dir, name: plugin.name, runsProject: plugin.runsProject }]
+  })
+  const running = own.written ? [] : bring.filter((one) => one.runsProject)
+  const plain = bring.filter((one) => !one.runsProject)
+  const owned = plain.length > 0 && own.found()
+  const [taken, next] = [...running, ...(owned ? [] : plain)]
+  if (taken === undefined) return undefined
+  const other: OtherPages | undefined = next !== undefined ? { plugin: next.name } : owned ? 'own' : undefined
+  return { ...taken, ...(other === undefined ? {} : { other }) }
 }

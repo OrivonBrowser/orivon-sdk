@@ -23,12 +23,17 @@ site built before keeps working as it is. The libraries of Linux programs are th
 
 ### Changed
 
-- `init` in the folder of a server run with `node` names the plugin that makes it a site, where it said that none does.
+- `init` in the folder of a server run with `node` names the plugin that makes it a site, where it said that none does. With
+  the plugin installed it says that there is nothing to set up, and writes nothing. Where the folder also holds plain pages,
+  they become the site as before, and `init` names the plugin beside that.
+- Of two plugins that bring a page, one that runs the project is taken first, and `build` says which was.
 
 ### Fixed
 
-- A site whose page can start a program carries the shell and the utilities of `orivon-shim` in `orivon-programs/`: a program
-  that started `sh`, as `npm install` does, ended with `spawn sh ENOENT`.
+- A site whose page reaches `child_process` carries the shell and the utilities of `orivon-shim` in `orivon-programs/`: a
+  WebAssembly program that started `sh`, as `npm install` does, ended with `spawn sh ENOENT`. That holds for plain pages, a
+  plugin's pages (Java's among them) and a Bare server, and adds 7 files and 1.16 MB to each such site, 380 KB of it a font. An
+  Electron app does not carry them: its `spawn('sh')` runs without.
 
 ## [0.10.1] - 2026-12-31
 

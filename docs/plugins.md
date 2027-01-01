@@ -79,9 +79,11 @@ The types are `orivon-sdk/plugin`: `Plugin`, `PluginApp`, `PluginSetup`, `Plugin
 
 ### Pages
 
-`orivon.pages` beside `orivon.plugin` names a folder below the package that holds an `index.html`. `build` and `start` make the site of it, as of any folder of pages, where the project's `orivon.json` has no `framework`, `site`, `build`, `start`, `electron` or `server`, or is not there, and the project has no site of its own: no framework that `build` knows, and no `index.html` in its folder or in `site/`, `public/`, `www/` or `docs/`. The site goes to `dist/`, or where `out` says. The pages' scripts import the plugin's modules by relative paths, since no import is replaced in the plugin's own package. The first such plugin `package.json` lists is taken.
+`orivon.pages` beside `orivon.plugin` names a folder below the package that holds an `index.html`. `build` and `start` make the site of it, as of any folder of pages, where the project has no site of its own: no `site`, `build`, `electron`, `server` or `linux` in `orivon.json`, no `framework` but `html`, no framework that `build` knows, and no `index.html` in its folder or in `site/`, `public/`, `www/` or `docs/`. The site goes to `dist/`, or where `out` says. The pages' scripts import the plugin's modules by relative paths, since no import is replaced in the plugin's own package.
 
-A plugin that runs the project itself, as `orivon-node-wasm` runs a Node.js project, adds `"runsProject": true`: a page or a framework of the project is then the program's to serve, and the plugin's pages are the site all the same. Its site goes to `dist-orivon/` unless `out` names another folder, since `dist/` is where such a program's own build often writes.
+A plugin that runs the project itself, as `orivon-node-wasm` runs a Node.js project, adds `"runsProject": true`: a page or a framework of the project is then the program's, and the plugin's pages are the site, unless `orivon.json` has one of those keys, `framework` or `start`. That site goes to `dist-orivon/`, since such a program's own build often writes `dist/`.
+
+Of two plugins with pages, one that runs the project comes first, then the order of `package.json`. `build` says which was taken; `false` for it under `plugins` gives the next.
 
 ```json
 { "orivon": { "plugin": "./plugin/index.js", "pages": "./plugin/pages", "runsProject": true } }

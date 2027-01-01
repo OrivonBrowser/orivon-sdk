@@ -23,6 +23,7 @@ describe('build of a server project', { timeout: 240_000 }, () => {
     const out = treeOf(join(dir, 'dist-orivon'))
     expect(out).toContain('index.html')
     expect(out).toContain('launcher.css')
+    expect(out.map((path) => path.replace(/\.gz(?:ip)?$/, '')), 'what a program the server starts may ask for').toEqual(expect.arrayContaining(['orivon-programs/dash.wasm', 'orivon-programs/toybox.wasm']))
     expect(out).toContain('orivon-server/web/assets/engine.wasm')
     // The server's files are never rewritten as pages of the site are, and a compressed copy of one is left out.
     expect(readFileSync(join(dir, 'dist-orivon/orivon-server/web/assets/page.html'), 'utf8')).toBe('<p onclick="go()">kept as written</p>\n')

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, rmdirSync, statSync }
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { LIMITS } from 'orivon-contracts'
-import { isFields, problem, warning } from '../findings.ts'
+import { hint, isFields, problem, warning } from '../findings.ts'
 import type { Fields, Finding } from '../findings.ts'
 import type { BundleExtras } from '../bundle/own-bundler.ts'
 import type { Project } from '../project.ts'
@@ -150,6 +150,8 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
   const findings: Finding[] = Object.keys(project.settings.plugins ?? {})
     .filter((name) => !installed.some((plugin) => plugin.name === name))
     .map((name) => warning(words.PROJECT_FILE, words.pluginNotInstalled(name)))
+  const { pagesChosen } = project
+  if (pagesChosen !== undefined) findings.push(hint(words.PROJECT_FILE, words.pluginPagesChosen(pagesChosen.taken, pagesChosen.other === 'own' ? undefined : pagesChosen.other.plugin)))
   const wanted = installed.filter((plugin) => plugin.options !== false)
   const { server } = project.settings
   const noRunner = (): Finding[] => (server === undefined ? [] : [problem(words.PROJECT_FILE, words.serverNoRunner(server.with))])

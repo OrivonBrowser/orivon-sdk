@@ -43,6 +43,7 @@ export const buildPluginLineMissing = (framework: PluginFramework, name: string,
 
 // The plugins of a project.
 export const pluginsFound = (names: readonly string[]): string => `plugins: ${names.join(', ')}`
+export const pluginPagesChosen = (taken: string, other: string | undefined): string => `the site is the page of ${taken}; for ${other === undefined ? 'the project\'s own' : `the page of ${other}`} write "plugins": { ${JSON.stringify(taken)}: false }`
 export const PLUGIN_NO_SETUP = 'is a plugin whose module has no default export with a setup function'
 export const pluginApi = (got: unknown, has: number): string => `needs plugin api ${String(got)}, this orivon-sdk has ${String(has)}`
 export const pluginNoModule = (written: unknown): string => `names ${shown(written)} as orivon.plugin in its package.json, which is no file below the package`

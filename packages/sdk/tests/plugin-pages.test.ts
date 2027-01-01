@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadProject, makingOf } from '../src/project.ts'
+import * as words from '../src/words.ts'
 import { run } from './bundle-support.ts'
 import { folderOf } from './adapter-support.ts'
 import { ENV } from './build-support.ts'
@@ -94,6 +95,45 @@ describe('a project with a plugin that brings pages', () => {
       expect(read({ 'orivon.json': said, 'node_modules/runner/package.json': runs }).pluginPages, said).toBeUndefined()
     }
   })
+
+  // `"framework": "html"` and `start` say that a project is no program for a plugin to run; they say nothing against a folder of pages.
+  it('has a page beside "framework": "html" or "start", from a plugin that only brings pages', async () => {
+    const brings = JSON.stringify({ name: 'runner', version: '1.0.0', type: 'module', orivon: { plugin: './plugin.js', pages: './pages' } })
+    for (const said of [{ framework: 'html' }, { start: { command: 'npm start', url: 'http://localhost:3000' } }]) {
+      const root = program({ 'orivon.json': JSON.stringify({ ...said, out: 'site-out' }), 'node_modules/runner/package.json': brings })
+      const ran = await run(root, ENV, 'build')
+      expect(ran.code, ran.out.join('\n')).toBe(0)
+      expect(textOf(root, 'site-out/index.html')).toContain('<title>Runner</title>')
+    }
+    const { project } = loadProject(program({ 'orivon.json': '{ "framework": "html" }', 'public/index.html': '<!doctype html>\n', 'node_modules/runner/package.json': brings }))
+    expect(project?.pluginPages).toBeUndefined()
+    expect(loadProject(program({ 'orivon.json': '{ "framework": "vite" }', 'node_modules/runner/package.json': brings })).project?.pluginPages).toBeUndefined()
+  }, 180_000)
+
+  it('takes the plugin that runs the project before one that only brings pages, and says how to have the other', async () => {
+    const two = (more: Record<string, string> = {}): string => program({
+      'package.json': JSON.stringify({ name: 'two', version: '1.0.0', dependencies: { aaa: '1.0.0', runner: '1.0.0' } }),
+      'node_modules/aaa/package.json': JSON.stringify({ name: 'aaa', version: '1.0.0', type: 'module', orivon: { plugin: './plugin.js', pages: './pages' } }),
+      'node_modules/aaa/plugin.js': PLUGIN,
+      'node_modules/aaa/pages/index.html': '<!doctype html><title>Other</title>\n',
+      ...more
+    })
+    const line = words.pluginPagesChosen('runner', 'aaa')
+    const root = two()
+    const ran = await run(root, ENV, 'build')
+    expect(ran.code, ran.out.join('\n')).toBe(0)
+    expect(textOf(root, 'dist-orivon/index.html')).toContain('<title>Runner</title>')
+    expect(ran.out.filter((one) => one.includes(line))).toHaveLength(1)
+    // With a page of its own the project is that page without the runner, not the other plugin's.
+    const paged = loadProject(two({ 'public/index.html': '<!doctype html>\n' })).project
+    expect(paged?.pluginPages).toMatch(/runner/)
+    expect(paged?.pagesChosen).toEqual({ taken: 'runner', other: 'own' })
+    const other = two({ 'orivon.json': '{ "plugins": { "runner": false }, "out": "site-out" }' })
+    const second = await run(other, ENV, 'build')
+    expect(second.code, second.out.join('\n')).toBe(0)
+    expect(textOf(other, 'site-out/index.html')).toContain('<title>Other</title>')
+    expect(second.out.join('\n')).not.toContain('the site is the page of')
+  }, 180_000)
 
   // The folder of a Node.js project may hold the sources of an addon, which a folder with no orivon.json is otherwise read by.
   it('is the program also where its folder holds the sources of a Linux program', () => {
