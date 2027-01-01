@@ -77,11 +77,11 @@ describe('init in a server project', () => {
     expect(existsSync(join(dir, 'orivon.json'))).toBe(false)
   })
 
-  it('says a server run with node is not run yet', async () => {
+  it('says which plugin makes a server run with node a site', async () => {
     const dir = serverProject({ 'package.json': JSON.stringify({ ...PACKAGE, scripts: { start: 'node bin/server.js' } }) })
     const ran = await init(dir)
     expect(ran.code).toBe(1)
-    expect(ran.out).toContain('the SDK does not run those yet')
+    expect(ran.out).toContain('npm install orivon-node-wasm')
     expect(existsSync(join(dir, 'orivon.json'))).toBe(false)
   })
 

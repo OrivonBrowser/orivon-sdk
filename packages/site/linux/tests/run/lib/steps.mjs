@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 
 const num = (v) => Number.isFinite(v) && v >= 0 && v < 20000
+const LONGEST = 60_000
 const text = (v) => typeof v === 'string' && v.length <= 10000
 const name = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(v)
 const KINDS = {
@@ -20,6 +21,9 @@ const KINDS = {
   resize: { width: (v) => num(v) && v >= 1, height: (v) => num(v) && v >= 1 },
   still: { quiet: (v) => v === undefined || num(v), limit: (v) => v === undefined || num(v) },
   shot: { name },
+  // Waits until something is drawn in this box, of the tab's own pixels: a word that a program writes at a place known
+  // before. How long it took is kept in result.json's `took`, by the name. A tab only.
+  drawn: { name, x: num, y: num, width: (v) => num(v) && v >= 1, height: (v) => num(v) && v >= 1, limit: (v) => v === undefined || (Number.isFinite(v) && v >= 0 && v <= LONGEST) },
   sleep: { ms: (v) => num(v) && v <= 10000 },
   // A whole suite may run before the line that says it is done.
   expect: { text, limit: (v) => v === undefined || (Number.isFinite(v) && v >= 0 && v <= 900000) },

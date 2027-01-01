@@ -9,6 +9,7 @@ import type { Fields } from '../findings.ts'
 import type { Io } from '../main.ts'
 import { initAnswerOf, initModules, suggestedFor } from '../plugins/init.ts'
 import type { InitQuestion } from '../plugins/types.ts'
+import { holdsPage } from '../project.ts'
 import { packageManagerOf, runInstalled } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { packageNameFor } from '../site-project.ts'
@@ -16,8 +17,6 @@ import { SDK_VERSION } from '../version.ts'
 import * as words from '../words.ts'
 
 const PACKAGE_FILE = 'package.json'
-/** Folders a site's own page would stand in: a folder with one is a site, whatever else it holds. */
-const PAGE_FOLDERS = ['', 'site', 'public', 'www', 'docs']
 
 const ADD: Readonly<Record<string, string[]>> = { npm: ['install', '--save-dev'], pnpm: ['add', '-D'], yarn: ['add', '-D'], bun: ['add', '-d'] }
 
@@ -93,7 +92,8 @@ function installOf (root: string, files: readonly string[], name: string, spec: 
  * (`files`, what it holds).
  */
 export async function initPlugin (parsed: Parsed, root: string, files: readonly string[], io: Io): Promise<number | undefined> {
-  if (PAGE_FOLDERS.some((folder) => existsSync(join(root, folder, 'index.html')))) return undefined
+  // A folder with a page of its own is a site, whatever else it holds.
+  if (holdsPage(root)) return undefined
   const suggested = suggestedFor(files.filter((file) => !file.includes('/')))
   const found = await initModules(root, packageAt(root) ?? null)
   const taker = found.modules.find((one) => one.module.claims?.({ dir: root, files }) === true)

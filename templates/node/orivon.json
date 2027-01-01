@@ -1,0 +1,5 @@
+{
+  "plugins": {
+    "orivon-node-wasm": { "connect": "{{connect}}" }
+  }
+}

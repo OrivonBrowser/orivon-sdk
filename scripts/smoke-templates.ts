@@ -9,6 +9,7 @@
 // A site template (a Web3site, no integration) goes through init, check, test, hash and pack: the Store lists integrations, so there is no
 // listing to draft, and its own test file is the only test it has, so that must have run at least one case.
 // A desktop template (kind `desktop`) goes through `smoke-desktop.ts`: its dependencies are installed from a frozen lock and `build` makes the worker.
+// A template whose site a plugin builds (kind `plugin`) is only written by `init`: its plugin is not in this repository.
 // A framework template (kind `web3site`) goes through the first section of the Web3sites page instead (`smoke-web3site.ts`), and
 // one that holds a desktop shell then through `init --desktop`, which has a row of its own.
 // A template or the page runtime that changes on purpose changes the CID or the hash: freeze the new one in template.json.
@@ -164,7 +165,7 @@ function smokePlugin (name: string): SmokeResult {
   const { status, text } = run(parent, ['init', folder, '--template', name])
   const result: SmokeResult = { template: name, problems: [], notes: ['its plugin is not in this repository: the site is built and tested where the plugin is'] }
   if (status !== 0) result.problems.push(ended(['init', folder, '--template', name], status, text))
-  else for (const file of ['package.json', 'README.md', 'src/Main.java', 'build-jar.mjs']) {
+  else for (const file of (JSON.parse(readFileSync(join(TEMPLATES, name, 'template.json'), 'utf8')) as { placeholders: string[] }).placeholders) {
     if (!existsSync(join(parent, folder, file))) result.problems.push(`init wrote no ${file}`)
     else if (/\{\{[A-Za-z]+\}\}/.test(readFileSync(join(parent, folder, file), 'utf8'))) result.problems.push(`${file} holds a placeholder no prompt answered`)
   }

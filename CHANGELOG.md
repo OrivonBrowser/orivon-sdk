@@ -6,6 +6,30 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
+An ordinary Node.js project is a site: with the plugin `orivon-node-wasm` in it, `orivon-sdk build` ships the project and
+Node.js itself, and the visitor's tab runs it. A site is built on orivon-shim 0.16.3 and with the compiler kit 0.4.3. A
+site built before keeps working as it is. The libraries of Linux programs are those of 0.10.1.
+
+### Added
+
+- A Node.js project needs no page and no `orivon.json`: `npm install orivon-node-wasm`, then `npx orivon-sdk build` writes
+  the site to `dist-orivon/`. A server, a command line, or a project whose framework runs its own server, Vite's among them.
+- The template `node`: a Node.js server that runs in the tab (*provisional*).
+- For plugins: `"orivon": { "runsProject": true }`, for one whose program is the project itself. Its pages are the site also
+  where the project has a page, a framework or the sources of a Linux program of its own, unless `orivon.json` says what the
+  site is made from (`docs/plugins.md`, Pages).
+
+### Changed
+
+- `init` in the folder of a server run with `node` names the plugin that makes it a site, where it said that none does.
+
+### Fixed
+
+- A site whose page can start a program carries the shell and the utilities of `orivon-shim` in `orivon-programs/`: a program
+  that started `sh`, as `npm install` does, ended with `spawn sh ENOENT`.
+
 ## [0.10.1] - 2026-12-31
 
 Programs written for Linux: what a person met in 0.10.0, mended. A site is built on orivon-shim 0.16.2 and with the

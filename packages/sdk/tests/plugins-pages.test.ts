@@ -3,7 +3,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { pluginPages } from '../src/plugins/listed.ts'
 import { projectAt } from '../src/project.ts'
 import { folderOf } from './adapter-support.ts'
 import { ENV } from './build-support.ts'
@@ -18,7 +17,7 @@ const offering = (files: Record<string, string> = {}): string => folderOf({
   ...files
 })
 
-const offered = (dir: string): string | undefined => pluginPages(projectAt(dir).project as NonNullable<ReturnType<typeof projectAt>['project']>)
+const offered = (dir: string): string | undefined => projectAt(dir).project?.pluginPages
 
 describe('the pages a plugin offers', () => {
   it('make the site of a project with no page', async () => {

@@ -11,7 +11,7 @@ npx orivon-sdk start
 npx orivon-sdk build
 ```
 
-The SDK runs no server itself: a [plugin](plugins.md) does, and [`orivon-bare-wasm`](https://www.npmjs.com/package/orivon-bare-wasm) runs one written for Bare (*provisional*). With no plugin, `build`, `check` and `start` stop and name the command that installs one. A server run with `node` is not run yet: `init` says so.
+The SDK runs no server itself: a [plugin](plugins.md) does, and [`orivon-bare-wasm`](https://www.npmjs.com/package/orivon-bare-wasm) runs one written for Bare (*provisional*). With no plugin, `build`, `check` and `start` stop and name the command that installs one. A server run with `node` needs none of this: the plugin `orivon-node-wasm` makes the project a site as it is ([Pages](plugins.md#pages)).
 
 ## What `init` writes
 

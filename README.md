@@ -82,9 +82,9 @@ Orivon, and a way to go on. As a whole page, as a card, or off.
 <tr>
 <td valign="top">
 
-### 📦 Twenty-five templates
+### 📦 Twenty-six templates
 
-A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, two Java programs, five Linux programs, and each common kind of
+A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, Node.js or Java, five Linux programs, and each common kind of
 [integration](INTEGRATIONS.md). All MIT.
 
 </td>
@@ -143,8 +143,9 @@ Back up the key `release ipns` makes: only it can update the address. See [publi
 | A Bare server with its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
 | `site` | `init my-site --template site`: one page that saves a note privately, no build |
 | `pear-desktop` | A Pear desktop app (*provisional*): Electron main, page and Hyperswarm Bare worker, as WebAssembly |
-| `java-console` | A Java console program (`orivon-jvm-wasm`) |
-| `java-server` | A Java web server |
+| `node` | Node.js (*provisional*) |
+| `java-console` | A Java console program |
+| `java-server` | Java web server |
 | `linux-wayland` | [Linux](docs/site-linux.md): Wayland |
 | `linux-opengl` | OpenGL ES |
 | `linux-gtk4` | GTK 4 |

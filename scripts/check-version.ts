@@ -1,5 +1,6 @@
 // The six packages release together: each package.json carries the root's
 // version, so a release is one number and the compatibility table has one row.
+// A template that names `orivon-sdk` names that number too: an older one may not build it.
 // The line that says which Orivon version and commit the copies came from is
 // read from SOURCE.json and must be the same on every page that states it.
 import { join } from 'node:path'
@@ -32,6 +33,16 @@ async function readVersion (root: string, file: string, problems: Problem[]): Pr
   return version
 }
 
+async function checkTemplates (root: string, rootVersion: string, problems: Problem[]): Promise<void> {
+  for (const path of await walk(join(root, 'templates')).catch(() => [])) {
+    if (!/^[^/]+\/package\.json$/.test(path)) continue
+    const file = `templates/${path}`
+    const lists = JSON.parse(await readText(root, file) ?? '{}') as Record<string, Record<string, string> | undefined>
+    const named = lists['devDependencies']?.['orivon-sdk'] ?? lists['dependencies']?.['orivon-sdk']
+    if (named !== undefined && named.replace(/^\^/, '') !== rootVersion) problems.push({ file, what: `names orivon-sdk ${named}, and this is ${rootVersion}: a project written from it would install the other` })
+  }
+}
+
 async function checkCompatLines (root: string, problems: Problem[]): Promise<void> {
   const text = await readSourceText(root)
   if (text === undefined) return
@@ -61,6 +72,7 @@ export async function checkVersion (root: string): Promise<Problem[]> {
       problems.push({ file, what: `version ${version} differs from the root's ${rootVersion}: the packages release together` })
     }
   }
+  if (rootVersion !== undefined) await checkTemplates(root, rootVersion, problems)
   await checkCompatLines(root, problems)
   return problems
 }

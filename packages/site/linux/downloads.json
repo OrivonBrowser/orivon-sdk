@@ -1,7 +1,7 @@
 {
   "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.1/",
   "kit": {
-    "from": "https://github.com/OrivonBrowser/orivon-shim/releases/download/v0.16.2/"
+    "from": "https://github.com/OrivonBrowser/orivon-shim/releases/download/v0.16.3/"
   },
   "files": {
     "orivon-linux-libs-base-eh.tar.xz": {
@@ -122,17 +122,17 @@
       "size": 11606476,
       "from": "https://github.com/OrivonBrowser/orivon-sdk/releases/download/v0.10.0/"
     },
-    "orivon-wasix-0.4.2-darwin-arm64.tar.xz": {
-      "sha256": "5a13803e4babf10e5ffdc81bbc81616d3b91993f9297775abfe1e997d17ef5fd",
-      "size": 47914424
+    "orivon-wasix-0.4.3-darwin-arm64.tar.xz": {
+      "sha256": "f174dd5f272a367480fb9dccd2e465845a3a0f5a00f322f8d7d5b2d9f088faf5",
+      "size": 47932256
     },
-    "orivon-wasix-0.4.2-darwin-x64.tar.xz": {
-      "sha256": "06ad0a0227a656c29ab2cf0c6c7671eb3a5153e724f37a1ef6da219a7302f50e",
-      "size": 47884800
+    "orivon-wasix-0.4.3-darwin-x64.tar.xz": {
+      "sha256": "9b65e5fc7fb15e25233ec68fea41cab67cc36616f246332a63a58d388fcf3994",
+      "size": 47908564
     },
-    "orivon-wasix-0.4.2-linux-x64.tar.xz": {
-      "sha256": "b41166efb156702f8357ef17c86c2688722654f4c8de3377bafcfa1ae683c811",
-      "size": 47903352
+    "orivon-wasix-0.4.3-linux-x64.tar.xz": {
+      "sha256": "165b5fc820393bcc084002fbbaab33b71d4bf72ddb95891c3df10f4f72967198",
+      "size": 47867400
     }
   }
 }

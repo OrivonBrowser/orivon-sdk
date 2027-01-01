@@ -34,7 +34,7 @@ export const initServerNext: readonly string[] = ['Next:', '  npx orivon-sdk sta
 export const initServerAskPort = 'the port its pages are served on'
 export const initServerNeedsPort = 'no port was found in README.md or a Dockerfile: say it with --port'
 export const initServerBadPort = (value: string): string => `${shown(value)} is no port: a whole number from 1024 to 65535`
-export const initServerNode = (run: string): string => `this project runs a server with node (${run}): the SDK does not run those yet, only one that runs with bare`
+export const initServerNode = (run: string): string => `this project runs a server with node (${run}): \`npm install orivon-node-wasm\` and then \`orivon-sdk build\` make it a site as it is, with nothing to init`
 export const initPortNotHere = '--port is only for a project that is a server with its own pages'
 export const initServerFromReadme = 'from README.md'
 export const initServerFromDockerfile = 'from the Dockerfile'

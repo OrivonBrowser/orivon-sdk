@@ -28,6 +28,7 @@ folders beside this one; `../orivon` holds the specs.
 | `opengl/loaders` | How programs find OpenGL: `dlopen`, glad, GLFW | `all.sh opengl/loaders` (needs `glad`) |
 | `opengl/webgl-differences` | Where WebGL 2 differs from OpenGL ES: buffers, feedback, queries | `all.sh opengl/webgl-differences` |
 | `programs` | Released programs built and used: `desk/` in a tab, `builds/` how they are built | each script's header |
+| `prompt` | How long a shell takes to say its first word, a thousand times over | `prompt/run.sh <out> [rounds]` |
 | `qtquick`, `qtwidgets` | Qt Quick's types and examples; Qt Widgets and qtbase's tests | the scripts' headers, `qtquick/README.md` |
 | `sdl` | SDL 2 and 3, call by call | `sdl/build.sh`, `sdl/run-linux.sh`, `sdl/run-tab.sh` |
 | `session` | The session bus and the portal | `all.sh session` |

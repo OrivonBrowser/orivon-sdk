@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { takeAsBuiltHere } from './local.mjs'
 import { SITES } from './sites.mjs'
-import { wrongWith } from './verdict.mjs'
+import { tookIn, wrongWith } from './verdict.mjs'
 
 // A released package where ORIVON_APP names its program, else the built checkout ORIVON names.
 const RUNNER = fileURLToPath(new URL(process.env.ORIVON_APP === undefined ? '../orivon/open.mjs' : './released.mjs', import.meta.url))
@@ -42,12 +42,12 @@ for (const pass of PASSES) {
   spawnSync(process.execPath, [RUNNER, '--many', list, ...pass.flags], { env: { ...process.env, ...pass.env }, stdio: 'inherit', timeout: made.length * 240_000 })
   for (const site of chosen) {
     const wrong = made.includes(site) ? wrongWith(site, join(folder, site.name)) : ['the site was not made']
-    rows.push({ pass: pass.name, judged: pass.judged, site: site.name, wrong })
+    rows.push({ pass: pass.name, judged: pass.judged, site: site.name, wrong, took: tookIn(join(folder, site.name)) })
     if (wrong.length > 0 && pass.judged) failed = true
   }
 }
 
-const lines = ['| pass | site | verdict |', '|---|---|---|', ...rows.map((row) => `| ${row.pass}${row.judged ? '' : ' (for comparison)'} | ${row.site} | ${row.wrong.length === 0 ? 'ok' : row.wrong.join('; ').replaceAll('|', '/').replaceAll('\n', ' ')} |`)]
+const lines = ['| pass | site | verdict | waited for |', '|---|---|---|---|', ...rows.map((row) => `| ${row.pass}${row.judged ? '' : ' (for comparison)'} | ${row.site} | ${row.wrong.length === 0 ? 'ok' : row.wrong.join('; ').replaceAll('|', '/').replaceAll('\n', ' ')} | ${Object.entries(row.took).map(([name, ms]) => `${name} ${(ms / 1000).toFixed(1)} s`).join(', ')} |`)]
 writeFileSync(join(resolve(out), 'verdict.json'), `${JSON.stringify(rows, null, 1)}\n`)
 writeFileSync(join(resolve(out), 'verdict.md'), `${lines.join('\n')}\n`)
 process.stdout.write(`${lines.join('\n')}\n`)

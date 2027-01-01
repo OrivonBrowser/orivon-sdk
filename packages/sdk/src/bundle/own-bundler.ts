@@ -76,6 +76,8 @@ export interface OwnBundleResult {
   /** An unmapped built-in in the project's own files is one of these. A warning is among them and stops nothing. */
   problems: Finding[]
   notes: BundleNote[]
+  /** The shell, the utilities and the font the shim carries, each by its place from the site's root, where the code can start a program: one that runs may ask for them. */
+  programs?: readonly { name: string, path: string }[]
 }
 
 export interface OwnBundler {
@@ -124,6 +126,8 @@ interface ShimPluginOptions extends Omit<BundleExtras, 'wraps'> {
 interface ShimBundler {
   orivonShimPlugin: (options?: ShimPluginOptions) => Plugin
   shimAssets?: () => readonly { name: string, path: string }[]
+  packagedPrograms?: () => readonly { name: string, path: string }[]
+  startsPrograms?: (file: string) => boolean
 }
 
 /**
@@ -463,7 +467,9 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       return nothing([problem(first, (error as Error).message)], topLevelAwait)
     }
     const inputs = [...sources, ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
-    return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] }
+    const { startsPrograms, packagedPrograms } = bundler
+    const programs = startsPrograms !== undefined && inputs.some((file) => startsPrograms(file)) ? packagedPrograms?.() ?? [] : []
+    return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes], ...(programs.length === 0 ? {} : { programs }) }
   }
 
   return { bundle, close: () => engine.release() }

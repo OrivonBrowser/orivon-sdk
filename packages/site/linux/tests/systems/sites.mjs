@@ -6,8 +6,17 @@ const type = (text) => ({ type: 'type', text })
 const expect = (text) => ({ type: 'expect', text, limit: 30000 })
 const settle = { type: 'still', limit: 30000 }
 
-/** A shell in a terminal: a line that draws, then `exit`, which ends the program only if the keys arrived. */
-const terminal = [sleep(3000), settle, shot('drawn'), { type: 'click', x: 200, y: 150 }, type('echo $((6*7))'), key('Enter'), sleep(2000), shot('answered'), type('exit 3'), key('Enter'), { type: 'ended', limit: 30000 }]
+/**
+ * The cell after "$ " on a line of the terminal, where the cursor stands once the shell has written its prompt there. Both
+ * terminals have the same cells, 6 or 7 pixels by 13. Before the shell writes, that cell is empty: the cursor is on the
+ * line's first one, and what is typed is echoed from there.
+ */
+const prompt = (name, line) => ({ type: 'drawn', name, x: 12, y: 3 + 13 * line, width: 10, height: 9, limit: 20000 })
+/**
+ * A shell in a terminal: its prompt, a line that it answers and the prompt after that, each waited for, so that a run says
+ * whether the shell was late or never came. Then `exit`, which ends the program only if the keys arrived.
+ */
+const terminal = [prompt('prompt', 0), settle, shot('drawn'), { type: 'click', x: 200, y: 150 }, type('echo $((6*7))'), key('Enter'), prompt('answer', 2), sleep(500), shot('answered'), type('exit 3'), key('Enter'), { type: 'ended', limit: 30000 }]
 /** A name typed into the field, then the button after it pressed from the keyboard. */
 // No wait for a still picture: a text field's cursor blinks.
 const greet = [sleep(5000), shot('drawn'), type('Anna'), key('Tab'), key(' '), expect('Hello, Anna'), sleep(2000), shot('answered')]

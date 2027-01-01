@@ -32,6 +32,12 @@ export function differing (a, b) {
   return count
 }
 
+/** @returns {Record<string, number>} how long each thing the run waited for took to be drawn, in milliseconds */
+export function tookIn (folder) {
+  const file = join(folder, 'result.json')
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).took ?? {} : {}
+}
+
 /** @returns {string[]} what is wrong with the run of `site` kept in `folder`; nothing where it passes */
 export function wrongWith (site, folder) {
   const file = join(folder, 'result.json')

@@ -1,13 +1,13 @@
 // The display of a project with a `linux` block, as one more plugin of it: its module is `site.js` of the display package,
 // its options the block, with the program the last build left filled in.
-import type { InstalledPlugin } from '../plugins/listed.ts'
+import type { InstalledPlugin } from '../plugins/installed.ts'
 import type { Project } from '../project.ts'
 import { SDK_VERSION } from '../version.ts'
 import { LINUX_NAME } from './names.ts'
 import { linuxSite } from './parts.ts'
 import { USUAL_PROGRAM, readLinuxRecord } from './record.ts'
 
-export function linuxPlugin (project: Project): InstalledPlugin | undefined {
+export function linuxPlugin (project: Pick<Project, 'settings' | 'stateDir'>): InstalledPlugin | undefined {
   const block = project.settings.linux
   if (block === undefined) return undefined
   const { dir } = linuxSite()
@@ -20,6 +20,9 @@ export function linuxPlugin (project: Project): InstalledPlugin | undefined {
     version: SDK_VERSION,
     dir,
     module: './site.js',
+    pages: undefined,
+    runsProject: false,
+    init: undefined,
     options: { ...block, program, ...Object.fromEntries(Object.entries(files).filter(([, folder]) => folder !== undefined)) }
   }
 }

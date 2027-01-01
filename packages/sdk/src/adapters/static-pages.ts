@@ -15,13 +15,13 @@ import { repeatedOnScript, scriptKind, takenOffScript } from '../bundle/page-scr
 import { applySplices } from '../bundle/page-splice.ts'
 import type { Splice } from '../bundle/page-splice.ts'
 import { withLinuxPage } from '../linux/page-bundle.ts'
+import { linuxPages } from '../linux/pages.ts'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
 import type { BundleExtras, OwnBundleInput, OwnBundleResult, WritingBundler } from '../bundle/own-bundler.ts'
 import { blankedOutside } from '../detect/entries.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { bundleExtras } from '../plugins/find.ts'
-import { pluginPages } from '../plugins/listed.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
 import type { Project } from '../project.ts'
 import { DEFAULTS, RELEASE_FOLDER, STATE_FOLDER } from '../project-settings.ts'
@@ -43,17 +43,17 @@ const withoutExtension = (path: string): string => path.replace(/\.[^./]*$/, '')
 const attribute = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 
 /**
- * The folder that holds the pages: `site` of `orivon.json`, else the first of the project folder and the folders a site of plain
+ * The folder that holds the pages: `site` of `orivon.json`, else the ones a plugin brings, else the first of the project folder and the folders a site of plain
  * pages is kept in that has an index page; else the folders that were tried, as the project names them.
  */
 export function pagesFolder (project: Project): { dir: string } | { tried: string[] } {
   if (project.settings.site !== undefined) return { dir: join(project.dir, project.settings.site) }
-  // As `pluginPages`: a Linux program's folders of documents are no site.
+  if (project.pluginPages !== undefined) return { dir: project.pluginPages }
+  // A Linux program's folders of documents are no site.
   const folders = ['', ...(project.settings.linux === undefined ? FRAMEWORKS.find((row) => row.id === 'plain')?.site ?? [] : [])]
   const found = folders.find((folder) => existsSync(join(project.dir, folder, 'index.html')))
-  if (found !== undefined) return { dir: join(project.dir, found) }
-  const offered = pluginPages(project)
-  return offered === undefined ? { tried: folders.map((folder) => (folder === '' ? '.' : folder)) } : { dir: offered }
+  if (found === undefined && project.settings.linux !== undefined) return { dir: linuxPages(project) }
+  return found === undefined ? { tried: folders.map((folder) => (folder === '' ? '.' : folder)) } : { dir: join(project.dir, found) }
 }
 
 /** The file of the site an address written in a page leads to, from the site's root, for a page whose relative addresses resolve against `folder`; undefined for an address that leads anywhere else. */
@@ -305,11 +305,18 @@ export function pagesOf (ctx: AdapterContext, dir: string, out: string, bundles:
     for (const key of [...kept.keys()]) if (!jobs.has(key)) kept.delete(key)
     // An Electron app's pages leave out its desktop side as well, and keep a file whose path a shipped text writes: the app may
     // read one by its path as it runs.
-    const inputs = new Set((await Promise.all(jobs.values())).flatMap((result) => result?.inputs ?? []))
+    const results = await Promise.all(jobs.values())
+    const inputs = new Set(results.flatMap((result) => result?.inputs ?? []))
     const ofDesktop = desktop?.()
     const left = project.settings.electron === undefined
       ? bundledSources(listed, texts, inputs, fileIn)
       : unnamedFiles(listed, texts, (file) => isBundledSource(file, inputs) || ofDesktop?.(file.absolute) === true, fileIn, { written: true })
+    // What a program the page starts may ask the site for, unless the folder of pages has a file of its own there.
+    const holdsFile = new Set(listed.map((file) => file.relative))
+    for (const { name, path } of results.flatMap((result) => result?.programs ?? [])) {
+      if (!holdsFile.has(name)) listed.push({ relative: name, absolute: path, stamp: stampOf(path) ?? '' })
+      holdsFile.add(name)
+    }
     for (const output of outputs) {
       if (wrote.get(output) !== 'bundle') changed.push(output)
       wrote.set(output, 'bundle')

@@ -14,8 +14,9 @@ Windows and macOS: in the package of the browser's newest release, and in a buil
 | `released.mjs` | The same runs in a released package, driven over its DevTools port: the tab's size is emulated |
 
 A site passes where its window is drawn, typing or a click is answered and the console has no error; vkcube also has
-the WebGPU question answered and a cube that moves. Pictures are not compared between systems: look at them, in the
-`opened-<system>` artifact of a run, beside Linux's.
+the WebGPU question answered and a cube that moves. In a terminal the shell's prompt and its answer are waited for, 20 s
+each, and the verdict says how long they took: one that is late passes with its time, one that never comes fails.
+Pictures are not compared between systems: look at them, in the `opened-<system>` artifact of a run, beside Linux's.
 
 A hosted runner has no graphics card except the Apple silicon Mac's, so Linux and Windows draw with Chromium's
 software renderer (the `software` pass). That Mac draws with its own graphics, at scale 1 (`machine`) and 2 (`scale2`).

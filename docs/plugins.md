@@ -23,7 +23,7 @@ That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `d
 
 - Put a module of its own in place of an npm package's import, in the code of your pages and of the packages they load, and in an Electron app's main process, preload and processes. Never for code that runs on a server, and never where the import is written in the plugin's own package or in a file of its `scratch` folder, so its module can wrap the package it stands for.
 - *Provisional:* stand in front of a Node module (`wraps`), such as `child_process`: the app's imports of it, and of `node:<name>`, load your module, whose own `import` of the name still loads the module behind, so you answer what you know and hand on the rest. `require()` gets your module's default export. The SDK's own bundler and `orivon-sdk/esbuild` do it; Vite, webpack and Next.js do not.
-- *Provisional:* bring the pages of a project that has none: `"orivon": { "plugin": ..., "pages": "./pages" }` in your `package.json` names a folder with an `index.html`. `build` and `start` by default make the site of it where the project has no `index.html` and its `orivon.json` names no `site`, `electron` or `build`; its pages' scripts are bundled like any page's.
+- *Provisional:* bring the pages of a project that names no site ([Pages](#pages)). The project then needs no page and no `orivon.json`, and asks for what the plugin adds.
 - Add files to your site, under `orivon-plugins/<package>/`. Where one is a WebAssembly program, the `<meta>` policy of each page of your own that has one is widened by what lets the page start it.
 - Add `crossOriginIsolated` and capabilities to the manifest. A list, such as `net.tcp.connect`, holds the entries `orivon.json` writes and the ones a plugin adds together; any other value you write in `orivon.json` wins. The commands print what each plugin adds; to keep a list to your own entries, leave the plugin out with `false`.
 
@@ -76,6 +76,16 @@ export default async function greet () {
 ```
 
 The types are `orivon-sdk/plugin`: `Plugin`, `PluginApp`, `PluginSetup`, `PluginBuild`, and `PLUGIN_API`, the number of the interface (now 1). A plugin for another number is refused by name.
+
+### Pages
+
+`orivon.pages` beside `orivon.plugin` names a folder below the package that holds an `index.html`. `build` and `start` make the site of it, as of any folder of pages, where the project's `orivon.json` has no `framework`, `site`, `build`, `start`, `electron` or `server`, or is not there, and the project has no site of its own: no framework that `build` knows, and no `index.html` in its folder or in `site/`, `public/`, `www/` or `docs/`. The site goes to `dist/`, or where `out` says. The pages' scripts import the plugin's modules by relative paths, since no import is replaced in the plugin's own package. The first such plugin `package.json` lists is taken.
+
+A plugin that runs the project itself, as `orivon-node-wasm` runs a Node.js project, adds `"runsProject": true`: a page or a framework of the project is then the program's to serve, and the plugin's pages are the site all the same. Its site goes to `dist-orivon/` unless `out` names another folder, since `dist/` is where such a program's own build often writes.
+
+```json
+{ "orivon": { "plugin": "./plugin/index.js", "pages": "./plugin/pages", "runsProject": true } }
+```
 
 ### `setup(app)`
 

@@ -34,7 +34,8 @@ export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, w
 /** What the source of `project` needs, as `start` and `build` compose the manifest from it: the one place their detection comes from. */
 export const detectionOf = (project: Project, plugins?: LoadedPlugins): Promise<Detection> =>
   // A server's code runs apart from the page, which is the SDK's own: what it needs is said by orivon.json, the SDK and the plugin that runs it.
-  (project.settings.server === undefined ? detect(project, plugins) : Promise.resolve(NO_DETECTION))
+  // Pages a plugin brings are the plugin's in the same way, and its `manifest` says what they need.
+  (project.settings.server === undefined && project.pluginPages === undefined ? detect(project, plugins) : Promise.resolve(NO_DETECTION))
 
 const DEFAULT_ENTRY = 'index.html'
 
