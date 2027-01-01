@@ -40,6 +40,8 @@ const read = (dir: string, file: string): string => readFileSync(join(dir, file)
 const ELECTRON_FILES = ['orivon-electron/boot.<hash>.js', 'orivon-electron/main.<hash>.js', 'orivon-electron/preload.<hash>.js', 'orivon-electron/runtime.<hash>.js']
 /** The shim's helper for the synchronous calls of the toy app's main process, beside its bundle. */
 const SYNC_AGENT = 'orivon-electron/orivon-shim-sync-agent.js'
+/** The index and the part `package.json` is packed into, which every app that reads files is given. */
+const isPacked = (file: string): boolean => /^orivon-electron\/files[.-]/.test(file)
 const SHARED = 'globalThis.__orivonElectron.runtime.require("electron")'
 /** The shim's files a bundle holds, as the licence notice at its end names them. */
 const shimFilesIn = (script: string): string[] => [...script.matchAll(/orivon-shim\/(src\/[\w.\/-]+):/g)].map((match) => match[1] as string)
@@ -60,9 +62,9 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     const lines: string[] = []
     const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
     expect(rawDir).toBe(join(project.stateDir, 'raw'))
-    expect(lines).toEqual([words.electronAssembled(1, true, 0)])
+    expect(lines).toEqual([expect.stringContaining('the app\'s own files: 1 file'), words.electronAssembled(1, true, 0)])
     const files = filesIn(rawDir)
-    expect(files.map(unhashed), 'the sources of the bundles are no files of the site').toEqual(['classic.js', 'index.html', 'module.js', ...[...ELECTRON_FILES, SYNC_AGENT].sort()])
+    expect(files.filter((file) => !isPacked(file)).map(unhashed), 'the sources of the bundles are no files of the site').toEqual(['classic.js', 'index.html', 'module.js', ...[...ELECTRON_FILES, SYNC_AGENT].sort()])
 
     const page = read(rawDir, 'index.html')
     expect(page.indexOf(named(rawDir, 'orivon-electron/boot.<hash>.js'))).toBeGreaterThan(-1)
@@ -79,7 +81,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     expect(read(rawDir, named(rawDir, 'orivon-electron/preload.<hash>.js'))).toContain(SHARED)
     expect(read(rawDir, named(rawDir, 'orivon-electron/runtime.<hash>.js'))).toBe(read(SHIM, 'dist/electron/runtime.js'))
     expect(bootConfig(rawDir)).toMatchObject({
-      schema: 1, dev: false, files: null, processes: {}, appPath: APP_PATH, mainDirname: APP_PATH,
+      schema: 1, dev: false, files: expect.objectContaining({ stamp: expect.any(String) }) as unknown, processes: {}, appPath: APP_PATH, mainDirname: APP_PATH,
       main: { format: 'iife' }, preload: { format: 'iife' }, pages: [{ path: 'index.html', hidden: false, require: false }], identity: { chrome: '', identify: true }
     })
     expect(bootConfig(rawDir).identity.electron).toMatch(/^\d+\.\d+\.\d+/)
@@ -95,8 +97,8 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter builds, with a shim that has 
     const project = projectOf(BUILT_APP)
     const lines: string[] = []
     const { rawDir } = await electronAdapter.build(contextOf(project, 'build', lines))
-    expect(lines).toEqual([words.buildRunning('node build.js'), words.electronAssembled(1, true, 0)])
-    expect(filesIn(rawDir).map(unhashed), 'the script the bundle replaced is not shipped beside it').toEqual(['index.html', ...[...ELECTRON_FILES, SYNC_AGENT].sort(), 'plain.js', 'renderer.<hash>.js'])
+    expect(lines).toEqual([words.buildRunning('node build.js'), expect.stringContaining('the app\'s own files: 1 file'), words.electronAssembled(1, true, 0)])
+    expect(filesIn(rawDir).filter((file) => !isPacked(file)).map(unhashed), 'the script the bundle replaced is not shipped beside it').toEqual(['index.html', ...[...ELECTRON_FILES, SYNC_AGENT].sort(), 'plain.js', 'renderer.<hash>.js'])
     const renderer = named(rawDir, 'renderer.<hash>.js')
     // The link that fetches the held script ahead of its release is held too when the shim's boot puts held links back.
     const boot = read(rawDir, named(rawDir, 'orivon-electron/boot.<hash>.js'))
@@ -191,7 +193,7 @@ describe.skipIf(!SHIM_BOOTS)('orivon-sdk build in an Electron app, with a shim t
     expect(at('orivon-gate/gate.js')).toBeLessThan(at('orivon-electron/boot.'))
     expect(at('orivon-electron/boot.')).toBeLessThan(at('type="orivon/held"'))
     expect(JSON.parse(read(out, '.well-known/orivon.json'))).toMatchObject({ id: 'toy-notes', name: 'Toy notes', entry: 'index.html' })
-    expect(filesIn(out).filter((file) => file.startsWith('orivon-electron/')).map(unhashed)).toEqual([...ELECTRON_FILES, SYNC_AGENT].sort())
+    expect(filesIn(out).filter((file) => file.startsWith('orivon-electron/') && !isPacked(file)).map(unhashed)).toEqual([...ELECTRON_FILES, SYNC_AGENT].sort())
     expect(JSON.parse(read(out, '.well-known/orivon.json')).assets, 'the manifest lists the helper').toContain(SYNC_AGENT)
   })
 

@@ -45,7 +45,7 @@ The manifest is a JSON file a site serves at `/.well-known/orivon.json`. It says
 | `orivonApiVersion` | `0`, exactly |
 | `id` | The site's package name, your domain reversed (`com.acme.shop`), 1 to 255 characters (a manifest with `integrations` or `package` holds it to [manifest.md](manifest.md#the-root)). `pack` names its file after `id` and `version`, so use letters, digits and . _ + - only. Orivon replaces an `id` that is not a usable name with the site's host reversed (`org.uniswap.app` for `app.uniswap.org`), and shows a name under the site's own host reversed as verified |
 | `name` | What the person reads. It is the site's own claim: the question draws the site's address as its main line and marks `name` as claimed |
-| `version` | Semver, `0.1.0`. Orivon rejects an update whose version is below the highest it has installed |
+| `version` | Numbers between dots, `0.1.0`, with an optional pre-release (`-beta.1`). Orivon rejects an update whose version is below the highest it has installed |
 | `entry` | The page Orivon opens: a file of the site, `index.html` |
 | `capabilities` | Required: `{}` for a site that asks for nothing |
 

@@ -10,7 +10,7 @@ For a developer or a script that runs `orivon-sdk`: every command with its usage
 | [`doctor`](#doctor) | See what your computer is missing | Nothing |
 | [`hash`](#hash) | Declare the bundle and print its hash | `assets[]`, each module's `hash`, the ddoc |
 | [`pack`](cli-release.md#pack) | Build the CAR file, its CID and package hash | `.orivon/<package>-<version>.car`, `.orivon/pack.json` |
-| [`release`](cli-release.md#release) | Publish a site as one file to upload | `orivon-release/`, the IPNS key |
+| [`release`](cli-release.md#release) | Publish a site as one file to upload, by hand or by GitHub | `orivon-release/`, the IPNS key |
 | [`listing`](#listing) | Draft the Store listing | `.orivon/listing.draft.json` |
 | [`test`](#test) | Run the official vectors in Node | Nothing |
 | [`start`](#start) | Load the folder in Orivon, or proxy your dev server | What `hash` writes |

@@ -42,7 +42,8 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     for (const kind of ['classic', 'module']) expect(held).toContain(`<script type="${HELD_TYPE}" ${HELD_KIND}="${kind}" src="${kind}.js"></script>`)
 
     const config = configOf((await ask(port, `/${boot}`)).text())
-    expect(config).toMatchObject({ schema: 1, dev: true, pages: [{ path: 'index.html', hidden: false, require: false }], files: null })
+    expect(config).toMatchObject({ schema: 1, dev: true, pages: [{ path: 'index.html', hidden: false, require: false }] })
+    expect(config.files, 'package.json is packed for an app that reads files').not.toBeNull()
     for (const file of [config.runtime, config.main.url, config.preload?.url ?? 'none']) {
       const got = await ask(port, `/${file}`)
       expect([file, got.status, got.headers['content-type']]).toEqual([file, 200, 'text/javascript; charset=utf-8'])

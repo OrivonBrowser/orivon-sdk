@@ -34,7 +34,7 @@ const BROKEN = Buffer.from('these bytes were never compressed')
 
 const files = (main: string): Record<string, string | Buffer> => ({
   'package.json': JSON.stringify({ name: 'locales-app', version: '1.0.0', main: 'main.js' }),
-  'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'site/index.html' } }),
+  'orivon.json': JSON.stringify({ capabilities: {}, detectPermissions: false, electron: { main: 'main.js', page: 'site/index.html' } }),
   'main.js': main,
   'site/index.html': '<!doctype html>\n<title>App</title>\n<script src="app.js"></script>\n',
   'site/app.js': "fetch('locales/en.json.br').then((response) => response.json())\n",

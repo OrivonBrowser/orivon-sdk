@@ -423,6 +423,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
 
   it('names each warning of build the page names, and leaves out the rest with a reason, so that a new one is read before it is left out', () => {
     const LEFT_OUT: Readonly<Record<string, string>> = {
+      pageFrameMoved: 'says what was moved, not what is refused: the row of a frame links what moves',
       pageManifestLinkElsewhere: 'about the link to the manifest, not about what the policy refuses',
       pageMetaPolicyPatched: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
       pageMetaPolicyStrictDynamic: "about a page's own <meta> policy, which build edits and site-checking.md says; none was opened together with the header",
@@ -447,7 +448,7 @@ describe('site-policy.md, what `build` leaves, and says', () => {
       '| A `<script>` with its code inside a `<template>` | Refused in a copy; one that names a file of the site runs |',
       '| The code of a `<script>` of an inline `<svg>` | Refused; one that names a file of the site in `href` runs |',
       '| A `<script>` whose address is a `data:` address | Refused |',
-      `| An \`<iframe>\` whose page is in its \`srcdoc\`, in a \`data:\` address of its \`src\` or in a frame inside it (up to ${String(FRAME_DEPTH)} deep), and holds a script with its code, an \`on...=\` attribute, a script whose \`src\` is a \`data:\` address, an \`<object>\` or an \`<embed>\` | Refused; under a \`sandbox\` without \`allow-scripts\` no script or handler runs as written and an \`<object>\` or an \`<embed>\` shows; a script that names a file of the site runs, and so does a frame whose \`src\` is a page of the site |`,
+      `| An \`<iframe>\` whose page is in its \`srcdoc\`, in a \`data:\` address of its \`src\` or in a frame inside it (up to ${String(FRAME_DEPTH)} deep), and holds a script with its code, an \`on...=\` attribute, a script whose \`src\` is a \`data:\` address, an \`<object>\` or an \`<embed>\` | Refused ([\`data:\`](site-electron-source.md#a-data-frame)); under a \`sandbox\` without \`allow-scripts\` no script or handler runs as written and an \`<object>\` or an \`<embed>\` shows; a script that names a file of the site runs, and so does a frame whose \`src\` is a page of the site |`,
       '| An `<object data>` or an `<embed src>`, the site\'s own file included | Shows nothing; what is written inside the `<object>` is shown in its place; an `<iframe>` or an `<img>` of the same file shows it |',
       "| An `on...=` attribute of a second `<body>` or `<html>` tag, or of a `<body>` tag behind content that had opened the body (said with no line) | Refused: the browser gave it to the element it had made already, so the page's text has no place to move it from | write it on the page's first `<body>` tag, or `<html>` tag, ahead of any content |",
       '| An `on...=` attribute written more than once for one element (on one tag, or on a second `<body>` or `<html>` tag; with the line of the first) | Refused: a browser keeps the first and drops the rest, so the first is not moved | remove the others, and `build` then moves it |',

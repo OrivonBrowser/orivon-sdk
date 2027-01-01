@@ -61,17 +61,42 @@ export const electronFilesSpecial = 'is neither a file nor a folder, so electron
 export const electronFilesName = 'has a backslash in its name, which a packed path cannot hold, since the app reads it by a path of / separators: rename it'
 export const electronFilesUnreadable = (reason: string): string => `cannot be read, so electron.files cannot pack it: ${reason}`
 
-/** The line of a build that packs files: how many, how large, in how many parts. */
-/** A file main, the preload or a process reads from the app's folder by a path the code writes out, which `electron.files` does not list. */
-export const electronUnlistedRead = (path: string): string =>
-  `reads ${shown(path)} from the app's folder, which electron.files does not list, so in Orivon that read finds no file: add "${path}" to electron.files in orivon.json`
+/** Said at the line that reads them, of the files packed though electron.files does not list them. */
+export const electronReadPacked = (paths: readonly string[]): string =>
+  `reads ${paths.length > 4 ? `${paths.slice(0, 3).map(shown).join(', ')} and ${String(paths.length - 3)} more` : paths.map(shown).join(', ')}, packed as if electron.files listed ${paths.length === 1 ? 'it' : 'them'}`
+export const electronReadMissing = (path: string): string =>
+  `reads ${shown(path)} from the app's folder, and there is no such file, so that read fails: write the file in electron.build, or list what writes it in electron.files`
+export const electronReadUnknown = (folder: string): string =>
+  `reads a file of ${shown(folder)} whose name the code works out as it runs, so none is packed for it: add "${folder}" to electron.files in orivon.json`
+const WHY: Readonly<Record<string, string>> = {
+  dotfile: 'it is a dotfile',
+  key: 'its name is that of a key',
+  settings: 'its name is that of settings or secrets kept to one machine',
+  data: 'its name is that of a database, a log or a copy',
+  secret: 'a key or a token is written in it',
+  ignored: 'git ignores it, and the build of the app did not write it',
+  unpackaged: 'the code reads it only where the app is not packaged',
+  link: 'it is reached through a link',
+  unreadable: 'it could not be read'
+}
+export const electronReadPrivate = (path: string, why: string): string =>
+  `reads ${shown(path)}, which orivon-sdk does not pack by itself, since anybody can read a site: ${WHY[why] ?? why}; in Orivon that read finds no file. If it is meant to be public, list it in electron.files`
+export const electronReadNoFs = (paths: readonly string[]): string =>
+  `reads ${paths.length > 4 ? `${paths.slice(0, 3).map(shown).join(', ')} and ${String(paths.length - 3)} more` : paths.map(shown).join(', ')}, not packed, since the manifest declares no fs permission: add "fs": {} to capabilities in orivon.json`
+export const electronPackageCopied = (left: readonly string[]): string =>
+  `packed as a copy that holds what an installed app has; left out: ${left.join(', ')}`
+/** `largest` is the folders that hold most of the bytes, the largest first. */
+export const electronReadTooMany = (files: number, bytes: number, largest: readonly (readonly [string, { files: number, bytes: number }])[]): string =>
+  `the code reads ${counted(files, 'file')}, ${sizeOf(bytes)}, more than is packed by itself (800 files, 32 MiB), so none of them is: list what the app needs in electron.files. The largest: ${largest.map(([folder, row]) => `${folder} (${counted(row.files, 'file')}, ${sizeOf(row.bytes)})`).join(', ')}`
+export const electronReadFailed = (reason: string): string => `could not look for the files the code reads (${reason}): list them in electron.files`
 /** A `utilityProcess.fork` of main, the preload or a process whose file `electron.processes` does not list; `path` is the file as the app sees it, from the folder that holds orivon.json. */
 export const electronUnlistedFork = (path: string): string =>
   `starts ${shown(path)} as a process, which electron.processes does not list, so in Orivon that start throws an error that names it: add its source file to electron.processes in orivon.json, by its path from the folder that holds the file`
 /** A `utilityProcess.fork` whose path the code builds as it runs, in an app whose `electron.processes` lists none. */
 export const electronForkUnread = 'starts a process by a path that detection cannot read, and electron.processes lists none, so in Orivon that start throws an error that names it: add each file the app starts to electron.processes in orivon.json'
-export const electronFilesPacked = (files: number, bytes: number, parts: number): string =>
-  `electron.files: ${counted(files, 'file')}, ${sizeOf(bytes)} in ${counted(parts, 'part')}, written under the app's folder at its first start`
+/** The line of a build that packs files: how many, how large, in how many parts. */
+export const electronFilesPacked = (files: number, bytes: number, parts: number, listed = true): string =>
+  `${listed ? 'electron.files' : "the app's own files"}: ${counted(files, 'file')}, ${sizeOf(bytes)} in ${counted(parts, 'part')}, written under the app's folder at its first start`
 /** A first start that writes for long: `perSecond` is how many files the boot writes in a second. */
 export const electronFilesSlow = (files: number, perSecond: number): string =>
   `the first start writes the ${String(files)} files of electron.files at about ${String(perSecond)} a second, so the main process waits about ${String(Math.ceil(files / perSecond))} seconds before it runs: list only the files the app reads by path`
@@ -143,3 +168,16 @@ export const electronInflated = (count: number): string =>
   `${counted(count, 'file')} of the page folder ${count === 1 ? 'is' : 'are'} kept compressed (.br or .gz) with no plain copy beside ${count === 1 ? 'it' : 'them'}, for the main process to inflate in its scheme handler: in a tab the page fetches a file itself, so the site holds ${count === 1 ? 'it' : 'each one'} inflated, under its own name`
 export const electronNotInflated = (count: number): string =>
   `${counted(count, 'file')} named as compressed could not be inflated, and ${count === 1 ? 'is' : 'are'} shipped as ${count === 1 ? 'it is' : 'they are'}`
+/** Said of a `.wasm` file the SDK's parser of WebAssembly refuses; `reason` is what it said. */
+export const electronWasmUnread = (reason: string): string =>
+  `this is no WebAssembly that can be read (${reason}): what imports it was given a module that throws, so the app runs until it needs it`
+/** What that module throws in the app. */
+export const electronWasmThrows = (file: string): string => `${file} is no WebAssembly that can be read`
+export const electronGlobNoVite = 'import.meta.glob is Vite\'s, and no vite is installed that this file can import: install the project\'s dependencies, or list the files by hand'
+export const electronGlobViteBroken = (reason: string): string => `import.meta.glob is Vite's, and the project's vite could not be used (${shown(reason)}): install the project's dependencies again, or list the files by hand`
+export const electronGlobUnwritten = 'Vite wrote nothing for it'
+export const electronGlobQuery = (query: string): string => `the query ${shown(query)} is not carried: ?raw is the one that is`
+export const electronGlobRefused = (reason: string): string => `this import.meta.glob could not be replaced by its files (${reason})`
+/** Said of a page whose own policy was widened for the WebAssembly the app's parts import, by the page's line. */
+export const electronWasmPagePolicy = (line: number, added: readonly string[]): string =>
+  `line ${String(line)}: the policy of this meta element binds the main process too, which is the page in Orivon, and it imports WebAssembly, so the built page's allows ${added.map((one) => `"${one}"`).join(' and ')} as well`

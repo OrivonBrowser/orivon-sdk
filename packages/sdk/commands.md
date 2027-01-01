@@ -104,10 +104,10 @@ Keep this bundle pinned where it stays reachable: the Store hides a listing whos
 `--kubo` asks Kubo for `ipfs add --only-hash -r -H --cid-version=1 -Q` over the same files. A different CID or a failing
 Kubo is a problem and nothing is written; no `ipfs` on the PATH is a warning.
 
-## `release ipns`
+## `release`
 
-Builds, declares and packs as above, signs an IPNS record and writes `orivon-release/<name>-<date>.orivon-console.zip`
-([the page](../../docs/site-release.md)). Exit 1 when `orivon.json` names a key this computer lacks.
+`github-ipns` and `ipns` pack as above and write `orivon-release/<name>-<date>.orivon-console.zip`; the first also
+puts the key on GitHub ([the page](../../docs/site-release.md)). Exit 1 when this computer lacks the key of `ipns`.
 
 ## `listing`
 

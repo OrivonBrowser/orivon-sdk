@@ -112,7 +112,7 @@ npx orivon-sdk start             # your dev server behind a proxy: open the addr
 npx orivon-sdk build             # your build, its pages fitted, the visitor page placed, the bundle hashed
 npx orivon-sdk preview           # the built folder, answered as Orivon answers an installed site
 npx orivon-sdk check             # what Orivon would refuse or ignore in it
-npx orivon-sdk release ipns      # publish: one file to upload, under your IPNS name
+npx orivon-sdk release github-ipns   # publish: GitHub does the rest
 ```
 
 [Getting started with a site](docs/site-getting-started.md) walks through each command and what it prints. No framework?
@@ -126,13 +126,13 @@ flowchart LR
     B --> C["build<br/>pages fitted, visitor page placed"]
     C --> D["preview · check<br/>as Orivon answers it"]
     D -->|edit| B
-    D --> E["release ipns<br/>one package, your IPNS name"]
+    D --> E["release github-ipns<br/>or release ipns"]
     E --> F["Upload it<br/>launch.orivon.eth.limo"]
     F --> H["People open it<br/>in Orivon"]
 ```
 
-Back up the key `release ipns` makes: only it can update the address. See [publishing with one command](docs/site-release.md), and
-[publishing a site](docs/site-publishing.md) for a node of your own.
+Back up the key `release` makes: nothing else can update the address ([how](docs/site-release.md)).
+[Publishing a site](docs/site-publishing.md) is for a node of your own.
 
 ## What you can start from
 
@@ -167,7 +167,7 @@ A plugin adds to what `build` makes. A Pear desktop app takes one (*provisional*
 
 ## Documentation
 
-Each of the forty developer pages is true for the Orivon named at the top. Those for integrations are on
+Each of the forty-two developer pages is true for the Orivon named at the top. Those for integrations are on
 [their own page](INTEGRATIONS.md#documentation); the rest are below.
 
 | | Page | Read it to |
@@ -176,7 +176,7 @@ Each of the forty developer pages is true for the Orivon named at the top. Those
 | | [Templates](docs/templates.md), [`init` in a folder](docs/site-init.md) | Pick a starting point, or add Orivon to a project |
 | | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
 | **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
-| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [a desktop app too](docs/site-desktop.md), [a Pear desktop app](docs/pear-desktop.md) | Run an Electron or a Pear desktop app in Orivon, or one project in both |
+| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [its source](docs/site-electron-source.md), [files](docs/site-electron-files.md), [a desktop app too](docs/site-desktop.md), [a Pear app](docs/pear-desktop.md) | Run an Electron or Pear app in Orivon, or both |
 | | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
 | | [Linux programs](docs/site-linux.md), [libraries](docs/site-linux-libraries.md), [limits](docs/site-linux-differences.md) | Run a program with a window |
 | | [A server with its own pages](docs/site-server.md) | Open a server that serves its web pages as a site |
@@ -234,5 +234,5 @@ release.
 
 ## Contributing
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) covers setup, the checks, the sync and releases. Report a vulnerability privately, as
-[`SECURITY.md`](SECURITY.md) describes, never in a public issue.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) covers setup, the checks, the sync and releases. Report a vulnerability as
+[`SECURITY.md`](SECURITY.md) says, never in a public issue.

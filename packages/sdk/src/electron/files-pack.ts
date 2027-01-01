@@ -13,6 +13,7 @@ import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
 import { ELECTRON_FOLDER } from './app.ts'
+import type { AutoFiles } from './auto-files.ts'
 import type { BootConfig, FilesIndex, PackedFile } from './boot-config.ts'
 
 /** The most bytes one part holds: 32 MiB, the shim's `FILES_PART_BYTES`. */
@@ -41,6 +42,8 @@ interface Listed {
   /** From the folder that holds `orivon.json`, with `/` for every separator. */
   path: string
   absolute: string
+  /** Packed in place of what the file holds. */
+  bytes?: Buffer
 }
 
 const sha256 = (bytes: string | Buffer): string => createHash('sha256').update(bytes).digest('hex')
@@ -148,6 +151,11 @@ function pack (found: readonly Listed[], outDir: string, partBytes: number): { i
   for (const file of found) {
     const hash = createHash('sha256')
     let size = 0
+    if (file.bytes !== undefined) {
+      add(file.bytes)
+      files.push({ path: file.path, size: file.bytes.length, hash: sha256(file.bytes), part: 0, offset: 0 })
+      continue
+    }
     let handle: number
     try {
       handle = openSync(file.absolute, 'r')
@@ -183,25 +191,27 @@ function pack (found: readonly Listed[], outDir: string, partBytes: number): { i
 }
 
 /**
- * The files `electron.files` of `project` lists, packed into `<outDir>/orivon-electron/`. An entry that is refused leaves nothing
+ * The files `electron.files` of `project` lists and `auto`, those its code reads (`auto-files.ts`), packed into `<outDir>/orivon-electron/`. An entry that is refused leaves nothing
  * written; a file that cannot be read once packing began leaves its parts unnamed, for the next build to remove. `partBytes` is
  * the most a part holds.
  */
-export function packFiles (project: Project, outDir: string, partBytes: number = FILES_PART_BYTES): PackedFiles {
-  const entries = project.settings.electron?.files ?? []
-  if (entries.length === 0) return { files: null, written: [], findings: [] }
+export function packFiles (project: Project, outDir: string, partBytes: number = FILES_PART_BYTES, auto: AutoFiles = { paths: [], findings: [] }): PackedFiles {
+  const named = project.settings.electron?.files ?? []
+  const entries = [...named, ...auto.paths]
+  if (entries.length === 0) return { files: null, written: [], findings: auto.findings }
   const listed = listedFiles(project, entries)
-  if (listed.findings.length > 0) return { files: null, written: [], findings: listed.findings }
+  if (listed.findings.length > 0) return { files: null, written: [], findings: [...auto.findings, ...listed.findings] }
   let packed: ReturnType<typeof pack>
   try {
-    packed = pack(listed.found, outDir, partBytes)
+    const copies = auto.copies ?? {}
+    packed = pack(listed.found.map((file) => (copies[file.path] === undefined ? file : { ...file, bytes: Buffer.from(copies[file.path] as string) })), outDir, partBytes)
   } catch (error) {
     return { files: null, written: [], findings: [problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))] }
   }
   if ('unread' in packed) return { files: null, written: [], findings: [packed.unread] }
   const { index, stamp, parts, files } = packed
   const bytes = files.reduce((sum, file) => sum + file.size, 0)
-  const findings = [hint(words.PROJECT_FILE, words.electronFilesPacked(files.length, bytes, parts.length))]
+  const findings = [...auto.findings, hint(words.PROJECT_FILE, words.electronFilesPacked(files.length, bytes, parts.length, named.length > 0))]
   if (files.length > FIRST_START_WRITES_PER_SECOND * SLOW_FIRST_START_SECONDS) findings.push(warning(words.PROJECT_FILE, words.electronFilesSlow(files.length, FIRST_START_WRITES_PER_SECOND)))
   return { files: { index, stamp }, written: [index, ...parts.map((part) => part.url)], findings }
 }

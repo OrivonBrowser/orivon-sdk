@@ -23,7 +23,8 @@ describe('the Electron stage with plugins', () => {
     const project = toyProject(withPolicy)
     const rawDir = copied(project.dir, folder(), PAGE_FILES)
     const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim: bootShim(), plugins: built({ wasm: true, sources: ['main.js'], early }) })
-    expect(made.problems.map((one) => one.level)).toEqual(['hint'])
+    // The toy reads and writes files, so its package.json is packed and that is said too.
+    expect(made.problems.map((one) => one.level)).toEqual(['hint', 'hint'])
     const config = bootConfig(rawDir)
     expect(config.sources).toEqual(['main.js'])
     expect(config.early).toEqual({ kernel: named(rawDir, 'orivon-electron/program-kernel.<hash>.js'), ...early })
@@ -36,7 +37,7 @@ describe('the Electron stage with plugins', () => {
     const rawDir = copied(project.dir, folder(), PAGE_FILES)
     const shim = bootShim(['./electron/program-kernel'])
     const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim, plugins: built({ early }) })
-    expect(made.problems.map((one) => one.what)).toEqual([words.electronShimNoProgramKernel(shim)])
+    expect(made.problems.filter((one) => one.level !== 'hint').map((one) => one.what)).toEqual([words.electronShimNoProgramKernel(shim)])
     expect(bootConfig(rawDir).early).toBeUndefined()
   })
 

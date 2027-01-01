@@ -8,7 +8,7 @@ import { APP_PATH } from '../src/electron/app.ts'
 import { assemblePort } from '../src/electron/assemble.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
-import { BOOT_SCRIPT, PROCESS_SCRIPT, RUNTIME_SCRIPT, bootConfig, bootShim, copied, filesIn, named, recordingBundler, toyProject, unhashed } from './electron-support.ts'
+import { BOOT_SCRIPT, PROCESS_SCRIPT, RUNTIME_SCRIPT, bootConfig, bootShim, copied, filesIn, named, recordingBundler, bareToy, toyProject, unhashed } from './electron-support.ts'
 import { folder, shimFolder, SHIM_WITH_OPTIONS } from './own-bundler-support.ts'
 
 const PAGE_FILES = ['index.html', 'classic.js', 'module.js']
@@ -17,7 +17,7 @@ const read = (dir: string, file: string): string => readFileSync(join(dir, file)
 
 describe('the Electron stage of a build', () => {
   it('bundles the main process and the preload, copies the boot and the runtime, writes the config behind the boot and holds the page', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const shim = bootShim()
     const bundle = recordingBundler()
@@ -55,7 +55,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('takes the source map of a script away with the script when the script is no longer one of the parts', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     mkdirSync(join(rawDir, 'orivon-electron'), { recursive: true })
     for (const file of ['main.00000000.js', 'main.00000000.js.map', 'process-4.11111111.js.map', 'notes.map']) writeFileSync(join(rawDir, 'orivon-electron', file), 'old')
@@ -65,7 +65,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('holds the links that fetch the held scripts when the shim\'s boot puts held links back once its gate has passed', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const shim = bootShim()
     writeFileSync(join(shim, 'dist/electron/boot.js'), `${BOOT_SCRIPT}for (const link of document.querySelectorAll('link[rel="orivon/held"]')) link.rel = link.getAttribute('data-orivon-rel')\n`)
@@ -78,7 +78,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('writes the same bytes for the same source, and for start a config that says so behind another name, with the page pointed at it', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const shim = bootShim()
     const first = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim })
@@ -97,7 +97,7 @@ describe('the Electron stage of a build', () => {
 
   it('bundles each process under the path orivon.json lists it by, lists the other pages as hidden, and takes the versions the project gives', async () => {
     const project = toyProject({
-      'orivon.json': JSON.stringify({ identifyAsElectron: false, electron: { main: 'src/main/index.js', page: ['dist/index.html', 'dist/windows/worker.html'], processes: ['server/sync.ts', './jobs/index.js'] } }),
+      'orivon.json': JSON.stringify({ capabilities: {}, detectPermissions: false, identifyAsElectron: false, electron: { main: 'src/main/index.js', page: ['dist/index.html', 'dist/windows/worker.html'], processes: ['server/sync.ts', './jobs/index.js'] } }),
       'package.json': JSON.stringify({ name: 'toy-notes', version: '1.0.0', main: './dist/main.js' }),
       'src/main/index.js': 'require("electron")\n',
       'server/sync.ts': 'export {}\n',
@@ -131,13 +131,13 @@ describe('the Electron stage of a build', () => {
   })
 
   it('names no script for a process where the app lists none, and warns where the shim has none for an app that does', async () => {
-    const plain = toyProject()
+    const plain = bareToy()
     const plainDir = rawOf(plain)
     await assemblePort({ project: plain, rawDir: plainDir, bundle: recordingBundler(), shim: bootShim() })
     expect(Object.keys(bootConfig(plainDir))).not.toContain('processRuntime')
     expect(filesIn(plainDir).filter((file) => file.includes('process'))).toEqual([])
 
-    const project = toyProject({ 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html', processes: ['server.js'] } }), 'server.js': '\n' })
+    const project = toyProject({ 'orivon.json': JSON.stringify({ electron: { main: 'main.js', page: 'index.html', processes: ['server.js'] }, capabilities: {}, detectPermissions: false }), 'server.js': '\n' })
     const rawDir = rawOf(project)
     const shim = bootShim(['./electron/utility-process'])
     const made = await assemblePort({ project, rawDir, bundle: recordingBundler(), shim })
@@ -148,7 +148,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('asks again for an ES module when the code awaits outside every function, or holds the SQLite engine', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const bundle = recordingBundler({
       'main iife': { topLevelAwait: true, problems: [{ level: 'problem', file: 'main.js:3', what: words.bundleAwaitInScript }] },
@@ -162,7 +162,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('says a stand-in a bundle was given as a warning of the file and the line that load the module, and goes on', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const bundle = recordingBundler({
       'main iife': { writes: true, notes: [{ kind: 'builtin', name: 'node:cluster', file: join(project.dir, 'node_modules/pool/index.js'), line: 12 }, { kind: 'addon', name: './build/Release/native.node', file: join(project.dir, 'node_modules/native/lib.js'), line: 0 }] }
@@ -176,7 +176,7 @@ describe('the Electron stage of a build', () => {
   })
 
   it('writes nothing into the pages when a bundle has a problem, and says the problem', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     const refused = { level: 'problem' as const, file: 'main.js:4', what: "'node:cluster' is a Node builtin the Orivon shim has no module for" }
     const made = await assemblePort({ project, rawDir, bundle: recordingBundler({ 'main iife': { problems: [refused] } }), shim: bootShim() })
@@ -197,14 +197,14 @@ describe('the Electron stage of a build', () => {
     ])
     expect(bundle.asked).toEqual([])
 
-    const toy = toyProject()
+    const toy = bareToy()
     const old = shimFolder(SHIM_WITH_OPTIONS)
     expect((await assemblePort({ project: toy, rawDir: rawOf(toy), bundle, shim: old })).problems).toEqual([{ level: 'problem', file: 'orivon.json', what: words.electronShimNoBoot(old) }])
     expect((await assemblePort({ project: toy, rawDir: rawOf(toy, ['classic.js']), bundle: recordingBundler(), shim: bootShim() })).problems).toEqual([{ level: 'problem', file: 'orivon.json', what: words.electronNoPage('index.html', undefined) }])
   })
 
   it('refuses a page it cannot hold, and a file of the name a held page needs that has other content', async () => {
-    const project = toyProject()
+    const project = bareToy()
     const rawDir = rawOf(project)
     writeFileSync(join(rawDir, 'index.html'), Buffer.from([0x3c, 0x70, 0x3e, 0xff, 0xfe]))
     expect((await assemblePort({ project, rawDir, bundle: recordingBundler(), shim: bootShim() })).problems).toEqual([{ level: 'problem', file: 'index.html', what: words.electronPageNotText }])
