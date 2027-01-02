@@ -2,6 +2,7 @@
 // tests/run; the rest reads the tab's console (what the program said) or presses Orivon's own keys.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { drawn } from '../../run/open.mjs'
 import { takeSteps } from '../../run/lib/tab-steps.mjs'
 import { leaveUnasked, press, sizeView, tabView, workersAt } from './browser.mjs'
 
@@ -18,15 +19,39 @@ export async function orivonSteps ({ kit, on, tab, origin, run, steps, result, s
     if (tab.page === undefined) throw new Error('the tab is gone')
     return tab.page
   }
+  /** A grant loads the page anew, and for that moment there is none to take a picture of: it is taken of the next one. */
+  const picture = async (tries = 20) => {
+    try {
+      return await shown().screenshot()
+    } catch (error) {
+      if (tries === 0 || !/Not attached to an active page/.test(String(error))) throw error
+      await new Promise((resolve) => { setTimeout(resolve, 250) })
+      return await picture(tries - 1)
+    }
+  }
   for (const step of steps) {
     switch (step.type) {
       case 'shot': {
-        writeFileSync(join(run.out, `${step.name}.png`), await shown().screenshot())
+        writeFileSync(join(run.out, `${step.name}.png`), await picture())
         result.shots.push(step.name)
         if (said.exit !== null) result.after.push(step.name)
         break
       }
       case 'expect': await until(kit, () => said.output.includes(step.text), step.limit ?? 15000, `the program did not say ${JSON.stringify(step.text)}`); break
+      case 'served': {
+        const limit = step.limit ?? 60_000
+        let seen
+        await until(kit, async () => {
+          seen = await on.served(origin).catch(() => undefined)
+          // It may say its words before it has painted them.
+          return seen?.text.includes(step.text) === true && drawn(seen.png)
+        }, limit, `no page of a server in the tab said ${JSON.stringify(step.text)} within ${limit / 1000} s`);
+        (result.took ??= {})[step.name] = Date.now() - result.typedAt;
+        (result.answers ??= {})[step.name] = seen.text.trim().slice(0, 500)
+        writeFileSync(join(run.out, `${step.name}.png`), seen.png)
+        result.shots.push(step.name)
+        break
+      }
       case 'ended': await until(kit, () => said.exit !== null, step.limit ?? 15000, 'the program did not end'); break
       // A new visit to the same site: what the program saved is still there.
       case 'restart':

@@ -1,0 +1,5 @@
+container {
+  color { bounds: 0 0 50 50; color: white; }
+  subsurface { child: color { bounds: 5 5 20 20; color: rgb(255,0,204); } }
+  subsurface { child: linear-gradient { bounds: 26 26 20 20; start: 26 26; end: 46 46; stops: 0 red, 1 blue; } }
+}

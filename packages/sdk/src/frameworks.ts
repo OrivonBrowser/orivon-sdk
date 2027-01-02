@@ -35,7 +35,8 @@ export interface Framework {
   confirmed: boolean
 }
 
-const SITE_FOLDERS = ['site', 'public', 'www', 'docs'] as const
+/** Where a site of plain pages keeps them, from the project's folder: there, or in one of these. */
+export const SITE_FOLDERS = ['site', 'public', 'www', 'docs'] as const
 
 export const FRAMEWORKS: readonly Framework[] = [
   {

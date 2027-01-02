@@ -34,7 +34,14 @@ export const initServerNext: readonly string[] = ['Next:', '  npx orivon-sdk sta
 export const initServerAskPort = 'the port its pages are served on'
 export const initServerNeedsPort = 'no port was found in README.md or a Dockerfile: say it with --port'
 export const initServerBadPort = (value: string): string => `${shown(value)} is no port: a whole number from 1024 to 65535`
-export const initServerNode = (run: string): string => `this project runs a server with node (${run}): the SDK does not run those yet, only one that runs with bare`
+const NODE_SITE = '`npm install orivon-node-wasm` and then `npx orivon-sdk build` make it a site as it is'
+/** `plugin` is the one that runs the project, where it is installed. */
+export const initServerNode = (run: string, plugin?: string): string => `this project runs a server with node (${run}): ${plugin === undefined ? NODE_SITE : `${plugin} is installed, and \`npx orivon-sdk build\` makes it a site as it is`}, with nothing to init`
+/** Said beside a site made of plain pages; `wrote` is what makes it one. */
+export const initServerBeside = (run: string, wrote: readonly string[]): string => `package.json's "start" runs a server with node (${run}), which this site does not hold. Where that server is the site, not these pages alone, remove ${wrote.join(', ')}: ${NODE_SITE}`
+export const initServerBuilds = (run: string): string => `package.json's "start" runs a server with node (${run}): where that server is the site, ${NODE_SITE}, with nothing to init`
+/** Said where a plugin that runs the project itself is installed; `run` is what starts orivon-sdk in the project. */
+export const initRunsAsItIs = (plugin: string, run: string): string[] => [`nothing to set up, and nothing written: ${plugin} is installed, and runs this project as it is`, 'Next:', `  ${run} orivon-sdk build`, `  ${run} orivon-sdk preview`]
 export const initPortNotHere = '--port is only for a project that is a server with its own pages'
 export const initServerFromReadme = 'from README.md'
 export const initServerFromDockerfile = 'from the Dockerfile'

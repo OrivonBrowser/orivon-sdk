@@ -3,6 +3,7 @@
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { markDocuments } from './said.mjs'
+import { shownByMain } from './shown.mjs'
 
 const BUTTONS = '.q .btn-row .btn'
 export const CHROME = '/renderer/index.html'
@@ -35,7 +36,7 @@ export async function startBrowser (kit, { flags = [], profile, keepProfile = fa
   app.context().on('dialog', () => {})
   await markDocuments(app.context())
   const chrome = kit.findChrome(app)
-  return { app, chrome, close: (beforeClose) => kit.closeElectron(app, { keepProfile, ...(beforeClose === undefined ? {} : { beforeClose }) }) }
+  return { app, chrome, served: (origin) => shownByMain({ app }, origin), close: (beforeClose) => kit.closeElectron(app, { keepProfile, ...(beforeClose === undefined ? {} : { beforeClose }) }) }
 }
 
 /** On a Mac, Orivon's shortcuts take Cmd where elsewhere they take Ctrl; switching tabs stays on Ctrl+Tab. */

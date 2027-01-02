@@ -16,6 +16,8 @@ export interface LinuxSite {
   dir: string
   /** The folder of the display's own page, for a project that has none. */
   pagesDir (): Promise<string>
+  /** A program an older host rewrote ahead, rewritten by this one's; any other bytes as they are. */
+  renew (bytes: Uint8Array): Promise<Uint8Array>
 }
 
 const need = createRequire(import.meta.url)
@@ -28,8 +30,8 @@ let site: LinuxSite | undefined
 export function linuxSite (): LinuxSite {
   if (site !== undefined) return site
   const file = need.resolve(SITE)
-  const module = need(file) as { default: Plugin, pagesDir: LinuxSite['pagesDir'] }
-  site = { plugin: module.default, dir: dirname(file), pagesDir: module.pagesDir }
+  const module = need(file) as { default: Plugin, pagesDir: LinuxSite['pagesDir'], renew: LinuxSite['renew'] }
+  site = { plugin: module.default, dir: dirname(file), pagesDir: module.pagesDir, renew: module.renew }
   return site
 }
 

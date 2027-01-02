@@ -38,13 +38,13 @@ function section (text: string, title: string): string {
 }
 
 describe('the template READMEs', () => {
-  it('are the eight integration templates, the one site template, the eight framework ones the one desktop one, the two of a plugin and the five Linux ones, and each says which it is', () => {
+  it('are the eight integration templates, the one site template, the eight framework ones, the one desktop one, the three a plugin runs and the five Linux ones, and each says which it is', () => {
     expect(INTEGRATION_TEMPLATES).toEqual(['catalogue', 'component-rust', 'name-resolution', 'network-node', 'protocol', 'search', 'tunnel', 'web3-score'])
     expect(SITE_TEMPLATES).toEqual(['site'])
     expect(WEB3SITE_TEMPLATES).toEqual(['web3site-next', 'web3site-next-js', 'web3site-react', 'web3site-react-js', 'web3site-svelte', 'web3site-svelte-js', 'web3site-vue', 'web3site-vue-js'])
     expect(INTEGRATION_TEMPLATES.length + SITE_TEMPLATES.length + WEB3SITE_TEMPLATES.length + DESKTOP_TEMPLATES.length + PLUGIN_TEMPLATES.length + LINUX_TEMPLATES.length).toBe(TEMPLATES.length)
     expect(DESKTOP_TEMPLATES).toEqual(['pear-desktop'])
-    expect(PLUGIN_TEMPLATES).toEqual(['java-console', 'java-server'])
+    expect(PLUGIN_TEMPLATES).toEqual(['java-console', 'java-server', 'node'])
     expect(LINUX_TEMPLATES).toEqual(['linux-gtk4', 'linux-opengl', 'linux-qt6', 'linux-sdl3', 'linux-wayland'])
   })
 

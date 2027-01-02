@@ -1,25 +1,26 @@
 // The project the command line works on: the folder, its `orivon.json` and `package.json`, and what the file asks of the
 // SDK as distinct from what it says to the browser. `loadProject` reads a folder into one and never throws: what is wrong
 // is a list of findings, as it is for every file the SDK reads. Every key of `orivon.json` is optional, and so is the file.
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Manifest } from 'orivon-contracts'
 import { pictureProblems } from './bundle/visitor-pictures.ts'
 import { isFields, problem, warning } from './findings.ts'
 import type { Fields, Finding } from './findings.ts'
 import { detect as detectFramework } from './framework-detect.ts'
-import { FRAMEWORKS } from './frameworks.ts'
+import { FRAMEWORKS, SITE_FOLDERS } from './frameworks.ts'
 import type { Framework } from './frameworks.ts'
 import { locate } from './json-position.ts'
 import { listProject } from './project-files.ts'
 import { DEFAULTS, GATES, MANIFEST_KEYS, SDK_KEYS, STATE_FOLDER, nearestOf, readSettings } from './project-settings.ts'
 import type { Gate } from './project-settings.ts'
 import { factsOf, fillRow } from './site-project.ts'
+import { pluginPages } from './plugins/installed.ts'
+import type { OtherPages, PluginPages } from './plugins/installed.ts'
 import type { ServerSettings } from './server/settings.ts'
 import type { LinuxSettings } from './linux/settings.ts'
 import { implicitLinux } from './linux/implicit.ts'
 import * as words from './words.ts'
-import { pluginPages } from './plugins/listed.ts'
 
 export type { Gate }
 
@@ -109,7 +110,7 @@ export interface ProjectSettings {
   start?: Start
   /** Where `start` listens, at 127.0.0.1. Default `4780`. */
   port: number
-  /** The output folder. Default `dist`, or `dist-orivon` with an `electron` block. */
+  /** The output folder. Default `dist`, or `dist-orivon` for a program with builds of its own: an `electron` or a `server` block, or a plugin that runs the project itself. */
   out: string
   /** The visitor page: a mode, or the mode with the address and mount it hands to Orivon. Default `page`. */
   gate: Gate | GateSettings
@@ -137,6 +138,10 @@ export interface Project {
   /** The manifest keys of the file, as written. */
   manifestSource: Partial<Manifest>
   packageJson: Record<string, unknown> | null
+  /** The folder of pages an installed plugin brings, where orivon.json says nothing of what the site is made from: it is the site then. */
+  pluginPages?: string
+  /** Where two plugins bring pages: the one whose pages these are, and what the site is made of without it. */
+  pagesChosen?: { taken: string, other: OtherPages }
   /** `<dir>/.orivon`. */
   stateDir: string
   /** `<dir>/<settings.out>`. */
@@ -150,6 +155,8 @@ export interface ProjectResult {
 }
 
 const PACKAGE_FILE = 'package.json'
+/** The keys of orivon.json that say what the site is made from, whatever plugins there are. */
+const SITE_KEYS = ['electron', 'server', 'build', 'site', 'linux'] as const
 
 /** Every setting at its default: the settings of a folder with no `orivon.json`. */
 export const DEFAULT_SETTINGS: ProjectSettings = { detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: DEFAULTS.port, out: DEFAULTS.out, gate: DEFAULTS.gate }
@@ -210,6 +217,23 @@ export function parseProjectText (text: string | undefined, shown: string = word
   return { ...(settings === undefined || findings.length > 0 ? {} : { settings }), manifestSource, findings }
 }
 
+/** Whether `dir` holds a page where a site of plain pages has one. */
+export const holdsPage = (dir: string): boolean => ['', ...SITE_FOLDERS].some((folder) => existsSync(join(dir, folder, ROOT_PAGE)))
+
+/**
+ * The pages a plugin brings for `own`, unless orivon.json says what the site is made from. `"framework": "html"` and `start` say
+ * that a project is no program for a plugin to run; the pages another plugin brings are a folder of pages, and `start` serves them.
+ */
+function pagesBrought (own: Omit<Project, 'outDir'>): PluginPages | undefined {
+  const { dir, settings } = own
+  const { framework, start } = settings
+  if (SITE_KEYS.some((key) => settings[key] !== undefined) || (framework !== undefined && !PAGES_FRAMEWORKS.includes(framework))) return undefined
+  return pluginPages(own, {
+    written: framework !== undefined || start !== undefined,
+    found: () => holdsPage(dir) || (framework === undefined && frameworkOf({ ...own, outDir: dir }) !== undefined)
+  })
+}
+
 /** The project `dir` holds, its findings named after `shown`, the way the developer reaches the file. */
 export function readProject (dir: string, shown: string = words.PROJECT_FILE): ProjectResult {
   const path = join(dir, words.PROJECT_FILE)
@@ -220,12 +244,18 @@ export function readProject (dir: string, shown: string = words.PROJECT_FILE): P
   const pictures = pictureProblems(dir, gateOf(settings), shown)
   if (pictures.length > 0) return { findings: [...findings, ...pictures] }
   const packageJson = readPackage(dir, findings)
-  const linux = read.text === undefined ? implicitLinux(dir, packageJson) : undefined
-  if (linux !== undefined) settings.linux = linux
-  return {
-    project: { dir, file: read.text === undefined ? null : path, settings, manifestSource: manifestSource as Partial<Manifest>, packageJson, stateDir: join(dir, STATE_FOLDER), outDir: join(dir, settings.out) },
-    findings
+  const own = { dir, file: read.text === undefined ? null : path, settings, manifestSource: manifestSource as Partial<Manifest>, packageJson, stateDir: join(dir, STATE_FOLDER) }
+  const pages = pagesBrought(own)
+  // A project that is itself the program is no Linux one, whatever sources its folder holds, and has builds of its own, whose
+  // folder is usually `dist`.
+  if (pages?.runsProject === true) {
+    if ((JSON.parse(read.text ?? '{}') as Fields)['out'] === undefined) settings.out = DEFAULTS.electronOut
+  } else {
+    const linux = read.text === undefined ? implicitLinux(dir, packageJson) : undefined
+    if (linux !== undefined) settings.linux = linux
   }
+  const brought = pages === undefined || settings.linux !== undefined ? {} : { pluginPages: pages.dir, ...(pages.other === undefined ? {} : { pagesChosen: { taken: pages.name, other: pages.other } }) }
+  return { project: { ...own, ...brought, outDir: join(dir, settings.out) }, findings }
 }
 
 /** The project that `dir` holds. */
@@ -287,11 +317,12 @@ const ROOT_PAGE = 'index.html'
 const rowOf = (id: string): Framework | undefined => FRAMEWORKS.find((row) => row.id === id)
 
 /**
- * The framework of `project`: the one `orivon.json` names, else the one its folder shows. A folder with no `orivon.json` is
+ * The framework of `project`: the one `orivon.json` names, a folder of pages for a plugin's, else the one its folder shows. A folder with no `orivon.json` is
  * never read as a folder of pages, and one with the file is when a page stands at its root.
  */
 export function frameworkOf (project: Project): string | undefined {
   if (project.settings.framework !== undefined) return project.settings.framework
+  if (project.pluginPages !== undefined) return 'html'
   try {
     const files = listProject(project.dir)
     const found = detectFramework(files, project.packageJson ?? {})
@@ -338,7 +369,8 @@ export function makingOf (project: Project): Making | undefined {
   if (settings.server !== undefined) return { maker: 'server' }
   if (settings.build !== undefined) return { maker: 'command', build: settings.build, ...start, output: settings.build.output }
   const framework = frameworkOf(project)
-  if (framework === undefined) return pluginPages(project) === undefined ? undefined : { maker: 'static', ...start }
+  // A Linux program with no page at the root has the display's.
+  if (framework === undefined) return settings.linux === undefined || existsSync(join(project.dir, ROOT_PAGE)) ? undefined : { maker: 'static', ...start }
   if (VITE_FRAMEWORKS.includes(framework)) return { maker: 'vite', ...start, output: rowOf('vite')?.build?.output ?? DEFAULTS.out }
   if (framework === NEXT_FRAMEWORK) return { maker: 'next', ...start, output: rowOf(NEXT_FRAMEWORK)?.build?.output ?? DEFAULTS.out }
   if (PAGES_FRAMEWORKS.includes(framework)) return { maker: 'static', ...start }

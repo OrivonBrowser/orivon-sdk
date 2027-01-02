@@ -12,7 +12,9 @@ import { drawn, loadsStill } from '../run/open.mjs'
 import { FLAGS } from '../orivon/lib/browser.mjs'
 import { listen } from '../orivon/lib/said.mjs'
 import { freePort, preview } from '../orivon/lib/site.mjs'
+import { shownByPort } from '../orivon/lib/shown.mjs'
 import { orivonSteps } from '../orivon/lib/steps.mjs'
+import { largestPage } from '../orivon/lib/tab-memory.mjs'
 
 const SHELL = '/renderer/index.html'
 const PROMPTS = ['overlay=question', 'overlay=site-prompt']
@@ -54,7 +56,7 @@ async function start (flags) {
     if (!(await waitFor(() => (chrome = context.pages().find((page) => page.url().endsWith(SHELL))) !== undefined, 120_000))) throw new Error('Orivon showed no window')
     await context.addInitScript(() => { if (window === window.top) console.debug('__orivon_document') })
     await chrome.waitForSelector('#address')
-    return { context, chrome, log: () => log, close: async () => { await browser.close().catch(() => {}); await stop() } }
+    return { browser, port: new URL(/DevTools listening on (ws:\S+)/.exec(log)[1]).port, context, chrome, log: () => log, close: async () => { await browser.close().catch(() => {}); await stop() } }
   } catch (error) {
     await stop()
     throw error
@@ -89,7 +91,7 @@ function answering (context, origin, asked) {
 }
 
 async function oneRun (run, flags) {
-  const result = { display: 'orivon release', exit: null, error: null, console: [], copied: [], shots: [], after: [], questions: [], errors: [], workers: {}, firstWindowMs: null, documents: 0, renderer: null, seconds: null }
+  const result = { display: 'orivon release', exit: null, error: null, console: [], copied: [], shots: [], after: [], questions: [], errors: [], workers: {}, firstWindowMs: null, documents: 0, renderer: null, tabMemoryMb: null, seconds: null }
   const from = Date.now()
   mkdirSync(run.out, { recursive: true })
   let on, site, said, stopAnswers, deadline
@@ -103,7 +105,7 @@ async function oneRun (run, flags) {
     stopAnswers = answering(on.context, origin, result.questions)
     await on.chrome.click('#address')
     await on.chrome.fill('#address', site.url)
-    const typed = Date.now()
+    const typed = result.typedAt = Date.now()
     await on.chrome.press('#address', 'Enter')
     // The tab's page, once its document has been the same for two seconds: a grant loads it again.
     const tab = {}
@@ -122,7 +124,8 @@ async function oneRun (run, flags) {
       result.firstWindowMs = Date.now() - typed
       return true
     }, 60_000)
-    await orivonSteps({ kit, on: { app, chrome: on.chrome }, tab, origin, run, steps: run.steps, result, said })
+    await orivonSteps({ kit, on: { app, chrome: on.chrome, served: (at) => shownByPort(on.port, at) }, tab, origin, run, steps: run.steps, result, said })
+    result.tabMemoryMb = await largestPage(on.browser).catch(() => null)
     result.renderer = await tab.page.evaluate(() => {
       const gl = new OffscreenCanvas(1, 1).getContext('webgl2')
       const info = gl?.getExtension('WEBGL_debug_renderer_info')

@@ -82,9 +82,9 @@ Orivon, and a way to go on. As a whole page, as a card, or off.
 <tr>
 <td valign="top">
 
-### 📦 Twenty-five templates
+### 📦 Twenty-six templates
 
-A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, two Java programs, five Linux programs, and each common kind of
+A Web3site as plain files or in React, Vue, Svelte or Next.js, a Pear desktop app, Node.js or Java, five Linux programs, and each common kind of
 [integration](INTEGRATIONS.md). All MIT.
 
 </td>
@@ -140,11 +140,13 @@ Back up the key `release` makes: nothing else can update the address ([how](docs
 |---|---|
 | Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
 | A folder of plain pages | `init` where `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
-| A Bare server with its own pages | `orivon-sdk init` in its folder, with the plugin `orivon-bare-wasm` installed ([a server with its own pages](docs/site-server.md)) |
+| A Node.js project | `npm install orivon-node-wasm` in its folder, then `npx orivon-sdk build` (*provisional*) |
+| A Bare server with its own pages | `npm install orivon-bare-wasm`, then `orivon-sdk init` ([how](docs/site-server.md)) |
 | `site` | `init my-site --template site`: one page that saves a note privately, no build |
 | `pear-desktop` | A Pear desktop app (*provisional*): Electron main, page and Hyperswarm Bare worker, as WebAssembly |
-| `java-console` | A Java console program (`orivon-jvm-wasm`) |
-| `java-server` | A Java web server |
+| `node` | Node.js (*provisional*) |
+| `java-console` | A Java console program |
+| `java-server` | Java web server |
 | `linux-wayland` | [Linux](docs/site-linux.md): Wayland |
 | `linux-opengl` | OpenGL ES |
 | `linux-gtk4` | GTK 4 |
@@ -160,7 +162,7 @@ Or a new Web3site from a framework template:
 | Svelte | `web3site-svelte` | `web3site-svelte-js` |
 | Next.js | `web3site-next` | `web3site-next-js` |
 
-A plugin adds to what `build` makes. A Pear desktop app takes one (*provisional*): `npm i orivon-bare-wasm`. See [plugins](docs/plugins.md).
+A [plugin](docs/plugins.md) adds to what `build` makes.
 [Frameworks for a site](docs/site-frameworks.md) has a row for each framework `init` knows, and
 [Templates](docs/templates.md) says what each needs. The others write
 [integrations](INTEGRATIONS.md#what-you-can-build).

@@ -2,9 +2,9 @@
 
 For a developer choosing a starting point: what each template of this SDK version writes, and what it needs.
 
-`orivon-sdk init <folder> --template <name>` writes one of the first eleven, each a working project with its own test, README and licence. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([site-init.md](site-init.md#init-in-a-new-folder)).
+`orivon-sdk init <folder> --template <name>` writes one of the first thirteen, each a working project with its README and licence, and all but `pear-desktop`, `node` and the two `java-` ones with a test of their own. `orivon-sdk init` in a folder that holds no project writes one of the last eight ([site-init.md](site-init.md#init-in-a-new-folder)).
 
-## The twenty-five templates
+## The twenty-six templates
 
 | Template | What you get | Hosting |
 |---|---|---|
@@ -18,6 +18,7 @@ For a developer choosing a starting point: what each template of this SDK versio
 | `component-rust` | A `NAMES_0_3` resolver written in Rust as a WebAssembly component, with the build script and the jco step | component |
 | `site` | A Web3site with no build: one page, one stylesheet and one script that save a note in the site's private storage | no integration |
 | `pear-desktop` | A Pear desktop app: an Electron main, a page and a Bare worker on Hyperswarm, built with the worker as WebAssembly (provisional) | no integration |
+| `node` | An ordinary Node.js server that runs in the tab, with its page over its console, by the plugin `orivon-node-wasm` (provisional) | no integration |
 | `java-console` | A Java program in a terminal page: your `src/Main.java`, built to `app.jar`, run in the tab by the plugin `orivon-jvm-wasm` | no integration |
 | `java-server` | A Java web server (`jdk.httpserver`) whose page the site shows in a frame, run in the tab by the plugin `orivon-jvm-wasm` | no integration |
 | `linux-wayland` | A C program on Wayland with a window, for the page and for Linux ([site-linux.md](site-linux.md)) | no integration |
@@ -39,8 +40,9 @@ What the hostings mean: [hosting.md](hosting.md). The integration types, templat
 ## What each one needs
 
 - **The `java-` templates** hold Java source and are built by your JDK (or Maven) into a jar, which the plugin `orivon-jvm-wasm` (not part of this repository) puts in the site. `npm run smoke` runs `init` for them alone.
-- **Every template but the `linux-` ones, `component-rust`, `pear-desktop`, the two `java-` ones and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
+- **Every template but the `linux-` ones, `component-rust`, `node`, `pear-desktop`, the two `java-` ones and the eight `web3site-` ones** is plain JavaScript or JSON, with no build.
 - **`pear-desktop`** is plain JavaScript, built by `orivon-sdk build` into a site that holds its Bare worker as WebAssembly, by the plugin `orivon-bare-wasm` ([pear-desktop.md](pear-desktop.md)), after `npm install --ignore-scripts` of its dependencies, each pinned to one version for the reason its README gives.
+- **`node`** is an ordinary Node.js project, built by `orivon-sdk build` with the plugin `orivon-node-wasm`, which puts Node.js as WebAssembly in the site and starts the project in the page. It is *provisional*: `npm run smoke` writes it and does not install or build it.
 - **The `linux-` templates** need Linux on x86-64 to build; `init` alone runs anywhere. `npm run smoke` runs `init` for them alone.
 - **The `web3site-` templates** are built by Vite (the two Next ones by Next.js) and need the dependencies `init` installs, each pinned to one version for the reason its README gives. `npm run check:templates` holds each JavaScript one to the generator's output.
 - **`component-rust`** needs a Rust toolchain and jco, at the versions its README names.
@@ -74,7 +76,7 @@ or file, in the terminal's order, and an empty line, the end of the input and `-
 written: a folder holding more than `.git`, `.gitattributes`, `.gitkeep` or `.keep`, a package name the Store refuses, a
 namespace `check` refuses, an answer that misses its pattern. No template, two `--template`, an unknown template or flag: exit 2.
 
-`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`pear-desktop` and `site`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
+`--name` answers a question every template asks, `--package` one every integration template asks. The others belong to the template that asks them: `--id` (`node`, `pear-desktop` and `site`), `--connect` (`node`), `--namespace` and `--codes` (`name-resolution`; `component-rust` asks `--namespace` only), `--scheme` (`protocol`), `--url` and `--suggest` (`search`), `--address` (`web3-score`). A flag the template does not ask is a usage error. The package's default is the template's prefix and the folder's name (`com.acme.my-names` for `my-names`) when that name is a valid label of a package name, so two projects never share one; any other folder name leaves the template's own (`com.acme.names`).
 
 ### Piped answers
 

@@ -37,7 +37,7 @@ describe('the templates of this repository', () => {
       const read = readTemplate(name)
       expect('template' in read, name).toBe(true)
       if ('template' in read) expect(templateProblems(join(TEMPLATES_ROOT, name), read.template), name).toEqual([])
-      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : name === 'pear-desktop' ? 'desktop' : name.startsWith('java-') ? 'plugin' : name.startsWith('linux-') ? 'linux' : 'integration')
+      if ('template' in read) expect(read.template.kind, name).toBe(name === 'site' ? 'site' : name === 'pear-desktop' ? 'desktop' : name === 'node' || name.startsWith('java-') ? 'plugin' : name.startsWith('linux-') ? 'linux' : 'integration')
     }
   })
 

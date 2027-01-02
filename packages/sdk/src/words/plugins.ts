@@ -43,6 +43,7 @@ export const buildPluginLineMissing = (framework: PluginFramework, name: string,
 
 // The plugins of a project.
 export const pluginsFound = (names: readonly string[]): string => `plugins: ${names.join(', ')}`
+export const pluginPagesChosen = (taken: string, other: string | undefined): string => `the site is the page of ${taken}; for ${other === undefined ? 'the project\'s own' : `the page of ${other}`} write "plugins": { ${JSON.stringify(taken)}: false }`
 export const PLUGIN_NO_SETUP = 'is a plugin whose module has no default export with a setup function'
 export const pluginApi = (got: unknown, has: number): string => `needs plugin api ${String(got)}, this orivon-sdk has ${String(has)}`
 export const pluginNoModule = (written: unknown): string => `names ${shown(written)} as orivon.plugin in its package.json, which is no file below the package`
@@ -64,6 +65,11 @@ export const pluginNotInstalled = (name: string): string => `plugins names ${sho
 export const pluginNoFile = (name: string, file: string): string => `replaces the import ${shown(name)} with ${file}, and there is no such file after its build`
 export const pluginNoFileToCopy = (path: string, reason: string): string => `gives the file ${shown(path)}, which cannot be read: ${reason}`
 export const pluginEarlyUnused = (name: string): string => `gives a program to start early, and ${name} already does: this one starts when the app asks`
+export const pluginRenewed = (path: string): string => `gives ${path}, which an older orivon-shim rewrote: the site carries it rewritten by the newest, with its SHA-256 where the plugin tells it`
+/** Added to the SOURCE.txt of a site that carries such a program. */
+export const renewedSource = (name: string, old: string, sum: string, version: string): string =>
+  `\n\n${name} in this site\n\nAs the site was built, orivon-sdk rewrote ${name} once more, for how it grows its memory, with the function runnable of\norivon-shim ${version} (src/shim/wasix/kernel/programs/prepare.ts, MIT, https://github.com/OrivonBrowser/orivon-shim).\n  SHA-256 as published: ${old}\n  SHA-256 here:         ${sum}\n`
+
 /** What a plugin adds to the manifest: the permission as the Permissions block names it, its value, and what it lets the site do. */
 export const pluginAdds = (name: string, permission: string, value: string | null = null, reads = ''): string =>
   `${name} adds ${permission}${value === null ? '' : ` ${value}`}${reads === '' ? '' : ` (${reads})`}`

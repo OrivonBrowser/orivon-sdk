@@ -18,3 +18,5 @@ In the tab: `../run-one.sh <build>/qmlrun.wasm --files <folder> --script <steps>
 <build>/qmlrun <file.qml>` (a Weston with its socket `wl-qq` under `$TMPDIR/xrt`, and a Qt 6.8 of this computer).
 `build-ex.sh <example folders>` builds qtdeclarative's examples, `run-ex.py <names>` opens them.
 `found/` holds programs that show faults not mended.
+`fingers/` is one program for touch (a Flickable, a PinchArea, a PinchHandler) and for dead keys through each of Qt's input
+contexts: `build.sh wasm fingers <build>`, then `../run-one.sh fingers/hands.mjs <build>/fingers.wasm <out>` (the program named `.wasm`).

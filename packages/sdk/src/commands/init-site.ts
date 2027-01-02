@@ -21,10 +21,11 @@ import { isFields, problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import type { Framework } from '../frameworks.ts'
 import type { Io } from '../main.ts'
+import { pluginPages } from '../plugins/installed.ts'
 import { DEFAULT_SETTINGS, loadProject, makingOf, parseProjectText } from '../project.ts'
 import { listProject } from '../project-files.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
-import { USUAL_BUILD, USUAL_DEV, runScript, scriptRunning } from '../project-scripts.ts'
+import { USUAL_BUILD, USUAL_DEV, runInstalled, runScript, scriptRunning } from '../project-scripts.ts'
 import type { PackageManager } from '../project-scripts.ts'
 import { ASKS } from '../scaffold.ts'
 import { MANIFEST_PATH } from '../site.ts'
@@ -36,7 +37,7 @@ import { initLinux } from './init-linux.ts'
 import { electronMainOf } from './init-electron-files.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
 import { initPlugin } from './init-plugin.ts'
-import { initServer } from './init-server.ts'
+import { initServer, nodeServerOf } from './init-server.ts'
 import { inviteProject } from './init-visitor.ts'
 import { ignoreFolders } from './init-ignore.ts'
 import { CHOICE_FLAGS, scaffold } from './init-scaffold.ts'
@@ -211,8 +212,26 @@ async function pluginStart (parsed: Parsed, io: Io): Promise<number | undefined>
   return await initPlugin(parsed, io.cwd, files, io)
 }
 
+/** The installed plugin that runs the project at `root` itself, as `build` finds it where there is no `orivon.json`. */
+const runnerOf = (root: string, pkg: Fields): string | undefined =>
+  pluginPages({ dir: root, packageJson: pkg, settings: DEFAULT_SETTINGS, stateDir: join(root, STATE_FOLDER) }, { written: false, found: () => true })?.name
+
+/** A project an installed plugin runs as it is: that is said, and nothing is written. An Electron app is started as one, and a flag asks for a start of another kind. */
+function asItIs (parsed: Parsed, io: Io): number | undefined {
+  const root = io.cwd
+  const read = readPackage(root)
+  if ('reason' in read || Object.keys(parsed.values).length > 0 || isElectronApp(read.pkg)) return undefined
+  const plugin = runnerOf(root, read.pkg)
+  const files = plugin === undefined ? [] : listProject(root)
+  if (plugin === undefined || electronMainOf(root, read.pkg) !== undefined) return undefined
+  for (const line of words.initRunsAsItIs(plugin, runInstalled(managerOf(root, read.pkg, files)))) io.out(line)
+  return 0
+}
+
 /** `init` with no template and no folder, in `io.cwd`; `templatesRoot` holds the framework templates a new project is written from. */
 export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string): Promise<number> {
+  const ready = existsSync(join(io.cwd, words.PROJECT_FILE)) ? undefined : asItIs(parsed, io)
+  if (ready !== undefined) return ready
   const linux = await initLinux(parsed, io)
   if (linux !== undefined) return linux
   if (!existsSync(join(io.cwd, words.PROJECT_FILE))) {
@@ -244,7 +263,7 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const builds = SITE_FLAGS.some((one) => parsed.values[one] !== undefined) || hasScript(pkg, 'build')
   if (row === 'unknown' && !builds) {
-    const served = initServer(root, pkg, parsed, io, { answer: (name, label, fallback) => answer(name, label, fallback, true, parsed, io) })
+    const served = initServer(root, pkg, parsed, io, { answer: (name, label, fallback) => answer(name, label, fallback, true, parsed, io) }, runnerOf(root, pkg))
     if (served !== undefined) return served
   }
   if (parsed.values['port'] !== undefined) return usage(io, words.initPortNotHere)
@@ -253,6 +272,9 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))
   const facts = factsOf(files, pkg, basename(root), angularOf(root, files))
   const manager = managerOf(root, pkg, files)
+  // The site is the pages or what the build writes, and may be the server beside them, which only the developer knows: both are said.
+  const server = (row === 'unknown' || row.build === undefined) && !SITE_FLAGS.some((one) => parsed.values[one] !== undefined) ? nodeServerOf(root, pkg) : undefined
+  if (row === 'unknown' && server !== undefined) io.out(words.initServerBuilds(server))
   const plan = row === 'unknown' ? await askPlan(parsed, pkg, manager, io) : rowPlan(row, parsed, files, facts, { pkg, manager, root }, io)
   if (typeof plan === 'number') return plan
   const text = projectTextOf(plan)
@@ -290,11 +312,12 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   if (row !== 'unknown') lines.push(...advice(row))
   // A site is made when a build is written, and when the framework alone says an adapter makes it; pages as they are, or in a folder, are not.
   const made = plan.build !== undefined || (plan.site === undefined && plan.framework !== PAGES)
-  const asItIs = !made && plan.site === undefined
-  const ignored = asItIs ? [] : ignoreFolders(root, made ? [outFolderFor(plan.build?.output), STATE_FOLDER] : [STATE_FOLDER])
+  const rootPages = !made && plan.site === undefined
+  const ignored = rootPages ? [] : ignoreFolders(root, made ? [outFolderFor(plan.build?.output), STATE_FOLDER] : [STATE_FOLDER])
   if (ignored.length > 0) lines.push(words.initIgnored(ignored))
   if (gateFolder !== undefined) lines.push(words.initVisitorCopied(gateFolder), ...words.initVisitorTags(plan.site as string, visitorTags('', visitorSettingsOf({ mode: 'page', ...gate }, false))))
   lines.push(...await nextMissingLine(root))
-  for (const line of [...lines, ...words.initNextSite(made || asItIs)]) io.out(line)
+  if (row !== 'unknown' && server !== undefined) lines.push(words.initServerBeside(server, [words.PROJECT_FILE, ...(manifestFile === undefined ? [] : [manifestFile]), ...(gateFolder === undefined ? [] : [`${gateFolder}/`])]))
+  for (const line of [...lines, ...words.initNextSite(made || rootPages)]) io.out(line)
   return 0
 }

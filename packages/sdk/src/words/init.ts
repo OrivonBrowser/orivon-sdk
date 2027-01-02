@@ -189,7 +189,8 @@ export const initPluginNoInit = (why: string): string => `is installed and canno
 export const initPluginFailed = (why: string): string => `could not start the project: ${why}`
 export const initPluginFlag = (flag: string, plugin: string, flags: readonly string[]): string => `--${flag} answers no question of ${plugin}, which takes ${list(flags.map((one) => `--${one}`), 'none')}`
 export const initNextPlugin = (run: string): string[] => ['Next:', `  ${run} orivon-sdk start`, `  ${run} orivon-sdk build`, `  ${run} orivon-sdk check`]
-export const initNextPluginProject = (dir: string): string[] => [`Next, in ${dir}:`, '  npm install', '  npm start', '  npm run build, then orivon-sdk check']
+/** `builds`: the project has a `build` script of its own, which makes what the plugin takes before the site. */
+export const initNextPluginProject = (dir: string, builds: boolean): string[] => [`Next, in ${dir}:`, '  npm install', ...(builds ? ['  npm start', '  npm run build, then orivon-sdk check'] : ['  npx orivon-sdk start', '  npx orivon-sdk build', '  npx orivon-sdk check'])]
 
 /** A question of `init` on a pipe nothing has been written to. */
 export const waitingForAnswer = (question: string): string => `${question}(waiting for an answer on standard input; --yes takes the defaults) `

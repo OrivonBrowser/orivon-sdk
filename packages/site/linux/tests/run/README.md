@@ -47,7 +47,7 @@ and `--script <steps.json>`, a list such as:
 ```
 
 Steps: `still`, `shot`, `click`, `move`, `down`, `up`, `wheel`, `key`, `keydown`, `keyup` (the tab alone), `type`, `resize`, `sleep`, `expect`, `copy`,
-`paste`; `lib/steps.mjs` has their fields. Coordinates are pixels of the output. With no script: wait, then `first.png`.
+`paste`, `drawn` (until something is drawn in a box, in the tab alone); `lib/steps.mjs` has their fields. Coordinates are pixels of the output. With no script: wait, then `first.png`.
 
 Weston's output cannot change size under a program, so after a `resize` Linux's pictures are listed as `unjudged`.
 On Linux the window fills the output by Weston's kiosk shell, so a program that asked to be maximized is fullscreen there.

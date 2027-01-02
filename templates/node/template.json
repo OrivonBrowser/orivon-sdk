@@ -1,0 +1,17 @@
+{
+  "name": "node",
+  "kind": "plugin",
+  "description": "A Node.js project that runs in the tab: an HTTP server, its page, and the console that shows what it prints.",
+  "prompts": [
+    { "key": "id", "label": "Site id", "default": "my-node-site", "pattern": "^[a-z0-9][a-z0-9._-]{0,213}$", "hint": "1 to 214 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or a digit" },
+    { "key": "name", "label": "Display name", "default": "My Node site", "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .-]{0,59}$", "hint": "1 to 60 letters, digits, spaces, dots or hyphens, starting with a letter or a digit" },
+    { "key": "connect", "label": "Which servers does your program connect to (host:port, comma separated, *:* for any, or none)", "default": "none", "pattern": "^(none|[A-Za-z0-9.*\\[\\]:_-]+:([0-9]{1,5}|\\*)( *, *[A-Za-z0-9.*\\[\\]:_-]+:([0-9]{1,5}|\\*))*)$", "hint": "none, or a list such as api.example.com:443,db.example.com:5432" }
+  ],
+  "placeholders": [
+    "README.md",
+    "package.json",
+    "orivon.json",
+    "public/index.html"
+  ],
+  "vendor": []
+}

@@ -81,6 +81,13 @@ function placeholdersOf (folder: string): Finding[] {
   return isFields(read.manifest) ? manifestPlaceholders(read.manifest) : []
 }
 
+/** Whether the project written in `folder` has a `build` script. */
+function hasBuildScript (folder: string): boolean {
+  const { project } = readProject(folder)
+  const scripts = project?.packageJson?.['scripts']
+  return isFields(scripts) && typeof scripts['build'] === 'string'
+}
+
 /**
  * What the visitor page of a project written from a template that carries it shows (`inviteProject`), with its two pictures copied into the
  * template's folder of the visitor page, whose tag names them; the lines it says. A template of an integration carries none, and gets none.
@@ -159,7 +166,7 @@ export async function initProject (parsed: Parsed, io: Io, templatesRoot: string
     for (const line of words.initNextLinux(dir, manager)) io.out(line)
     return 0
   }
-  for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : template.kind === 'plugin' ? words.initNextPluginProject(dir) : words.initNext(dir)) io.out(line)
+  for (const line of template.kind === 'desktop' ? words.initNextDesktop(dir) : template.kind === 'plugin' ? words.initNextPluginProject(dir, hasBuildScript(target)) : words.initNext(dir)) io.out(line)
   return 0
 }
 

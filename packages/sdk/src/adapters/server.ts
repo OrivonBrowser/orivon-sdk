@@ -1,8 +1,8 @@
 // The server adapter, for a project whose own program serves its pages: the site is one page of the SDK's own that starts
 // the program through the plugin that runs it and shows what it serves (`server/launcher/`). Nothing is written into the
 // project but its state folder. The program's files go beside the page (`server/files.ts`).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ownBundler, releaseOf } from '../bundle/own-bundler.ts'
 import { countOf } from '../findings.ts'
@@ -74,6 +74,11 @@ async function make (ctx: AdapterContext, folder: string, loaded: LoadedPlugins)
     })
     said.push(...result.problems)
     stop()
+    // What the server, a program itself, may ask the site for as it starts others.
+    for (const { name, path } of result.programs ?? []) {
+      mkdirSync(dirname(join(out, name)), { recursive: true })
+      copyFileSync(path, join(out, name))
+    }
     writeFileSync(join(out, 'index.html'), shellPage(nameOf(project), result.files['launcher'] as string))
     writeFileSync(join(out, 'launcher.css'), SHELL_STYLE)
     return out

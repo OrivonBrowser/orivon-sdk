@@ -5,9 +5,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { answering, settledTab, sizeView, startBrowser, tools } from '../../../orivon/lib/browser.mjs'
+import { headless } from '../../../orivon/lib/headless.mjs'
 import { listen } from '../../../orivon/lib/said.mjs'
 import { asksAtInstall, freePort, makeSite, preview } from '../../../orivon/lib/site.mjs'
 import { orivonSteps } from '../../../orivon/lib/steps.mjs'
+
+await headless(import.meta.url)
 
 // Every connection to a context's destination is also given to an analyser.
 function tap () {

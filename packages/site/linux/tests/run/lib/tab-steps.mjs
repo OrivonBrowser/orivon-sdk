@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { decodePng } from './png.mjs'
 
 const BUTTONS = { 1: 'left', 2: 'middle', 3: 'right' }
 
@@ -19,6 +20,36 @@ async function still (page, { quiet = 500, limit = 15000 }) {
     if (!next.equals(last)) { last = next; since = Date.now() } else if (Date.now() - since >= quiet && !await loads(page)) return
   }
   throw new Error(`the picture did not stay still within ${limit} ms`)
+}
+
+/** Whether the box `{ x, y, width, height }` of a picture `scale` times the tab's own size holds more than one colour. */
+export function inked ({ data, width: across, height: down }, { x, y, width, height }, scale = 1) {
+  let first
+  for (let row = Math.round(y * scale); row < Math.min(down, Math.round((y + height) * scale)); row++) {
+    for (let column = Math.round(x * scale); column < Math.min(across, Math.round((x + width) * scale)); column++) {
+      const at = (row * across + column) * 4
+      const colour = data[at] << 16 | data[at + 1] << 8 | data[at + 2]
+      if (colour !== (first ??= colour)) return true
+    }
+  }
+  return false
+}
+
+/** Waits until something is drawn in the step's box and keeps how long that took, in milliseconds; never within the limit is a failure. */
+async function untilDrawn (page, run, step, result) {
+  const { name, limit = 20_000 } = step
+  const from = Date.now()
+  for (;;) {
+    const shot = await page.screenshot()
+    const picture = decodePng(shot)
+    const wide = await page.evaluate(() => globalThis.innerWidth)
+    if (inked(picture, step, picture.width / wide)) { (result.took ??= {})[name] = Date.now() - from; return }
+    if (Date.now() - from >= limit) {
+      writeFileSync(join(run.out, `${name}-never.png`), shot)
+      throw new Error(`"${name}" was not drawn within ${limit} ms`)
+    }
+    await page.waitForTimeout(100)
+  }
 }
 
 /** Runs in the page: standard gamepads in the browser's slots, one a player, whose motors are said on the console. */
@@ -77,6 +108,7 @@ export async function takeSteps ({ page, run, steps, result }) {
       case 'scheme': await page.emulateMedia({ colorScheme: step.value }); break
       case 'restart': await page.evaluate(() => globalThis.harness.stop()); await run.again(); break
       case 'still': await still(page, step); break
+      case 'drawn': await untilDrawn(page, run, step, result); break
       case 'sleep': await page.waitForTimeout(step.ms); break
       // What the pointer looks like over the display: a picture of the page does not show it.
       case 'cursor': (result.cursors ??= []).push(await page.evaluate(() => document.querySelector('canvas').style.cursor)); break

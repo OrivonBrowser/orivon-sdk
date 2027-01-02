@@ -58,7 +58,7 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | Key | Meaning |
 |---|---|
 | `site` | The folder holding `.well-known/orivon.json`, for a site with no build. |
-| `out` | Where `build` writes the site: `dist`, or `dist-orivon` with `electron`. `.orivon/` holds the record and what `pack` writes. |
+| `out` | Where `build` writes the site: `dist`; `dist-orivon` with `electron`, `server` or a plugin that runs the project. `.orivon/` holds the record and what `pack` writes. |
 | `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry ([versioning.md](../../docs/versioning.md#the-compatibility-table)). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
@@ -67,14 +67,14 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | `plugins` | By package name: a plugin's options, or `false` ([plugins](../../docs/plugins.md)). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
-Any other key is a problem that names the key it resembles.
+Any other key is a problem that names the nearest.
 
 ## Dependencies
 
 Besides the four workspace packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, whose test host
 `test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has eleven dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
-permissive licence. Before adding one, it and all it installs are
-checked by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
+permissive licence. Before adding one, check it and all it installs
+by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
 | Dependency | Why | Licence |
 |---|---|---|

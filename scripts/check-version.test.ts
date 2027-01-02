@@ -43,6 +43,15 @@ describe('checkVersion', () => {
     ])
   })
 
+  it('holds the orivon-sdk a template names to the same version', async () => {
+    const template = (version: string): string => JSON.stringify({ name: '{{id}}', devDependencies: { 'orivon-sdk': version } })
+    expect(await checkVersion(await makeTree({ ...cleanFiles(), 'templates/server/package.json': template('0.0.0') }))).toEqual([])
+    expect(await checkVersion(await makeTree({ ...cleanFiles(), 'templates/server/package.json': template('^0.0.0') }))).toEqual([])
+    expect(await checkVersion(await makeTree({ ...cleanFiles(), 'templates/server/package.json': template('0.0.1') }))).toEqual([
+      { file: 'templates/server/package.json', what: expect.stringContaining('names orivon-sdk 0.0.1') }
+    ])
+  })
+
   it('fails when the root has no semantic version', async () => {
     const root = await makeTree({ ...cleanFiles(), 'package.json': at('latest') })
     expect(await checkVersion(root)).toEqual([{ file: 'package.json', what: expect.stringContaining('needs a "version"') }])

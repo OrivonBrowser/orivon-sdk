@@ -18,6 +18,7 @@ import { headless } from './lib/headless.mjs'
 import { listen } from './lib/said.mjs'
 import { asksAtInstall, freePort, makeSite, preview } from './lib/site.mjs'
 import { orivonSteps } from './lib/steps.mjs'
+import { tabMemory } from './lib/tab-memory.mjs'
 
 const USAGE = 'open.mjs <program.wasm> [args...] [--files <folder>] [--script steps.json] [--size WxH] [--out <folder>] [--env K=V] [--timeout s] [--project <built project>] [--url <address>] [--capabilities json] [--answer allow|block|escape] [--profile <folder>] [--keep-profile] [--flag=<chromium flag>] [--coverage <file>] | --many <list.json>'
 const EXTRA = {
@@ -59,7 +60,7 @@ function readRuns (argv) {
 
 /** Opens one run's site in a new tab of `on`, takes its steps and writes result.json. */
 async function oneRun (kit, on, run) {
-  const result = { display: 'orivon', exit: null, error: null, console: [], copied: [], shots: [], after: [], frames: [], questions: [], errors: [], workers: { running: null, afterClose: null }, firstWindowMs: null, renderer: null, adapter: null, viewport: null, documents: 0, memoryMb: null, seconds: null }
+  const result = { display: 'orivon', exit: null, error: null, console: [], copied: [], shots: [], after: [], frames: [], questions: [], errors: [], workers: { running: null, afterClose: null }, firstWindowMs: null, renderer: null, adapter: null, viewport: null, documents: 0, memoryMb: null, tabMemoryMb: null, seconds: null }
   const from = Date.now()
   run.coverage = coverageFile(run.coverage)
   // Read by the site's build.
@@ -91,7 +92,7 @@ async function oneRun (kit, on, run) {
     stopAnswers = answering(kit, on, run.answer, result.questions)
     await on.chrome.click('#address')
     await on.chrome.fill('#address', url)
-    const typed = Date.now()
+    const typed = result.typedAt = Date.now()
     await on.chrome.press('#address', 'Enter')
     // A site that declares something is asked about first, and its tab is made again with what it was given.
     if (asks) await kit.waitFor(() => result.questions.length > 0, 20_000)
@@ -141,6 +142,7 @@ async function finish (kit, on, { tab, origin, result }) {
   if (page === undefined) return
   const soon = (promise) => Promise.race([promise, kit.delay(10_000).then(() => null)]).catch(() => null)
   result.memoryMb = memory()
+  result.tabMemoryMb = await soon(tabMemory(on, origin))
   result.workers.running = await soon(workersAt(on, origin))
   result.renderer = await soon(page.evaluate(() => {
     const gl = new OffscreenCanvas(1, 1).getContext('webgl2')

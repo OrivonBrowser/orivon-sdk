@@ -6,6 +6,42 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-02
+
+An ordinary Node.js project is a site: with the plugin `orivon-node-wasm` in it, `orivon-sdk build` ships the project and
+Node.js itself, and the visitor's tab runs it. A site is built on orivon-shim 0.17.4 as before, and with the compiler kit 0.4.3. A
+site built before keeps working as it is, and is built again to gain from this. The libraries of Linux programs are those of
+0.10.1.
+
+### Added
+
+- A Node.js project needs no page and no `orivon.json`: `npm install orivon-node-wasm`, then `npx orivon-sdk build` writes
+  the site to `dist-orivon/`. A server, a command line, or a project whose framework runs its own server, Vite's among them.
+- The template `node`: a Node.js server that runs in the tab (*provisional*).
+- For plugins: `"orivon": { "runsProject": true }`, for one whose program is the project itself. Its pages are the site also
+  where the project has a page, a framework or the sources of a Linux program of its own, unless `orivon.json` says what the
+  site is made from (`docs/plugins.md`, Pages).
+
+### Changed
+
+- `init` in the folder of a server run with `node` names the plugin that makes it a site, where it said that none does. With
+  the plugin installed it says that there is nothing to set up, and writes nothing. Where the folder also holds plain pages,
+  they become the site as before, and `init` names the plugin beside that.
+- Of two plugins that bring a page, one that runs the project is taken first, and `build` says which was.
+- A WebAssembly program's memory grows in few large steps, as orivon-shim has it since 0.17.2: on Windows 512 MB took 19 seconds
+  and take 0.2. A program a plugin brings that an older orivon-shim rewrote ahead, such as Java's or Bare's, is rewritten
+  once more by `build` and `start`, since a page runs it as it is; so is one among the files of a Linux program. The plugin's
+  files and modules then tell the new SHA-256, and the site's `SOURCE.txt` says what was done. A program whose SHA-256 the
+  plugin's `SOURCE.txt` names is left as it is: Node.js, which grows its own memory so. After this update, build once in full
+  before `build --no-run`: pages made by an earlier version name the program as it was.
+
+### Fixed
+
+- A site whose page reaches `child_process` carries the shell and the utilities of `orivon-shim` in `orivon-programs/`: a
+  WebAssembly program that started `sh`, as `npm install` does, ended with `spawn sh ENOENT`. That holds for plain pages, a
+  plugin's pages (Java's among them) and a Bare server, and adds 7 files and 1.16 MB to each such site, 380 KB of it a font. An
+  Electron app does not carry them: its `spawn('sh')` runs without.
+
 ## [0.10.4] - 2027-01-02
 
 Large Electron apps again: Ledger Wallet, ASGARDEX and ZenNotes build and open. A site is built on orivon-shim 0.17.4, with the

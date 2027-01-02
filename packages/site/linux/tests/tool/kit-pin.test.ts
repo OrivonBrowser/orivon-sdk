@@ -6,7 +6,8 @@ const sdk = JSON.parse(readFileSync(new URL('../../../../sdk/package.json', impo
 const minor = (version: string) => version.split('.').slice(0, 2).join('.')
 /**
  * Releases of the host that brought no kit, with the one whose kit programs are still built with. Each was tried first, by the
- * sites `linux-windows.yml` opens. 0.17 is about the views of an Electron app.
+ * sites `linux-windows.yml` opens. 0.17 is about the views of an Electron app and how a program's memory grows, which the host gives
+ * a program of any kit.
  */
 const KIT_OF: Readonly<Record<string, string>> = { '0.17': '0.16' }
 

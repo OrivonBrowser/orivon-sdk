@@ -87,6 +87,8 @@ export interface OwnBundleResult {
   notes: BundleNote[]
   /** The `.wasm` files placed beside the scripts of a part of an Electron app, by name; left out where there is none. */
   assets?: string[]
+  /** The shell, the utilities and the font the shim carries, each by its place from the site's root, where the code can start a program: one that runs may ask for them. */
+  programs?: readonly { name: string, path: string }[]
 }
 
 export interface OwnBundler {
@@ -135,6 +137,8 @@ interface ShimPluginOptions extends Omit<BundleExtras, 'wraps'> {
 interface ShimBundler {
   orivonShimPlugin: (options?: ShimPluginOptions) => Plugin
   shimAssets?: () => readonly { name: string, path: string }[]
+  packagedPrograms?: () => readonly { name: string, path: string }[]
+  startsPrograms?: (file: string) => boolean
 }
 
 /**
@@ -164,7 +168,6 @@ const SYNC_AGENT = 'orivon-shim-sync-agent.js'
 const SYNC_RUN = 'orivon-shim-sync-run.js'
 /** Files the code of an Electron app's part imports that are no code: pictures, fonts and sounds. Each is a `data:` address in the bundle, as a packager that inlines them gives it. */
 const INLINED: Readonly<Record<string, Loader>> = Object.fromEntries(['apng', 'avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'mp3', 'ogg', 'otf', 'png', 'svg', 'ttf', 'wav', 'webp', 'woff', 'woff2'].map((type) => [`.${type}`, 'dataurl']))
-
 const LOADERS: Readonly<Record<string, Loader>> = { '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx' }
 
 const posix = (path: string): string => path.split(sep).join('/')
@@ -484,7 +487,13 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     }
     const placed = wasm?.written(metafile, new Set(Object.values(files).map((file) => join(input.outDir, dirname(file)))))
     const inputs = [...sources, ...(placed?.inputs ?? []), ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
-    return { files, inputs: [...new Set(inputs)].sort(), edges: edgesOf(metafile, root), topLevelAwait, problems, notes: [...notes], ...(placed === undefined || placed.assets.length === 0 ? {} : { assets: placed.assets }) }
+    const { startsPrograms, packagedPrograms } = bundler
+    const programs = startsPrograms !== undefined && inputs.some((file) => startsPrograms(file)) ? packagedPrograms?.() ?? [] : []
+    return {
+      files, inputs: [...new Set(inputs)].sort(), edges: edgesOf(metafile, root), topLevelAwait, problems, notes: [...notes],
+      ...(placed === undefined || placed.assets.length === 0 ? {} : { assets: placed.assets }),
+      ...(programs.length === 0 ? {} : { programs })
+    }
   }
 
   return { bundle, close: () => engine.release() }

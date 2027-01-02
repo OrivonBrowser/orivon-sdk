@@ -32,6 +32,19 @@ export function differing (a, b) {
   return count
 }
 
+/** @returns {Record<string, number>} how long each thing the run waited for took to be drawn, in milliseconds */
+export function tookIn (folder) {
+  const file = join(folder, 'result.json')
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).took ?? {} : {}
+}
+
+/** @returns {string} what a server in the tab answered with, and the memory of the tab, where the run has them */
+export function seenIn (folder) {
+  const file = join(folder, 'result.json')
+  const { answers = {}, tabMemoryMb } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  return [...Object.values(answers).map((text) => JSON.stringify(text)), ...(Number.isFinite(tabMemoryMb) ? [`tab ${tabMemoryMb} MB`] : [])].join(', ')
+}
+
 /** @returns {string[]} what is wrong with the run of `site` kept in `folder`; nothing where it passes */
 export function wrongWith (site, folder) {
   const file = join(folder, 'result.json')
@@ -39,9 +52,9 @@ export function wrongWith (site, folder) {
   const result = JSON.parse(readFileSync(file, 'utf8'))
   const wrong = []
   if (result.error !== null) wrong.push(result.error)
-  const drawn = picture(folder, 'drawn')
-  const answered = picture(folder, 'answered')
-  if ([drawn, answered].every((one) => one === undefined || shareDrawn(one) < DRAWN)) wrong.push('no window was drawn')
+  // A Node.js project has no window: its server's own page is what there is to see.
+  const [drawn, answered] = (site.node === true ? ['answer'] : ['drawn', 'answered']).map((name) => picture(folder, name))
+  if ([drawn, answered].every((one) => one === undefined || shareDrawn(one) < DRAWN)) wrong.push(site.node === true ? 'the page of its server was not drawn' : 'no window was drawn')
   // The page's own box of what a program printed as it ended is no window.
   if (result.after.includes('drawn')) wrong.push(`the program had ended before its window was looked at (exit ${result.exit?.code ?? result.exit?.signal})`)
   const changed = drawn === undefined || answered === undefined ? 0 : differing(drawn, answered)
