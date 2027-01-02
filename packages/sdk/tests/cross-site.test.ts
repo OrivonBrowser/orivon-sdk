@@ -2,10 +2,14 @@
 // and what it is for (`Sec-Fetch-Mode`); the proxy to a dev server and `preview` both refuse a request that comes from another
 // site and is not the opening of a page, in the function that decides who a server on loopback answers. A request that says
 // nothing of the kind (a tool, an old browser), and any request from the page's own site, is answered as before.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { servePages } from '../src/adapters/static-serve.ts'
 import { askerOf, fromAnotherSite, requestRefusal } from '../src/host-guard.ts'
 import type { HostWords } from '../src/host-guard.ts'
 import * as words from '../src/words.ts'
+import { folder } from './own-bundler-support.ts'
 import { accepting, ask, DOCUMENT, front, frontUpgrades, open, page, pageWith, sources } from './dev-proxy-support.ts'
 import { bytesOf, previewCopy, ask as previewAsk, start, text } from './preview-support.ts'
 
@@ -146,5 +150,97 @@ describe('preview', () => {
     expect(reply.status).toBe(200)
     expect(reply.body.equals(bytesOf(root, 'site', 'app.js'))).toBe(true)
     await started.stop()
+  })
+})
+
+// What Orivon sends, as measured, for the script a view of a `data:` address is given: the view is a frame with no origin
+// of its own, so the request names no Origin and no Referer, and the browser calls it another site's.
+describe('the runtime script a view of a data: address asks for', () => {
+  const RUNTIME = '/orivon-electron/runtime.0123abcd.js'
+  const view = (...more: string[]): string[] => raw('Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'no-cors', 'Sec-Fetch-Dest', 'script', ...more)
+  const asked = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' }
+
+  it('is answered', () => {
+    expect(requestRefusal(view(), say, { method: 'GET', url: RUNTIME })).toBeUndefined()
+    expect(requestRefusal(view(), say, { method: 'HEAD', url: RUNTIME })).toBeUndefined()
+  })
+
+  it.each([
+    ['another file of the folder', view(), '/orivon-electron/main.0123abcd.js'],
+    ['the boot', view(), '/orivon-electron/boot.0123abcd.js'],
+    ['a script outside orivon-electron/', view(), '/runtime.0123abcd.js'],
+    ['a runtime named by no hash', view(), '/orivon-electron/runtime.js'],
+    ['a path below the runtime', view(), `${RUNTIME}/x`],
+    ['an address with a query', view(), `${RUNTIME}?x`],
+    ['a request with an Origin', view('Origin', 'null'), RUNTIME],
+    ['a request with a Referer, as another site\'s page sends', view('Referer', 'http://evil.example/'), RUNTIME],
+    ['a fetch', raw('Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'no-cors', 'Sec-Fetch-Dest', 'empty'), RUNTIME],
+    ['a module', raw('Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'cors', 'Sec-Fetch-Dest', 'script'), RUNTIME],
+    ['a second mode', view('Sec-Fetch-Mode', 'cors'), RUNTIME]
+  ])('is not %s', (_name, headers, url) => {
+    expect(requestRefusal(headers, say, { method: 'GET', url })).toBeDefined()
+  })
+
+  it('is not a post', () => {
+    expect(requestRefusal(view(), say, { method: 'POST', url: RUNTIME })).toBeDefined()
+  })
+
+  it('is sent by preview, and the rest of the folder is still refused', async () => {
+    const root = previewCopy()
+    mkdirSync(join(root, 'site', 'orivon-electron'))
+    for (const name of ['runtime.0123abcd.js', 'main.0123abcd.js']) writeFileSync(join(root, 'site', 'orivon-electron', name), `// ${name}\n`)
+    const started = await start(root)
+    const port = started.at?.port as number
+    const reply = await previewAsk(port, RUNTIME, { headers: asked })
+    expect([reply.status, text(reply)]).toEqual([200, '// runtime.0123abcd.js\n'])
+    expect((await previewAsk(port, '/orivon-electron/main.0123abcd.js', { headers: asked })).status).toBe(403)
+    expect((await previewAsk(port, '/app.js', { headers: asked })).status).toBe(403)
+    await started.stop()
+  })
+
+  it('is passed on by the proxy of start, and the rest is not', async () => {
+    const { proxy, dev } = await front((req, res) => { res.writeHead(200, { 'content-type': 'text/javascript' }).end('the runtime') })
+    const got = await ask(proxy.port, RUNTIME, { headers: asked })
+    expect([got.status, got.text()]).toEqual([200, 'the runtime'])
+    expect((await ask(proxy.port, '/app.js', { headers: asked })).status).toBe(403)
+    expect(dev.seen).toHaveLength(1)
+  })
+})
+
+// A frame that was a `data:` address in the page asks for its moved script the same way, with no Origin and no Referer.
+describe('the script of a frame that was a data: address', () => {
+  const view = (...more: string[]): string[] => raw('Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'no-cors', 'Sec-Fetch-Dest', 'script', ...more)
+
+  it('is answered, at the root and in a folder', () => {
+    for (const url of ['/frame.0123456789ab.js', '/a/b/frame.0123456789ab.js']) expect(requestRefusal(view(), say, { method: 'GET', url }), url).toBeUndefined()
+  })
+
+  it.each([
+    ['a script moved from the page itself', view(), '/inline.0123456789ab.js'],
+    ['a file named by no hash', view(), '/frame.js'],
+    ['a shorter hash', view(), '/frame.0123abcd.js'],
+    ['a name that only ends so', view(), '/myframe.0123456789ab.js'],
+    ['a query', view(), '/frame.0123456789ab.js?x'],
+    ['a request with a Referer', view('Referer', 'http://evil.example/'), '/frame.0123456789ab.js'],
+    ['a fetch', raw('Sec-Fetch-Site', 'cross-site', 'Sec-Fetch-Mode', 'cors', 'Sec-Fetch-Dest', 'empty'), '/frame.0123456789ab.js']
+  ])('is not %s', (_name, headers, url) => {
+    expect(requestRefusal(headers, say, { method: 'GET', url })).toBeDefined()
+  })
+})
+
+describe('start, for plain pages', () => {
+  it('lets a data: frame have the script that was moved out of it, and no other file', async () => {
+    const root = folder()
+    const inner = encodeURIComponent('<script>parent.postMessage(1, "*")</script>')
+    writeFileSync(join(root, 'index.html'), `<!doctype html>\n<html><body><iframe src="data:text/html,${inner}"></iframe></body></html>\n`)
+    writeFileSync(join(root, 'app.js'), '// app\n')
+    const served = await servePages({ root, entry: 'index.html', log: () => {} })
+    const port = Number(new URL(served.upstream).port)
+    const script = /frame\.[0-9a-f]{12}\.js/.exec((await previewAsk(port, '/')).body.toString())?.[0] ?? 'no script'
+    const asked = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' }
+    const got = await previewAsk(port, `/${script}`, { headers: asked })
+    expect([got.status, text(got)]).toEqual([200, 'parent.postMessage(1, "*")'])
+    expect((await previewAsk(port, '/app.js', { headers: asked })).status).toBe(403)
+    await served.close()
   })
 })

@@ -18,7 +18,7 @@ import { appBundler } from './part-bundler.ts'
 
 const HASH_LENGTH = 8
 /** The files of the site's Electron folder that a build writes and a later build may leave behind: each of these names, with a hash; and the index and the parts of the packed files. */
-export const BUILT_FILE = /^(?:(?:boot|runtime|main|preload|process-\d+|process-runtime|program-kernel)\.[0-9a-f]{8}\.js|files\.[0-9a-f]{8}\.json|files-\d+\.[0-9a-f]{8}\.bin)$/
+export const BUILT_FILE = /^(?:(?:boot|runtime|main|preload|process-\d+|process-runtime|program-kernel)\.[0-9a-f]{8}\.js|files\.[0-9a-f]{8}\.json|files-\d+\.[0-9a-f]{8}\.bin|wasm-[\w.-]+\.[0-9a-f]{8}\.wasm)$/
 
 export const hashed = (name: string, bytes: string | Buffer): string => `${ELECTRON_FOLDER}/${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH)}.js`
 
@@ -35,6 +35,8 @@ export interface AppParts {
   processRuntime?: string
   /** The script the program a plugin starts early runs from; left out where no plugin starts one, and where the shim has none. */
   programKernel?: string
+  /** The `.wasm` files the parts import, beside them; left out where they import none. */
+  wasm?: string[]
 }
 
 export interface PartsResult {
@@ -108,6 +110,7 @@ export async function bundleParts (input: { project: Project, electron: Electron
   const place = mainPlaceOf(project, electron)
   /** The sources whose bundle holds the SQLite engine. */
   const engines = new Set<string>()
+  const wasm = new Set<string>()
   const app = await appBundler(project, electron, input.bundle)
   findings.push(...app.findings)
 
@@ -123,6 +126,7 @@ export async function bundleParts (input: { project: Project, electron: Electron
       result = await ask(format)
     }
     for (const file of result.inputs) inputs.add(file)
+    for (const file of result.assets ?? []) wasm.add(`${ELECTRON_FOLDER}/${file}`)
     findings.push(...result.problems)
     for (const note of result.notes) {
       const file = relative(root, real(note.file)).split(sep).join('/')
@@ -182,7 +186,7 @@ export async function bundleParts (input: { project: Project, electron: Electron
     if (input.early === true && scripts.programKernel === undefined) findings.push(warning(words.PROJECT_FILE, words.electronShimNoProgramKernel(input.shim)))
     // Without it the program starts when the app asks.
     const programKernel = input.early === true && scripts.programKernel !== undefined ? { programKernel: copied('program-kernel', scripts.programKernel) } : {}
-    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes, ...processRuntime, ...programKernel }, findings, inputs: [...inputs].sort() }
+    return { parts: { bootText: readFileSync(scripts.boot, 'utf8'), runtime, main, preload, processes, ...processRuntime, ...programKernel, ...(wasm.size === 0 ? {} : { wasm: [...wasm].sort() }) }, findings, inputs: [...inputs].sort() }
   } catch (error) {
     return { findings: [...findings, problem(ELECTRON_FOLDER, words.cannotWrite(ELECTRON_FOLDER, (error as Error).message))], inputs: [...inputs].sort() }
   }

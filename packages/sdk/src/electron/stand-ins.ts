@@ -2,7 +2,8 @@
 // out when the app runs, which no bundler follows, so the shim's plugin, which stands in for a `.node` file a package names,
 // never sees one. Where a bundle holds such a loader, it is bundled again with the loader resolved to a module of the SDK that
 // throws when it is asked for an addon, as the loader itself does where it finds none: a package that has another way takes it,
-// and one that has none stops at the line that needs the addon. Each file that asks a loader is said, with its line.
+// and one that has none stops at the line that needs the addon. A file whose load would stop the app as it starts
+// (`addon-fatal.ts`) is given a stub instead, which throws only when it is used. Each file that asks a loader is said, with its line.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
@@ -12,9 +13,10 @@ import type { Project } from '../project.ts'
 import * as words from '../words.ts'
 
 /** The packages that load a native addon by a path they work out. */
-const LOADERS = ['bindings', 'node-gyp-build', 'node-gyp-build-optional-packages']
+export const LOADERS = ['bindings', 'node-gyp-build', 'node-gyp-build-optional-packages']
 /** Where the module that stands in for them is written, under the project's working folder. */
 const LOADER_FILE = 'electron/addon-loader.cjs'
+const STUB_FOLDER = 'electron/addon-stubs'
 
 /** The module a loader is resolved to: a function that throws, as a loader does that finds no addon, and its two ways to ask for the path alone. */
 const loaderText = (): string => [
@@ -32,6 +34,73 @@ const loaderText = (): string => [
   ''
 ].join('\n')
 
+/**
+ * The module a file is given whose load of an addon would stop the app as it starts: what it asks for is a function with
+ * members and a `prototype`, each made once, so what is only read or extended loads as it does beside the addon; a call or a
+ * `new` throws as the loader does. `then` and `toJSON` are absent, and `INIT_ERROR` is unset as after an addon that loaded.
+ */
+const stubText = (of: string): string => [
+  "'use strict'",
+  '// Written by the Orivon SDK in place of a package that loads a native addon: a bundle holds none.',
+  'const ABSENT = new Set(["then", "toJSON", "__esModule", "INIT_ERROR"])',
+  'const made = new Map()',
+  'let said = false',
+  'function stub (fail) {',
+  '  const members = new Map()',
+  '  return new Proxy(function () {}, {',
+  '    get (target, key, receiver) {',
+  "      if (typeof key === 'symbol' || key in target) return Reflect.get(target, key, receiver)",
+  '      if (ABSENT.has(key)) return undefined',
+  '      if (!members.has(key)) members.set(key, stub(fail))',
+  '      return members.get(key)',
+  '    },',
+  '    apply: fail,',
+  '    construct: fail',
+  '  })',
+  '}',
+  'function load (asked) {',
+  "  const named = typeof asked === 'object' && asked !== null ? asked.bindings : asked",
+  '  if (!made.has(named)) {',
+  '    made.set(named, stub(() => {',
+  `      const error = new Error(${JSON.stringify(`${words.electronAddonAsked}: ${of}: `)} + String(named))`,
+  "      error.code = 'MODULE_NOT_FOUND'",
+  '      if (!said) console.warn(error.message)',
+  '      said = true',
+  '      throw error',
+  '    }))',
+  '  }',
+  '  return made.get(named)',
+  '}',
+  '// Where an addon is asked for by its path alone there is none to answer.',
+  'load.path = load.resolve = (asked) => {',
+  `  throw Object.assign(new Error(${JSON.stringify(`${words.electronAddonAsked}: ${of}: `)} + String(asked)), { code: 'MODULE_NOT_FOUND' })`,
+  '}',
+  'module.exports = load',
+  ''
+].join('\n')
+
+/** The package a file of `node_modules` is of, and else the file by its path in the project. */
+function packageOf (root: string, file: string): string {
+  const inside = file.split(sep).join('/').split('/node_modules/').slice(1).at(-1)?.split('/')
+  return inside === undefined ? relative(root, file).split(sep).join('/') : inside.slice(0, inside[0]?.startsWith('@') === true ? 2 : 1).join('/')
+}
+
+function written (file: string, text: string): string {
+  if (!existsSync(file) || readFileSync(file, 'utf8') !== text) {
+    mkdirSync(join(file, '..'), { recursive: true })
+    writeFileSync(file, text)
+  }
+  return file
+}
+
+/** Each of `files` to the stub written for its package. */
+export function stubModules (project: Project, root: string, files: readonly string[]): Record<string, string> {
+  return Object.fromEntries(files.map((file) => {
+    const of = packageOf(root, file)
+    return [file, written(join(project.stateDir, STUB_FOLDER, `${of.replace(/[^\w.-]+/g, '+')}.cjs`), stubText(of))]
+  }))
+}
+
 /** The loaders among `inputs`, the files a bundle was made from: each by the folder of `node_modules` its package is. */
 export function loadersIn (inputs: readonly string[]): string[] {
   return LOADERS.filter((loader) => inputs.some((file) => file.split(sep).join('/').includes(`/node_modules/${loader}/`)))
@@ -40,17 +109,12 @@ export function loadersIn (inputs: readonly string[]): string[] {
 /** Each of `loaders` to the module that stands in for it, which is written when it is not there. Nothing for no loader. */
 export function loaderAliases (project: Project, loaders: readonly string[]): Record<string, string> {
   if (loaders.length === 0) return {}
-  const file = join(project.stateDir, LOADER_FILE)
-  const text = loaderText()
-  if (!existsSync(file) || readFileSync(file, 'utf8') !== text) {
-    mkdirSync(join(file, '..'), { recursive: true })
-    writeFileSync(file, text)
-  }
+  const file = written(join(project.stateDir, LOADER_FILE), loaderText())
   return Object.fromEntries(loaders.map((loader) => [loader, file]))
 }
 
 /** A warning for each line of `inputs` that asks one of `loaders`, by file and line; `root` is the project's folder as the inputs name it. */
-export function loaderFindings (root: string, inputs: readonly string[], loaders: readonly string[]): Finding[] {
+export function loaderFindings (root: string, inputs: readonly string[], loaders: readonly string[], stubbed: readonly string[] = []): Finding[] {
   if (loaders.length === 0) return []
   const found: Finding[] = []
   for (const file of [...inputs].sort()) {
@@ -62,7 +126,7 @@ export function loaderFindings (root: string, inputs: readonly string[], loaders
     }
     if (!loaders.some((loader) => text.includes(loader))) continue
     for (const load of loadsIn(text)) {
-      if (loaders.includes(load.specifier)) found.push(warning(`${relative(root, file).split(sep).join('/')}:${String(load.line)}`, words.electronAddonLoader(load.specifier)))
+      if (loaders.includes(load.specifier)) found.push(warning(`${relative(root, file).split(sep).join('/')}:${String(load.line)}`, (stubbed.includes(file) ? words.electronAddonStubbed : words.electronAddonLoader)(load.specifier)))
     }
   }
   return found

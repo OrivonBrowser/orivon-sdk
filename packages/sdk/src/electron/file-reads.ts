@@ -1,21 +1,19 @@
-// The files an Electron app's main process, preload and processes read from the app's own folder by a path their code writes
-// out, and that `electron.files` does not list: in Orivon such a file is not in the app's folder, and the read fails with an
-// error that names no file. A read is a use detection's crawl finds in the project's own code (`readFile`, `readFileSync` or
-// `createReadStream` of `fs`, `readFile` of `fs/promises`); its path is the call's first argument as `pathsOf` reads a path:
-// `__dirname` as the SDK's bundle answers it (the folder of the built main for an app its own build bundles, else each file's
-// own), `app.getAppPath()` and `process.cwd()` (the app's folder), `process.resourcesPath` (the folder above it), with
-// `path.join`, `path.resolve`, a template, a `+` and the constants of the file. A `?:` on `process.env.NODE_ENV` takes the side
-// of "production", which every bundle of the app is made with. A path is said only where it has one value and is a file of the
-// project outside `node_modules` that no entry of `electron.files` covers; any other read is left unsaid. The calls that start
-// a process are found the same way (`process-forks.ts`), and read their path as a read of a file is read.
+// The calls of an Electron app's own code that read a file by its path or start a process, and what such a path stands for.
+// The path is the call's first argument as `pathsOf` reads a path: `__dirname` as the SDK's bundle answers it (the folder of
+// the built main for an app its own build bundles, else each file's own), `app.getAppPath()` and `process.cwd()` (the app's
+// folder), `process.resourcesPath` (the folder above it), with `path.join`, `path.resolve`, a template, a `+` and the
+// constants of the file. A `?:` on `process.env.NODE_ENV` takes the side of "production", which every bundle of the app is
+// made with. The reads of files are packed by `auto-files.ts`, and the processes are looked up by `process-forks.ts`.
 import { realpathSync, statSync } from 'node:fs'
-import { isAbsolute, join, posix, relative, sep } from 'node:path'
+import platform, { join, posix, relative, sep } from 'node:path'
+import type { PlatformPath } from 'node:path'
 import ts from 'typescript'
 import { pathsOf } from '../commands/init-electron-paths.ts'
 import { crawl } from '../detect/crawl.ts'
 import type { Entry } from '../detect/entries.ts'
 import { projectResolver } from '../detect/resolve.ts'
 import { scopesOf } from '../detect/scope.ts'
+import { walk } from '../detect/walk.ts'
 import type { Use } from '../detect/types.ts'
 import type { ElectronSettings, Project } from '../project.ts'
 import { APP_PATH, mainPlaceOf } from './app.ts'
@@ -23,10 +21,8 @@ import type { MainPlace } from './app.ts'
 
 /** The members of a module that a use names, by module. */
 export type Members = Readonly<Record<string, readonly string[]>>
-/** The members that read a file by its path. */
-const READS: Members = { 'fs': ['readFile', 'readFileSync', 'createReadStream'], 'fs/promises': ['readFile'] }
 /** What `process.resourcesPath` stands for while a path is read: no folder of this computer, so only its `app` folder comes back to the project. */
-const RESOURCES = '/\0resources'
+export const RESOURCES = '/\u0001resources'
 const PRODUCTION = 'production'
 
 /** A call of the main process, the preload or a process that reads a file or starts a process, with the argument that names it. */
@@ -36,14 +32,6 @@ export interface ReadSite {
   line: number
   role: Use['role']
   argument: ts.Expression
-}
-
-/** A file of the project such a call reads, which `electron.files` does not list, at the first place that reads it. */
-export interface UnlistedRead {
-  /** From the project's folder: the entry to add to `electron.files`. */
-  path: string
-  file: string
-  line: number
 }
 
 function isFile (path: string): boolean {
@@ -65,7 +53,7 @@ function real (path: string): string {
 /** Each call of `tree`, by the line and column a use of it names: its member's name, or the name it calls. */
 function callsOf (tree: ts.SourceFile): Map<string, ts.CallExpression> {
   const calls = new Map<string, ts.CallExpression>()
-  const visit = (node: ts.Node): void => {
+  walk(tree, (node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression
       const at = ts.isPropertyAccessExpression(callee) ? callee.name : ts.isElementAccessExpression(callee) ? callee.argumentExpression : ts.isIdentifier(callee) ? callee : undefined
@@ -74,21 +62,19 @@ function callsOf (tree: ts.SourceFile): Map<string, ts.CallExpression> {
         calls.set(`${String(line + 1)}:${String(character + 1)}`, node)
       }
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  })
   return calls
 }
 
-/** The calls of `members` among `uses` (the reads of a file, unless the caller says), which a crawl of the project at `dir` took from `trees` (by absolute path), with their argument. */
-export function readSites (dir: string, trees: ReadonlyMap<string, ts.SourceFile>, uses: readonly Use[], members: Members = READS): ReadSite[] {
+/** The calls of `members` among `uses` (a page's only when `pages` says so), which a crawl of the project at `dir` took from `trees` (by absolute path), with their argument. */
+export function readSites (dir: string, trees: ReadonlyMap<string, ts.SourceFile>, uses: readonly Use[], members: Members, pages = false): ReadSite[] {
   const realDir = real(dir)
   const shown = (file: string): string => relative(file.startsWith(`${realDir}${sep}`) && !file.startsWith(`${dir}${sep}`) ? realDir : dir, file).split(sep).join('/')
   const byFile = new Map([...trees].map(([file, tree]) => [shown(file), tree]))
   const indexed = new Map<string, Map<string, ts.CallExpression>>()
   const sites: ReadSite[] = []
   for (const use of uses) {
-    if (use.role === 'page' || !use.own || use.member === null || !(members[use.module]?.includes(use.member) ?? false)) continue
+    if ((use.role === 'page' && !pages) || !use.own || use.member === null || !(members[use.module]?.includes(use.member) ?? false)) continue
     const tree = byFile.get(use.file)
     if (tree === undefined) continue
     const calls = indexed.get(use.file) ?? callsOf(tree)
@@ -104,16 +90,56 @@ const isNodeEnv = (node: ts.Expression): boolean =>
   ts.isPropertyAccessExpression(node) && node.name.text === 'NODE_ENV' && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'env' &&
   ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'process'
 
-/** Whether `condition` holds in a bundle made with `process.env.NODE_ENV` "production": a comparison of it with a string, or the negation of one; undefined for any other. */
-function inProduction (condition: ts.Expression): boolean | undefined {
+/** What the const `name` of the file around `from` is given, undefined where there is none. */
+function constant (from: ts.Node, name: string): ts.Expression | undefined {
+  for (let at = from as ts.Node | undefined; at !== undefined; at = at.parent) {
+    if (!ts.isBlock(at) && !ts.isSourceFile(at)) continue
+    for (const statement of at.statements) {
+      if (!ts.isVariableStatement(statement) || (statement.declarationList.flags & ts.NodeFlags.Const) === 0) continue
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration.initializer
+      }
+    }
+  }
+  return undefined
+}
+
+/** Whether `name` is what the file of `from` takes from `electron-is-dev`, which is false in an installed app. */
+const isDevPackage = (from: ts.Node, name: string): boolean => from.getSourceFile().statements.some((statement) =>
+  ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === 'electron-is-dev' && statement.importClause?.name?.text === name) ||
+  /^require\(['"]electron-is-dev['"]\)$/.test(constant(from, name)?.getText() ?? '')
+
+/**
+ * Whether `condition` holds in the installed app, which is packaged and bundled with `process.env.NODE_ENV` "production":
+ * `isPackaged`, `electron-is-dev`, `is.dev`, a comparison of `NODE_ENV` with a string, a const of those, and their `!`, `&&`
+ * and `||`; undefined for any other.
+ */
+export function inProduction (condition: ts.Expression, depth = 0): boolean | undefined {
+  if (depth > 6) return undefined
+  const of = (node: ts.Expression): boolean | undefined => inProduction(node, depth + 1)
   let at = condition
   while (ts.isParenthesizedExpression(at)) at = at.expression
   if (ts.isPrefixUnaryExpression(at) && at.operator === ts.SyntaxKind.ExclamationToken) {
-    const holds = inProduction(at.operand)
+    const holds = of(at.operand)
     return holds === undefined ? undefined : !holds
+  }
+  if (ts.isPropertyAccessExpression(at)) {
+    if (at.name.text === 'isPackaged') return true
+    return at.name.text === 'dev' && ts.isIdentifier(at.expression) && at.expression.text === 'is' ? false : undefined
+  }
+  if (ts.isIdentifier(at)) {
+    if (isDevPackage(at, at.text)) return false
+    const given = constant(at, at.text)
+    return given === undefined ? undefined : of(given)
   }
   if (!ts.isBinaryExpression(at)) return undefined
   const kind = at.operatorToken.kind
+  if (kind === ts.SyntaxKind.AmpersandAmpersandToken || kind === ts.SyntaxKind.BarBarToken) {
+    const decides = kind === ts.SyntaxKind.BarBarToken
+    const [left, right] = [of(at.left), of(at.right)]
+    if (left === decides || right === decides) return decides
+    return left === undefined || right === undefined ? undefined : !decides
+  }
   const equal = kind === ts.SyntaxKind.EqualsEqualsEqualsToken || kind === ts.SyntaxKind.EqualsEqualsToken
   if (!equal && kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken && kind !== ts.SyntaxKind.ExclamationEqualsToken) return undefined
   const other = isNodeEnv(at.left) ? at.right : isNodeEnv(at.right) ? at.left : undefined
@@ -121,16 +147,41 @@ function inProduction (condition: ts.Expression): boolean | undefined {
   return (other.text === PRODUCTION) === equal
 }
 
-/** Whether an entry of `electron.files` covers `path`: the path itself, a folder above it, or the app's whole folder. */
-const covered = (files: readonly string[], path: string): boolean =>
-  files.map((entry) => posix.normalize(entry).replace(/\/+$/, '')).some((entry) => entry === '.' || entry === path || path.startsWith(`${entry}/`))
+const leaves = (statement: ts.Statement): boolean =>
+  ts.isReturnStatement(statement) || ts.isThrowStatement(statement) || (ts.isBlock(statement) && statement.statements.some((one) => ts.isReturnStatement(one) || ts.isThrowStatement(one)))
+
+/** Whether `node` is reached only in an app that is not packaged, so never in the installed app. */
+export function devOnly (node: ts.Node): boolean {
+  for (let at = node; at.parent !== undefined; at = at.parent) {
+    const parent = at.parent
+    if (ts.isIfStatement(parent) && at !== parent.expression) {
+      if (inProduction(parent.expression) === (at === parent.elseStatement)) return true
+    } else if (ts.isConditionalExpression(parent) && at !== parent.condition) {
+      if (inProduction(parent.condition) === (at === parent.whenFalse)) return true
+    } else if (ts.isBinaryExpression(parent) && at === parent.right) {
+      const kind = parent.operatorToken.kind
+      if (kind === ts.SyntaxKind.AmpersandAmpersandToken && inProduction(parent.left) === false) return true
+      if (kind === ts.SyntaxKind.BarBarToken && inProduction(parent.left) === true) return true
+    } else if (ts.isBlock(parent) || ts.isSourceFile(parent)) {
+      for (const before of parent.statements) {
+        if (before === at) break
+        if (ts.isIfStatement(before) && before.elseStatement === undefined && leaves(before.thenStatement) && inProduction(before.expression) === true) return true
+      }
+    }
+  }
+  return false
+}
 
 /** What `value`, a path a site's argument stands for, is from the project's folder: undefined for one outside it, in a package, or no path at all. */
-export function projectPathOf (dir: string, value: string): string | undefined {
-  const written = value.split(sep).join('/')
-  const path = written.startsWith(`${RESOURCES}/app/`) ? written.slice(`${RESOURCES}/app/`.length) : relative(dir, value).split(sep).join('/')
-  return path === '' || path === '..' || path.startsWith('../') || isAbsolute(path) || path.split('/').includes('node_modules') ? undefined : path
+export function projectPathOf (dir: string, value: string, paths: PlatformPath = platform): string | undefined {
+  const written = value.split(paths.sep).join('/')
+  const path = written.startsWith(`${RESOURCES}/app/`) ? written.slice(`${RESOURCES}/app/`.length) : paths.relative(dir, value).split(paths.sep).join('/')
+  return path === '' || path === '..' || path.startsWith('../') || paths.isAbsolute(path) || path.split('/').includes('node_modules') ? undefined : path
 }
+
+/** `projectPathOf` for a value a read is given, which stands for a file of the project only as a full path of this system. */
+export const withinProject = (dir: string, value: string, paths: PlatformPath = platform): string | undefined =>
+  (paths.isAbsolute(value) ? projectPathOf(dir, value, paths) : undefined)
 
 /**
  * The paths each of `sites` stands for, as `pathsOf` reads them. `place` says what `__dirname` answers in main and the preload; a
@@ -144,17 +195,6 @@ export function valuesOf (dir: string, sites: readonly ReadSite[], place: MainPl
   })
 }
 
-/** The files of the project at `dir` that `sites` read and `files` (`electron.files`) does not cover, each once, at its first place. */
-export function unlistedOf (dir: string, sites: readonly ReadSite[], place: MainPlace, files: readonly string[]): UnlistedRead[] {
-  const found = new Map<string, UnlistedRead>()
-  for (const { site, values } of valuesOf(dir, sites, place)) {
-    const path = values.length === 1 && values[0] !== undefined ? projectPathOf(dir, values[0]) : undefined
-    if (path === undefined || found.has(path) || covered(files, path) || !isFile(join(dir, path))) continue
-    found.set(path, { path, file: site.file, line: site.line })
-  }
-  return [...found.values()]
-}
-
 /** What a crawl of the parts of the Electron app `electron` of `project` found, in the project's own files: the uses and the trees they were read from. */
 export function crawlApp (project: Project, electron: ElectronSettings): { uses: Use[], trees: Map<string, ts.SourceFile> } {
   const roles: [string | undefined, Use['role']][] = [[electron.main, 'main'], [electron.preload, 'preload'], ...(electron.processes ?? []).map((path): [string, Use['role']] => [path, 'process'])]
@@ -162,15 +202,4 @@ export function crawlApp (project: Project, electron: ElectronSettings): { uses:
   const trees = new Map<string, ts.SourceFile>()
   const { uses } = crawl(entries, { dir: project.dir, resolver: projectResolver(project.dir), packages: false, trees })
   return { uses, trees }
-}
-
-/** The files the Electron app `electron` of `project` reads from its own folder that `electron.files` does not list, as its parts are now. */
-export function unlistedReads (project: Project, electron: ElectronSettings): UnlistedRead[] {
-  try {
-    const { uses, trees } = crawlApp(project, electron)
-    return unlistedOf(project.dir, readSites(project.dir, trees, uses), mainPlaceOf(project, electron), electron.files ?? [])
-  } catch {
-    // A hint the crawl cannot give is no hint: the build goes on as it would without it.
-    return []
-  }
 }

@@ -22,6 +22,9 @@ export declare function optionsOf (options: Readonly<Record<string, unknown>>): 
 export declare function kindOf (bytes: Uint8Array): 'not-wasm' | 'wasix' | 'wasi' | 'unread'
 export declare function carried (ready: Uint8Array, built: Uint8Array, most: number, zip?: (bytes: Uint8Array) => Uint8Array): { bytes: Uint8Array, gzip: Uint8Array, only: boolean } | undefined
 
+/** A program that an older orivon-shim rewrote ahead, rewritten once more by the one the site is built on; any other file as it is, the same bytes. */
+export declare function renew (bytes: Uint8Array): Promise<Uint8Array>
+
 /**
  * The folder that holds the program's own index.html and its script, for a project with no page of its own. The argument is
  * accepted and unused: the page is the same for every program.

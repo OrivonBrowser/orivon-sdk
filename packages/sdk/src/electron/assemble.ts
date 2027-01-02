@@ -23,6 +23,7 @@ import type { AppLayout } from './app.ts'
 import type { BootConfig } from './boot-config.ts'
 import { BUILT_FILE, bundleParts, hashed, partsRefused } from './bundles.ts'
 import type { AppParts, PartsResult } from './bundles.ts'
+import { autoFiles, composedFor } from './auto-files.ts'
 import { packFiles } from './files-pack.ts'
 import { identityOf } from './identity.ts'
 import { inflatePages } from './inflate.ts'
@@ -34,6 +35,8 @@ export interface AssembleInput {
   /** The folder that holds the built pages, which the site is staged from: the stage writes into it. */
   rawDir: string
   bundle: OwnBundler
+  /** What the manifest declares (`composedFor`): the files the code reads are packed only where it holds `fs`. */
+  capabilities?: unknown
   /** Set by `start`: the boot then shows in the page a main process that opens no window. */
   dev?: boolean
   /** The shim's folder; `shimRoot()` when left out. */
@@ -148,7 +151,7 @@ export async function assemblePort (input: AssembleInput): Promise<Assembled> {
   const shim = input.shim ?? shimRoot()
   const before = refused(project, layoutOf(electron), rawDir, shim)
   if (before.length > 0) return { problems: before, inputs: [] }
-  return placeParts(input, await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim, early: input.plugins?.early !== undefined }))
+  return placeParts({ ...input, capabilities: input.capabilities ?? await composedFor(project) }, await bundleParts({ project, electron, outDir: rawDir, bundle: input.bundle, shim, early: input.plugins?.early !== undefined }))
 }
 
 /**
@@ -164,7 +167,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
   const layout = layoutOf(electron)
   const findings = [...made.findings]
   // The files the app reads by path, packed beside the bundles: the config names their index.
-  const packed = packFiles(project, rawDir)
+  const packed = packFiles(project, rawDir, undefined, autoFiles(project, electron, input.capabilities))
   findings.push(...packed.findings)
 
   const { path: boot, text: bootText } = bootScript(input, layout, parts, packed.files)
@@ -182,7 +185,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       continue
     }
     const text = bytes.toString('utf8')
-    const open = input.plugins?.wasm === true ? letWorkerStart(text, page.path) : { text, findings: [] }
+    const open = letWorkerStart(text, page.path, { program: input.plugins?.wasm === true, imports: parts.wasm !== undefined })
     const held = holdPage(open.text, page.path, boot, fetchLinksFor(parts.bootText))
     findings.push(...open.findings, ...held.findings)
     for (const file of held.files) {
@@ -201,7 +204,7 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       mkdirSync(dirname(join(rawDir, path)), { recursive: true })
       writeFileSync(join(rawDir, path), text)
     }
-    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, parts.programKernel, ...Object.values(parts.processes).map((process) => process.url), ...packed.written])
+    const kept = new Set([boot, parts.runtime, parts.main.url, parts.preload?.url, parts.processRuntime, parts.programKernel, ...Object.values(parts.processes).map((process) => process.url), ...(parts.wasm ?? []), ...packed.written])
     for (const name of readdirSync(join(rawDir, ELECTRON_FOLDER))) {
       const script = name.replace(/\.map$/, '')
       if (BUILT_FILE.test(script) && !kept.has(`${ELECTRON_FOLDER}/${script}`)) rmSync(join(rawDir, ELECTRON_FOLDER, name), { force: true })

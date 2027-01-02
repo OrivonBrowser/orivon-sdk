@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs'
 import type ts from 'typescript'
 import { configTree, typescript } from './config-string.ts'
+import { walk } from './walk.ts'
 
 /** A module of a project to read, with the text to read in place of the file's own when it holds code the framework takes out. */
 export interface ModuleText { file: string, text?: string }
@@ -34,11 +35,7 @@ type Declaration = ts.FunctionDeclaration | ts.ClassDeclaration
 
 const mentionsOf = (t: typeof ts, node: ts.Node | undefined): Set<string> => {
   const names = new Set<string>()
-  const visit = (child: ts.Node): void => {
-    if (t.isIdentifier(child)) names.add(child.text)
-    t.forEachChild(child, visit)
-  }
-  if (node !== undefined) visit(node)
+  if (node !== undefined) walk(node, (child) => { if (t.isIdentifier(child)) names.add(child.text) })
   return names
 }
 

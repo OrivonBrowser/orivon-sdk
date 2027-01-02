@@ -22,7 +22,7 @@ export const keyPath = (folder: string, name: string): string => join(folder, `$
 const statePath = (folder: string, name: string): string => join(folder, `${name}.json`)
 
 /** Written whole beside `path` and renamed over it, readable by its owner alone. */
-function writeAtomic (path: string, bytes: Buffer | string): void {
+export function writeAtomic (path: string, bytes: Buffer | string): void {
   const temporary = `${path}.${String(process.pid)}.tmp`
   writeFileSync(temporary, bytes, { mode: 0o600, flag: 'wx' })
   renameSync(temporary, path)

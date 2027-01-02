@@ -26,6 +26,7 @@ import { parseSource } from './source.ts'
 import { inLargerString, isString, jsxTag, stringTags } from './tags.ts'
 import type { Tag } from './tags.ts'
 import type { Literal } from './types.ts'
+import { walk } from './walk.ts'
 
 export interface ScannedUse {
   module: string
@@ -206,10 +207,27 @@ function readAsValue (name: ts.Identifier): boolean {
   return !ts.isExportSpecifier(parent) && !ts.isQualifiedName(parent)
 }
 
-/** Whether `node` is written inside a type, which the build erases. */
-function inType (node: ts.Node): boolean {
-  for (let at = node.parent; !ts.isSourceFile(at); at = at.parent) if (ts.isTypeNode(at) && !ts.isExpressionWithTypeArguments(at)) return true
-  return false
+/** Whether a node is written inside a type, which the build erases; each ancestor is climbed past once. */
+function typeReader (): (node: ts.Node) => boolean {
+  const known = new Map<ts.Node, boolean>()
+  return (node) => {
+    const passed: ts.Node[] = []
+    let found = false
+    for (let at = node.parent; !ts.isSourceFile(at); at = at.parent) {
+      const answered = known.get(at)
+      if (answered !== undefined) {
+        found = answered
+        break
+      }
+      passed.push(at)
+      if (ts.isTypeNode(at) && !ts.isExpressionWithTypeArguments(at)) {
+        found = true
+        break
+      }
+    }
+    for (const one of passed) known.set(one, found)
+    return found
+  }
 }
 
 /** The uses and loads of `text`, the source of `file`, whose extension says how it is parsed (a page's text is read as JavaScript). */
@@ -218,6 +236,7 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   const template = options.template
   const tree = parseSource(text, file)
   const scopes = scopesOf({ boundElsewhere: template !== undefined })
+  const inType = typeReader()
   const uses: ScannedUse[] = []
   const imports: ScannedImport[] = []
   const computed: { line: number, column: number }[] = []
@@ -273,12 +292,11 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
   /** The innermost node written from `span.start` to `span.end`. */
   const nodeAt = (span: Span): ts.Node | undefined => {
     let found: ts.Node | undefined
-    const visit = (node: ts.Node): void => {
-      if (node.getStart(tree) > span.start || node.end < span.end) return
+    walk(tree, (node) => {
+      if (node.getStart(tree) > span.start || node.end < span.end) return 'skip'
       if (node.getStart(tree) === span.start && node.end === span.end) found = node
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
+      return undefined
+    })
     return found
   }
 
@@ -442,7 +460,6 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       const declaration = scopes.declarationOf(node.left)
       if (declaration !== undefined && ts.isVariableDeclaration(declaration) && declaration.initializer === undefined && !assigned.has(declaration)) assigned.set(declaration, node.right)
     }
-    ts.forEachChild(node, assignments)
   }
 
   const visit = (node: ts.Node): void => {
@@ -465,12 +482,11 @@ export function scanSource (text: string, file: string, options: ScanOptions = {
       const ref = refOf(node, 0)
       if (ref !== undefined && !inType(node)) used(ref, node, node)
     }
-    ts.forEachChild(node, visit)
   }
 
   options.tree?.(tree)
-  assignments(tree)
-  visit(tree)
+  walk(tree, assignments)
+  walk(tree, visit)
   const byPlace = (a: { line: number, column: number }, b: { line: number, column: number }): number => a.line - b.line || a.column - b.column
   uses.push(...implicitBinds())
   return { uses: uses.sort(byPlace), imports: imports.sort(byPlace), ...(computed.length === 0 ? {} : { computed: computed.sort(byPlace) }), ...(forks.length === 0 ? {} : { forks: forks.sort(byPlace) }) }

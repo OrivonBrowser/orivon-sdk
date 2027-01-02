@@ -22,6 +22,7 @@ import { moduleOf, scanSource } from './scan.ts'
 import type { FileScan, ScannedUse, TemplateNames } from './scan.ts'
 import { componentCode, isComponent } from './sfc.ts'
 import { exportedConstants } from './source.ts'
+import { TooDeep } from './parse-file.ts'
 import type { ForkedScript, Literal, Use } from './types.ts'
 
 export interface CrawlOptions {
@@ -199,6 +200,15 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     return kept.scan
   }
 
+  /** `scanOf`, with a file too deep to read named from the project folder. */
+  const readOf = (entry: Entry, side: Side): FileScan => {
+    try {
+      return scanOf(entry, side)
+    } catch (error) {
+      throw error instanceof TooDeep ? new TooDeep(shown(error.file)) : error
+    }
+  }
+
   for (let at = 0; at < queue.length || forkQueue.length > 0; at += 1) {
     if (at === queue.length) queue.push(...forkQueue.splice(0))
     const entry = queue[at] as Walk
@@ -207,7 +217,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     if (walked.has(key)) continue
     walked.add(key)
     if (!isCode(entry)) continue
-    const scan = scanOf(entry, side)
+    const scan = readOf(entry, side)
     const file = shown(entry.file)
     files.add(file)
     if (entry.fork === undefined) reachedWithout.add(file)

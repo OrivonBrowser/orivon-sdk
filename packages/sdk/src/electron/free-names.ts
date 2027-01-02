@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import ts from 'typescript'
 import { scopesOf } from '../detect/scope.ts'
 import { parseSource } from '../detect/source.ts'
+import { walk } from '../detect/walk.ts'
 
 /** What Node gives every module, and what JavaScript has that no library file declares as a variable. */
 const NODE_NAMES = ['require', 'module', 'exports', '__dirname', '__filename', 'process', 'Buffer', 'global', 'setImmediate', 'clearImmediate', 'arguments', 'undefined', 'globalThis']
@@ -83,8 +84,7 @@ function freeReads (tree: ts.SourceFile): Map<string, number> {
   const left = new Set<string>()
   const candidates: ts.Identifier[] = []
   const lifted = new Map<ts.Node, Set<string>>()
-  const stack: ts.Node[] = [tree]
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+  walk(tree, (node) => {
     if (ts.isTypeOfExpression(node)) {
       const asked = skipParens(node.expression)
       if (ts.isIdentifier(asked)) left.add(asked.text)
@@ -106,9 +106,9 @@ function freeReads (tree: ts.SourceFile): Map<string, number> {
     } else if (ts.isIdentifier(node) && node.text !== '' && !names.has(node.text) && reads(node)) {
       candidates.push(node)
     }
-    ts.forEachChild(node, (child) => { stack.push(child) })
-  }
+  })
   const isLifted = (node: ts.Identifier): boolean => {
+    if (lifted.size === 0) return false
     for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) if (lifted.get(at)?.has(node.text) === true) return true
     return false
   }

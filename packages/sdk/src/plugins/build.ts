@@ -4,12 +4,14 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
+import { LINUX_NAME } from '../linux/names.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
 import { buildOf } from './answer.ts'
 import { ensureScratch } from './find.ts'
 import type { LoadedPlugins } from './find.ts'
 import { inPlugin } from './guard.ts'
+import { renewPrograms } from './renew.ts'
 import type { EarlyProgram, Replacement } from './types.ts'
 
 const WASM_MAGIC = Buffer.from([0, 97, 115, 109])
@@ -73,10 +75,13 @@ export async function buildPlugins (project: Project, loaded: LoadedPlugins): Pr
         findings.push(problem(plugin.name, words.pluginNoFileToCopy(path, (error as Error).message)))
       }
     }
+    // The display's own programs are this host's already (`site.js`).
+    const renewed = plugin.name === LINUX_NAME ? { early: answer.early, findings: [] } : await renewPrograms({ name: plugin.name, files: own, early: answer.early, dir: plugin.dir, scratch: ensureScratch(project, plugin.name) })
+    findings.push(...renewed.findings)
     if (own.size > 0) files.set(plugin.name, own)
-    if (answer.early === undefined) continue
+    if (renewed.early === undefined) continue
     if (project.settings.electron === undefined) findings.push(warning(plugin.name, words.pluginEarlyNoElectron))
-    else if (early === undefined) early = { name: plugin.name, program: answer.early }
+    else if (early === undefined) early = { name: plugin.name, program: renewed.early }
     else findings.push(hint(plugin.name, words.pluginEarlyUnused(early.name)))
   }
   // A module a plugin wrote into its scratch is there by now.

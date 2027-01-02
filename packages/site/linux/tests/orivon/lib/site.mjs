@@ -89,7 +89,7 @@ const answers = (port) => new Promise((resolve) => {
 })
 
 export async function preview (project, port) {
-  if (!existsSync(join(project, 'orivon.json'))) throw new Error(`${project} is not a project: no orivon.json`)
+  if (!['orivon.json', 'package.json'].some((name) => existsSync(join(project, name)))) throw new Error(`${project} is not a project: no orivon.json and no package.json`)
   // A project built with its own installed SDK is served by it: another version calls its build changed.
   const own = join(project, 'node_modules/orivon-sdk/bin/orivon-sdk.js')
   const child = spawn(process.execPath, [existsSync(own) ? own : SDK, 'preview', '--quiet', '--port', String(port)], { cwd: project, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -105,7 +105,7 @@ export async function preview (project, port) {
 
 /** Whether the built site's manifest declares anything a person is asked about. */
 export function asksAtInstall (project) {
-  for (const at of ['dist/orivon.json', 'dist/.well-known/orivon.json', 'orivon.json']) {
+  for (const at of ['dist/orivon.json', 'dist/.well-known/orivon.json', 'dist-orivon/.well-known/orivon.json', 'orivon.json']) {
     const file = join(project, at)
     if (existsSync(file)) {
       const { capabilities } = JSON.parse(readFileSync(file, 'utf8'))

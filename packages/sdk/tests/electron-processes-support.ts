@@ -20,7 +20,7 @@ export const PAGE_FILES = ['index.html', 'classic.js', 'module.js']
 
 /** The toy app with an `electron` block of `electron` beside main, preload and page, `manifest` keys at the top, and `extra` written in its folder. */
 export const app = (electron: Readonly<Record<string, unknown>>, extra: Readonly<Record<string, string>> = {}, manifest: Readonly<Record<string, unknown>> = {}): Project =>
-  toyProject({ 'orivon.json': JSON.stringify({ ...manifest, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', ...electron } }), ...extra })
+  toyProject({ 'orivon.json': JSON.stringify({ capabilities: {}, detectPermissions: false, ...manifest, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', ...electron } }), ...extra })
 
 export interface Built { rawDir: string, config: BootConfig, problems: Finding[] }
 

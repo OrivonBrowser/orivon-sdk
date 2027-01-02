@@ -4,6 +4,7 @@
 import ts from 'typescript'
 import { folded } from './fold.ts'
 import { scopesOf } from './scope.ts'
+import { sourceFileOf } from './parse-file.ts'
 import type { Literal } from './types.ts'
 
 function scriptKind (file: string): ts.ScriptKind {
@@ -13,7 +14,7 @@ function scriptKind (file: string): ts.ScriptKind {
   return ts.ScriptKind.JS
 }
 
-export const parseSource = (text: string, file: string): ts.SourceFile => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file))
+export const parseSource = (text: string, file: string): ts.SourceFile => sourceFileOf(ts, file, text, scriptKind(file))
 
 const exported = (statement: ts.Statement): boolean => ts.canHaveModifiers(statement) && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
 

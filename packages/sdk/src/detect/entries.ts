@@ -136,7 +136,7 @@ export function siteFolder (project: Project): string | undefined {
 }
 
 /** The entries of an Electron app: main, the preload and each process, then every script of each page there is yet; `/` in a page's address is the site's root, the folder of the first page. */
-function electronEntries (project: Project, electron: ElectronSettings): Entry[] {
+export function electronEntries (project: Project, electron: ElectronSettings): Entry[] {
   const at = (path: string): string => join(project.dir, path)
   const source = (path: string, role: Use['role']): Entry[] => (existsSync(at(path)) ? [{ file: at(path), role, package: null }] : [])
   const root = at(layoutOf(electron).folder)

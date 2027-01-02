@@ -1,7 +1,7 @@
 // `release ipns` over a project: the key it makes and keeps outside the project, the name it writes in `orivon.json`, the
 // sequence that goes up, what stops it, and the package it writes.
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { publicKeyInName } from '../src/release/ipns.ts'
@@ -15,6 +15,8 @@ const environment = (keys: string): NodeJS.ProcessEnv => ({ ...ENV, ORIVON_KEYS_
 
 const projectName = (root: string): string => (JSON.parse(readFileSync(join(root, 'orivon.json'), 'utf8')) as { ipns: string }).ipns
 
+const now = (): number => Math.floor(Date.now() / 1000)
+
 const stateOf = (keys: string, name: string): { sequence: number, cid: string } => JSON.parse(readFileSync(join(keys, `${name}.json`), 'utf8')) as { sequence: number, cid: string }
 
 function packageIn (out: readonly string[]): { path: string, files: Map<string, Buffer>, manifest: any } {
@@ -27,6 +29,7 @@ describe('release ipns', () => {
   it('builds, makes a key, writes the package, and on the next run keeps the name and raises the sequence', async () => {
     const root = builtCopy()
     const keys = join(temporary(), 'keys')
+    const started = now()
     const first = await run(root, environment(keys), 'release', 'ipns')
     expect(first.code, first.out.join('\n')).toBe(0)
     const name = projectName(root)
@@ -39,7 +42,11 @@ describe('release ipns', () => {
     expect(manifest).toMatchObject({ format: 'orivon-console/1', form: 'full', feeds: [], names: [], addons: [] })
     const car = files.get(`blocks/ipfs-${cid}.car`) as Buffer
     expect(manifest.blocks).toEqual([{ id: `ipfs:${cid}`, protocol: 'ipfs', root: cid, role: 'site', label: 'Built site', pointers: [name], names: [], bytes: expect.any(Number), car: { path: `blocks/ipfs-${cid}.car`, sha256: createHash('sha256').update(car).digest('hex') } }])
-    expect(manifest.ipnsKeys).toEqual([{ id: name, label: 'Built site', value: `/ipfs/${cid}`, sequence: 0, validUntil: expect.any(String), record: { path: `records/${name}.bin` } }])
+    expect(manifest.ipnsKeys).toEqual([{ id: name, label: 'Built site', value: `/ipfs/${cid}`, sequence: expect.any(Number), validUntil: expect.any(String), record: { path: `records/${name}.bin` } }])
+    // The time in seconds, as GitHub's workflow numbers the records it signs.
+    const sequence = manifest.ipnsKeys[0].sequence as number
+    expect(sequence).toBeGreaterThanOrEqual(started)
+    expect(sequence).toBeLessThanOrEqual(now())
     // Ten years, give or take the test's own time.
     expect(Math.abs(Date.parse(manifest.ipnsKeys[0].validUntil) - Date.now() - 87_672 * 3_600_000)).toBeLessThan(600_000)
     // No private key in the package, in any form.
@@ -53,9 +60,9 @@ describe('release ipns', () => {
     expect(second.out).toContain(words.releaseKeyFound)
     expect(projectName(root)).toBe(name)
     const after = packageIn(second.out)
-    expect(after.manifest.ipnsKeys[0].sequence).toBe(1)
+    expect(after.manifest.ipnsKeys[0].sequence).toBeGreaterThan(sequence)
     expect(after.manifest.blocks[0].root).not.toBe(cid)
-    expect(stateOf(keys, name).sequence).toBe(1)
+    expect(stateOf(keys, name).sequence).toBe(after.manifest.ipnsKeys[0].sequence)
     expect(readdirSync(keys).sort()).toEqual([`${name}.json`, `${name}.key`])
   })
 
@@ -118,16 +125,33 @@ describe('release ipns', () => {
     expect(existsSync(join(root, 'dist', 'orivon-release'))).toBe(false)
   })
 
-  it('takes a sequence above any count when the last one is not known, and says so', async () => {
+  it('takes one more than the last sequence when that is above the time, and the time when no last one is kept', async () => {
     const root = frozenCopy()
     const keys = join(temporary(), 'keys')
     expect((await run(root, environment(keys), 'release', 'ipns')).code).toBe(0)
     const name = projectName(root)
+    const ahead = now() + 1_000_000
+    writeFileSync(join(keys, `${name}.json`), JSON.stringify({ sequence: ahead, cid: 'x', validUntil: 'x' }))
+    expect((await run(root, environment(keys), 'release', 'ipns')).code).toBe(0)
+    expect(stateOf(keys, name).sequence).toBe(ahead + 1)
+    writeFileSync(join(keys, `${name}.json`), JSON.stringify({ sequence: 3, cid: 'x', validUntil: 'x' }))
+    expect((await run(root, environment(keys), 'release', 'ipns')).code).toBe(0)
+    expect(stateOf(keys, name).sequence).toBeGreaterThanOrEqual(now() - 60)
     rmSync(join(keys, `${name}.json`))
     const ran = await run(root, environment(keys), 'release', 'ipns')
     expect(ran.code).toBe(0)
-    expect(ran.out.join('\n')).toContain('does not say which record was last')
-    expect(stateOf(keys, name).sequence).toBeGreaterThan(1_700_000_000)
+    expect(ran.out[0]).toBe(words.releaseKeyFound)
+    expect(stateOf(keys, name).sequence).toBeGreaterThanOrEqual(now() - 60)
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('says where the key is that it made and could not name', async () => {
+    const root = frozenCopy()
+    const keys = join(temporary(), 'keys')
+    chmodSync(join(root, 'orivon.json'), 0o444)
+    const ran = await run(root, environment(keys), 'release', 'ipns')
+    expect(ran.code).toBe(1)
+    const [key] = readdirSync(keys)
+    expect(ran.out.at(-1)).toContain(`The key is unused, at ${join(keys, key as string)}`)
   })
 
   it('stops where pack stops, with no key made', async () => {

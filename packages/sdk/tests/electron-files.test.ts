@@ -13,15 +13,15 @@ import { hint, problem, warning } from '../src/findings.ts'
 import type { Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { writeFiles } from './bundle-fixtures.ts'
-import { bootConfig, bootShim, copied, filesIn, projectIn, recordingBundler, toyProject } from './electron-support.ts'
+import { bootConfig, bootShim, copied, filesIn, projectIn, recordingBundler, bareToy, toyProject } from './electron-support.ts'
 import { folder } from './own-bundler-support.ts'
 
 const MIGRATIONS = { 'migrations/001.sql': 'create table a;\n', 'migrations/002.sql': 'create table b;\n', 'migrations/empty.sql': '' }
 const BINARY = Buffer.from([0, 1, 2, 254, 255, 0, 10, 13])
 
-/** The toy app with `files` listed under `electron`, and `extra` written in its folder. */
+/** The toy app with `files` listed under `electron`, and `extra` written in its folder; declared to ask for nothing, so only the listed files are packed (`electron-file-reads.test.ts` holds the others). */
 const listing = (files: unknown, extra: Readonly<Record<string, string>> = {}): Project =>
-  toyProject({ 'orivon.json': JSON.stringify({ electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', files } }), ...extra })
+  toyProject({ 'orivon.json': JSON.stringify({ capabilities: {}, detectPermissions: false, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', files } }), ...extra })
 
 const indexIn = (out: string, url: string): FilesIndex => JSON.parse(readFileSync(join(out, url), 'utf8')) as FilesIndex
 const sha256 = (bytes: string | Buffer): string => createHash('sha256').update(bytes).digest('hex')
@@ -155,7 +155,7 @@ describe('the files an Electron app lists', () => {
 
   it('packs nothing for an app that lists no files, and an index of no file for a listed folder that is empty', () => {
     const out = folder()
-    expect(packFiles(toyProject(), out)).toEqual({ files: null, written: [], findings: [] })
+    expect(packFiles(bareToy(), out)).toEqual({ files: null, written: [], findings: [] })
     expect(packFiles(listing([]), out)).toEqual({ files: null, written: [], findings: [] })
     const empty = listing(['migrations'])
     mkdirSync(join(empty.dir, 'migrations'))
@@ -189,7 +189,7 @@ describe('the files in the Electron stage of a build', () => {
     const packedNames = (): string[] => filesIn(rawDir).filter((file) => file.startsWith('orivon-electron/files'))
     expect(packedNames()).toEqual([changed?.index, ...indexIn(rawDir, changed?.index ?? '').parts.map((part) => part.url)].sort())
 
-    writeFileSync(join(project.dir, 'orivon.json'), JSON.stringify({ electron: { main: 'main.js', preload: 'preload.js', page: 'index.html' } }))
+    writeFileSync(join(project.dir, 'orivon.json'), JSON.stringify({ capabilities: {}, detectPermissions: false, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html' } }))
     const after = await assemblePort({ project: projectIn(project.dir), rawDir, bundle: recordingBundler(), shim })
     expect(after.problems).toEqual([])
     expect(bootConfig(rawDir).files).toBeNull()

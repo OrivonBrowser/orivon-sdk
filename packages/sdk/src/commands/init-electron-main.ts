@@ -1,17 +1,15 @@
 // What an Electron app's main process and preload show of themselves, read with detection's crawl and parser: main and
 // every file of the project it imports, for its ipcMain handlers, the pages its windows load, the preload each window names
 // (each as the paths the code writes out) and the schemes it serves itself (`protocol.handle`, `protocol.register*Protocol`),
-// with the page each handler names; and the preload with its imports, for the names it gives the page's window.
-// Both give the calls that read a file by its path (`electron/file-reads.ts`). The crawl keeps to the app's own files, so no
-// package they import is read, and each file is read and parsed once.
+// with the page each handler names; and the preload with its imports, for the names it gives the page's window. The crawl keeps
+// to the app's own files, so no package they import is read, and each file is read and parsed once.
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { crawl } from '../detect/crawl.ts'
+import { walk } from '../detect/walk.ts'
 import { keyOf } from '../detect/fold.ts'
 import { projectResolver } from '../detect/resolve.ts'
 import type { Use } from '../detect/types.ts'
-import { readSites } from '../electron/file-reads.ts'
-import type { ReadSite } from '../electron/file-reads.ts'
 import { inProject } from './init-electron-configs.ts'
 import { HOLE, Reader } from './init-electron-eval.ts'
 import type { Module } from './init-electron-eval.ts'
@@ -25,8 +23,6 @@ export interface MainRead {
   loads: { kind: 'file' | 'url', values: string[] }[]
   /** Each `webPreferences.preload`, where it is written (project-relative) and the paths it stands for. */
   preloads: { file: string, line: number, values: string[] }[]
-  /** Each call that reads a file by its path. */
-  reads: ReadSite[]
   /** Each scheme main serves itself, lowercased, with the page of the project its handler names, where it names one. */
   served: { scheme: string, page?: string, folder?: string }[]
   /** Whether a window loads an address of the web. */
@@ -41,13 +37,13 @@ const SERVES = /^(?:handle|register(?:File|Buffer|String|Stream|Http)Protocol)$/
 const LOADS: Readonly<Record<string, 'file' | 'url'>> = { loadFile: 'file', loadURL: 'url' }
 
 /** The project's own files reached from `file`, the entry of `role`, each with the tree the crawl parsed it into (`file` first, the rest by path), and the uses they hold. */
-function crawled (root: string, file: string, role: Use['role']): { trees: [string, ts.SourceFile][], uses: Use[], reads: ReadSite[] } {
+function crawled (root: string, file: string, role: Use['role']): { trees: [string, ts.SourceFile][], uses: Use[] } {
   const trees = new Map<string, ts.SourceFile>()
   const { uses } = crawl([{ file, role, package: null }], { dir: root, resolver: projectResolver(root), packages: false, trees })
   const shown = (one: string): string => relative(root, one).split(sep).join('/')
   const rest = [...trees].filter(([one]) => one !== file).sort(([a], [b]) => (shown(a) < shown(b) ? -1 : 1))
   const first = trees.get(file)
-  return { trees: first === undefined ? rest : [[file, first], ...rest], uses, reads: readSites(root, trees, uses) }
+  return { trees: first === undefined ? rest : [[file, first], ...rest], uses }
 }
 
 /** Whether `property` is the `preload` of a `webPreferences` object. */
@@ -72,7 +68,7 @@ function servesScheme (call: ts.CallExpression): boolean {
 function pageOfHandler (handler: ts.Node, mod: Module, reader: Reader, root: string): { page?: string, folder?: string } {
   const pages: string[] = []
   const folders: string[] = []
-  const visit = (node: ts.Node): void => {
+  walk(handler, (node) => {
     if (ts.isTemplateExpression(node) || ts.isCallExpression(node) || ts.isIdentifier(node) || (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
       const values = reader.texts(node, mod).map((value) => value.replace(/^file:\/\//, '')).filter((value) => isAbsolute(value))
       for (const value of values) {
@@ -82,11 +78,10 @@ function pageOfHandler (handler: ts.Node, mod: Module, reader: Reader, root: str
         if (hole === -1 && /\.html?$/i.test(found)) pages.push(found)
         else if (!basename(found).includes('.')) folders.push(found)
       }
-      if (values.length > 0) return
+      if (values.length > 0) return 'skip'
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(handler)
+    return undefined
+  })
   // The folder main runs in, joined with the request, is where every file of the app is: it says of no page.
   const named = folders.find((folder) => resolve(root, folder) !== mod.dirname)
   const page = pages[0] ?? (named === undefined ? undefined : `${named}/index.html`)
@@ -102,7 +97,7 @@ const SERVE_PACKAGE = 'electron-serve'
  * holds what the names a build tool puts in main stand for, and `appPath` is what `app.getAppPath()` answers.
  */
 export function readMain (root: string, main: string, dirnameOf: (file: string) => string, globals: ReadonlyMap<string, string> = new Map(), appPath = root): MainRead {
-  const { trees, uses, reads } = crawled(root, main, 'main')
+  const { trees, uses } = crawled(root, main, 'main')
   const program = { ...programOf(root, globals, dirnameOf, new Map(trees)), appPath }
   const reader = new Reader(program)
   const loads: MainRead['loads'] = []
@@ -112,7 +107,7 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
     const mod = program.open(file)
     if (mod === undefined) continue
     const { tree } = mod
-    const visit = (node: ts.Node): void => {
+    walk(tree, (node) => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && Object.hasOwn(LOADS, node.expression.name.text) && node.arguments[0] !== undefined) {
         loads.push({ kind: LOADS[node.expression.name.text] as 'file' | 'url', values: reader.texts(node.arguments[0], mod) })
       } else if (ts.isCallExpression(node) && servesScheme(node) && node.arguments[0] !== undefined) {
@@ -129,20 +124,18 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
         const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
         preloads.push({ file: relative(root, file).split(sep).join('/'), line, values: reader.texts(value, mod).filter((text) => !text.includes(HOLE)) })
       }
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
+    })
   }
   const remote = loads.some((load) => load.values.some((value) => /^https:\/\/(?!localhost|127\.)/i.test(value)))
-  return { handlers: uses.filter((use) => use.module === 'electron' && use.member !== null && HANDLERS.has(use.member)).length, loads, preloads, reads, served, remote, electron: uses.some((use) => use.module === 'electron') }
+  return { handlers: uses.filter((use) => use.module === 'electron' && use.member !== null && HANDLERS.has(use.member)).length, loads, preloads, served, remote, electron: uses.some((use) => use.module === 'electron') }
 }
 
 /**
  * The names the preload at `preload` (absolute), and the project's files it imports, give the page's window through
- * `contextBridge.exposeInMainWorld`, and the calls among them that read a file by its path.
+ * `contextBridge.exposeInMainWorld`.
  */
-export function exposedBy (root: string, preload: string): { names: string[], reads: ReadSite[] } {
-  const { uses, reads } = crawled(root, preload, 'preload')
+export function exposedBy (root: string, preload: string): { names: string[] } {
+  const { uses } = crawled(root, preload, 'preload')
   const names = uses.filter((use) => use.module === 'electron' && use.member === 'contextBridge.exposeInMainWorld').map((use) => use.args[0])
-  return { names: [...new Set(names.filter((name): name is string => typeof name === 'string'))], reads }
+  return { names: [...new Set(names.filter((name): name is string => typeof name === 'string'))] }
 }

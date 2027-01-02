@@ -67,7 +67,13 @@ export interface PluginSetup {
 export interface Replacement { readonly file: string, readonly since?: number }
 
 export interface PluginBuild {
-  /** By path below the plugin's folder: the bytes, or the absolute path of a file to copy. */
+  /**
+   * By path below the plugin's folder: the bytes, or the absolute path of a file to copy. A `.wasm` program that an older
+   * orivon-shim rewrote ahead (`wasix-runnable.mjs`) is rewritten once more, for what the host has learnt since: its new SHA-256
+   * then takes the old one's place in the other files, in `scratch` and in `early`, and a `SOURCE.txt` among the files says so at
+   * its end. It stays as it is where the package's or the site's `SOURCE.txt` names its SHA-256, where a script or a page of the
+   * package has that written in it, and where it is told in pieces (`"sums"`).
+   */
   readonly files?: Readonly<Record<string, string | Uint8Array>>
   /** The program the app starts first, started while the page still loads. Its values are what the app's `spawn` of it will say. */
   readonly early?: EarlyProgram

@@ -1,8 +1,8 @@
-# Opens programs written for Linux with a window in Orivon on every system: the sites are made on Linux with this
-# checkout's orivon-sdk, then each system opens them in a tab of the browser twice over: in the package of its newest
+# Opens programs written for Linux with a window, and sites of Node.js projects, in Orivon on every system: the sites are
+# made on Linux with this checkout's orivon-sdk, then each system opens them in a tab of the browser twice over: in the package of its newest
 # release, and in a build of its public main. What a run saw, its pictures and each result.json, is kept as an artifact.
 # See packages/site/linux/tests/systems/README.md.
-name: Linux windows everywhere
+name: Linux windows and Node.js everywhere
 
 on:
   workflow_dispatch:

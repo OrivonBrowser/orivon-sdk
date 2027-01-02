@@ -9,8 +9,9 @@ import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import * as words from '../words.ts'
 import type { LateHandler, RepeatedHandler } from '../words.ts'
+import { movedDataFrame } from './page-data-frame.ts'
 import { earlyFile } from './page-early.ts'
-import { readFrame, refusedObject } from './page-frame.ts'
+import { readFrame, readFrameText, refusedObject } from './page-frame.ts'
 import { MARKER, compiles, eventOf, isWindowEvent, lateHandlers, markerOf, repeatedHandlers } from './page-handlers.ts'
 import type { HandlerRow } from './page-handlers.ts'
 import { addressFormOf, baseFolder, fileAddress, folderOf, isManifestLink, leadsTo, leadsToManifest, loadsCode, manifestHref, placeTag, selfInPolicy, stemOf, visitorGaps } from './page-head.ts'
@@ -54,6 +55,8 @@ export interface PageOptions {
   placedScript?: string
   /** Set when the text placed loads a stylesheet and an image that are files of the site: a meta policy that would refuse them is warned of. */
   loadsSheetAndImage?: boolean
+  /** Set by a caller that says what the text holds as it is written: a frame whose page is in a `data:` address is then left, and said. */
+  keepDataFrames?: boolean
 }
 
 export interface PageFile {
@@ -86,13 +89,15 @@ interface TagEdit {
   add: string[]
   /** For a script: where its text ends, which goes with the text itself. */
   contentEnd?: number
+  /** For a frame: attributes written straight after the tag's name, ahead of any the page wrote, so a browser reads these. */
+  first?: string
   /** For a script that is one of a run and not its first: the whole element goes, its text being in the file of the first. */
   dropped?: true
 }
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
-/** Whether a path is a file this module writes for the inline scripts it moves: `inline.<12 hex>.js`, named by its text, in the folder its page's addresses resolve against. */
-export const isInlineFile = (path: string): boolean => /(?:^|\/)inline\.[0-9a-f]{12}\.js$/.test(path)
+/** Whether a path is a file this module writes for the inline scripts it moves: `inline.<12 hex>.js`, or `frame.<12 hex>.js` for one of a frame's page,, named by its text, in the folder its page's addresses resolve against. */
+export const isInlineFile = (path: string): boolean => /(?:^|\/)(?:inline|frame)\.[0-9a-f]{12}\.js$/.test(path)
 /** Whether a path is a file this module writes for a page: one that holds moved inline scripts, or its early file (the handlers of its elements, the window and <html> included). */
 export const isFittedFile = (path: string): boolean => isInlineFile(path) || /\.early\.[0-9a-f]{12}\.js$/.test(path)
 const BLANK = /[ \t\n\f\r]/
@@ -114,6 +119,8 @@ interface State {
   /** The form of the addresses written of the SDK's own: the link to the manifest, the visitor page's tags and the files put beside the page. */
   form: AddressForm
   tags: Map<PageElement, TagEdit>
+  /** The frames whose page moved from a `data:` address to `srcdoc`, with the page each now holds. */
+  frames: Map<PageElement, string>
   /** The scripts of the page that move to a file, in the order of the page: `placeScripts` puts them in files once the page is read. */
   moved: MovedScript[]
   files: Map<string, string>
@@ -203,11 +210,29 @@ function tagSplices (source: string, element: PageElement, open: Span, edit: Tag
     const separate = from < span.start && next !== undefined && !BLANK.test(next) && next !== '>' && next !== '/'
     splices.push({ from, to: span.end, text: separate ? ' ' : '', rank: 4 })
   }
+  if (edit.first !== undefined) splices.push({ from: nameEnd, to: nameEnd, text: edit.first, rank: 3 })
   const kept = [...element.spans].filter(([name]) => !edit.remove.has(name)).map(([, span]) => span.end)
   const insertAt = kept.length === 0 ? nameEnd : Math.max(...kept)
   if (edit.add.length > 0) splices.push({ from: insertAt, to: insertAt, text: edit.add.join(''), rank: 4 })
   if (edit.contentEnd !== undefined) splices.push({ from: open.end, to: edit.contentEnd, text: '', rank: 4 })
   return splices
+}
+
+/** The frames whose page is written in a `data:` address and holds scripts, given that page in `srcdoc` with the scripts in files (`page-data-frame.ts`). */
+function moveDataFrames (state: State): void {
+  for (const element of state.page.elements) {
+    const open = element.open
+    if (open === undefined || !element.html || element.name !== 'iframe') continue
+    const folder = folderAt(state, open.start)
+    const moved = movedDataFrame(element, (name) => fileAddress(name, folder, state.form))
+    if (moved === undefined) continue
+    for (const [name, text] of moved.files) state.files.set(`${folder}${name}`, text)
+    const edit = tagOf(state, element)
+    for (const attribute of moved.remove) if (element.attrs.has(attribute)) edit.remove.add(attribute)
+    edit.first = moved.first
+    state.frames.set(element, moved.page)
+    note(state, open.start, hint(state.path, words.pageFrameMoved(state.page.lineAt(open.start), moved.files.size)))
+  }
 }
 
 /** The early file beside the page, named from the page and the digest of its text, in the folder that the page's relative addresses resolve against at `offset`; it holds rows. */
@@ -316,7 +341,8 @@ function sayFramesAndObjects (state: State): void {
     const open = element.open
     if (open === undefined || !element.html) continue
     if (element.name === 'iframe') {
-      const read = readFrame(element)
+      const moved = state.frames.get(element)
+      const read = moved === undefined ? readFrame(element) : readFrameText(element, 'data', moved)
       if (read === undefined) continue
       const at = element.spans.get(read.where === 'srcdoc' ? 'srcdoc' : 'src')?.start ?? open.start
       note(state, at, warning(state.path, words.pageFrame(state.page.lineAt(at), read.where, read.things, read.inside)))
@@ -339,7 +365,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
   const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
   const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
   const form = options.form ?? addressFormOf(page.elements, source, base, baseDir)
-  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), moved: [], files: new Map(), rowFiles: new Set(), found: [] }
+  const state: State = { source, path, page, folder, stem: stemOf(path), base, baseDir: baseDir ?? folder, editable: baseDir !== undefined, form, tags: new Map(), frames: new Map(), moved: [], files: new Map(), rowFiles: new Set(), found: [] }
   if (base?.open !== undefined && baseDir === undefined) note(state, base.open.start, warning(path, words.pageBaseOutside(page.lineAt(base.open.start), base.attrs.get('href') ?? '')))
 
   /** The rows of the early file, by marker, and how many attributes they were taken from. */
@@ -400,6 +426,7 @@ export function fitPage (text: string, path: string, options: PageOptions = {}):
     moved += inTemplates
     for (const element of page.templated) if (!element.declared) noteRepeated(element)
     saySkippedScripts(state)
+    if (options.keepDataFrames !== true) moveDataFrames(state)
     sayFramesAndObjects(state)
   }
 

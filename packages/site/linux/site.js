@@ -5,7 +5,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { AHEAD_FILE, APP, inPack, aheadList, asksForFonts, CACHE_DIR, compose, FONT_DIR, fonts, KEYBOARD, keyboard, MOST_BYTES, MOST_FILES, served as servedFile, walk } from './serve/files.js'
 import { mismatch } from './serve/linked.js'
 import { asksForCompose, asksForKeyboardFolder, isModule, makesKeymaps, records, startsPrograms, unlinkedGl, usesGlib, usesVulkan } from './serve/needs.js'
@@ -14,6 +13,7 @@ import { imports } from './serve/imports.js'
 import { carried, MOST_ASSET, strip } from './serve/small.js'
 import { packed, pattern } from './serve/packs.js'
 import { measure } from './serve/measure.js'
+import { isReady, madeReady, renewed } from './serve/ready.js'
 import * as words from './serve/words.js'
 import * as x11 from './serve/x11.js'
 import { builtDir, libraryFolder, pageFolder } from './tool/pages.js'
@@ -21,11 +21,9 @@ import { ensureRuntime, ensureX11Runtime } from './tool/runtime.js'
 import { SETS } from './tool/sets.js'
 
 export { carried }
-/** The program rewritten once here, so that no start has to and the browser compiles it while it arrives. */
-async function madeReady (/** @type {Uint8Array} */ small, /** @type {string} */ built) {
-  const { runnable } = await import(pathToFileURL(join(built, 'lib/runnable.js')).href)
-  return /** @type {Uint8Array} */ (runnable(small))
-}
+
+/** A program a site carries beside its own, as `renewed` of serve/ready.js has it. */
+export const renew = async (/** @type {Uint8Array} */ bytes) => isReady(bytes) ? await renewed(bytes, await builtDir()) : bytes
 
 /** @typedef {{ level: 'problem' | 'warning' | 'hint', file: string, what: string }} Finding */
 
@@ -135,7 +133,7 @@ async function build (app, ready) {
   // A program the rewriting cannot read is served as it was built: its start says what is wrong with it. One that an X
   // server runs is a file of that family, so it is only made small.
   const small = kind === 'unread' ? bytes : strip(bytes)
-  const shipped = kind === 'unread' || forX !== undefined ? small : await madeReady(small, built).catch(() => small)
+  const shipped = kind === 'unread' ? small : forX !== undefined ? await renewed(small, built) : await madeReady(small, built).catch(() => small)
   const served = /** @type {Record<string, Uint8Array>} */ ({ 'app.wasm': shipped })
   const files = /** @type {any[]} */ ([])
   const env = /** @type {Record<string, string>} */ ({})
@@ -163,7 +161,7 @@ async function build (app, ready) {
       const wrong = isModule(content) ? mismatch(content) : undefined
       if (wrong !== undefined) return { findings: [problem(`${shownFolder}/${file}`, wrong)] }
       if (isModule(content)) modules.push(content)
-      serve(`${APP}/${name}/${file}`, content)
+      serve(`${APP}/${name}/${file}`, await renewed(content, built))
     }
     // libxkbcommon looks at the path it was built with: a folder that carries the keyboard data is named to it.
     if (walked.files.some((file) => file.startsWith('X11/xkb/'))) env.XKB_CONFIG_ROOT ??= `${APP}/${name}/X11/xkb`

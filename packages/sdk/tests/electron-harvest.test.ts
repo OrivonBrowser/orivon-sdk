@@ -2,8 +2,9 @@
 // its own: webpack's DefinePlugin, EnvironmentPlugin and resolve.alias, Vite's define, resolve.alias and import.meta.env,
 // electron-vite's two sections, and the names Electron Forge's plugins define. Each fixture is a small app with a stand-in for
 // the tool its config loads; a config that throws, ends its process or never answers is a warning, and the build goes on.
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { APP_PATH } from '../src/electron/app.ts'
 import { bundleParts } from '../src/electron/bundles.ts'
@@ -349,5 +350,61 @@ describe('the parts of an app that has such a config', () => {
     expect(asked['process'], 'a process the app starts reads the constants and the names main reads').toEqual({ define: { PART: '"main"', 'process.env.NODE_ENV': '"production"' }, alias: { '@lib': `${project.dir}/src/lib` } })
     expect(made.findings[0], 'what the config gave is said before anything of a bundle').toEqual({ level: 'hint', file: 'webpack.config.js', what: words.electronHarvestDefine('main', 'PART', '"main"') })
     expect(bundle.asked).toHaveLength(3)
+  })
+})
+
+describe('a config that reads __dirname, __filename and import.meta.url in an ES module', () => {
+  const beside = [
+    "import { fileURLToPath } from 'node:url'",
+    'const own = fileURLToPath(import.meta.url)',
+    "export const NAMED = JSON.stringify([__dirname.endsWith('build'), __filename === own])",
+    "export const SHARED = __dirname + '/shared'",
+    ''
+  ].join('\n')
+
+  it('is read by the Vite of the app, which gives each file of the project its own', async () => {
+    const config = [
+      "import { defineConfig } from 'vite'",
+      "import { fileURLToPath } from 'node:url'",
+      "import { NAMED, SHARED } from './build/beside.mjs'",
+      'export default defineConfig({',
+      "  build: { rollupOptions: { input: ['src/main.js', 'src/preload.js'] } },",
+      "  define: { NAMED, OWN: JSON.stringify(__filename === fileURLToPath(import.meta.url) && __filename.endsWith('vite.config.mjs')) },",
+      "  resolve: { alias: { '@shared': SHARED, '@here': __dirname + '/src' } }",
+      '})',
+      ''
+    ].join('\n')
+    const { project, electron } = app({ 'vite.config.mjs': config, 'build/beside.mjs': beside })
+    mkdirSync(join(project.dir, 'node_modules'), { recursive: true })
+    symlinkSync(realpathSync(fileURLToPath(new URL('../../../node_modules/vite', import.meta.url))), join(project.dir, 'node_modules/vite'), 'junction')
+    const { main, findings } = await harvestApp(project, electron)
+    expect(lines(findings, 'warning')).toEqual([])
+    expect(main.define).toMatchObject({ NAMED: '[true,true]', OWN: 'true' })
+    expect(main.alias).toEqual({ '@shared': `${project.dir}/build/shared`, '@here': `${project.dir}/src` })
+  })
+
+  it('is read by the electron-vite of the app, with its temporary file in the folder of the SDK', async () => {
+    const tool = {
+      'node_modules/electron-vite/package.json': '{ "name": "electron-vite", "version": "0.0.0", "type": "module", "exports": { ".": { "import": "./index.js" } } }',
+      'node_modules/electron-vite/index.js': 'export async function loadConfigFromFile (env, file, root) { return { config: { main: { define: { LOADED: JSON.stringify([env.command, file, root]) } } } } }\n'
+    }
+    const { project, electron } = app({ ...tool, 'electron.vite.config.mjs': 'export default { at: __dirname }\n' })
+    const { main, findings } = await harvestApp(project, electron)
+    expect(lines(findings, 'warning')).toEqual([])
+    expect(JSON.parse(main.define['LOADED'] as string)).toEqual(['build', join(project.dir, 'electron.vite.config.mjs'), join(project.dir, '.orivon')])
+  })
+})
+
+describe('a config whose Vite cannot load', () => {
+  it.each([
+    ['fails as it is imported', "throw new Error('the native part is not installed')\n"],
+    ['fails as it reads the config', "export async function loadConfigFromFile () { throw new Error('the native part is not installed') }\n"]
+  ])('is imported as it is, where Vite %s', async (_name, code) => {
+    const tool = { 'node_modules/vite/package.json': '{ "name": "vite", "version": "0.0.0", "type": "module", "exports": "./index.js" }', 'node_modules/vite/index.js': code }
+    const config = "export default { define: { PLAIN: '\"read\"' }, build: { ssr: 'src/main.js' } }\n"
+    const { project, electron } = app({ ...tool, 'vite.config.mjs': config })
+    const { main, findings } = await harvestApp(project, electron)
+    expect(lines(findings, 'warning')).toEqual([])
+    expect(main.define['PLAIN']).toBe('"read"')
   })
 })

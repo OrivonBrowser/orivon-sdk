@@ -57,6 +57,9 @@ export function toyProject (files: Readonly<Record<string, string>> = {}): Proje
   return projectIn(dir)
 }
 
+/** The toy app declared to ask for nothing: none of what its code reads is packed (`auto-files.ts`), for a test of another part of the stage. */
+export const bareToy = (): Project => toyProject({ 'orivon.json': JSON.stringify({ name: 'Toy notes', capabilities: {}, detectPermissions: false, electron: { main: 'main.js', preload: 'preload.js', page: 'index.html' } }) })
+
 export function projectIn (dir: string): Project {
   const { project, findings } = loadProject(dir)
   if (project === undefined) throw new Error(`the fixture is no project: ${findings.map((finding) => finding.what).join(' | ')}`)

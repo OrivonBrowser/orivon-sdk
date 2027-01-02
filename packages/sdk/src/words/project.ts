@@ -49,3 +49,6 @@ export const composeNotDeclared = (permission: string, value: string | null): st
 export const composeElectronNeedsFiles =
   'needs fs, which the capabilities in orivon.json leave out, and an Electron app that lists files writes them to a private folder before its main file runs, so this one would never start: add "fs": {} there'
 export const projectIpns = (value: unknown): string => `ipns must be an IPNS name, k51 and 59 more characters, as orivon-sdk release ipns writes it; got ${shown(value)}`
+
+/** A file whose code nests deeper than its parser's stack reads, which the sentence follows. */
+export const nestedTooDeep = 'is nested too deep for its parser to read, as thousands of `else if` or `?:` in one chain are: split the chain, or build from the source it was minified from'

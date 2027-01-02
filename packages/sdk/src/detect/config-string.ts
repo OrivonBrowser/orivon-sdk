@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { sourceFileOf } from './parse-file.ts'
 import type ts from 'typescript'
 
 let loaded: typeof ts | undefined
@@ -57,7 +58,7 @@ export function configFiles (dir: string, names: readonly string[]): { name: str
 export function configTree (name: string, text: string): ts.SourceFile {
   const t = typescript()
   const kind = /\.[cm]?ts$/i.test(name) ? t.ScriptKind.TS : /\.tsx$/i.test(name) ? t.ScriptKind.TSX : /\.jsx$/i.test(name) ? t.ScriptKind.JSX : t.ScriptKind.JS
-  return t.createSourceFile(name, text, t.ScriptTarget.Latest, true, kind)
+  return sourceFileOf(t, name, text, kind)
 }
 
 /** The string the first of the configuration files `names` that `dir` holds sets `key` to, on the object it exports. */

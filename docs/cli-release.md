@@ -17,6 +17,17 @@ orivon-sdk pack [--kubo] [--config <path>]
 ## `release`
 
 ```
+orivon-sdk release github-ipns [--yes] [--repo <owner/name>] [--pull-request] [--config <path>]
+```
+
+> set up publishing by GitHub, with a key kept online by GitHub, and write the first file to upload
+
+- **Writes:** what `release ipns` writes, `.github/workflows/orivon.yml` at the root of the git repository, and the secret `ORIVON_IPNS_KEY` of the GitHub repository, through `gh`. With `--pull-request`, the workflow alone.
+- **`--yes`:** answers the question that puts the key online. **`--repo`:** the repository, when `origin` is not it.
+- **Exit 1:** No to the question; what stops `release ipns`; no git repository or GitHub remote; more than one `orivon.json`; a secret there while `ipns` is not; a signing key of the workflow for another name, or releases that cannot be read; or a secret that could not be sent, with the workflow and the `.zip` written.
+- **Exit 2:** no terminal to ask in and no `--yes`, or a `--repo` that is not `owner/name`.
+
+```
 orivon-sdk release ipns [--config <path>]
 ```
 
@@ -24,7 +35,7 @@ orivon-sdk release ipns [--config <path>]
 
 - **Writes:** `orivon-release/<name>-<date>.orivon-console.zip`, and what `build` or `hash` writes. The first run makes the IPNS key in `~/.orivon/ipns` (`ORIVON_KEYS_DIR` names another folder) and writes `ipns` into `orivon.json`. It adds `orivon-release/` to a `.gitignore` the project has.
 - **Exit 1:** what stops `build` or `pack`, or a project whose `ipns` names a key this computer does not hold.
-- **Exit 2:** a target other than `ipns`, or none.
+- **Exit 2:** a target other than the two, or none.
 - **Keep the key file:** [site-release.md](site-release.md#keep-the-key).
 
 ---

@@ -6,12 +6,13 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { addPlugin, express } from './node.mjs'
 import { PROJECTS } from './projects.mjs'
 import { SITES } from './sites.mjs'
 
 const SDK = fileURLToPath(new URL('../../../../sdk/bin/orivon-sdk.js', import.meta.url))
 // What the site is served from: the project's sources stay behind, with the build's own folder.
-const KEPT = ['orivon.json', 'package.json', 'program', 'dist', '.orivon']
+const KEPT = ['orivon.json', 'package.json', 'program', 'dist', 'dist-orivon', '.orivon']
 
 const [out, ...only] = process.argv.slice(2)
 if (out === undefined) {
@@ -41,9 +42,10 @@ for (const site of SITES.filter((each) => only.length === 0 || only.includes(eac
       for (const left of ['node_modules', 'package-lock.json']) rmSync(join(dir, left), { recursive: true, force: true })
       mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
       writeFileSync(join(dir, 'node_modules/.bin/orivon-sdk'), `#!/bin/sh\nexec '${process.execPath}' '${SDK}' "$@"\n`, { mode: 0o755 })
+      if (site.node === true) await addPlugin(dir, join(work, 'downloads/node'))
     } else {
       mkdirSync(dir)
-      await PROJECTS[site.name]({ dir, downloads: join(work, 'downloads', site.name), sdk: (args, env) => sdk(args, env) })
+      await { ...PROJECTS, 'express-sh': express }[site.name]({ dir, downloads: join(work, 'downloads', site.node === true ? 'node' : site.name), sdk: (args, env) => sdk(args, env) })
     }
     const built = spawnSync(process.execPath, [SDK, 'build'], { cwd: dir, stdio: 'inherit' })
     if (built.status !== 0) throw new Error(`orivon-sdk build ended with ${built.status ?? built.signal}`)
@@ -51,6 +53,8 @@ for (const site of SITES.filter((each) => only.length === 0 || only.includes(eac
     rmSync(to, { recursive: true, force: true })
     mkdirSync(to, { recursive: true })
     for (const name of KEPT) if (existsSync(join(dir, name))) cpSync(join(dir, name), join(to, name), { recursive: true, dereference: true })
+    // The plugin says where the site stands and how it is served.
+    if (site.node === true) cpSync(join(dir, 'node_modules/orivon-node-wasm'), join(to, 'node_modules/orivon-node-wasm'), { recursive: true })
     entry.built = true
   } catch (error) {
     entry.error = String(error.message ?? error).slice(0, 2000)

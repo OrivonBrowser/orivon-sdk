@@ -182,7 +182,7 @@ describe('a path the person picked', () => {
   // `src/shim/fs/tests/picked-support-note.test.ts` runs every synchronous call on a pick and holds the note to the answers.
   holds(`${picked} fs reads and writes the stand-in path the picker answers, synchronously too, but for the calls the page names: the shim's table and the table the page shows say so, a synchronous call on a picked path is served from what the dialog holds, and existsSync and readlinkSync answer from the table of picks`, withShim('support.json', async (context) => {
     const [dialog] = shimRowsOf('electron.dialog', 'showOpenDialog')
-    expect(dialog?.level).toBe('different')
+    expect(dialog?.level).toBe('partial')
     const shown = (await supportData()).electronModules.find((module) => module.name === 'electron.dialog')?.rows.find((row) => row.names.includes('showOpenDialog'))
     for (const phrase of NOTE) {
       expect(dialog?.note, `the shim's note says ${phrase}`).toContain(phrase)

@@ -2,7 +2,7 @@
 // so it runs here and never in the SDK's own process. This file loads each config it is asked for as its tool would (a function
 // is called, a promise awaited), takes what the tool would replace in the main process and in the preload, as plain data, and
 // sends it to its parent. It imports only Node's own modules, and what it sends holds no function and no object of the app.
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import * as nodeModule from 'node:module'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -92,6 +92,52 @@ async function load (file: string): Promise<unknown> {
   let value: unknown = isFields(loaded) && 'default' in loaded ? loaded['default'] : loaded
   if (isFields(value) && value['__esModule'] === true && 'default' in value) value = value['default']
   return value
+}
+
+/** What a package's `exports` or `main` names for an `import`, from the entry `.` on. */
+export function entryOf (manifest: Fields): string | undefined {
+  const exported = manifest['exports']
+  let entry: unknown = (isFields(exported) ? exported['.'] ?? exported : exported) ?? manifest['main']
+  while (isFields(entry)) entry = entry['import'] ?? entry['node'] ?? entry['default'] ?? entry['require']
+  return typeof entry === 'string' ? entry : undefined
+}
+
+type LoadConfig = (env: unknown, file: string, root: string, logLevel: string, last?: unknown) => Promise<unknown>
+
+/** The config loader of the Vite or electron-vite the config at `file` would import; `undefined` where the app has none installed. */
+async function toolLoader (tool: 'vite' | 'electron-vite', file: string): Promise<LoadConfig | undefined> {
+  let entry: string
+  try {
+    const manifest = nodeModule.findPackageJSON(tool, pathToFileURL(file))
+    const main = manifest === undefined ? undefined : entryOf(JSON.parse(readFileSync(manifest, 'utf8')) as Fields)
+    if (manifest === undefined || main === undefined) return undefined
+    entry = join(manifest, '..', main)
+  } catch {
+    return undefined
+  }
+  const loaded = await import(pathToFileURL(entry).href) as Fields
+  return typeof loaded['loadConfigFromFile'] === 'function' ? loaded['loadConfigFromFile'] as LoadConfig : undefined
+}
+
+/**
+ * The config at `file` as its tool loads it. Vite and electron-vite bundle a config before they run it, and give it and
+ * the project's files it imports the `__dirname`, `__filename` and `import.meta.url` of each file, in an ES module too:
+ * their own loader, the app's, does that here. Without one, or where it cannot load or read the config (a Vite whose
+ * native part is not installed), the file is imported as it is; where that fails too, the loader's own reason is said.
+ */
+async function loadAsTool (file: string, tool: Tool, root: string): Promise<unknown> {
+  if (tool !== 'vite' && tool !== 'electron-vite') return load(file)
+  try {
+    const loader = await toolLoader(tool, file)
+    if (loader === undefined) return await load(file)
+    // electron-vite writes what it bundled beside the folder it is given, for the moment of importing it: in the SDK's own.
+    const at = tool === 'electron-vite' ? join(root, '.orivon') : root
+    mkdirSync(at, { recursive: true })
+    const found = await loader(VITE_ARGS[0], file, at, 'silent', tool === 'electron-vite')
+    return isFields(found) ? found['config'] : undefined
+  } catch (error) {
+    return await load(file).catch(() => { throw error })
+  }
 }
 
 /** `value` as the tool would take it: a function called with `args`, a promise awaited. */
@@ -319,7 +365,7 @@ async function read (job: ChildJob): Promise<ChildAnswer> {
   const configs: RawConfig[] = []
   for (const { file, tool, roles } of job.configs) {
     try {
-      const value = await load(file)
+      const value = await loadAsTool(file, tool, job.root)
       if (tool === 'forge') configs.push({ file, ...await readForge(value, job) })
       else configs.push({ file, parts: tool === 'webpack' ? await readWebpack(value, job, roles) : tool === 'vite' ? await readVite(value, job, roles) : await readElectronVite(value, job) })
     } catch (error) {

@@ -25,7 +25,7 @@ export function inLargerString (node: ts.Node): boolean {
 
 interface Piece { node: ts.Node, text: string | undefined, literal: boolean }
 
-function piecesOf (node: ts.Expression, ctx: FoldContext): Piece[] {
+function partOf (node: ts.Expression, ctx: FoldContext): Piece[] {
   const at = inner(node, false)
   const hole = (expression: ts.Expression): Piece => {
     const value = folded(expression, ctx)
@@ -35,7 +35,19 @@ function piecesOf (node: ts.Expression, ctx: FoldContext): Piece[] {
   if (ts.isTemplateExpression(at)) {
     return [{ node: at.head, text: at.head.text, literal: true }, ...at.templateSpans.flatMap((span) => [hole(span.expression), { node: span.literal, text: span.literal.text, literal: true }])]
   }
-  return isJoin(at) ? [...piecesOf(at.left, ctx), ...piecesOf(at.right, ctx)] : [hole(at)]
+  return [hole(at)]
+}
+
+/** The parts of the string `node`, in order: a `+` of any length is taken apart with a list, not by recursion. */
+function piecesOf (node: ts.Expression, ctx: FoldContext): Piece[] {
+  const pieces: Piece[] = []
+  const waiting = [node]
+  for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+    const at = inner(next, false)
+    if (isJoin(at)) waiting.push(at.right, at.left)
+    else for (const piece of partOf(at, ctx)) pieces.push(piece)
+  }
+  return pieces
 }
 
 const WEBVIEW = /<webview/gi

@@ -2,9 +2,6 @@
 // (`init-electron-configs.ts`), the code of main and the preload (`init-electron-main.ts`) and the scripts
 // (`init-electron-scripts.ts`). It reads with TypeScript's parser, so `init-electron.ts` loads it only for an Electron app.
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { mainPlaceFor } from '../electron/app.ts'
-import { unlistedOf } from '../electron/file-reads.ts'
-import type { UnlistedRead } from '../electron/file-reads.ts'
 import type { Fields } from '../findings.ts'
 import { hasDependency } from '../framework-detect.ts'
 import { runScript } from '../project-scripts.ts'
@@ -43,8 +40,6 @@ export interface Found {
   build?: string
   /** What serves the page alone: a script of package.json, or the command init makes, with the script it runs. */
   start?: LiveStart
-  /** The files of the project main and the preload read from the app's folder by a path their code writes out: none is in `electron.files` yet. */
-  unlisted: UnlistedRead[]
 }
 
 /** The project-relative file the path a preload setting names stands for: a relative path from the app's folder. */
@@ -68,7 +63,7 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   const mainFrom = builtFrom(configs, named)
   const source = [mainFrom?.source ?? there].find((path) => path !== undefined && isFile(join(root, path)))
   let mainPath = source ?? mainByContent(root, named, all)
-  const found: Found = { named, pageBuilt: false, unlisted: [] }
+  const found: Found = { named, pageBuilt: false }
   if (mainPath === undefined) return withPage(found, root, configs, scripts, pkg, files, pageOf({ root, named, configs, files: all, read: undefined }))
   // `__dirname` in main's code is the folder of the file that runs: the built main for a bundle, each file's own for tsc.
   const dirnameOf = (file: string): string => {
@@ -94,7 +89,6 @@ export function findElectron (root: string, pkg: Fields, files: readonly string[
   const exposed = preload === undefined ? undefined : exposedBy(root, join(root, preload.source))
   if (preload !== undefined) found.preload = { path: preload.source, ...(preload.built === preload.source ? {} : { built: preload.built }), exposed: exposed?.names ?? [] }
   else if (setting[0] !== undefined) found.preloadUnread = { file: setting[0].file, line: setting[0].line }
-  found.unlisted = unlistedOf(root, [...shown.reads, ...(exposed?.reads ?? [])], mainPlaceFor(main, mainPath), [])
   const page = pageOf({ root, named, configs, files: all, read: shown })
   if (page === undefined) {
     const schemes = shown.loads.filter((load) => load.kind === 'url').flatMap((load) => load.values).map((value) => SCHEME.exec(value)?.[1]?.toLowerCase())

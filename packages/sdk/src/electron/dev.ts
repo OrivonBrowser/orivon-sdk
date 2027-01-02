@@ -44,6 +44,7 @@ import * as words from '../words.ts'
 import { ELECTRON_FOLDER, layoutOf, sourcesOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { bootScript } from './assemble.ts'
+import { autoFiles, composedFor } from './auto-files.ts'
 import { BUILT_FILE, bundleParts, partsRefused } from './bundles.ts'
 import type { AppParts } from './bundles.ts'
 import { reached, startDevServer } from './dev-server.ts'
@@ -70,6 +71,8 @@ interface Made {
   disk: DiskFile[]
   /** Whether a page's policy must allow a plugin's WebAssembly program, and a digest of the plugins' files. */
   wasm: boolean
+  /** Whether the parts import WebAssembly of their own, which the page's policy is widened for too. */
+  imports: boolean
   plugins: string
   /** The scripts and the index of the packed files, by name: what tells a making that changed the one from a making that changed the other. */
   scripts: string
@@ -204,11 +207,15 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   let edits = 0
   let packed: PackedFiles | undefined
   let packedAt = -1
+  /** What the code read at the packing before: a change of it packs again, as an edit of a listed file does. */
+  let readBefore = ''
+  /** The files packed by what the code reads (`auto-files.ts`), from the project's folder. */
+  let readFiles: ReadonlySet<string> = new Set()
   const entries = (electron.files ?? []).map((entry) => posix.normalize(entry).replace(/\/+$/, ''))
   const written = [project.outDir, project.stateDir].map((folder) => relative(project.dir, folder).split(sep).join('/'))
   /** Whether `name`, from the project's folder, is a file `electron.files` lists: an entry or below one, and in no folder the SDK writes. */
   const isListed = (name: string): boolean =>
-    !written.some((folder) => name === folder || name.startsWith(`${folder}/`)) && entries.some((entry) => entry === '.' || name === entry || name.startsWith(`${entry}/`))
+    readFiles.has(name) || !written.some((folder) => name === folder || name.startsWith(`${folder}/`)) && entries.some((entry) => entry === '.' || name === entry || name.startsWith(`${entry}/`))
 
   /**
    * The parts bundled, the pages read from the dev server at `upstream`, the listed files packed, and the boot made; nothing for the
@@ -243,8 +250,12 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     if (parts.parts === undefined) return { findings: [...fromPlugins, ...parts.findings] }
     const read = await readPages(upstream, layout)
     const seen = edits
-    if (packed === undefined || packedAt !== seen) packed = packFiles(project, out)
+    const auto = autoFiles(project, electron, await composedFor(project, loaded))
+    const reads = JSON.stringify(auto)
+    if (packed === undefined || packedAt !== seen || reads !== readBefore) packed = packFiles(project, out, undefined, auto)
     packedAt = seen
+    readBefore = reads
+    readFiles = new Set(auto.paths)
     const { files: index, written: kept, findings: said } = packed
     const findings = [...fromPlugins, ...parts.findings, ...read.findings, ...said]
     if (countOf(said, 'problem') > 0) packed = undefined
@@ -262,7 +273,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     for (const entry of readdirSync(join(out, ELECTRON_FOLDER), { withFileTypes: true })) {
       const path = `${ELECTRON_FOLDER}/${entry.name}`
       if (!entry.isFile() || scripts.includes(path)) continue
-      if (BUILT_FILE.test(entry.name) && !kept.includes(path)) rmSync(join(out, path), { force: true })
+      if (BUILT_FILE.test(entry.name) && !kept.includes(path) && parts.parts.wasm?.includes(path) !== true) rmSync(join(out, path), { force: true })
       else disk.push({ path, file: join(out, path) })
     }
     for (const path of placedPaths(built)) disk.push({ path, file: join(out, path) })
@@ -270,7 +281,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     const scratch = real(scratchOf(project, '.')) + sep
     const followed = [...loaded.read(), ...built.sources].map((path) => real(join(project.dir, path)))
     inputs = new Set([...parts.inputs.map(real), ...followed].filter((file) => !file.startsWith(scratch)))
-    return { made: { wasm: built.wasm, plugins: digestOf(built), boot: boot.path, links: fetchLinksFor(parts.parts.bootText), files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
+    return { made: { wasm: built.wasm, imports: parts.parts.wasm !== undefined, plugins: digestOf(built), boot: boot.path, links: fetchLinksFor(parts.parts.bootText), files, disk, scripts: scripts.join(' '), index: index?.index }, findings }
   }
 
   const server = startDevServer(command, project.dir, process.env)
@@ -350,7 +361,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
   let watcher: TreeWatch | undefined
   try {
     watcher = watchTree(project.dir, (name) => {
-      const listed = entries.length > 0 && (name === null || isListed(name))
+      const listed = (entries.length > 0 || readFiles.size > 0) && (name === null || isListed(name))
       if (listed) edits += 1
       if (name === null || listed || inputs.has(join(root, name.split('/').join(sep)))) edited()
     }, (error) => { ctx.log(words.electronWatchFailed(project.dir, error.message)) })
@@ -371,7 +382,7 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     change (text, path) {
       const made = current
       if (made === undefined || !(layout.pages.some((page) => page.path === path) || isRoute(path))) return { text, files: [], findings: [] }
-      const open = made.wasm ? letWorkerStart(text, path) : { text, findings: [] }
+      const open = letWorkerStart(text, path, { program: made.wasm, imports: made.imports })
       const held = holdPage(open.text, path, made.boot, made.links)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })

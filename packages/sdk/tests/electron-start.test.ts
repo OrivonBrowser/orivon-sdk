@@ -44,7 +44,7 @@ describe.skipIf(!SHIM_BOOTS)('the electron adapter starts, with a shim that has 
   })
 
   it('serves the page held behind the boot, with the reload script ahead of both and a config that says it is start', async () => {
-    expect(lines).toEqual([words.electronAssembled(1, true, 0)])
+    expect(lines).toEqual([expect.stringContaining('the app\'s own files: 1 file'), words.electronAssembled(1, true, 0)])
     const page = await text('/')
     expect(page.indexOf(RELOAD_TAG)).toBeGreaterThan(-1)
     expect(page.indexOf(RELOAD_TAG)).toBeLessThan(page.indexOf('orivon-electron/boot.'))

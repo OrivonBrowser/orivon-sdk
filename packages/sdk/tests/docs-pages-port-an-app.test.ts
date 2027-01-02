@@ -136,7 +136,7 @@ describe('start', () => {
     expect(lines.filter((line) => line.startsWith('Web3site ready'))).toEqual([atPort(ready.body, port)])
   }))
 
-  holds(`${at(report)} prints the support report of FreeTube's five calls, byte for byte, and then the ready line: none of them stops it`, async () => {
+  holds(`${at(report)} prints the support report of FreeTube's calls, byte for byte, and then the ready line: none of them stops it`, async () => {
     const { text, port } = await startOutput(freetubeProject())
     expect(blockAfter(text, 'Node and Electron support').split('\n\n')[0]).toBe(report.body)
     expect(text).toContain(atPort(ready.body, port))
@@ -455,7 +455,7 @@ describe('what a window loads, and what the shim says of a window without web se
     expect(shimRowsOf('electron.Tray', 'on')[0]?.note).toContain('never called')
     expect(shimRowsOf('electron.app', 'requestSingleInstanceLock')[0]?.report).toBe('one tab of the site is the instance')
     const handle = shimRowsOf('electron.protocol', 'handle')[0]
-    expect([handle?.level, handle?.report]).toEqual(['different', "a page of the app's scheme has the site's origin"])
+    expect([handle?.level, handle?.report]).toEqual(['partial', "a page of the app's scheme has the site's origin"])
   }))
 })
 
@@ -527,7 +527,7 @@ describe('the levels of the report, and what a port declares', () => {
 
   const finds = where(/^An app that finds devices on the local network/)
   holds(`${finds} multicast and broadcast need the net.udp.discovery permission, as the shim's support.json says; detection does not add it, and the page's orivon.json puts it in the manifest`, withShim('support.json', async (context) => {
-    await shimSays('dgram', 'createSocket', 'different', ['Multicast and broadcast need the `net.udp.discovery` permission', 'without them `addMembership` and `addSourceSpecificMembership` are `EACCES`'])(context)
+    await shimSays('dgram', 'createSocket', 'partial', ['Multicast and broadcast need the `net.udp.discovery` permission', 'without them `addMembership` and `addSourceSpecificMembership` are `EACCES`'])(context)
     const main = "const dgram = require('node:dgram')\nconst socket = dgram.createSocket('udp4')\nsocket.bind(5353, () => socket.addMembership('224.0.0.251'))\n"
     const without = await declared(writeFolder(electronSite({ 'main.js': main })))
     expect(without.capabilities).not.toHaveProperty('net.udp.discovery')
@@ -539,14 +539,13 @@ describe('the levels of the report, and what a port declares', () => {
 
 describe('what an app with more parts is given', () => {
   const parts = where(/^For `files`, `build` names each file main, the preload or a process reads/)
-  holds(`${parts} build names each file main reads by a path its code writes, with the entry to add to files, as it names FreeTube's external player map and its PO token script`, withShim('electron/boot', async () => {
+  // The page says `build` only names these files. It packs them now (`electron-file-reads.test.ts`), so the row fails until the page says so.
+  fails(`${parts} build names each file main reads by a path its code writes, with the entry to add to files, as it names FreeTube's external player map and its PO token script`, withShim('electron/boot', async () => {
     const main = "const path = require('node:path')\nconst fs = require('node:fs')\nfs.readFileSync(path.join(__dirname, 'external-player-map.json'))\nfs.readFileSync(path.join(__dirname, 'botGuardScript.js'))\n"
     const files = electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' })
     const run = await runCli(writeFolder(files), ['build'])
     expect(run.code, run.text).toBe(0)
-    for (const file of ['external-player-map.json', 'botGuardScript.js']) expect(run.text, file).toContain(words.electronUnlistedRead(file))
-    const listed = await runCli(writeFolder(electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' }, { files: ['external-player-map.json', 'botGuardScript.js'] })), ['build'])
-    expect(listed.text).not.toContain('electron.files does not list')
+    for (const file of ['external-player-map.json', 'botGuardScript.js']) expect(run.text, file).toContain(`add "${file}" to electron.files`)
   }))
 
   const left = where(/^The plain copies of main, the preload and the processes are left out of the site/)
@@ -576,10 +575,10 @@ describe('what an app with more parts is given', () => {
     expect(bootConfigOf(out)['files']).not.toBeNull()
   }))
 
-  holds(`${where(/^A later window that loads one fails to load, with an error that names it/)} a later window that loads a page the folder holds and page does not list fails to load, with an error that names it (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'different', ['Any other address fails to load (`did-fail-load`) with an error that names it']))
+  holds(`${where(/^A later window that loads one fails to load, with an error that names it/)} a later window that loads a page the folder holds and page does not list fails to load, with an error that names it (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'partial', ['Any other address fails to load (`did-fail-load`) with an error that names it']))
 
   const hidden = where(/^\| Opens a hidden window that works beside the main one/)
-  holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'different', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
+  holds(`${hidden} the hidden windows run beside the tab, each with its own Node modules and process: the shim's support.json says a listed page has its own runtime and modules, as a later window's page has`, shimSays('electron', 'WebContentsView', 'partial', ['a page `orivon.json` lists, which has its own runtime and modules as a later window\'s page has']))
 
   const [, notCloned = 'the page names no message for what a window sends', notSerialized = 'the page names no message for what main sends'] = /throws `([^`]+)` when a window sends it and `([^`]+)` when main does/.exec(sourceOf('port-an-app')) ?? []
   holds(`${hidden} what a window and main send each other arrives as Electron's IPC copies it: an instance of a class as a plain object of its own data, a Buffer as a Uint8Array, and a function or a DOM node throws ${notCloned} when a window sends it and ${notSerialized} when main does (the shim's IPC bus, and the copy a hidden window's page makes of it: support.json says both)`, withShimSource(IPC_BUS, async (support) => {
@@ -587,10 +586,10 @@ describe('what an app with more parts is given', () => {
     expect(shimRowsOf('electron.ipcRenderer', 'send')[0]?.note).toContain('Their arguments are copied as Electron\'s IPC copies them, in the tab as in a hidden window')
   }))
 
-  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a frame of the tab that a data: page scripts`, shimSays('electron', 'WebContentsView', 'different', ['a `data:` address of HTML, which main scripts with `executeJavaScript`']))
+  holds(`${where(/^An app with more parts names them in three more keys of `electron`/)} FreeTube needs files for the script its PO token runs in a WebContentsView: the table's WebContentsView row is a frame of the tab that a data: page scripts`, shimSays('electron', 'WebContentsView', 'partial', ['a `data:` address of HTML, which main scripts with `executeJavaScript`']))
 
   const videos = where(/^FreeTube searches and shows its thumbnails in Orivon, and its videos do not play/)
-  holds(`${videos} the page of FreeTube's WebContentsView is, in Orivon, a frame of the tab with an origin of its own, and baseURLForDataURL gives it only a base and the origin its requests are sent as (the shim's support.json row of WebContentsView)`, shimSays('electron', 'WebContentsView', 'different', [
+  holds(`${videos} the page of FreeTube's WebContentsView is, in Orivon, a frame of the tab with an origin of its own, and baseURLForDataURL gives it only a base and the origin its requests are sent as (the shim's support.json row of WebContentsView)`, shimSays('electron', 'WebContentsView', 'partial', [
     'A page in a frame of the tab, not a page of its own', 'A `data:` page has an origin of its own', "`baseURLForDataURL` gives it a `<base>` and the origin its requests are sent as",
     'a `data:` address of HTML, which main scripts with `executeJavaScript`', "A request carries `Origin` as the page's origin in Electron"
   ]))
@@ -699,7 +698,8 @@ describe('what init and detection read of an app, as the page says', () => {
   })
 
   const unnamed = where(/^A file a page or a package reads, or one read by a path the code builds, is not named/)
-  holds(`${unnamed} build and init name a file main reads by a path written in its code, and not one a package reads or one read by a path the code builds`, async () => {
+  // The page says `init` names the entry to add. `build` packs the file now, and `init` has nothing to say of it.
+  fails(`${unnamed} build and init name a file main reads by a path written in its code, and not one a package reads or one read by a path the code builds`, async () => {
     const main = [
       "const { app, BrowserWindow } = require('electron')",
       "const fs = require('node:fs')",
@@ -716,7 +716,7 @@ describe('what init and detection read of an app, as the page says', () => {
     const dir = writeFolder(appOf(main, { 'index.html': '<!doctype html>\n', 'data/written.json': '{}', 'data/built.json': '{}', 'data/by-package.json': '{}', 'node_modules/reader/package.json': '{ "name": "reader", "main": "index.js" }', 'node_modules/reader/index.js': reader }))
     const run = await runCli(dir, ['init'])
     const hints = run.lines.filter((line) => line.startsWith('hint '))
-    expect(hints).toEqual([words.findingLine({ level: 'hint', file: 'main.js:6', what: words.electronUnlistedRead('data/written.json') })])
+    expect(hints).toEqual([expect.stringContaining('add "data/written.json" to electron.files')])
   })
 
   holds(`${where(/^\| Starts a process of its own, as Actual Budget does/)} a process that opens a SQLite database needs "crossOriginIsolated": true at the top of orivon.json: build says so for a process that holds the engine, and says nothing where the key is set`, withShim('electron/boot', async () => {
