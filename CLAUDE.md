@@ -54,9 +54,10 @@ names: `README.md`, `packages/contracts/README.md` and `packages/standards/READM
 5. **No secrets, ever.** `npm run check:no-secrets`.
 6. **One version.** The six packages carry the root's version. `npm run check:version`.
 7. **No native modules, ever, and no dependency without a written reason.** The root holds development
-   dependencies only (`typescript`, `vitest`, `@types/node` and `@webgpu/types`); `packages/sdk` has ten runtime
+   dependencies only (`typescript`, `vitest`, `@types/node` and `@webgpu/types`); `packages/sdk` has fourteen runtime
    dependencies from outside this repository, five for `pack`, `tldts` for `check`'s namespace warning and its refusal of a `*.` host over a public suffix, `parse5` for fitting
-   pages, `typescript` for reading a project's source, `esbuild-wasm` for the SDK's own bundler and `orivon-shim` for the
+   pages, `orivon-buffer` for a project that has another `buffer` installed, three `xterm` packages for the terminal a
+   program runs in, `typescript` for reading a project's source, `esbuild-wasm` for the SDK's own bundler and `orivon-shim` for the
    Node and Electron modules a site imports, each pure JavaScript (WebAssembly counts) with its reason in `packages/sdk/README.md`.
 8. **A template is a project a developer edits: plain JavaScript, no build, MIT, nothing hardcoded that `init` fills.**
    Every value `init` asks for is a `{{placeholder}}` in a file `template.json` lists, with a default that meets its own
