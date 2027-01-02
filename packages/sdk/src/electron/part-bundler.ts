@@ -14,7 +14,8 @@ import type { ElectronSettings, Project } from '../project.ts'
 import * as words from '../words.ts'
 import { freeLinesIn, freeNamesIn } from './free-names.ts'
 import { harvestApp } from './harvest.ts'
-import { loaderAliases, loaderFindings, loadersIn } from './stand-ins.ts'
+import { fatalLoads } from './addon-fatal.ts'
+import { LOADERS, loaderAliases, loaderFindings, loadersIn, stubModules } from './stand-ins.ts'
 
 export interface AppBundler {
   /** What was read from the app's own bundler config, and what could not be: said once, whatever is bundled after. */
@@ -25,7 +26,7 @@ export interface AppBundler {
 /** How many times one part is bundled at most: once as asked, once with what that bundle showed, once more if that showed more. */
 const MAX_PASSES = 3
 /** What a bundle of a part showed, by project, role and entry: the free names it reads and the loaders it holds. */
-const remembered = new Map<string, { names: string[], loaders: string[] }>()
+const remembered = new Map<string, { names: string[], loaders: string[], stubbed: string[] }>()
 
 function real (path: string): string {
   try {
@@ -117,7 +118,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       if (input.role === 'page') return inner.bundle(input)
       const app = harvest[input.role === 'preload' ? 'preload' : 'main']
       const key = [root, input.role, ...Object.keys(input.entries)].join('\0')
-      const known = remembered.get(key) ?? { names: [], loaders: [] }
+      const known = remembered.get(key) ?? { names: [], loaders: [], stubbed: [] }
       // The bundles read for what the part needs are the ones a developer reads: as asked, but not minified and with no map.
       const readable: OwnBundleInput = { ...input }
       delete readable.minify
@@ -125,7 +126,8 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       const ask = (final: boolean): Promise<OwnBundleResult> => inner.bundle({
         ...(final ? input : readable),
         define: { ...app.define, ...Object.fromEntries(known.names.map((name) => [name, `globalThis.${name}`])), ...input.define },
-        alias: { ...loaderAliases(project, known.loaders), ...app.alias, ...input.alias }
+        alias: { ...loaderAliases(project, known.loaders), ...app.alias, ...input.alias },
+        ...(known.stubbed.length === 0 ? {} : { addons: { loaders: known.loaders, stubs: stubModules(project, root, known.stubbed) } })
       })
       const taken = (name: string): boolean => Object.hasOwn(app.define, name) || Object.hasOwn(input.define, name)
       let result = await ask(false)
@@ -133,7 +135,11 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       for (let pass = 1; pass < MAX_PASSES; pass += 1) {
         const names = [...new Set(texts.flatMap((text) => freeNamesIn(text)))].filter((name) => PLAIN_NAME.test(name) && name !== CARRIER_GLOBAL && !known.names.includes(name) && !taken(name))
         const loaders = loadersIn(result.inputs).filter((loader) => !known.loaders.includes(loader) && !Object.hasOwn(app.alias, loader) && !Object.hasOwn(input.alias, loader))
-        if (names.length === 0 && loaders.length === 0) break
+        const entries = Object.values(input.entries).map(real)
+        const stubbed = known.loaders.length + loaders.length === 0 ? [] : fatalLoads(result.edges ?? [], entries, LOADERS).sort()
+        const moved = stubbed.join('\0') !== known.stubbed.join('\0')
+        if (names.length === 0 && loaders.length === 0 && !moved) break
+        known.stubbed = stubbed
         known.names.push(...names)
         known.loaders.push(...loaders)
         remembered.set(key, known)
@@ -151,7 +157,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
         result = Object.keys(written.files).length === 0 ? written : { ...result, files: written.files }
       }
       const inputs = result.inputs.filter((file) => !file.startsWith(ownFolder))
-      return { ...result, inputs, problems: [...result.problems, ...freeFindings(texts, known.names, root, new Set(inputs)), ...loaderFindings(root, inputs, known.loaders)] }
+      return { ...result, inputs, problems: [...result.problems, ...freeFindings(texts, known.names, root, new Set(inputs)), ...loaderFindings(root, inputs, known.loaders, known.stubbed)] }
     }
   }
 }

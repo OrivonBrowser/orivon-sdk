@@ -6,6 +6,7 @@
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { crawl } from '../detect/crawl.ts'
+import { walk } from '../detect/walk.ts'
 import { keyOf } from '../detect/fold.ts'
 import { projectResolver } from '../detect/resolve.ts'
 import type { Use } from '../detect/types.ts'
@@ -67,7 +68,7 @@ function servesScheme (call: ts.CallExpression): boolean {
 function pageOfHandler (handler: ts.Node, mod: Module, reader: Reader, root: string): { page?: string, folder?: string } {
   const pages: string[] = []
   const folders: string[] = []
-  const visit = (node: ts.Node): void => {
+  walk(handler, (node) => {
     if (ts.isTemplateExpression(node) || ts.isCallExpression(node) || ts.isIdentifier(node) || (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
       const values = reader.texts(node, mod).map((value) => value.replace(/^file:\/\//, '')).filter((value) => isAbsolute(value))
       for (const value of values) {
@@ -77,11 +78,10 @@ function pageOfHandler (handler: ts.Node, mod: Module, reader: Reader, root: str
         if (hole === -1 && /\.html?$/i.test(found)) pages.push(found)
         else if (!basename(found).includes('.')) folders.push(found)
       }
-      if (values.length > 0) return
+      if (values.length > 0) return 'skip'
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(handler)
+    return undefined
+  })
   // The folder main runs in, joined with the request, is where every file of the app is: it says of no page.
   const named = folders.find((folder) => resolve(root, folder) !== mod.dirname)
   const page = pages[0] ?? (named === undefined ? undefined : `${named}/index.html`)
@@ -107,7 +107,7 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
     const mod = program.open(file)
     if (mod === undefined) continue
     const { tree } = mod
-    const visit = (node: ts.Node): void => {
+    walk(tree, (node) => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && Object.hasOwn(LOADS, node.expression.name.text) && node.arguments[0] !== undefined) {
         loads.push({ kind: LOADS[node.expression.name.text] as 'file' | 'url', values: reader.texts(node.arguments[0], mod) })
       } else if (ts.isCallExpression(node) && servesScheme(node) && node.arguments[0] !== undefined) {
@@ -124,9 +124,7 @@ export function readMain (root: string, main: string, dirnameOf: (file: string) 
         const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
         preloads.push({ file: relative(root, file).split(sep).join('/'), line, values: reader.texts(value, mod).filter((text) => !text.includes(HOLE)) })
       }
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
+    })
   }
   const remote = loads.some((load) => load.values.some((value) => /^https:\/\/(?!localhost|127\.)/i.test(value)))
   return { handlers: uses.filter((use) => use.module === 'electron' && use.member !== null && HANDLERS.has(use.member)).length, loads, preloads, served, remote, electron: uses.some((use) => use.module === 'electron') }

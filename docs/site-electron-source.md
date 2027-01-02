@@ -10,6 +10,12 @@ What else `build` does with the app: [an Electron app as a Web3site](site-electr
 - **`import.meta.glob`** in a file of your own is replaced by the files that match, by the project's own Vite, so the forms it takes are taken: several patterns, `!` patterns, `eager`, `import`, and `query: '?raw'`. No other query is: the build stops at the line, as it does at a call Vite refuses and in a project where no Vite is installed. A `?raw` import written by hand is answered too.
 - **A file kept compressed** (`.br`, `.gz`) with no plain file beside it, in an app whose main process inflates in a scheme handler (`protocol.handle`): in a tab the page fetches the file itself, so the site holds it inflated under its own name. One hint says how many.
 
+## A native addon
+
+A bundle holds none, so `bindings` and `node-gyp-build` are replaced. A package with another way for a missing addon (`bufferutil`, `utf-8-validate`, `bigint-buffer`) asks inside a `try`, and gets the throw it catches. A package such as `usb` asks as it loads with nothing to catch it, which would stop the app at its start though nothing uses the addon yet. It gets a stub: every member is a function with a `prototype`, the same one each time, so code that reads, extends or `instanceof`-tests it loads. A call or a `new` throws, names the package, and is said once in the console. `INIT_ERROR`, `then` and `toJSON` are `undefined`.
+
+**The stub is given only where the source shows the app cannot start without it:** the loader is called outside every function and `try`, a chain of `require` or `import` outside both leads there from `main`, the preload or a process, and no file on any way to it loads the next inside a `try` or with a `.catch`. Anything else keeps the throw. A `typeof` test of a member says `function` whatever the addon would hold there, and `Object.keys` of a stub is empty.
+
 ## A data: frame
 
 This holds for every site, not an Electron app alone. The policy of a registered site refuses the scripts of a page written in a `data:` address of an `<iframe>`'s `src`, and that page cannot name a file of the site by a relative address. So `build` writes the same page in the frame's `srcdoc`, and moves each classic script that has its text in it into a file of the site, `frame.<hash>.js`.

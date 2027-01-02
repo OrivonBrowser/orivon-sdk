@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import type { Loader, OnLoadArgs, OnLoadResult, Plugin, PluginBuild } from 'esbuild-wasm'
 import ts from 'typescript'
 import { parseSource } from '../detect/source.ts'
+import { walk } from '../detect/walk.ts'
 import { entryOf } from './harvest-child.ts'
 import * as words from '../words.ts'
 
@@ -73,11 +74,11 @@ const isMeta = (node: ts.Expression): boolean =>
 /** Each `import.meta.glob(...)` call of `tree`, outermost first, in the order they are written. */
 function callsIn (tree: ts.SourceFile): ts.CallExpression[] {
   const calls: ts.CallExpression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'glob' && isMeta(node.expression.expression)) calls.push(node)
-    else ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  walk(tree, (node) => {
+    if (!(ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'glob' && isMeta(node.expression.expression))) return undefined
+    calls.push(node)
+    return 'skip'
+  })
   return calls
 }
 

@@ -7,6 +7,7 @@ import { existsSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { folded, inner, keyOf } from '../detect/fold.ts'
+import { walk } from '../detect/walk.ts'
 import type { Literal } from '../detect/types.ts'
 import { HOLE, Reader } from './init-electron-eval.ts'
 import type { Module } from './init-electron-eval.ts'
@@ -126,11 +127,7 @@ function isHtmlPlugin (node: ts.Node, mod: Module): node is ts.NewExpression {
 /** Every node of `tree` that `holds` for. */
 export function nodesOf<Kind extends ts.Node> (tree: ts.SourceFile, holds: (node: ts.Node) => node is Kind): Kind[] {
   const found: Kind[] = []
-  const visit = (node: ts.Node): void => {
-    if (holds(node)) found.push(node)
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  walk(tree, (node) => { if (holds(node)) found.push(node) })
   return found
 }
 

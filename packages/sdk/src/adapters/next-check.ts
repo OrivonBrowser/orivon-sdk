@@ -9,6 +9,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type TypeScript from 'typescript'
+import { sourceFileOf } from '../detect/parse-file.ts'
+import { walk, walkBelow } from '../detect/walk.ts'
 import { isFields, problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
@@ -89,11 +91,11 @@ function names (ts: Ts, name: TypeScript.Identifier): boolean {
 /** The `return` statements of a function's body, leaving out those of a function inside it. */
 function returnsOf (ts: Ts, body: TypeScript.Block): TypeScript.ReturnStatement[] {
   const found: TypeScript.ReturnStatement[] = []
-  const visit = (node: Node): void => {
-    if (ts.isReturnStatement(node)) found.push(node)
-    else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit)
-  }
-  ts.forEachChild(body, visit)
+  walkBelow(body, (node) => {
+    if (!ts.isReturnStatement(node)) return ts.isFunctionLike(node) ? 'skip' : undefined
+    found.push(node)
+    return 'skip'
+  })
   return found
 }
 
@@ -103,14 +105,14 @@ function isModuleExports (ts: Ts, node: Node): boolean {
 
 /** The configuration file `text`, named `file`, as far as it shows how its export is made. */
 function readConfig (ts: Ts, text: string, file: string): Reading {
-  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS)
+  const tree = sourceFileOf(ts, file, text, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS)
   const lineOf = (node: Node): number => tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
   // Each name declared in the file, in any scope, with what it is declared as: a name declared twice is left unread.
   const declared = new Map<string, Node | null>()
   const declare = (name: string, value: Node | null): void => { declared.set(name, declared.has(name) ? null : value) }
   const imported = new Map<string, string>()
   const reading: Reading = { elsewhere: false, wrapped: false, lineOf }
-  const visit = (node: Node): void => {
+  walk(tree, (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) declare(node.name.text, node.initializer ?? null)
     if (ts.isFunctionDeclaration(node) && node.name !== undefined) declare(node.name.text, node)
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -136,9 +138,7 @@ function readConfig (ts: Ts, text: string, file: string): Reading {
       }
     }
     if (ts.isIdentifier(node) && node.text === WRAPPER && !names(ts, node)) reading.wrapped = true
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  })
 
   let exported: Node | undefined
   const exportsAs = (node: Node, statement: Node, commonJs: boolean): void => {
@@ -169,18 +169,30 @@ function readConfig (ts: Ts, text: string, file: string): Reading {
 
   // Whether the value `node` makes comes, through the file's own declarations, from another file of the project. What an object
   // holds is not followed: an object is the configuration itself.
-  const reachesElsewhere = (node: Node, seen: ReadonlySet<Node>): boolean => {
-    if (ts.isObjectLiteralExpression(node)) return false
-    if (ts.isIdentifier(node)) {
-      const specifier = imported.get(node.text)
-      if (specifier !== undefined) return isRelative(specifier)
-      const value = declared.get(node.text)
-      if (value === undefined || value === null || seen.has(value)) return false
-      return reachesElsewhere(value, new Set(seen).add(value))
+  const reachesElsewhere = (from: Node): boolean => {
+    const seen = new Set<Node>()
+    const values = [from]
+    let reaches = false
+    for (let value = values.pop(); value !== undefined && !reaches; value = values.pop()) {
+      walk(value, (node) => {
+        if (ts.isObjectLiteralExpression(node)) return 'skip'
+        if (!ts.isIdentifier(node)) return undefined
+        const specifier = imported.get(node.text)
+        if (specifier !== undefined) {
+          reaches = isRelative(specifier)
+          return reaches ? 'stop' : 'skip'
+        }
+        const named = declared.get(node.text)
+        if (named !== undefined && named !== null && !seen.has(named)) {
+          seen.add(named)
+          values.push(named)
+        }
+        return 'skip'
+      })
     }
-    return ts.forEachChild(node, (child) => (reachesElsewhere(child, seen) ? true : undefined)) ?? false
+    return reaches
   }
-  reading.elsewhere = reachesElsewhere(exported, new Set())
+  reading.elsewhere = reachesElsewhere(exported)
 
   // The objects the configuration is, following a name to its value, a call to its first argument and a function to what it returns.
   const objectsOf = (node: Node, seen: ReadonlySet<Node>): ObjectLiteral[] | undefined => {

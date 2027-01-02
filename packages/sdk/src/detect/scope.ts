@@ -3,6 +3,7 @@
 // no scope of the file declares is a global, and has none. And which declarations the file's code gives another value later:
 // in a component, whose template may bind a name (`v-model`, `bind:value`) where its code shows no assignment, every one.
 import ts from 'typescript'
+import { walk, walkBelow } from './walk.ts'
 
 export interface Scopes {
   /** The node that declares the name `name` is: a variable, a binding element, a parameter, an import, a function or a class. */
@@ -37,7 +38,7 @@ function targets (node: ts.Expression, found: ts.Identifier[]): void {
 function writtenIn (file: ts.SourceFile, declarationOf: Scopes['declarationOf']): Set<ts.Node> {
   const names: ts.Identifier[] = []
   const declared = new Set<ts.Node>()
-  const visit = (node: ts.Node): void => {
+  walk(file, (node) => {
     if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) targets(node.left, names)
     else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) targets(node.operand, names)
     else if ((ts.isForInStatement(node) || ts.isForOfStatement(node)) && !ts.isVariableDeclarationList(node.initializer)) targets(node.initializer, names)
@@ -46,9 +47,7 @@ function writtenIn (file: ts.SourceFile, declarationOf: Scopes['declarationOf'])
       const first = name !== undefined && ts.isIdentifier(name) ? declarationOf(name) : undefined
       if (first !== undefined && first !== node) declared.add(first)
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(file)
+  })
   for (const name of names) {
     const declaration = declarationOf(name)
     if (declaration !== undefined) declared.add(declaration)
@@ -91,10 +90,10 @@ function declareStatement (statement: ts.Statement, names: Map<string, ts.Node>)
 
 /** The `var`s of a function's body declared in blocks inside it, which belong to the whole function. */
 function hoist (node: ts.Node, names: Map<string, ts.Node>): void {
-  ts.forEachChild(node, (child) => {
-    if (ts.isFunctionLike(child) || ts.isClassLike(child)) return
+  walkBelow(node, (child) => {
+    if (ts.isFunctionLike(child) || ts.isClassLike(child)) return 'skip'
     if (ts.isVariableDeclarationList(child) && (child.flags & ts.NodeFlags.BlockScoped) === 0) declareList(child, names)
-    hoist(child, names)
+    return undefined
   })
 }
 
@@ -124,9 +123,28 @@ function namesIn (scope: ts.Node): Map<string, ts.Node> {
  */
 export function scopesOf (how: { boundElsewhere?: boolean } = {}): Scopes {
   const read = new Map<ts.Node, Map<string, ts.Node>>()
+  /** The nearest scope above each node asked about and above each node between them, so that a long chain is climbed once. */
+  const above = new Map<ts.Node, ts.Node | undefined>()
+  const scopeAbove = (node: ts.Node): ts.Node | undefined => {
+    const passed: ts.Node[] = []
+    let found: ts.Node | undefined
+    for (let at = node; ; at = at.parent) {
+      if (above.has(at)) {
+        found = above.get(at)
+        break
+      }
+      passed.push(at)
+      const parent = at.parent as ts.Node | undefined
+      if (parent === undefined || isScope(parent)) {
+        found = parent
+        break
+      }
+    }
+    for (const one of passed) above.set(one, found)
+    return found
+  }
   const declarationOf = (name: ts.Identifier): ts.Node | undefined => {
-    for (let at: ts.Node | undefined = name.parent; at !== undefined; at = at.parent) {
-      if (!isScope(at)) continue
+    for (let at = scopeAbove(name); at !== undefined; at = scopeAbove(at)) {
       let names = read.get(at)
       if (names === undefined) {
         names = namesIn(at)

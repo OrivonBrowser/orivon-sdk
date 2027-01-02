@@ -8,6 +8,7 @@ import ts from 'typescript'
 import { blankedOutside } from './entries.ts'
 import { inner } from './fold.ts'
 import { parseSource } from './source.ts'
+import { walkBelow } from './walk.ts'
 
 export interface Span { start: number, end: number }
 
@@ -94,12 +95,11 @@ export function codeInPlace (text: string, scripts: readonly Span[], code: reado
 /** What `body` returns, outside the functions and classes inside it. */
 function returnsOf (body: ts.Block): ts.Expression[] {
   const found: ts.Expression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return
+  walkBelow(body, (node) => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return 'skip'
     if (ts.isReturnStatement(node) && node.expression !== undefined) found.push(node.expression)
-    ts.forEachChild(node, visit)
-  }
-  ts.forEachChild(body, visit)
+    return undefined
+  })
   return found
 }
 

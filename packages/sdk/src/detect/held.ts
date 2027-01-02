@@ -26,6 +26,7 @@ import ts from 'typescript'
 import { cellKey, isStateRune } from './cells.ts'
 import { empties, inner, keyOf } from './fold.ts'
 import type { Scopes } from './scope.ts'
+import { walk } from './walk.ts'
 
 /** A property read: `a.b`, `a?.b` or `a['b']`. */
 export type Chain = ts.PropertyAccessExpression | ts.ElementAccessExpression
@@ -161,11 +162,11 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     while (isChain(at)) {
       const key = chainKey(at)
       if (key === undefined) return undefined
-      keys.unshift(key)
+      keys.push(key)
       at = inner(at.expression, false)
     }
     const owner = ownerOf(at)
-    return owner === undefined ? undefined : { owner, path: keys.join('\0') }
+    return owner === undefined ? undefined : { owner, path: keys.reverse().join('\0') }
   }
 
   /** Each value the file puts at each path, by the object it is put on, and the tracked names the file writes in a way that is not read. */
@@ -178,7 +179,10 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
     const put = (owner: Owner, path: readonly string[], value: ts.Expression): void => {
       const paths = all.get(owner) ?? new Map<string, ts.Expression[]>()
       all.set(owner, paths)
-      paths.set(path.join('\0'), [...(paths.get(path.join('\0')) ?? []), value])
+      const key = path.join('\0')
+      const values = paths.get(key)
+      if (values === undefined) paths.set(key, [value])
+      else values.push(value)
       const written = inner(value, false)
       if (!ts.isObjectLiteralExpression(written)) return
       for (const property of written.properties) {
@@ -198,14 +202,19 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
       return declaration !== undefined && tracked(declaration) ? declaration : undefined
     }
     /** Each tracked name a destructuring or a `for` loop writes, which the reader does not read. */
-    const unreadIn = (node: ts.Node): void => {
-      if (ts.isIdentifier(node)) {
-        const declaration = scopes.declarationOf(node)
-        if (declaration !== undefined && tracked(declaration)) unread.add(declaration)
-      } else if (ts.isPropertyAssignment(node)) {
-        unreadIn(node.initializer)
-      } else {
-        ts.forEachChild(node, unreadIn)
+    const unreadIn = (from: ts.Node): void => {
+      const within: ts.Node[] = [from]
+      for (let next = within.pop(); next !== undefined; next = within.pop()) {
+        walk(next, (node) => {
+          if (ts.isIdentifier(node)) {
+            const declaration = scopes.declarationOf(node)
+            if (declaration !== undefined && tracked(declaration)) unread.add(declaration)
+          } else if (ts.isPropertyAssignment(node)) {
+            within.push(node.initializer)
+            return 'skip'
+          }
+          return undefined
+        })
       }
     }
     const read = (node: ts.Node): void => {
@@ -248,9 +257,8 @@ export function heldIn (tree: ts.SourceFile, scopes: Scopes): Held {
           put(node, [cell.key], cell.given)
         }
       }
-      ts.forEachChild(node, read)
     }
-    read(tree)
+    walk(tree, read)
     // A name written some way that no assignment above explains (a destructuring, a `for` loop) holds what the reader cannot tell.
     for (const declaration of states) if (!assigned.has(declaration) && scopes.assignedAgain(declaration)) unread.add(declaration)
     return { all, unread }

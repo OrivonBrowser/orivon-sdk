@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { folded, inner, keyOf } from './fold.ts'
 import type { FoldContext } from './fold.ts'
 import type { Literal } from './types.ts'
+import { walkBelow } from './walk.ts'
 
 export interface ArgNote {
   /** The literal text a string made from parts starts with, up to its first part that does not fold. */
@@ -133,14 +134,13 @@ function returnedBy (fn: ts.FunctionDeclaration | ts.ArrowFunction | ts.Function
   if (fn.body === undefined) return []
   if (!ts.isBlock(fn.body)) return [fn.body]
   const found: ts.Expression[] = []
-  const visit = (node: ts.Node): void => {
+  walkBelow(fn.body, (node) => {
     if (ts.isReturnStatement(node)) {
       if (node.expression !== undefined) found.push(node.expression)
-    } else if (!ts.isFunctionLike(node) && !ts.isClassLike(node)) {
-      ts.forEachChild(node, visit)
+      return 'skip'
     }
-  }
-  ts.forEachChild(fn.body, visit)
+    return ts.isFunctionLike(node) || ts.isClassLike(node) ? 'skip' : undefined
+  })
   return found
 }
 

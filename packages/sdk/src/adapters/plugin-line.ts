@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type TypeScript from 'typescript'
 import { configFiles, configTree, exportedObject, typescript } from '../detect/config-string.ts'
+import { walk } from '../detect/walk.ts'
 import type { Detection, Use } from '../detect/types.ts'
 import { problem } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -64,7 +65,7 @@ function loadOf (ts: Ts, node: TypeScript.Node): string | undefined {
 function readConfig (ts: Ts, tree: TypeScript.SourceFile): Reading {
   const reading: Reading = { bound: new Set(), namespaces: new Set(), called: false, elsewhere: false }
   const bindsFrom = (node: TypeScript.Node): TypeScript.Node => (ts.isAwaitExpression(node.parent) ? node.parent : node)
-  const visit = (node: TypeScript.Node): void => {
+  walk(tree, (node) => {
     const loaded = loadOf(ts, node)
     if (loaded !== undefined && isRelative(loaded)) reading.elsewhere = true
     if (loaded === SPECIFIER) {
@@ -84,9 +85,7 @@ function readConfig (ts: Ts, tree: TypeScript.SourceFile): Reading {
       const callee = node.expression
       if ((ts.isIdentifier(callee) && reading.bound.has(callee.text)) || (ts.isPropertyAccessExpression(callee) && callee.name.text === NAME && ts.isIdentifier(callee.expression) && reading.namespaces.has(callee.expression.text))) reading.called = true
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  })
   return reading
 }
 

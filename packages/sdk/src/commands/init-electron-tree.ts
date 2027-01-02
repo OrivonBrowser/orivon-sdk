@@ -2,6 +2,7 @@
 // assigns and calls, what a function returns, what a name exports.
 import ts from 'typescript'
 import { inner, keyOf } from '../detect/fold.ts'
+import { walk, walkBelow } from '../detect/walk.ts'
 import type { Callable, Module } from './init-electron-eval.ts'
 
 interface Index { assigned: ts.BinaryExpression[], calls: Map<string, ts.CallExpression[]> }
@@ -12,15 +13,17 @@ export function indexOf (tree: ts.SourceFile): Index {
   const known = indexes.get(tree)
   if (known !== undefined) return known
   const made: Index = { assigned: [], calls: new Map() }
-  const visit = (node: ts.Node): void => {
+  walk(tree, (node) => {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) made.assigned.push(node)
     if (ts.isCallExpression(node)) {
       const name = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : undefined
-      if (name !== undefined) made.calls.set(name, [...made.calls.get(name) ?? [], node])
+      if (name !== undefined) {
+        const calls = made.calls.get(name)
+        if (calls === undefined) made.calls.set(name, [node])
+        else calls.push(node)
+      }
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  })
   indexes.set(tree, made)
   return made
 }
@@ -46,11 +49,13 @@ export function returnsOf (callable: Callable): ts.Expression[] {
   if (callable.body === undefined) return []
   if (!ts.isBlock(callable.body)) return [callable.body]
   const found: ts.Expression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isReturnStatement(node) && node.expression !== undefined) found.push(node.expression)
-    else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit)
-  }
-  ts.forEachChild(callable.body, visit)
+  walkBelow(callable.body, (node) => {
+    if (ts.isReturnStatement(node) && node.expression !== undefined) {
+      found.push(node.expression)
+      return 'skip'
+    }
+    return ts.isFunctionLike(node) ? 'skip' : undefined
+  })
   return found
 }
 
@@ -68,11 +73,9 @@ export function fieldsOf (self: ts.Node, key: string): ts.Expression[] {
     if (ts.isPropertyDeclaration(member)) return member.initializer === undefined ? [] : [member.initializer]
     return ts.isGetAccessorDeclaration(member) ? returnsOf(member) : []
   })
-  const visit = (node: ts.Node): void => {
+  walk(owner, (node) => {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.expression.kind === ts.SyntaxKind.ThisKeyword && node.left.name.text === key) found.push(node.right)
-    ts.forEachChild(node, visit)
-  }
-  visit(owner)
+  })
   return found
 }
 
