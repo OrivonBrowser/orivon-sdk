@@ -24,6 +24,8 @@ import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
 import { realBuffer } from './real-buffer.ts'
 import { umdModule } from './umd-module.ts'
+import { addonStubs, edgesOf } from './addon-graph.ts'
+import type { Edge } from './addon-graph.ts'
 
 export interface OwnBundleInput {
   /** Output name without extension, to the absolute source file. */
@@ -36,6 +38,8 @@ export interface OwnBundleInput {
   shimModules: 'bundled' | 'shared'
   define: Record<string, string>
   alias: Record<string, string>
+  /** Loading files to the module their loader of a native addon is resolved to, ahead of `alias`. */
+  addons?: { loaders: readonly string[], stubs: Readonly<Record<string, string>> }
   /** What `__dirname` and `__filename` answer in each module. */
   dirname: 'main-folder' | 'source-folder' | null
   /**
@@ -74,6 +78,8 @@ export interface OwnBundleResult {
   files: Record<string, string>
   /** Absolute source files read, for rebuild-on-edit, by their real paths. */
   inputs: string[]
+  /** Who loads whom, as the bundle was made; left out where nothing was written. */
+  edges?: Edge[]
   /** Whether the code awaits outside every function, which only an ES module can: asked as `iife`, nothing is written. */
   topLevelAwait: boolean
   /** An unmapped built-in in the project's own files is one of these. A warning is among them and stops nothing. */
@@ -369,7 +375,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       alias: input.alias,
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],
+      plugins: [entryPlugin(texts, waiting), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...(input.addons === undefined ? [] : [addonStubs(input.addons.stubs, input.addons.loaders)]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),
@@ -474,7 +480,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     }
     const placed = wasm?.written(metafile, new Set(Object.values(files).map((file) => join(input.outDir, dirname(file)))))
     const inputs = [...sources, ...(placed?.inputs ?? []), ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
-    return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes], ...(placed === undefined || placed.assets.length === 0 ? {} : { assets: placed.assets }) }
+    return { files, inputs: [...new Set(inputs)].sort(), edges: edgesOf(metafile, root), topLevelAwait, problems, notes: [...notes], ...(placed === undefined || placed.assets.length === 0 ? {} : { assets: placed.assets }) }
   }
 
   return { bundle, close: () => engine.release() }

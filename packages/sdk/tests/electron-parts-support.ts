@@ -52,7 +52,8 @@ export function runBundle (text: string, modules: Readonly<Record<string, unknow
         if (!(name in answered)) throw new Error(`the bundle asked the runtime for ${name}`)
         return answered[name]
       },
-      process: () => ({ env: {}, platform: 'orivon', versions: {} })
+      process: () => ({ env: {}, platform: 'orivon', versions: {} }),
+      console: () => console
     }
   }
   vm.runInNewContext(text, context)

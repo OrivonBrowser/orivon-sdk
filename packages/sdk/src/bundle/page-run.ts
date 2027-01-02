@@ -17,6 +17,7 @@
 // The file is named by its text, so a page that has the same scripts as another has the same file.
 import { createRequire } from 'node:module'
 import { Script } from 'node:vm'
+import { walk } from '../detect/walk.ts'
 import type TypeScript from 'typescript'
 import type { PageElement, Span } from './page-read.ts'
 
@@ -58,15 +59,25 @@ const compiles = (text: string): boolean => {
   }
 }
 
-/** Whether a node, or a node below it, reads where its script stands. A string only holds a word: a page's data names `document.write` in its text, and that reads nothing. */
-function readsPlace (ts: Ts, node: TypeScript.Node): boolean {
+/** Whether a node, or a node below it, reads where its script stands. */
+function readsPlace (ts: Ts, root: TypeScript.Node): boolean {
+  let found = false
+  walk(root, (node) => {
+    found = isPlace(ts, node)
+    return found ? 'stop' : undefined
+  })
+  return found
+}
+
+/** Whether `node` itself reads where its script stands. A string only holds a word: a page's data names `document.write` in its text, and that reads nothing. */
+function isPlace (ts: Ts, node: TypeScript.Node): boolean {
   if (ts.isPropertyAccessExpression(node) && PLACES.has(node.name.text)) return true
   if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && PLACES.has(node.argumentExpression.text)) return true
   if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && SEARCHES.has(node.expression.name.text)) {
     const [first] = node.arguments
     if (first !== undefined && ts.isStringLiteralLike(first) && /script/i.test(first.text)) return true
   }
-  return ts.forEachChild(node, (child) => readsPlace(ts, child)) === true
+  return false
 }
 
 /**

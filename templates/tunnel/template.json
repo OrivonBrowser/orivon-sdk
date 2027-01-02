@@ -14,5 +14,5 @@
     "test/relay.test.ts"
   ],
   "vendor": ["site/vendor/orivon-integration.js"],
-  "smoke": { "cid": "bafybeicejkuvogce3sailqq7ib6yzn7w6xw5r4of2ck3glqlgdsyiuepma" }
+  "smoke": { "cid": "bafybeigpo6u45ipnumkp3rg3tbbe5uyb6uidqmhvpjcj4df5jozilegn7y" }
 }

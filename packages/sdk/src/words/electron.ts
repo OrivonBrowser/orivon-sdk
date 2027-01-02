@@ -161,7 +161,10 @@ export const electronFreeName = (name: string): string =>
 /** Said at the line that asks the loader; `loader` is the package asked. */
 export const electronAddonLoader = (loader: string): string =>
   `this asks ${shown(loader)} for a native addon, which no bundle holds: it was given a loader that throws when it is asked, so the app runs until it needs the addon`
-/** What that loader throws in the app, followed by what it was asked for. */
+/** Said in its place where that load would stop the app as it starts. */
+export const electronAddonStubbed = (loader: string): string =>
+  `this asks ${shown(loader)} for a native addon as the app starts, which no bundle holds: it was given a stub, so the package loads and the first call of the addon throws`
+/** What that loader or stub throws in the app, followed by what it was asked for. */
 export const electronAddonAsked = 'a native addon was asked for, which a bundle does not hold'
 /** Said at the first of the files. */
 export const electronInflated = (count: number): string =>

@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import ts from 'typescript'
 import { parseSource } from '../detect/source.ts'
+import { walk } from '../detect/walk.ts'
 import { isFields } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { SERVER_PORTS, isServerPath, tidyPath } from './settings.ts'
@@ -64,13 +65,26 @@ function resolved (root: string, from: string, specifier: string): string | unde
 function literalStart (node: ts.Expression): { text: string, whole: boolean } | undefined {
   if (ts.isStringLiteralLike(node)) return { text: node.text, whole: true }
   if (ts.isTemplateExpression(node)) return { text: node.head.text, whole: false }
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-    const left = literalStart(node.left)
-    if (left === undefined) return undefined
-    const right = left.whole ? literalStart(node.right) : undefined
-    return right === undefined ? { text: left.text, whole: false } : { text: left.text + right.text, whole: right.whole }
+  return isSum(node) ? sumStart(node) : undefined
+}
+
+const isSum = (node: ts.Expression): node is ts.BinaryExpression => ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken
+
+/** `literalStart` of a `+` of any length, its parts read in order with a list, not by recursion. */
+function sumStart (sum: ts.BinaryExpression): { text: string, whole: boolean } | undefined {
+  const waiting: ts.Expression[] = [sum]
+  let text: string | undefined
+  for (let node = waiting.pop(); node !== undefined; node = waiting.pop()) {
+    if (isSum(node)) {
+      waiting.push(node.right, node.left)
+      continue
+    }
+    const start = literalStart(node)
+    if (start === undefined) return text === undefined ? undefined : { text, whole: false }
+    text = (text ?? '') + start.text
+    if (!start.whole) return { text, whole: false }
   }
-  return undefined
+  return text === undefined ? undefined : { text, whole: true }
 }
 
 const isImportMetaUrl = (node: ts.Node): boolean => ts.isPropertyAccessExpression(node) && node.name.text === 'url' && ts.isMetaProperty(node.expression)
@@ -116,7 +130,7 @@ export function readServerCode (root: string, run: string): ServerCode {
       const found = resolved(root, file, specifier)
       if (found !== undefined && SOURCE.test(found)) queue.push(found)
     }
-    const visit = (node: ts.Node): void => {
+    walk(parseSource(text, file), (node) => {
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) load(node.moduleSpecifier.text)
       if (ts.isCallExpression(node)) {
         const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ts.isIdentifier(node.expression) ? node.expression.text : ''
@@ -135,9 +149,7 @@ export function readServerCode (root: string, run: string): ServerCode {
       }
       // A list of written paths that a loop hands to `new URL` is read as each of them.
       if (ts.isStringLiteralLike(node) && /^\.\.?\/.+\.[A-Za-z0-9]+$/.test(node.text) && text.includes('import.meta.url') && ts.isArrayLiteralExpression(node.parent)) named.add(posix.join(posix.dirname(file), node.text))
-      ts.forEachChild(node, visit)
-    }
-    visit(parseSource(text, file))
+    })
   }
   const found = [...new Set([...named].map(tidyPath))].filter((path) => isServerPath(path) && !SOURCE.test(path) && !path.split('/').some((part) => part === 'node_modules' || part.startsWith('.')) && existsSync(join(root, path)))
   // A folder that is taken whole takes what is below it.

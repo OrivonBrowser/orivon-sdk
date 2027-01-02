@@ -6,6 +6,21 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.3] - 2027-01-02
+
+Large Electron apps: two things that stopped a build or an app's start, mended (ASGARDEX and Ledger Wallet met them). A site is
+built on orivon-shim 0.17.0, with the compiler kit 0.4.2 as before.
+
+### Fixed
+
+- An Electron app with a package that loads a native addon as it starts, with nothing to catch the failure (`usb`, which
+  Ledger's USB transport loads), starts: the package is given a stub, and only a use of the addon throws. The app stopped
+  at its start with `a native addon was asked for, which a bundle does not hold`. A package that catches that failure and
+  goes another way still gets it.
+- `build` reads code nested thousands of parts deep, as a minified bundle writes it (`a=1,b=2,...`), where it stopped
+  with `Maximum call stack size exceeded`. A file too deep for TypeScript's parser, thousands of `else if` or `?:` in one
+  chain, is named with what is wrong with it.
+
 ## [0.10.2] - 2027-01-01
 
 Electron apps: what real ones met, mended, and publishing that GitHub does by itself. A site is built on orivon-shim

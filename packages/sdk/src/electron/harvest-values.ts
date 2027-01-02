@@ -17,8 +17,11 @@ function expressionOf (code: string): ts.Expression | undefined {
 }
 
 /** A name, `import.meta`, or a member of either. */
-const isChain = (node: ts.Expression): boolean =>
-  ts.isIdentifier(node) || ts.isMetaProperty(node) || (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name) && isChain(node.expression))
+function isChain (node: ts.Expression): boolean {
+  let at = node
+  while (ts.isPropertyAccessExpression(at) && ts.isIdentifier(at.name)) at = at.expression
+  return ts.isIdentifier(at) || ts.isMetaProperty(at)
+}
 
 /** Names joined by dots, none of them a word of the language: what a name to replace may be, and what may replace one when it is no value. */
 export function isEntityName (text: string): boolean {

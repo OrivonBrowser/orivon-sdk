@@ -2,6 +2,7 @@
 // and tokens among it, and anybody can read a site. The copy keeps the members an installed app has, and those the app's code
 // reads by name.
 import ts from 'typescript'
+import { walk } from '../detect/walk.ts'
 
 const KEPT = ['name', 'productName', 'version', 'description', 'main', 'type', 'author', 'homepage', 'license', 'repository', 'bugs', 'dependencies', 'engines', 'keywords']
 /** A member named for a secret is left out wherever it stands in what is kept because the code reads it. */
@@ -56,12 +57,12 @@ export function membersRead (read: ts.Node): string[] {
   if (!ts.isIdentifier(parent.name)) return []
   const held = parent.name.text
   const found: string[] = []
-  const visit = (node: ts.Node): void => {
+  // The name itself is compared, not a node's text, which for a long chain is the whole chain at each of its links.
+  const isHeld = (node: ts.Expression | undefined): boolean => node !== undefined && ts.isIdentifier(node) && node.text === held
+  walk(read.getSourceFile(), (node) => {
     const name = nameOf(node)
-    if (name !== undefined && (node as ts.PropertyAccessExpression).expression.getText() === held) found.push(name)
-    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer?.getText() === held) found.push(...bound(node.name))
-    ts.forEachChild(node, visit)
-  }
-  visit(read.getSourceFile())
+    if (name !== undefined && isHeld((node as ts.PropertyAccessExpression).expression)) found.push(name)
+    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && isHeld(node.initializer)) found.push(...bound(node.name))
+  })
   return found
 }

@@ -7,6 +7,7 @@ import { builtinModules, isBuiltin } from 'node:module'
 import ts from 'typescript'
 import type { BundleFile } from '../bundle/walk.ts'
 import { parseSource } from '../detect/source.ts'
+import { walk } from '../detect/walk.ts'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
@@ -38,11 +39,10 @@ const isBuiltinName = (name: string): boolean => name.startsWith('node:') || isB
 function loadsIn (text: string, file: string): Left | undefined {
   let call: Left | undefined
   let imported: Left | undefined
-  const visit = (node: ts.Node): void => {
-    if (imported !== undefined) return
+  walk(parseSource(text, file), (node) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && isBuiltinName(node.moduleSpecifier.text)) {
       imported = { name: node.moduleSpecifier.text, how: 'import' }
-      return
+      return 'stop'
     }
     if (call === undefined && ts.isCallExpression(node)) {
       const callee = node.expression
@@ -50,9 +50,8 @@ function loadsIn (text: string, file: string): Left | undefined {
       const first = node.arguments[0]
       if (loads && first !== undefined && ts.isStringLiteralLike(first) && isBuiltinName(first.text)) call = { name: first.text, how: 'call' }
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(parseSource(text, file))
+    return undefined
+  })
   return imported ?? call
 }
 

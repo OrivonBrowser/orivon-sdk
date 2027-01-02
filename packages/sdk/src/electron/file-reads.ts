@@ -13,6 +13,7 @@ import { crawl } from '../detect/crawl.ts'
 import type { Entry } from '../detect/entries.ts'
 import { projectResolver } from '../detect/resolve.ts'
 import { scopesOf } from '../detect/scope.ts'
+import { walk } from '../detect/walk.ts'
 import type { Use } from '../detect/types.ts'
 import type { ElectronSettings, Project } from '../project.ts'
 import { APP_PATH, mainPlaceOf } from './app.ts'
@@ -52,7 +53,7 @@ function real (path: string): string {
 /** Each call of `tree`, by the line and column a use of it names: its member's name, or the name it calls. */
 function callsOf (tree: ts.SourceFile): Map<string, ts.CallExpression> {
   const calls = new Map<string, ts.CallExpression>()
-  const visit = (node: ts.Node): void => {
+  walk(tree, (node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression
       const at = ts.isPropertyAccessExpression(callee) ? callee.name : ts.isElementAccessExpression(callee) ? callee.argumentExpression : ts.isIdentifier(callee) ? callee : undefined
@@ -61,9 +62,7 @@ function callsOf (tree: ts.SourceFile): Map<string, ts.CallExpression> {
         calls.set(`${String(line + 1)}:${String(character + 1)}`, node)
       }
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
+  })
   return calls
 }
 
