@@ -38,7 +38,8 @@ export async function shownByPort (port, origin) {
   const waits = new Map()
   socket.onmessage = ({ data }) => {
     const { id, result, error } = JSON.parse(data)
-    if (id !== undefined) waits.get(id)?.(error === undefined ? result : undefined)
+    const end = waits.get(id)
+    if (typeof end === 'function') end(error === undefined ? result : undefined)
   }
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => { reject(new Error(`no DevTools at ${target.url}`)) } })
   const ask = (method, params) => new Promise((resolve) => {

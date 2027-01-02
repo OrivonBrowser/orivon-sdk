@@ -19,10 +19,20 @@ export async function orivonSteps ({ kit, on, tab, origin, run, steps, result, s
     if (tab.page === undefined) throw new Error('the tab is gone')
     return tab.page
   }
+  /** A grant loads the page anew, and for that moment there is none to take a picture of: it is taken of the next one. */
+  const picture = async (tries = 20) => {
+    try {
+      return await shown().screenshot()
+    } catch (error) {
+      if (tries === 0 || !/Not attached to an active page/.test(String(error))) throw error
+      await new Promise((resolve) => { setTimeout(resolve, 250) })
+      return await picture(tries - 1)
+    }
+  }
   for (const step of steps) {
     switch (step.type) {
       case 'shot': {
-        writeFileSync(join(run.out, `${step.name}.png`), await shown().screenshot())
+        writeFileSync(join(run.out, `${step.name}.png`), await picture())
         result.shots.push(step.name)
         if (said.exit !== null) result.after.push(step.name)
         break
