@@ -6,6 +6,28 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.4] - 2027-01-02
+
+Large Electron apps again: Ledger Wallet, ASGARDEX and ZenNotes build and open. A site is built on orivon-shim 0.17.4, with the
+compiler kit 0.4.2 as before. What that version of the shim changes for an app:
+
+- `app.getVersion()` is the version in the app's own `package.json`. A site's version may have four numbers, which
+  `electron-updater` refuses.
+- A large app builds in minutes: the bundler is asked where a package is once, not at each import. An `esbuild` installed in
+  the project, or above it, is used in place of the WebAssembly build the SDK carries, and is many times faster.
+- `require('electron')` in the main process has no `ipcRenderer`, by which `electron-store` up to 8.2 tells where it runs.
+- Packages compiled with napi-rs run where their `-wasm32-wasi` half is installed.
+
+### Added
+
+- A picture, a font or a sound the main process, the preload or a process of an Electron app imports is given as a `data:`
+  address. The build stopped with `No loader is configured for ".webp" files`.
+
+### Changed
+
+- The report of `start` and `build` marks a function that loses something `◐ partial`, where it said `≠ different`. What it
+  marks `different` does the whole job another way.
+
 ## [0.10.3] - 2027-01-02
 
 Large Electron apps: two things that stopped a build or an app's start, mended (ASGARDEX and Ledger Wallet met them). A site is

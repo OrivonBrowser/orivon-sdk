@@ -41,8 +41,7 @@ Electron app found
 Wrote orivon.json
 ```
 
-`init` writes `orivon.json` and changes no file of the app, so the app still builds as a desktop app.  
-Where it makes the `start` command itself, that may be a small script beside it, `orivon.start.mjs`
+`init` writes `orivon.json` and changes nothing else, so the app still builds as a desktop app.
 
 `main` and `preload` are read from the app itself  
 `page`, `build` and `start` are a best guess: check them in `orivon.json`  
@@ -64,9 +63,9 @@ Where `init` finds no `main` or `page`, its row reads `none found` and says what
 |---|---|
 | `main` | The file the main process starts from, in the source. A file the app's own build writes may be named instead: `build` and `start` run that build before they look for it |
 | `preload` | The preload of the app's window, in the source. An app without one leaves it out |
-| `page` | The page that window loads, where `build` writes it. For an app that serves its page over a scheme of its own (`app://`), `init` takes the file the scheme's handler names |
+| `page` | The page that window loads, where `build` writes it. An app that serves its page over a scheme of its own (`app://`) names it here by hand: `init` says so, with the file the scheme's handler names |
 | `build` | The command that builds the desktop app without packaging it or starting Electron, not a web version of it. In a repository of several packages, it builds the packages the app loads as well |
-| `start` | A command that serves the page alone, with live reload and without opening Electron. Where no script of the app does, `init` makes one, only when the app's Vite, electron-vite or webpack config says for certain how. Optional: some apps have none. If it crashes, remove it and keep `build` |
+| `start` | A command that serves the page alone, with live reload and without opening Electron. Optional: some apps have none |
 
 Paths start at the folder that holds `orivon.json`, so they can sit in different packages of one repository
 
@@ -107,11 +106,12 @@ Each of these is a default
 
 ```text
 Node and Electron support
-  ≠ different   child_process.spawn         src/main/externalPlayer.js:193   runs node, WebAssembly and a shell, not installed programs
-  ≠ different   electron.BrowserWindow      src/main/index.js:1011           the tab, then windows painted in it or of the system
-  ≠ different   electron.protocol.handle    src/main/index.js:673            a page of the app's scheme has the site's origin
-  ≠ different   electron.Tray               src/main/index.js:1091           does nothing: a tab has no tray icon
-  ! security    electron.session.setProxy   src/main/index.js:553            the shim's requests go through it; the browser's own do not
+  ◐ partial    child_process.spawn                        src/main/externalPlayer.js:193   runs node, WebAssembly and a shell, not installed programs
+  ◐ partial    electron.BrowserWindow                     src/main/index.js:1011           the tab, then windows painted in it or of the system
+  ◐ partial    electron.contextBridge.exposeInMainWorld   src/preload/main.js:3            no context isolation: the page gets live objects
+  ◐ partial    electron.protocol.handle                   src/main/index.js:673            a page of the app's scheme has the site's origin
+  ◐ partial    electron.Tray                              src/main/index.js:1091           does nothing: a tab has no tray icon
+  ! security   electron.session.setProxy                  src/main/index.js:553            the shim's requests go through it; the browser's own do not
 ```
 
 None of these lines stops FreeTube from starting  

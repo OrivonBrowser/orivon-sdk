@@ -43,8 +43,8 @@ describe('the block the Web3sites page prints', () => {
     if (block === undefined) throw new Error('web3sites.mdx has no support report block')
     const pageTable = table([
       electron('electron.dialog', [row('unsupported', ['showOpenDialogSync'], 'throws: a page cannot wait for a pick')]),
-      node('fs', [row('different', ['readFileSync'], 'large files need the helper listed in assets')]),
-      node('os', [row('different', ['hostname'], 'answers a fixed placeholder')]),
+      node('fs', [row('partial', ['readFileSync'], 'large files need the helper listed in assets')]),
+      node('os', [row('partial', ['hostname'], 'answers a fixed placeholder')]),
       node('tls', [row('security', ['connect'], 'the browser checks the certificate, not your code')])
     ])
     const { uses } = await detected(reportSite())
@@ -201,7 +201,13 @@ describe('the Electron half of the table', () => {
     const uses = scanSource(readFileSync(file, 'utf8'), file).uses.map((one): Use => ({ ...one, file: 'main.cjs', own: true, package: null, role: 'main' }))
     const lines = rowsOf(supportReport(uses, read.table))
     expect(lines.filter((cells) => cells[0] === '? unknown')).toEqual([])
-    expect(lines.map((cells) => cells[1])).toEqual(expect.arrayContaining(['@electron/remote/main.initialize', '@electron/remote/main.enable']))
+    expect(lines.map((cells) => cells[1])).toEqual(expect.arrayContaining(['electron.BrowserWindow', 'electron.protocol.handle']))
+    // What it asks of @electron/remote is read, and prints no line because nothing of it is lost.
+    const remote = read.table.modules.find((one) => one.name === '@electron/remote/main')
+    for (const member of ['initialize', 'enable']) {
+      expect(uses.some((one) => one.module === '@electron/remote/main' && one.member === member), member).toBe(true)
+      expect(remote?.rows.find((one) => one.members.includes(member))?.level, member).toBe('full')
+    }
   })
 
   it('prints an export the table lists as missing, and a member or an export it has no row for', () => {

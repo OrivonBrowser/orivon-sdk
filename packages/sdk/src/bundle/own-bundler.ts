@@ -162,6 +162,9 @@ const SYNC_WARNING = 'orivon-shim-sync-agent'
 /** The helper, and the module it loads to run a synchronous child, by the names the shim asks for them. */
 const SYNC_AGENT = 'orivon-shim-sync-agent.js'
 const SYNC_RUN = 'orivon-shim-sync-run.js'
+/** Files the code of an Electron app's part imports that are no code: pictures, fonts and sounds. Each is a `data:` address in the bundle, as a packager that inlines them gives it. */
+const INLINED: Readonly<Record<string, Loader>> = Object.fromEntries(['apng', 'avif', 'bmp', 'gif', 'ico', 'jpeg', 'jpg', 'mp3', 'ogg', 'otf', 'png', 'svg', 'ttf', 'wav', 'webp', 'woff', 'woff2'].map((type) => [`.${type}`, 'dataurl']))
+
 const LOADERS: Readonly<Record<string, Loader>> = { '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx', '.jsx': 'jsx' }
 
 const posix = (path: string): string => path.split(sep).join('/')
@@ -342,7 +345,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     const sources = names.map((name) => real(input.entries[name] as string))
     const first = shown(sources[0] ?? root)
     const notes: BundleNote[] = []
-    /** What the parts of an Electron app take that a page's scripts do not: `.wasm` imports and Vite's globs. */
+    /** What the parts of an Electron app take that a page's scripts do not: `.wasm` imports, Vite's globs, and pictures (`INLINED`). */
     const wasm = input.role === 'page' ? undefined : wasmImports(root, shown)
     const nothing = (problems: Finding[], topLevelAwait = false, inputs: readonly string[] = sources): OwnBundleResult => ({ files: {}, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] })
     if ((input.shimModules === 'shared' || input.dirname !== null) && !await buildsShared()) return nothing([problem(shimShown, words.bundleShimNotShared(shim))])
@@ -373,6 +376,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       platform: input.role === 'page' && input.shimModules === 'bundled' ? 'browser' : 'node',
       define: input.define,
       alias: input.alias,
+      ...(wasm === undefined ? {} : { loader: INLINED }),
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
       plugins: [entryPlugin(texts, waiting), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...(input.addons === undefined ? [] : [addonStubs(input.addons.stubs, input.addons.loaders)]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],

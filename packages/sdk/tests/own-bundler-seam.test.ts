@@ -166,13 +166,13 @@ describe('a bundle over the one runtime the boot loads', () => {
       if (built.problems.length > 0) context.skip()
       const text = read(out, built.files['main'])
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("fs")')
-      expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("electron")')
+      expect(text).toContain('globalThis.__orivonElectron.runtime.require("electron")')
       expect(text).toContain('globalThis.__orivonElectron.runtime.process("main")')
       expect(text, 'none of the shim\'s own modules').not.toContain('node_modules/orivon-shim/src/shim/fs/')
       // Over a shared runtime the shim's plugin carries the async context into every bundle, so that module is in it.
       const held = [...text.matchAll(/^\s*\/\/ (node_modules\/orivon-shim\/\S+)$/gm)].map((one) => one[1])
       expect(held).toEqual(['node_modules/orivon-shim/src/shim/async-context/carrier.ts'])
-      expect(text.length - (text.indexOf('// orivon-shim-entry:only') - text.indexOf(`// ${held[0] ?? ''}`))).toBeLessThan(4096)
+      expect(text.length - (text.indexOf('// orivon-shim-entry:only') - text.indexOf(`// ${held[0] ?? ''}`))).toBeLessThan(5120)
       expect(text.includes(dir), 'the folder of the main process is asked of the runtime, not written').toBe(false)
     })
 

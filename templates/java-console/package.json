@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "orivon-jvm-wasm": "^0.1.0",
-    "orivon-sdk": "^0.10.3"
+    "orivon-sdk": "^0.10.4"
   },
   "orivon-jvm": {
     "jar": "app.jar",

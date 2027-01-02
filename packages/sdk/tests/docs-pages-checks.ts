@@ -56,7 +56,7 @@ export async function anchorsOfPages (names: readonly string[]): Promise<Set<str
 export const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/ /g, '-')
 
 /** Pages of the build section that the sync does not copy: a link to one is held to the page's name alone. */
-const UNCOPIED = ['linux-programs']
+const UNCOPIED = ['linux-programs', 'limitations']
 
 /** The links of a page that name a heading nowhere in the section: `target` is `#id` of the page itself or `./page#id`. */
 export async function brokenLinks (page: Page): Promise<string[]> {

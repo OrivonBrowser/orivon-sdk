@@ -62,13 +62,13 @@ describe('the table of functions', () => {
     })
   }
 
-  holds(`${DATA} shell.trashItem is different: it moves the file or folder to a trash in the site's private folder, not the person's, a file of a picked folder included, and rejects what it cannot delete there; the table, the shim's support.json and the report say so`, withShim('support.json', async () => {
-    expect(await pageLevelsOf('electron.shell.trashItem')).toEqual(['different'])
+  holds(`${DATA} shell.trashItem loses something: it moves the file or folder to a trash in the site's private folder, not the person's, a file of a picked folder included, and rejects what it cannot delete there; the table, the shim's support.json and the report say so`, withShim('support.json', async () => {
+    expect(await pageLevelsOf('electron.shell.trashItem')).toEqual(['partial'])
     const note = shimRowsOf('electron.shell', 'trashItem')[0]
-    expect([note?.level, note?.report]).toEqual(['different', "moves to the site's own trash, not the computer's"])
+    expect([note?.level, note?.report]).toEqual(['partial', "moves to the site's own trash, not the computer's"])
     for (const phrase of ["Moves the file or folder to a trash in the site's private folder", "the person's own trash is not reached", 'A file or folder of a picked folder is copied there', 'It rejects, leaving the original: a file picked by itself and a picked folder itself', 'a path with nothing there, one outside the site\'s files and a folder that holds the trash']) expect(note?.note, phrase).toContain(phrase)
     const lines = supportReport([use('electron', 'shell.trashItem')], await tableFromData())
-    expect(lines.some((line) => line.includes('≠ different') && line.includes('electron.shell.trashItem')), lines.join(' | ')).toBe(true)
+    expect(lines.some((line) => line.includes('◐ partial') && line.includes('electron.shell.trashItem')), lines.join(' | ')).toBe(true)
   }))
 
   holds(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'), REPORT_ROW_MS)
@@ -96,7 +96,7 @@ describe('what holds for every function', () => {
 
 describe('what holds for Electron', () => {
   holds(`${where(/^- \*\*A name is written as it reads/)} electron.app.getPath is the member getPath of the module electron.app`, async () => {
-    expect(await pageLevelsOf('electron.app.getPath')).toEqual(['different'])
+    expect(await pageLevelsOf('electron.app.getPath')).toEqual(['partial'])
   })
 
   holds(`${where(/^- \*\*An export works in part/)} an export that works in part has a module of its own under electron, and one that works not at all is one line of the bare module`, async () => {
@@ -229,17 +229,17 @@ describe('what holds for Electron, as the shim keeps it', () => {
   holds(`${both} the copy is written in the shim's support.json: ipcMain.handle says what arrives and what throws, ipcRenderer.send and webContents.send say their arguments are copied`, shimSays('electron.ipcMain', 'handle', 'full', ["an instance of a class arrives as a plain object of its own data, a `Buffer` as a `Uint8Array`", `throws \`${notCloned}\` at the send`]))
 
   const tab = where(/^- \*\*The tab is the window/)
-  holds(`${tab} the first BrowserWindow is the tab, and a later one is painted inside it with a page orivon.json lists: the shim's support.json row of BrowserWindow says so`, shimSays('electron', 'BrowserWindow', 'different', ['The first window constructed is the tab', 'A later window is painted inside the tab', 'a window made during a click or a key press', 'at least 360 by 240, is a window of the system instead', 'The browser first asks the person']))
+  holds(`${tab} the first BrowserWindow is the tab, and a later one is painted inside it with a page orivon.json lists: the shim's support.json row of BrowserWindow says so`, shimSays('electron', 'BrowserWindow', 'partial', ['The first window constructed is the tab', 'A later window is painted inside the tab', 'a window made during a click or a key press', 'at least 360 by 240, is a window of the system instead', 'The browser first asks the person']))
 
   holds(`${tab} a menu bar, a tray icon and a scheme served with protocol.handle are fitted to a tab: the support.json rows say a menu is a bar over the page, a tray listener is never called, and protocol.handle answers at the site's origin`, withShim('support.json', () => {
     expect(shimRowsOf('electron.Menu', 'setApplicationMenu')[0]?.note).toContain('has a bar over the top of the page')
     expect(shimRowsOf('electron.Tray', 'on')[0]?.note).toContain('never called')
     const handle = shimRowsOf('electron.protocol', 'handle')[0]
-    expect([handle?.level, handle?.report]).toEqual(['different', "a page of the app's scheme has the site's origin"])
+    expect([handle?.level, handle?.report]).toEqual(['partial', "a page of the app's scheme has the site's origin"])
   }))
 
   const view = where(/^- \*\*A `WebContentsView` is a frame of the tab, not a page of its own/)
-  holds(`${view} a WebContentsView is a frame of the tab, not a page of its own, which loads a page orivon.json lists, about:blank or a data: page that main scripts with executeJavaScript, and whose requests go out in the view's session through the shim's http or https, where the host needs the network permission (the shim's support.json row)`, shimSays('electron', 'WebContentsView', 'different', [
+  holds(`${view} a WebContentsView is a frame of the tab, not a page of its own, which loads a page orivon.json lists, about:blank or a data: page that main scripts with executeJavaScript, and whose requests go out in the view's session through the shim's http or https, where the host needs the network permission (the shim's support.json row)`, shimSays('electron', 'WebContentsView', 'partial', [
     'A page in a frame of the tab, not a page of its own', 'a page `orivon.json` lists', '`about:blank`', 'a `data:` address of HTML', 'which main scripts with `executeJavaScript`',
     "through the shim's `http` or `https` in the view's session", 'the host needs the network permission'
   ]))
@@ -262,7 +262,7 @@ describe('what holds for Electron, as the shim keeps it', () => {
   }))
 
   const security = where(/^- \*\*`webSecurity: false` lets a page read other sites/)
-  holds(`${security} in a window opened with webSecurity false the page's fetch and its asynchronous XMLHttpRequest reach another origin through the shim's http or https, with the host's network permission and the window's session cookies, never the person's, through its webRequest hooks (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'different', [
+  holds(`${security} in a window opened with webSecurity false the page's fetch and its asynchronous XMLHttpRequest reach another origin through the shim's http or https, with the host's network permission and the window's session cookies, never the person's, through its webRequest hooks (the shim's support.json row of BrowserWindow)`, shimSays('electron', 'BrowserWindow', 'partial', [
     "With `webSecurity: false` the window's page reads other sites' answers, as in Electron", "its `fetch`, and its asynchronous `XMLHttpRequest`", "through the shim's `http` or `https`",
     'which needs the network permission of the host', "the cookies of the window's session, never the person's", 'through its `webRequest` hooks'
   ]))
@@ -284,10 +284,10 @@ describe('what holds for Electron, as the shim keeps it', () => {
   const network = where(/^- \*\*`net\.fetch` is the main process's network/)
   holds(`${network} net.fetch and a session's fetch reach another site through the shim's http or https without the cross-site rule, with the host's network permission, the session's cookies and webRequest hooks and never the person's cookies, and an address of the site's own is the page's own fetch (the shim's support.json rows of net.fetch and session.fetch)`, withShim('support.json', () => {
     const net = shimRowsOf('electron.net', 'fetch')[0]
-    expect([net?.level, net?.note]).toEqual(['different', expect.stringContaining("goes through the shim's `http` or `https`")])
+    expect([net?.level, net?.note]).toEqual(['partial', expect.stringContaining("goes through the shim's `http` or `https`")])
     for (const phrase of ['with no cross-site rule', "over the site's network permission", "with the session's cookies, `webRequest` listeners and user agent", "One to the site's own origin is the page's own `fetch`"]) expect(net?.note, phrase).toContain(phrase)
     const session = shimRowsOf('electron.session', 'fetch')[0]
-    expect([session?.level, session?.note]).toEqual(['different', expect.stringContaining("Main's network in the session, as `net.fetch` is in the default session")])
+    expect([session?.level, session?.note]).toEqual(['partial', expect.stringContaining("Main's network in the session, as `net.fetch` is in the default session")])
   }))
 
   const chrome = where(/^- \*\*Servers still see Chrome/)
@@ -316,10 +316,11 @@ describe('what the levels of the report say a function does', () => {
     return { place: rowAt(levels, index), text: (levels.rows[index]?.[1] ?? '').replace(/`/g, '') }
   }
   const unsupported = meaningOf('Unsupported')
+  const partial = meaningOf('Partial')
   const different = meaningOf('Different')
-  const LEGEND = new Map([['Unsupported', 'none'], ['Different', 'different']])
+  const LEGEND = new Map([['Unsupported', 'none'], ['Partial', 'partial'], ['Different', 'different']])
 
-  holds(`${DATA} the legend above the table says of Unsupported and Different what the page's list of levels says (${unsupported.place}, ${different.place}): a function that is missing throws an error that names it, rejects with one, or reads undefined, and a different one runs, but not the way Node or Electron does it, and a few throw`, async () => {
+  holds(`${DATA} the legend above the table says of Unsupported, Partial and Different what the page's list of levels says (${unsupported.place}, ${partial.place}, ${different.place}): a function that is missing throws an error that names it, rejects with one, or reads undefined, a partial one works and loses something, and a different one loses nothing`, async () => {
     const { statuses } = await supportData()
     for (const [level, key] of LEGEND) {
       const means = statuses.find((status) => status.key === key)?.means
@@ -335,15 +336,15 @@ describe('what the levels of the report say a function does', () => {
     expect([...new Set(rows.map(outcome))].sort()).toEqual(['rejects', 'throws'])
   }))
 
-  holds(`${different.place} Different runs, but not the way Node or Electron does it, and a few throw: process.exit emits exit and then throws, new ChildProcess() and ipcRenderer.sendSync with no listener throw too, each a different row of the shim's table, and the report prints process.exit as different with its words`, withShim('support.json', async () => {
-    expect(different.text).toContain('runs, but not the way Node or Electron does it. A few throw, as process.exit does after emitting exit')
-    const throwing: [string, string][] = [['process', 'exit'], ['child_process', 'ChildProcess'], ['electron.ipcRenderer', 'sendSync']]
-    for (const [module, member] of throwing) {
+  holds(`${partial.place} Partial works and loses something, and a few throw: process.exit emits exit and then throws, new ChildProcess() and ipcRenderer.sendSync with no listener throw too, each a row of the shim's table that says so, and the report prints process.exit as partial with its words`, withShim('support.json', async () => {
+    expect(partial.text).toContain('Works, and you lose something: the line says what. A few throw, as process.exit does after emitting exit')
+    const throwing = [['process', 'exit', 'partial'], ['child_process', 'ChildProcess', 'partial'], ['electron.ipcRenderer', 'sendSync', 'different']] as const
+    for (const [module, member, level] of throwing) {
       const rows = shimRowsOf(module, member)
-      expect(rows.map((row) => row.level), `${module}.${member}`).toEqual(['different'])
+      expect(rows.map((row) => row.level), `${module}.${member}`).toEqual([level])
       expect(rows[0]?.report, `${module}.${member}`).toMatch(/\bthrows\b/)
     }
     const lines = supportReport([use('process', 'exit')], await tableFromData())
-    expect(lines.some((line) => line.includes('≠ different') && line.includes('process.exit') && line.includes('emits') && line.includes('throws')), lines.join(' | ')).toBe(true)
+    expect(lines.some((line) => line.includes('◐ partial') && line.includes('process.exit') && line.includes('emits') && line.includes('throws')), lines.join(' | ')).toBe(true)
   }))
 })
