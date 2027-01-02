@@ -1,6 +1,6 @@
-// The server adapter, for a project whose own program serves its pages: the site is one page of the SDK's own that starts
-// the program through the plugin that runs it and shows what it serves (`server/launcher/`). Nothing is written into the
-// project but its state folder. The program's files go beside the page (`server/files.ts`).
+// The adapter for a project that is one program: the site is one page of the SDK's own that starts the program through the plugin
+// that runs it, and shows what a server serves (`server/launcher/`) or the terminal a program runs in (`terminal/page/`). Nothing
+// is written into the project but its state folder. The program's files go beside the page (`server/files.ts`).
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,8 @@ import type { LoadedPlugins } from '../plugins/find.ts'
 import type { Project } from '../project.ts'
 import { collectServerFiles, serverState } from '../server/files.ts'
 import { SHELL_STYLE, shellPage } from '../server/launcher/shell.ts'
+import { terminalPage, terminalStyle } from '../terminal/page/shell.ts'
+import { programOf } from '../terminal/settings.ts'
 import { packageFields } from '../site-project.ts'
 import { watchTree } from '../watch-tree.ts'
 import type { TreeWatch } from '../watch-tree.ts'
@@ -24,18 +26,23 @@ import type { Adapter, AdapterContext } from './types.ts'
 const SERVED = 'start'
 const SETTLE_MS = 60
 
-/** The launcher's page script, in the form this package is run from: TypeScript from a clone, JavaScript from a release. */
-const LAUNCHER = fileURLToPath(new URL(`../server/launcher/page${extname(import.meta.url)}`, import.meta.url))
+/** The page script of each block, in the form this package is run from: TypeScript from a clone, JavaScript from a release. */
+const LAUNCHERS = {
+  server: fileURLToPath(new URL(`../server/launcher/page${extname(import.meta.url)}`, import.meta.url)),
+  terminal: fileURLToPath(new URL(`../terminal/page/page${extname(import.meta.url)}`, import.meta.url))
+}
 
 const nameOf = (project: Project): string => project.manifestSource.name ?? packageFields(project.packageJson ?? {}, basename(project.dir)).name
 
 /** The one module the page loads: the plugin's starter, and what it is to start. */
 function entryText (project: Project, module: string, files: ReturnType<typeof collectServerFiles>['files']): string {
-  const { run, args, env, port } = project.settings.server as NonNullable<Project['settings']['server']>
+  const { block, program: { run, args, env } } = programOf(project.settings) as NonNullable<ReturnType<typeof programOf>>
+  const { server, terminal } = project.settings
+  const own = block === 'server' ? { server: { run, args, env, files }, port: server?.port } : { program: { run, args, env, files }, kind: terminal?.kind }
   return [
     `import start from ${JSON.stringify(module)}`,
-    `import { open } from ${JSON.stringify(LAUNCHER)}`,
-    `open(start, ${JSON.stringify({ server: { run, args, env, files }, port, name: nameOf(project) })})`,
+    `import { open } from ${JSON.stringify(LAUNCHERS[block])}`,
+    `open(start, ${JSON.stringify({ ...own, name: nameOf(project) })})`,
     ''
   ].join('\n')
 }
@@ -43,8 +50,9 @@ function entryText (project: Project, module: string, files: ReturnType<typeof c
 /** The page made in `folder` of the state folder; its findings are said, and a problem stops it. */
 async function make (ctx: AdapterContext, folder: string, loaded: LoadedPlugins): Promise<string> {
   const { project } = ctx
-  const runner = project.settings.server?.with ?? ''
-  if (loaded.server === undefined) throw new Error(words.serverNoRunner(runner))
+  const run = programOf(project.settings)
+  const terminal = project.settings.terminal
+  if (loaded.program === undefined) throw new Error((terminal === undefined ? words.serverNoRunner : words.terminalNoRunner)(run?.program.with ?? ''))
   const collected = collectServerFiles(project)
   const said: Finding[] = [...collected.findings]
   const out = join(project.stateDir, folder)
@@ -56,7 +64,7 @@ async function make (ctx: AdapterContext, folder: string, loaded: LoadedPlugins)
   if (countOf(said, 'problem') > 0) stop()
   const entry = join(serverState(project), 'launcher.js')
   mkdirSync(serverState(project), { recursive: true })
-  writeFileSync(entry, entryText(project, loaded.server.module, collected.files))
+  writeFileSync(entry, entryText(project, loaded.program.module, collected.files))
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   const bundler = await ownBundler(project, ctx.shim, bundleExtras(project, loaded))
@@ -79,8 +87,9 @@ async function make (ctx: AdapterContext, folder: string, loaded: LoadedPlugins)
       mkdirSync(dirname(join(out, name)), { recursive: true })
       copyFileSync(path, join(out, name))
     }
-    writeFileSync(join(out, 'index.html'), shellPage(nameOf(project), result.files['launcher'] as string))
-    writeFileSync(join(out, 'launcher.css'), SHELL_STYLE)
+    const script = result.files['launcher'] as string
+    writeFileSync(join(out, 'index.html'), terminal === undefined ? shellPage(nameOf(project), script) : terminalPage(nameOf(project), terminal.kind, script))
+    writeFileSync(join(out, 'launcher.css'), terminal === undefined ? SHELL_STYLE : terminalStyle())
     return out
   } finally {
     await bundler.close()
@@ -110,9 +119,9 @@ export const serverAdapter: Adapter = {
         }).catch((error: unknown) => { ctx.log(words.staticPassFailed(error instanceof Error ? error.message : String(error))) })
       }, SETTLE_MS)
     }
-    // The plugins say when what they build changed; the files the server reads are watched here.
+    // The plugins say when what they build changed; the files the program reads are watched here.
     const unheard = ctx.live?.onChange(again)
-    const files = ctx.project.settings.server?.files ?? []
+    const files = programOf(ctx.project.settings)?.program.files ?? []
     let watcher: TreeWatch | undefined
     try {
       watcher = watchTree(ctx.project.dir, (name) => { if (name !== null && files.some((path) => name === path || name.startsWith(`${path}/`))) again() })

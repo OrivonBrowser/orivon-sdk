@@ -77,6 +77,8 @@ export interface Crawled {
   unreadForks: (ForkPlace & { path: string | null })[]
   /** Each script a `fork` of the page's own code starts that was read, once, in the order the walk found it. */
   forkScripts: ForkedScript[]
+  /** Where the code of the page, a package's among it, first loads a module into a worklet, when some of that code makes an address of a `Blob` too: the worklet may be made from text. The project's own file, where one does. */
+  worklet?: { file: string, line: number }
 }
 
 /** What a file must end with to be read as code. */
@@ -98,6 +100,12 @@ interface Source { text: string, parseAs: string, markup: ScannedUse[], template
 /** Whether `entry` is read as code: a text it carries, or a file whose extension is code's or a component's that is not a file of the project's own in node_modules. */
 const isCode = (entry: Entry): boolean =>
   entry.text !== undefined || ((CODE.has(extname(entry.file).toLowerCase()) || isComponent(entry.file) || isAstro(entry.file)) && !(entry.package === null && NODE_MODULES.test(entry.file)))
+
+/** What a file's text says of worklets, by the names of the two functions alone: a bundler keeps both, whatever else it shortens. */
+function workletWords (text: string): Pick<FileScan, 'worklet' | 'blobAddress'> {
+  const at = text.search(/\baddModule\b/)
+  return { ...(at === -1 ? {} : { worklet: text.slice(0, at).split('\n').length }), ...(/\bcreateObjectURL\b/.test(text) ? { blobAddress: true as const } : {}) }
+}
 
 function realOf (path: string): string {
   try {
@@ -140,6 +148,9 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   const reachedWithout = new Set<string>()
   const unreadForks = new Map<string, ForkPlace & { path: string | null }>()
   const forkScripts = new Map<string, ForkedScript>()
+  /** The files that load a module into a worklet, and whether any file makes an address of a `Blob`. Main and the preload run in the page; a process does not. */
+  const worklets: { file: string, line: number, own: boolean }[] = []
+  let blobAddress = false
   const { nodePages } = options
   const bundledForNode = (file: string): boolean => nodePages !== undefined && (file === nodePages || file.startsWith(nodePages.endsWith(sep) ? nodePages : `${nodePages}${sep}`))
   const queue: Walk[] = entries.map((entry) => ({ ...entry, side: entry.role === 'page' && bundledForNode(entry.file) ? 'node' : sideOf(entry.role) }))
@@ -192,7 +203,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
       const source = sourceOf(entry)
       const read = inPackage ? packageScan(source, asking) : { scan: scanSource(source.text, source.parseAs, { packages: asking, imported: importedFrom(entry.file, deps), template: source.template, tree: treeOf(entry) }), parsed: true }
       if (read.parsed) parsed.push(entry.file)
-      const scan = source.markup.length === 0 ? read.scan : { ...read.scan, uses: [...read.scan.uses, ...source.markup] }
+      const scan = { ...read.scan, ...(source.markup.length === 0 ? {} : { uses: [...read.scan.uses, ...source.markup] }), ...workletWords(source.text) }
       kept = { scan, asked: [...asked], deps: [...deps] }
     }
     if (kept !== fromCache) cache.keep(entry.file, reading, entry.text, kept)
@@ -222,6 +233,10 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
     files.add(file)
     if (entry.fork === undefined) reachedWithout.add(file)
     else if (!forkedFiles.has(file)) forkedFiles.set(file, entry.fork)
+    if (entry.role !== 'process' && entry.fork === undefined) {
+      if (scan.worklet !== undefined) worklets.push({ file, line: scan.worklet, own: entry.package === null })
+      blobAddress ||= scan.blobAddress === true
+    }
     const done = given.get(entry.file) ?? new Set<FileScan>()
     given.set(entry.file, done)
     if (!done.has(scan)) {
@@ -258,6 +273,7 @@ export function crawl (entries: readonly Entry[], options: CrawlOptions): Crawle
   const order = (a: Use, b: Use): number => (a.file === b.file ? a.line - b.line || a.column - b.column : a.file < b.file ? -1 : 1)
   const named = (list: readonly string[]): string[] => [...new Set(list.map(shown))].sort()
   const places = [...computed.values()].sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1))
+  const firstWorklet = worklets.find((one) => one.own) ?? worklets[0]
   const forks = new Map([...forkedFiles].filter(([file]) => !reachedWithout.has(file)))
-  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: parsed.map(shown).sort(), notes, computed: places, forks, unreadForks: [...unreadForks.values()], forkScripts: [...forkScripts.values()] }
+  return { uses: uses.sort(order), files: [...files].sort(), read: named(cache.read), parsed: parsed.map(shown).sort(), notes, computed: places, forks, unreadForks: [...unreadForks.values()], forkScripts: [...forkScripts.values()], ...(firstWorklet === undefined || !blobAddress ? {} : { worklet: { file: firstWorklet.file, line: firstWorklet.line } }) }
 }

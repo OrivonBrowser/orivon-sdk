@@ -36,5 +36,5 @@ export interface ForkedScript {
   fork: { file: string, line: number }
 }
 
-/** What detection found; `forks` is there only where the page's code starts a script it read. */
-export interface Detection { uses: Use[], rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[], forks?: ForkedScript[] }
+/** What detection found; `forks` is there only where the page's code starts a script it read, and `worklet`, a place from the project folder, only where it may make an audio worklet from text. */
+export interface Detection { uses: Use[], rows: PermissionRow[], capabilities: Capabilities, warnings: DetectionWarning[], forks?: ForkedScript[], worklet?: { file: string, line: number } }

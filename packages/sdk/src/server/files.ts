@@ -1,4 +1,4 @@
-// The files a server reads by path while it runs (`server.files`). They are copied into `.orivon/server/files`, each with
+// The files a program reads by path while it runs (`server.files`, `terminal.files`). They are copied into `.orivon/server/files`, each with
 // its digest, and from there into the site under `orivon-server/` once its pages have been fitted, so none of them is ever
 // rewritten: the digest the launcher hands the program is of the bytes the site serves.
 import { createHash } from 'node:crypto'
@@ -9,14 +9,15 @@ import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { ProgramFile } from '../plugins/types.ts'
 import type { Project } from '../project.ts'
+import { programOf } from '../terminal/settings.ts'
 import { contentTypeFor } from '../synced/content-type.ts'
 import * as words from '../words.ts'
 import { SERVER_FOLDER } from './settings.ts'
 
-/** Where the server has the files of its project: its working folder. */
+/** Where the program has the files of its project: its working folder. */
 const APP_PATH = '/orivon/app'
 
-/** The SDK's folder for a server in the project's state folder. */
+/** The SDK's folder for the program in the project's state folder. */
 export const serverState = (project: Project): string => join(project.stateDir, 'server')
 const copies = (project: Project): string => join(serverState(project), 'files')
 
@@ -37,26 +38,28 @@ function walk (root: string, path: string, found: string[], findings: Finding[])
 const TWIN = /\.(?:br|gz|zst)$/
 
 /**
- * `found` without each compressed copy of another of its files: the server is on the visitor's own computer, so a smaller
- * answer saves nothing, and the site would carry the file twice. A copy that `server.files` names by itself stays.
+ * `found` without each compressed copy of another of its files: the program is on the visitor's own computer, so a smaller
+ * answer saves nothing, and the site would carry the file twice. A copy that the block names by itself stays.
  */
 function withoutTwins (project: Project, found: readonly string[], findings: Finding[]): string[] {
   const all = new Set(found)
-  const listed = new Set(project.settings.server?.files ?? [])
+  const run = programOf(project.settings)
+  const listed = new Set(run?.program.files ?? [])
   const twins = found.filter((path) => TWIN.test(path) && all.has(path.replace(TWIN, '')) && !listed.has(path))
   if (twins.length > 0) {
     const bytes = twins.reduce((sum, path) => sum + statSync(join(project.dir, path)).size, 0)
-    findings.push(hint(words.PROJECT_FILE, words.serverTwins(twins.length, bytes)))
+    findings.push(hint(words.PROJECT_FILE, words.serverTwins(twins.length, bytes, run?.block)))
   }
   const left = new Set(twins)
   return found.filter((path) => !left.has(path))
 }
 
-/** `server.files` copied into the state folder, and what `start()` is handed of them. */
+/** The files the program's block names, copied into the state folder, and what `start()` is handed of them. */
 export function collectServerFiles (project: Project): { files: ProgramFile[], findings: Finding[] } {
   const findings: Finding[] = []
   const found: string[] = []
-  for (const path of project.settings.server?.files ?? []) {
+  const run = programOf(project.settings)
+  for (const path of run?.program.files ?? []) {
     if (path.split('/').some((part) => part.startsWith('.'))) findings.push(problem(words.PROJECT_FILE, words.serverHidden(path)))
     else {
       try {
@@ -64,7 +67,7 @@ export function collectServerFiles (project: Project): { files: ProgramFile[], f
         if (statSync(join(project.dir, path)).isFile()) found.push(path)
         else walk(project.dir, path, found, findings)
       } catch {
-        findings.push(problem(words.PROJECT_FILE, words.serverNoFile(path)))
+        findings.push(problem(words.PROJECT_FILE, words.serverNoFile(path, run?.block)))
       }
     }
   }
@@ -94,7 +97,7 @@ export function placeServerFiles (project: Project, dir: string): number {
 /** Under `start`, the answer to a request for one of the files; none for any other path. They are answered as they are, never as pages. */
 export function answerServerFile (project: Project, pathname: string): Promise<ForkedAnswer> | undefined {
   const under = `/${SERVER_FOLDER}/`
-  if (project.settings.server === undefined || !pathname.startsWith(under)) return undefined
+  if (programOf(project.settings) === undefined || !pathname.startsWith(under)) return undefined
   let path: string
   try {
     path = decodeURIComponent(pathname.slice(under.length))

@@ -5,15 +5,15 @@ For a developer who writes an integration for Orivon, this page says what the `o
 The `orivon-sdk` command line: init, build, check, doctor, hash, pack, release, listing, test, start, dev, linux and preview.
 
 **In this repository today: `init`, `build`, `check`, `doctor`, `hash`, `pack`, `release`, `listing`, `test`, `start`, `dev`, `linux` and `preview`.** The
-package is on npm, and `npm install orivon-sdk` (which depends on it) lets `npx orivon-sdk <command>` run it. To run this repository's own copy, after `npm ci`:
+package is on npm, and `npm install orivon-sdk` (which depends on it) lets `npx orivon-sdk` run it. To run this clone's, after `npm ci`:
 
 ```bash
 node packages/sdk/bin/orivon-sdk.js init my-names --template name-resolution
 node packages/sdk/bin/orivon-sdk.js check --config path/to/orivon.json
 ```
 
-Every other command runs the same way. `npm link --workspace orivon-cli` puts the clone's copy on the PATH. Run from a clone, `init` reads the templates at the root of the repository. Node 22.18 or newer is required: `bin/orivon-sdk.js`, which every
-way of running the command goes through, says so in one line and exits 1 on an older Node.
+`npm link --workspace orivon-cli` puts it on the PATH. Node 22.18 or later is needed: `bin/orivon-sdk.js`, which every
+way of running it goes through, says so in one line and exits 1 on an older Node.
 
 ## Commands
 
@@ -58,12 +58,12 @@ holds it. The file and each key are optional. Folders it names are relative to i
 | Key | Meaning |
 |---|---|
 | `site` | The folder holding `.well-known/orivon.json`, for a site with no build. |
-| `out` | Where `build` writes the site: `dist`; `dist-orivon` with `electron`, `server` or a plugin that runs the project. `.orivon/` holds the record and what `pack` writes. |
+| `out` | Where `build` writes the site: `dist`; `dist-orivon` with `electron`, `server`, `terminal` or a plugin that runs the project. `.orivon/` holds the record and what `pack` writes. |
 | `orivon` | Optional. What `check` targets by default: a commit prefix of 7 digits or more that the compatibility table lists, or a release version. Default the newest entry ([versioning.md](../../docs/versioning.md#the-compatibility-table)). |
 | `listing` | The publisher's fields: `title`, `description`, `git`, `reproduce`, `license`, `changelog`, `picture`, `screenshots`, `bzz`. `git` is held to [the table in `docs/cli.md`](../../docs/cli.md#the-project-file). |
 | `build`, `start`, `port`, `gate` | For a site a build makes: [cli-site.md](../../docs/cli-site.md#the-build-section). |
 | `framework`, `detectPermissions`, `identifyAsElectron`, `keepSourceMaps`, `electron` | Checked in `src/project-settings.ts`. |
-| `server`, `ipns` | [Servers](../../docs/site-server.md); [`release`](../../docs/site-release.md). |
+| `server`, `terminal`, `ipns` | [Servers](../../docs/site-server.md); [terminal programs](../../docs/site-bare.md); [`release`](../../docs/site-release.md). |
 | `plugins` | By package name: a plugin's options, or `false` ([plugins](../../docs/plugins.md)). |
 | A root key of the contracts' `Manifest` but `assets` | The manifest `build` writes. `$schema` is left out. |
 
@@ -71,8 +71,7 @@ Any other key is a problem that names the nearest.
 
 ## Dependencies
 
-Besides the four workspace packages (`orivon-contracts`, `orivon-standards`, `orivon-integration`, whose test host
-`test` runs, and `orivon-site`, whose file `init` copies into a site), the command line has eleven dependencies, listed below. Each is pure JavaScript (WebAssembly counts) under a
+Besides the workspace packages (`test` runs the test host of `orivon-integration`), the command line has fourteen dependencies, JavaScript or WebAssembly, under a
 permissive licence. Before adding one, check it and all it installs
 by hand for `install` scripts and native binaries: none of these has either. `ipfs-unixfs-importer` brings `rabin-wasm`, a WebAssembly chunker this package does not use; `parse5` brings `entities` (BSD-2-Clause).
 
@@ -88,6 +87,7 @@ by hand for `install` scripts and native binaries: none of these has either. `ip
 | `typescript` | Reads a project's source with its parser at run time, to see which modules it imports and with which arguments, and the inline scripts of a page, to tell which may share a file. Pinned, so the source is parsed the same way on every machine. | Apache-2.0 |
 | `esbuild-wasm` | The SDK's own bundler for a project that has no `esbuild` of its own. WebAssembly, so no native module. Pinned: a bundle's bytes depend on it. | MIT |
 | `orivon-buffer` | npm's `buffer`, for a project that puts another package under that name. | MIT |
+| `@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-unicode11` | A terminal program's page: too wide a protocol for our code. Pinned: a bundle's bytes depend on them. | MIT |
 | `orivon-shim` | The Node and Electron modules a site imports, as pages. Its `esbuild` peer is optional and is not installed. Pinned to one version, the one this SDK is tested with. | MIT |
 
 ## Layout
@@ -108,7 +108,7 @@ by hand for `install` scripts and native binaries: none of these has either. `ip
 | `src/frameworks.ts`, `src/framework-detect.ts`, `src/project-scripts.ts`, `src/site-project.ts` | the table of frameworks `init` knows, its choice of a row, a package manager and a script, and the text of the two files it writes |
 | `src/scaffold.ts`, `src/listing.ts`, `src/git-address.ts` | a project written from a template, the Store listing of a packed bundle, and what `listing.git` may be |
 | `src/adapters/`, `src/electron/`, `src/server/` | what makes a site: Vite, Next.js, a folder of pages, a command, a plugin, a server; an Electron app |
-| `src/linux/` | a Linux program: its block, build and display |
+| `src/terminal/`, `src/linux/` | a terminal program and its page; a Linux program: its block, build and display |
 | `src/plugins/` | finding a project's plugins, what they build, and placing it ([plugins](../../docs/plugins.md)) |
 | `src/detect/`, `src/report/` | what the source asks of Orivon, and the report of it |
 | `src/dev/` | what `dev` does in a project with a build: the proxy in front of your dev server (`proxy.ts`, with `proxy-guard.ts` for who may use it, `proxy-headers.ts`, `proxy-upstream.ts`, `proxy-upgrade.ts` for the hot-reload socket, `proxy-body.ts`, `proxy-store.ts`, `proxy-log.ts`, `proxy-reload.ts`), the fitting of its pages (`proxy-fit.ts`), the scripts a page forks, answered bundled (`forked.ts`, sent by `proxy-forked.ts`), the dev server as a process (`server-process.ts`, `tree-end.ts`, `framework-env.ts`) and the wait for its address (`wait.ts`) |

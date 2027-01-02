@@ -58,6 +58,14 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app whose page has a dev ser
     expect(readFileSync(join(dir, 'index.html'), 'utf8'), 'the page of the project is as its author wrote it').toBe(readFileSync(join(TOY, 'index.html'), 'utf8'))
   })
 
+  it('gives the policy of a page the addresses the app\'s own scheme arrives at, as build does, and leaves the page of the project', async () => {
+    const policy = "default-src 'self'; img-src 'self' app-pic:"
+    const html = readFileSync(join(TOY, 'index.html'), 'utf8').replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${policy}">`)
+    const { dir, port } = await startDevToy({ 'index.html': html, 'main.js': `${readFileSync(join(TOY, 'main.js'), 'utf8')}\napp.whenReady().then(() => require('electron').protocol.handle('app-pic', () => new Response('')))\n` })
+    expect((await page(port, '/')).text()).toContain(`content="${policy} blob: data: orivon-file:"`)
+    expect(readFileSync(join(dir, 'index.html'), 'utf8')).toBe(html)
+  })
+
   it('holds a page the dev server answers at a route, an address that is no file of the page folder, as the first page, as Orivon answers the built site there', async () => {
     const notes = '<!doctype html>\n<html><head><title>Notes</title><script src="../classic.js"></script></head><body></body></html>\n'
     const { port } = await startDevToy({ 'notes/index.html': notes })

@@ -19,7 +19,8 @@ export interface StartLine {
 
 const SHELL = /[&|;<>`$(){}\n]/
 const SOURCE = /\.[cm]?[jt]sx?$/i
-const CLIENT = /^(?:node:|bare-)?(?:http1?|https|net|tls)$/
+const CLIENT = /^(?:bare-)?(?:http1?|https|net|tls|tcp|fetch|ws)$/
+const WEB = /^(?:bare-)?(?:http1?|https)$/
 const MOST_FILES = 500
 
 /** The words of a command, a quoted part kept whole. */
@@ -102,6 +103,47 @@ function joined (call: ts.CallExpression, file: string): string | undefined {
   return parts.length === 0 || parts[0]?.startsWith('/') === true ? undefined : posix.join(fromFile ? posix.dirname(file) : '.', ...parts)
 }
 
+/** What a file of the project loads by a written name, and the files it starts or reads as its own by `require.resolve`. */
+function loadsOf (source: ts.SourceFile): string[] {
+  const found: string[] = []
+  walk(source, (node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) found.push(node.moduleSpecifier.text)
+    if (ts.isCallExpression(node)) {
+      const [first] = node.arguments
+      const loads = node.expression.kind === ts.SyntaxKind.ImportKeyword || /^(?:require(?:\.resolve|\.asset)?|import\.meta\.resolve)$/.test(node.expression.getText(source))
+      if (loads && first !== undefined && ts.isStringLiteralLike(first)) found.push(first.text)
+    }
+  })
+  return found
+}
+
+/** The package a specifier names, or undefined for a path or a scheme. */
+const packageOf = (specifier: string): string | undefined =>
+  /^(?:[./#]|[a-z][a-z0-9+.-]*:)/i.test(specifier) ? undefined : specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/')
+
+/** The project's own code from the file `run`: each file with its text, in the order they are reached, and the packages and built-ins they load. */
+export function ownCode (root: string, run: string): { files: Array<{ file: string, text: string }>, packages: Set<string> } {
+  const files: Array<{ file: string, text: string }> = []
+  const packages = new Set<string>()
+  const seen = new Set<string>()
+  const queue = [run.startsWith('.') ? tidyPath(run) : run]
+  while (queue.length > 0 && seen.size < MOST_FILES) {
+    const file = queue.shift() as string
+    if (seen.has(file) || !isFile(join(root, file))) continue
+    seen.add(file)
+    const text = readFileSync(join(root, file), 'utf8')
+    files.push({ file, text })
+    for (const specifier of loadsOf(parseSource(text, file))) {
+      const name = packageOf(specifier.replace(/^node:/, ''))
+      if (name !== undefined) packages.add(name)
+      if (!specifier.startsWith('./') && !specifier.startsWith('../')) continue
+      const found = resolved(root, file, specifier)
+      if (found !== undefined && SOURCE.test(found)) queue.push(found)
+    }
+  }
+  return { files, packages }
+}
+
 export interface ServerCode {
   /** Files and folders its code reads by a written path, from the project's folder. */
   files: string[]
@@ -109,33 +151,18 @@ export interface ServerCode {
   connects: boolean
   /** Whether it listens. */
   serves: boolean
+  /** Whether it loads `http` or `https`, or Bare's of them. */
+  web: boolean
 }
 
 /** The project's own code from `run`, read for the above. */
 export function readServerCode (root: string, run: string): ServerCode {
-  const seen = new Set<string>()
   const named = new Set<string>()
-  let connects = false
-  let serves = false
-  const queue = [run.startsWith('.') ? tidyPath(run) : run]
-  while (queue.length > 0 && seen.size < MOST_FILES) {
-    const file = queue.shift() as string
-    if (seen.has(file) || !isFile(join(root, file))) continue
-    seen.add(file)
-    const text = readFileSync(join(root, file), 'utf8')
-    serves ||= /\bcreateServer\b|\.listen\s*\(/.test(text)
-    const load = (specifier: string): void => {
-      if (CLIENT.test(specifier)) connects = true
-      if (!specifier.startsWith('./') && !specifier.startsWith('../')) return
-      const found = resolved(root, file, specifier)
-      if (found !== undefined && SOURCE.test(found)) queue.push(found)
-    }
+  const { files: own, packages } = ownCode(root, run)
+  for (const { file, text } of own) {
     walk(parseSource(text, file), (node) => {
-      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) load(node.moduleSpecifier.text)
       if (ts.isCallExpression(node)) {
         const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ts.isIdentifier(node.expression) ? node.expression.text : ''
-        const [first] = node.arguments
-        if ((node.expression.kind === ts.SyntaxKind.ImportKeyword || callee === 'require') && first !== undefined && ts.isStringLiteralLike(first)) load(first.text)
         if (callee === 'join' || callee === 'resolve') {
           const path = joined(node, file)
           if (path !== undefined) named.add(path)
@@ -154,7 +181,8 @@ export function readServerCode (root: string, run: string): ServerCode {
   const found = [...new Set([...named].map(tidyPath))].filter((path) => isServerPath(path) && !SOURCE.test(path) && !path.split('/').some((part) => part === 'node_modules' || part.startsWith('.')) && existsSync(join(root, path)))
   // A folder that is taken whole takes what is below it.
   const files = found.filter((path) => !found.some((other) => path.startsWith(`${other}/`))).sort()
-  return { files, connects, serves }
+  const loads = (pattern: RegExp): boolean => [...packages].some((name) => pattern.test(name))
+  return { files, connects: loads(CLIENT), serves: own.some(({ text }) => /\bcreateServer\b|\.listen\s*\(/.test(text)), web: loads(WEB) }
 }
 
 const isPort = (port: number): boolean => port >= SERVER_PORTS.min && port <= SERVER_PORTS.max
@@ -178,7 +206,7 @@ export function guessPort (root: string): { port: number, from: 'readme' | 'dock
   return undefined
 }
 
-/** The `start` script of `pkg` as a server's, or undefined. */
+/** The `start` script of `pkg` as one file run by `bare` or `node`, or undefined. */
 export function serverStart (root: string, pkg: Fields): StartLine | undefined {
   const scripts = pkg['scripts']
   const start = isFields(scripts) ? scripts['start'] : undefined

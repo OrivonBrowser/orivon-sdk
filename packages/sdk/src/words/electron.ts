@@ -161,6 +161,9 @@ export const electronFreeName = (name: string): string =>
 /** Said at the line that asks the loader; `loader` is the package asked. */
 export const electronAddonLoader = (loader: string): string =>
   `this asks ${shown(loader)} for a native addon, which no bundle holds: it was given a loader that throws when it is asked, so the app runs until it needs the addon`
+/** Said at the line that loads the addon; `package_` is the one of JavaScript that answers. */
+export const electronAddonInJavaScript = (addon: string, package_: string): string =>
+  `this loads ${shown(addon)}, a native addon, which no bundle holds: ${package_}, which is installed, answers in its place, as sodium-universal has it in a browser. It is slower, and it lacks some of the addon's functions, which are then undefined: a plugin that gives the addon as WebAssembly has them all`
 /** Said in its place where that load would stop the app as it starts. */
 export const electronAddonStubbed = (loader: string): string =>
   `this asks ${shown(loader)} for a native addon as the app starts, which no bundle holds: it was given a stub, so the package loads and the first call of the addon throws`
@@ -171,6 +174,9 @@ export const electronInflated = (count: number): string =>
   `${counted(count, 'file')} of the page folder ${count === 1 ? 'is' : 'are'} kept compressed (.br or .gz) with no plain copy beside ${count === 1 ? 'it' : 'them'}, for the main process to inflate in its scheme handler: in a tab the page fetches a file itself, so the site holds ${count === 1 ? 'it' : 'each one'} inflated, under its own name`
 export const electronNotInflated = (count: number): string =>
   `${counted(count, 'file')} named as compressed could not be inflated, and ${count === 1 ? 'is' : 'are'} shipped as ${count === 1 ? 'it is' : 'they are'}`
+/** Said of a page whose own policy admits a scheme the app serves, or the files of its computer, by the page's path. */
+export const schemePagePolicy = (line: number, added: readonly string[]): string =>
+  `line ${String(line)}: what the policy of this meta element admits by a scheme of the app's own or by file: reaches a page in Orivon at other addresses, so the built page's allows ${added.map((one) => `"${one}"`).join(', ')} as well`
 /** Said of a `.wasm` file the SDK's parser of WebAssembly refuses; `reason` is what it said. */
 export const electronWasmUnread = (reason: string): string =>
   `this is no WebAssembly that can be read (${reason}): what imports it was given a module that throws, so the app runs until it needs it`

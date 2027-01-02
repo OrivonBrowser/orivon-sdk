@@ -1,7 +1,7 @@
 // The SDK's bundler as the main process, the preload and each process of an app are bundled with it: over what `bundles.ts` asks,
 // each part is given what the app's own build replaces in it (`harvest.ts`; a process reads what main does, as the config of a
 // process is not read), a member of `globalThis` for each name nothing declares (`free-names.ts`), and a module that throws for each
-// package that loads a native addon (`stand-ins.ts`). The last two are known only from a bundle, so a part that has either is
+// package that loads a native addon, or the package of JavaScript that answers in the addon's place (`stand-ins.ts`). The last two are known only from a bundle, so a part that has either is
 // bundled twice the first time, and once from then on, as long as this process lives. A part asked for minified, or with a source
 // map, is read in those bundles as they are written for a developer to read, and written once more as asked. The SDK's own settings
 // win over the app's, and a page is bundled as it is asked.
@@ -15,7 +15,7 @@ import * as words from '../words.ts'
 import { freeLinesIn, freeNamesIn } from './free-names.ts'
 import { harvestApp } from './harvest.ts'
 import { fatalLoads } from './addon-fatal.ts'
-import { LOADERS, loaderAliases, loaderFindings, loadersIn, stubModules } from './stand-ins.ts'
+import { LOADERS, inJavaScript, loaderAliases, loaderFindings, loadersIn, stubModules } from './stand-ins.ts'
 
 export interface AppBundler {
   /** What was read from the app's own bundler config, and what could not be: said once, whatever is bundled after. */
@@ -25,8 +25,8 @@ export interface AppBundler {
 
 /** How many times one part is bundled at most: once as asked, once with what that bundle showed, once more if that showed more. */
 const MAX_PASSES = 3
-/** What a bundle of a part showed, by project, role and entry: the free names it reads and the loaders it holds. */
-const remembered = new Map<string, { names: string[], loaders: string[], stubbed: string[] }>()
+/** What a bundle of a part showed, by project, role and entry: the free names it reads, the loaders it holds, the files given a stub, and the addons a package of JavaScript answers for. */
+const remembered = new Map<string, { names: string[], loaders: string[], stubbed: string[], answered: Record<string, string> }>()
 
 function real (path: string): string {
   try {
@@ -118,7 +118,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       if (input.role === 'page') return inner.bundle(input)
       const app = harvest[input.role === 'preload' ? 'preload' : 'main']
       const key = [root, input.role, ...Object.keys(input.entries)].join('\0')
-      const known = remembered.get(key) ?? { names: [], loaders: [], stubbed: [] }
+      const known = remembered.get(key) ?? { names: [], loaders: [], stubbed: [], answered: {} }
       // The bundles read for what the part needs are the ones a developer reads: as asked, but not minified and with no map.
       const readable: OwnBundleInput = { ...input }
       delete readable.minify
@@ -126,7 +126,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       const ask = (final: boolean): Promise<OwnBundleResult> => inner.bundle({
         ...(final ? input : readable),
         define: { ...app.define, ...Object.fromEntries(known.names.map((name) => [name, `globalThis.${name}`])), ...input.define },
-        alias: { ...loaderAliases(project, known.loaders), ...app.alias, ...input.alias },
+        alias: { ...loaderAliases(project, known.loaders), ...known.answered, ...app.alias, ...input.alias },
         ...(known.stubbed.length === 0 ? {} : { addons: { loaders: known.loaders, stubs: stubModules(project, root, known.stubbed) } })
       })
       const taken = (name: string): boolean => Object.hasOwn(app.define, name) || Object.hasOwn(input.define, name)
@@ -135,13 +135,15 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
       for (let pass = 1; pass < MAX_PASSES; pass += 1) {
         const names = [...new Set(texts.flatMap((text) => freeNamesIn(text)))].filter((name) => PLAIN_NAME.test(name) && name !== CARRIER_GLOBAL && !known.names.includes(name) && !taken(name))
         const loaders = loadersIn(result.inputs).filter((loader) => !known.loaders.includes(loader) && !Object.hasOwn(app.alias, loader) && !Object.hasOwn(input.alias, loader))
+        const answered = Object.entries(inJavaScript(result.inputs, project.dir)).filter(([addon]) => !Object.hasOwn(known.answered, addon) && !Object.hasOwn(app.alias, addon) && !Object.hasOwn(input.alias, addon))
         const entries = Object.values(input.entries).map(real)
         const stubbed = known.loaders.length + loaders.length === 0 ? [] : fatalLoads(result.edges ?? [], entries, LOADERS).sort()
         const moved = stubbed.join('\0') !== known.stubbed.join('\0')
-        if (names.length === 0 && loaders.length === 0 && !moved) break
+        if (names.length === 0 && loaders.length === 0 && answered.length === 0 && !moved) break
         known.stubbed = stubbed
         known.names.push(...names)
         known.loaders.push(...loaders)
+        Object.assign(known.answered, Object.fromEntries(answered))
         remembered.set(key, known)
         const before = result
         result = await ask(false)
@@ -157,7 +159,7 @@ export async function appBundler (project: Project, electron: ElectronSettings, 
         result = Object.keys(written.files).length === 0 ? written : { ...result, files: written.files }
       }
       const inputs = result.inputs.filter((file) => !file.startsWith(ownFolder))
-      return { ...result, inputs, problems: [...result.problems, ...freeFindings(texts, known.names, root, new Set(inputs)), ...loaderFindings(root, inputs, known.loaders, known.stubbed)] }
+      return { ...result, inputs, problems: [...result.problems, ...freeFindings(texts, known.names, root, new Set(inputs)), ...loaderFindings(root, inputs, known.loaders, known.answered, known.stubbed)] }
     }
   }
 }

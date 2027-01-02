@@ -166,7 +166,8 @@ describe('a bundle over the one runtime the boot loads', () => {
       if (built.problems.length > 0) context.skip()
       const text = read(out, built.files['main'])
       expect(text).toContain('module.exports = globalThis.__orivonElectron.runtime.require("fs")')
-      expect(text).toContain('globalThis.__orivonElectron.runtime.require("electron")')
+      // The shim wraps what the runtime answers for `electron` in a main process: the stub still asks the runtime for it.
+      expect(text).toMatch(/"orivon-shim-shared:electron"\(exports, module\) \{[\s\S]*?module\.exports = .*globalThis\.__orivonElectron\.runtime\.require\("electron"\)/)
       expect(text).toContain('globalThis.__orivonElectron.runtime.process("main")')
       expect(text, 'none of the shim\'s own modules').not.toContain('node_modules/orivon-shim/src/shim/fs/')
       // Over a shared runtime the shim's plugin carries the async context into every bundle, so that module is in it.

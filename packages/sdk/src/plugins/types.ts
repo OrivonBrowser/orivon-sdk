@@ -26,6 +26,11 @@ export interface PluginApp {
   readonly electron?: { readonly main: string, readonly preload?: string, readonly processes: readonly string[] }
   /** The server orivon.json names; left out for any other site. */
   readonly server?: { readonly run: string, readonly with: string, readonly port: number, readonly args: readonly string[], readonly env: Readonly<Record<string, string>>, readonly files: readonly string[] }
+  /**
+   * The program of the terminal orivon.json names; left out for any other site. `kind` is what the page is for it: a command, a
+   * full-`screen` program or a service.
+   */
+  readonly terminal?: { readonly run: string, readonly with: string, readonly kind: 'command' | 'screen' | 'service', readonly args: readonly string[], readonly env: Readonly<Record<string, string>>, readonly files: readonly string[] }
   /** The largest values a manifest may hold, of the Orivon this SDK knows (LIMITS of the contracts). */
   readonly limits: Readonly<Record<string, number>>
   /** The project's own JavaScript and TypeScript: nothing of node_modules, the state folder, the output, or hidden folders. Read once, kept. */
@@ -54,6 +59,8 @@ export interface PluginSetup {
   readonly deferAddons?: readonly string[]
   /** By the name `server.with` gives: the absolute file of a module whose default export starts the server in the page (`ServerStart`). Answered only where `app.server` is there. */
   readonly servers?: Readonly<Record<string, string>>
+  /** By the name `terminal.with` gives: the absolute file of a module whose default export starts the program in a terminal (`TerminalStart`). Answered only where `app.terminal` is there. */
+  readonly terminals?: Readonly<Record<string, string>>
   /** Added to the served manifest under what orivon.json writes, which wins. Every value added is printed. */
   readonly manifest?: { readonly crossOriginIsolated?: true, readonly capabilities?: Readonly<Record<string, unknown>> }
   /** Files of the project, from `dir`, that the running app may name with `require.resolve` though the site does not hold them. */
@@ -112,6 +119,21 @@ export interface RunningServer {
   /** Once. `reason`: why it could not start, in words, where it never ran. */
   onExit (heard: (code: number | null, signal: string | null, reason?: string) => void): void
   stop (): void
+}
+
+/** What the module of `terminals` is handed: a server's start, and the size of the terminal. It is the default export: `(options: TerminalStart) => RunningTerminal`. */
+export interface TerminalStart extends ServerStart { readonly terminal: { readonly columns: number, readonly rows: number } }
+
+/** All the program writes comes as `stdout`, as a terminal shows it. */
+export interface RunningTerminal extends RunningServer {
+  /** What the person types or pastes, as a terminal sends it. */
+  write (text: string): void
+  resize (columns: number, rows: number): void
+  /** Holds what the program writes until `resume`. */
+  pause (): void
+  resume (): void
+  /** `SIGTERM` where no signal is given. */
+  stop (signal?: string): void
 }
 
 /** A question `init` puts for a plugin: `key` is also the flag that answers it. `check` says what is wrong with an answer. */

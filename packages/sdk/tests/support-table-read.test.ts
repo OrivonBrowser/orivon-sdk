@@ -103,7 +103,7 @@ describe('the report of a detection', () => {
 
   it('is the block of what the table says', () => {
     expect(supportReportOf(detection([use('fs', 'readFileSync')]), { ORIVON_SHIM_ROOT: shimWith(TABLE) })).toEqual({
-      lines: [words.SUPPORT_TITLE, '  ◐ partial   fs.readFileSync   src/a.ts:1   a read over 2 MiB is refused', '', '0 unsupported, 1 to review'],
+      lines: [words.SUPPORT_TITLE, words.SUPPORT_HEADINGS.limited, '  ◐ partial   fs.readFileSync   src/a.ts:1   a read over 2 MiB is refused', '', '0 functions stop the app, 1 limited'],
       findings: []
     })
   })

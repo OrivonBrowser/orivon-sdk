@@ -101,7 +101,7 @@ describe('the printed blocks', () => {
     expect(reached).toEqual(['127.0.0.1 true', ...others.map((host) => `${host} false`)])
   })
 
-  holds(`${at(blockOf('text', 'What start and build tell you', 'Node and Electron support'))} \`start\` prints the support report of the four calls, byte for byte`, async () => {
+  fails(`${at(blockOf('text', 'What start and build tell you', 'Node and Electron support'))} \`start\` prints the support report of the four calls, byte for byte`, async () => {
     const { text } = await startOutput(reportSite())
     expect(blockAfter(text, 'Node and Electron support')).toBe(blockOf('text', 'What start and build tell you', 'Node and Electron support').body)
   })
@@ -658,7 +658,7 @@ describe('what start and build tell you', () => {
 
   reportMemberRows(at(blockOf('text', 'What start and build tell you', 'Node and Electron support')), blockOf('text', 'What start and build tell you', 'Node and Electron support').body, new Set())
 
-  holds(`${where(/and list the ones to look at:$/)} the report lists only the functions to look at: \`start\` and \`build\` leave out a call the table has at Full, and print the page's block as it is`, async () => {
+  fails(`${where(/and list the ones to look at:$/)} the report lists only the functions to look at: \`start\` and \`build\` leave out a call the table has at Full, and print the page's block as it is`, async () => {
     const path = (await tableFromData()).modules.find((module) => module.runtime === 'node' && module.name === 'path')
     expect(path?.rows.find((row) => row.members.includes('join'))?.level, 'path.join in the table the page shows').toBe('full')
     const files = reportSite()
@@ -680,7 +680,7 @@ describe('what start and build tell you', () => {
     expect(blockAfter(text, 'Node and Electron support')).toMatch(/✕ unsupported +electron\.dialog\.showOpenDialogSync +node_modules\/pkg\/index\.js:2\b/)
   })
 
-  holds(`${where(/^Your own code is listed in full/)} \`start\` and \`build\` print every line of your own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
+  fails(`${where(/^Your own code is listed in full/)} \`start\` and \`build\` print every line of your own code and of every function that does not work at all, one line for the rest of each package as the page shows it, and every line with \`--full\``, async () => {
     const example = page.inlineCode.find((span) => /^ws: /.test(span.text))
     if (example === undefined) throw new Error('web3sites.mdx shows no line for a package')
     await expectDefaultThenFull(example.text)

@@ -44,6 +44,7 @@ A script makes these while the page runs:
 | An event of a copy put in a shadow tree that the document does not hear: a click in a closed tree, and in an open one `load`, `error`, `change`, `submit`, `toggle` and a click made with `new Event('click')` | A moved `on...=` handler does not run: set the handler with `addEventListener` from the script that puts the copy in the tree |
 | HTML the site did not write that a script puts in the page | A moved handler finds its element by the attribute `onorivon`: markup that keeps it runs this page's handler of that value, with that element as `this`. A sanitizer removes it with the `on...=` attributes (DOMPurify 3.5.0 with its defaults in the three engines, `setHTML` in Chromium and Firefox), so such HTML goes through one: the policy does not refuse `onorivon` |
 | A dynamic `import()` of a `blob:` or a `data:` address | Refused; of a file of the site, it runs |
+| A `<script>` a script gives a `blob:` address | Refused: name a file of the site |
 
 Nothing in the built folder shows these, so `build` and `check` say neither.
 

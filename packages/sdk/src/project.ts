@@ -18,6 +18,7 @@ import { factsOf, fillRow } from './site-project.ts'
 import { pluginPages } from './plugins/installed.ts'
 import type { OtherPages, PluginPages } from './plugins/installed.ts'
 import type { ServerSettings } from './server/settings.ts'
+import type { TerminalSettings } from './terminal/settings.ts'
 import type { LinuxSettings } from './linux/settings.ts'
 import { implicitLinux } from './linux/implicit.ts'
 import * as words from './words.ts'
@@ -104,13 +105,15 @@ export interface ProjectSettings {
   electron?: ElectronSettings
   /** A server of the project's own that serves its pages. Default: none. */
   server?: ServerSettings
+  /** A program of the terminal, with no pages of its own. Default: none. */
+  terminal?: TerminalSettings
   /** Replaces the build command and output folder of the framework's row. Left out: the row's own. */
   build?: Build
   /** Replaces the command that serves the project and the address it answers at. Left out: the row's own. */
   start?: Start
   /** Where `start` listens, at 127.0.0.1. Default `4780`. */
   port: number
-  /** The output folder. Default `dist`, or `dist-orivon` for a program with builds of its own: an `electron` or a `server` block, or a plugin that runs the project itself. */
+  /** The output folder. Default `dist`, or `dist-orivon` for a program with builds of its own: an `electron`, a `server` or a `terminal` block, or a plugin that runs the project itself. */
   out: string
   /** The visitor page: a mode, or the mode with the address and mount it hands to Orivon. Default `page`. */
   gate: Gate | GateSettings
@@ -156,7 +159,7 @@ export interface ProjectResult {
 
 const PACKAGE_FILE = 'package.json'
 /** The keys of orivon.json that say what the site is made from, whatever plugins there are. */
-const SITE_KEYS = ['electron', 'server', 'build', 'site', 'linux'] as const
+const SITE_KEYS = ['electron', 'server', 'terminal', 'build', 'site', 'linux'] as const
 
 /** Every setting at its default: the settings of a folder with no `orivon.json`. */
 export const DEFAULT_SETTINGS: ProjectSettings = { detectPermissions: true, identifyAsElectron: true, keepSourceMaps: false, port: DEFAULTS.port, out: DEFAULTS.out, gate: DEFAULTS.gate }
@@ -294,7 +297,7 @@ export function gateOf (settings: ProjectSettings): ResolvedGate {
   return { mode: mode ?? DEFAULTS.gate, ...given }
 }
 
-/** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app or around a server. */
+/** What makes a project's site when `build` makes it: the project's own Vite or Next.js, the SDK from a folder of pages, a command, or the SDK from the parts of an Electron app or around a program, a server or one of the terminal. */
 export type Maker = 'vite' | 'next' | 'static' | 'command' | 'electron' | 'server'
 
 /** How `build` and `start` make and serve a project's site. */
@@ -366,7 +369,7 @@ export function makingOf (project: Project): Making | undefined {
   if (settings.site !== undefined) return undefined
   const start = settings.start === undefined ? {} : { start: settings.start }
   if (settings.electron !== undefined) return { maker: 'electron', ...start }
-  if (settings.server !== undefined) return { maker: 'server' }
+  if (settings.server !== undefined || settings.terminal !== undefined) return { maker: 'server' }
   if (settings.build !== undefined) return { maker: 'command', build: settings.build, ...start, output: settings.build.output }
   const framework = frameworkOf(project)
   // A Linux program with no page at the root has the display's.

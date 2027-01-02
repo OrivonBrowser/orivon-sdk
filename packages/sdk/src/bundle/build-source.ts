@@ -8,6 +8,7 @@ import type { PluginManifest } from '../manifest/compose.ts'
 import { pluginsDigestText } from '../plugins/find.ts'
 import type { Project } from '../project.ts'
 import { waitsForGrant } from './visitor.ts'
+import { programOf } from '../terminal/settings.ts'
 
 export interface Source {
   /** The bytes of the manifest the site holds. */
@@ -25,11 +26,14 @@ export function sourceOf (project: Project, detected: Detection, plugins: readon
   return { source: { bytes: Buffer.from(manifestText(manifest), 'utf8'), entry: manifest.entry, waits: waitsForGrant(manifest.capabilities, detected) }, findings: problems }
 }
 
+/** The program the page runs, as orivon.json has it; empty for a site that runs none. */
+const programText = (project: Project): string => JSON.stringify(programOf(project.settings)?.program) ?? ''
+
 /**
  * The digest of the manifest `orivon.json` and `package.json` give, before detection adds to it, and of the project's plugins:
  * what the record holds, so a site built from files or a plugin that have changed since is told apart. Detection reads the
  * source, whose changes the output's digest shows.
  */
 export function sourceDigest (project: Project): string {
-  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).update(pluginsDigestText(project)).update(project.settings.server === undefined ? '' : JSON.stringify(project.settings.server)).digest('hex')}`
+  return `sha256:${createHash('sha256').update(manifestText(composeManifest(project, NO_DETECTION).manifest)).update(pluginsDigestText(project)).update(programText(project)).digest('hex')}`
 }

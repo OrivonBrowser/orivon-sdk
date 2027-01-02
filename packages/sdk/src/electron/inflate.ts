@@ -14,9 +14,9 @@ import type { Project } from '../project.ts'
 import { MAX_ASSET_BYTES } from '../synced/bundle-hash.ts'
 import * as words from '../words.ts'
 import { ELECTRON_FOLDER } from './app.ts'
+import { servesScheme } from './scheme-policy.ts'
 
 const INFLATES = /\b(?:(?:brotliDecompress|gunzip|inflateRaw|inflate|unzip)(?:Sync)?|create(?:BrotliDecompress|Gunzip|InflateRaw|Inflate|Unzip)|DecompressionStream)\b/
-const HANDLES = /\bprotocol\s*\.\s*(?:handle|register\w+Protocol|intercept\w+Protocol)\b/
 const COMPRESSED = /\.(br|gz)$/
 
 export interface InflateInput {
@@ -42,7 +42,7 @@ function inflatesInHandler (inputs: readonly string[]): boolean {
       continue
     }
     inflates ||= INFLATES.test(text)
-    handles ||= HANDLES.test(text)
+    handles ||= servesScheme(text)
     if (inflates && handles) return true
   }
   return false

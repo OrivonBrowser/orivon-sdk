@@ -11,6 +11,7 @@ import type { Build, ElectronSettings, GateSettings, Listing, ProjectSettings, S
 import { publicKeyInName } from './release/ipns.ts'
 import { pathProblem } from './site.ts'
 import { readServer } from './server/settings.ts'
+import { readTerminal } from './terminal/settings.ts'
 import { readLinux } from './linux/settings.ts'
 import * as words from './words.ts'
 
@@ -18,7 +19,7 @@ export const GATES = ['page', 'card', 'off'] as const
 export type Gate = (typeof GATES)[number]
 
 /** The keys that steer the SDK and are never written to the served manifest. */
-export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server', 'ipns', 'linux'] as const
+export const SDK_KEYS = ['framework', 'detectPermissions', 'identifyAsElectron', 'keepSourceMaps', 'electron', 'build', 'start', 'port', 'out', 'gate', 'site', 'listing', 'orivon', 'plugins', 'server', 'terminal', 'ipns', 'linux'] as const
 
 /** The keys of the manifest that `orivon.json` may write: every root member of the contracts' `Manifest` but `assets`, which `hash` writes. */
 export const MANIFEST_KEYS = ['orivonApiVersion', 'id', 'name', 'version', 'entry', 'capabilities', 'consentGranularity', 'crossOriginIsolated', 'domain', 'otherDomains', 'support', 'integrations', 'package', 'standards', 'widgets'] as const
@@ -317,8 +318,9 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const keepSourceMaps = readBoolean(raw, 'keepSourceMaps', file, findings, false)
   const electron = raw['electron'] === undefined ? undefined : readElectron(raw['electron'], file, findings)
   const server = raw['server'] === undefined ? undefined : readServer(raw['server'], file, findings)
-  // A site that is made of parts, an app's or a server's, is written beside a `dist/` the project may have for itself.
-  const outRaw = raw['out'] !== undefined ? raw['out'] : raw['electron'] === undefined && raw['server'] === undefined ? DEFAULTS.out : DEFAULTS.electronOut
+  const terminal = raw['terminal'] === undefined ? undefined : readTerminal(raw['terminal'], file, findings)
+  // A site that is made of parts, an app's or a program's, is written beside a `dist/` the project may have for itself.
+  const outRaw = raw['out'] !== undefined ? raw['out'] : ['electron', 'server', 'terminal'].every((key) => raw[key] === undefined) ? DEFAULTS.out : DEFAULTS.electronOut
   const outWhy = insideProblem('out', outRaw)
   if (outWhy !== undefined) findings.push(problem(file, outWhy))
   const out = outWhy === undefined ? outRaw as string : undefined
@@ -333,6 +335,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     for (const key of ['electron', 'framework', 'site', 'build', 'start']) if (raw[key] !== undefined) findings.push(problem(file, words.serverWithOthers(key)))
     if (server !== undefined && server.port === port) findings.push(problem(file, words.serverOwnPort(port)))
   }
+  if (raw['terminal'] !== undefined) for (const key of ['electron', 'server', 'framework', 'site', 'build', 'start']) if (raw[key] !== undefined) findings.push(problem(file, words.terminalWithOthers(key)))
   const site = raw['site']
   if (site !== undefined) {
     const why = insideProblem('site', site)
@@ -347,7 +350,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
   const listing = raw['listing'] === undefined ? undefined : readListing(raw['listing'], file, findings)
   const plugins = raw['plugins'] === undefined ? undefined : readPlugins(raw['plugins'], file, findings)
   const linux = raw['linux'] === undefined ? undefined : readLinux(raw['linux'], file, findings)
-  if (raw['linux'] !== undefined) for (const key of ['electron', 'server']) if (raw[key] !== undefined) findings.push(problem(file, words.linuxWithOthers(key)))
+  if (raw['linux'] !== undefined) for (const key of ['electron', 'server', 'terminal']) if (raw[key] !== undefined) findings.push(problem(file, words.linuxWithOthers(key)))
   if (findings.length > before || out === undefined || gate === undefined) return undefined
   return {
     ...(framework === undefined ? {} : { framework }),
@@ -356,6 +359,7 @@ export function readSettings (raw: Fields, file: string, findings: Finding[]): P
     keepSourceMaps,
     ...(electron === undefined ? {} : { electron }),
     ...(server === undefined ? {} : { server }),
+    ...(terminal === undefined ? {} : { terminal }),
     ...(build === undefined ? {} : { build }),
     ...(start === undefined ? {} : { start }),
     port,

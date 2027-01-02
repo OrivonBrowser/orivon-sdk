@@ -35,6 +35,7 @@ import type { BundleFile } from '../bundle/walk.ts'
 import type { Detection } from '../detect/types.ts'
 import { layoutOf } from '../electron/app.ts'
 import { placeIdentity } from '../electron/identity-script.ts'
+import { placeWorklets } from '../worklets.ts'
 import { hint, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Io } from '../main.ts'
@@ -49,6 +50,7 @@ import type { LoadedPlugins } from '../plugins/find.ts'
 import { saidEnv } from '../plugins/said.ts'
 import { gateOf, makingOf, projectAt, siteOf } from '../project.ts'
 import { placeServerFiles } from '../server/files.ts'
+import { programOf } from '../terminal/settings.ts'
 import { SERVER_FOLDER } from '../server/settings.ts'
 import type { Build, Project, ResolvedGate } from '../project.ts'
 import { STATE_FOLDER } from '../project-settings.ts'
@@ -145,6 +147,7 @@ function install (project: Project, files: readonly BundleFile[], source: Source
     mkdirSync(project.stateDir, { recursive: true })
     stage(staging, files, source)
     const identified = identify(staging)
+    if (identified.some((found) => found.level === 'problem')) return { findings: identified }
     const fitted = fitTree(staging, visitorOptions(visitorSettingsOf(gate, source.waits)))
     if (fitted.findings.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings] }
     if (gate.mode !== 'off' && fitted.pages.length > 0) writeVisitorFiles(staging, picturesOf(project.dir, gate))
@@ -154,7 +157,7 @@ function install (project: Project, files: readonly BundleFile[], source: Source
       : []
     if (placed.some((found) => found.level === 'problem')) return { findings: [...identified, ...fitted.findings, ...placed] }
     // After the pages are fitted: what a server reads is never rewritten.
-    const served = project.settings.server === undefined ? 0 : placeServerFiles(project, staging)
+    const served = programOf(project.settings) === undefined ? 0 : placeServerFiles(project, staging)
     writeFileSync(join(project.stateDir, RECORD_FILE), unfinishedRecord(project.settings.out))
     rmSync(project.outDir, { recursive: true, force: true })
     mkdirSync(dirname(project.outDir), { recursive: true })
@@ -235,7 +238,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
     rmSync(scratch, { recursive: true, force: true })
     return 1
   }
-  const installed = install(project, forked.files, source, gate, (staging) => placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }), built)
+  const installed = install(project, forked.files, source, gate, (staging) => [...placeIdentity({ project, detected, dir: staging, shim: shimRoot(io.env) }), ...placeWorklets({ detected, dir: staging, shim: shimRoot(io.env) })], built)
   rmSync(scratch, { recursive: true, force: true })
   if (installed.fitted === undefined) {
     show(io, installed.findings)
@@ -252,7 +255,7 @@ async function assemble (parsed: Parsed, io: Io, project: Project, detected: Det
   if (replaced) show(io, [hint(`${made.output}/${MANIFEST_PATH}`, words.buildManifestReplaced)])
   if (forked.placed.length > 0) io.out(words.forkedBundled(forked.placed.length))
   io.out(pagesLine(files, installed.fitted))
-  if ((installed.served ?? 0) > 0) io.out(words.serverCopied(installed.served ?? 0, SERVER_FOLDER))
+  if ((installed.served ?? 0) > 0) io.out(words.serverCopied(installed.served ?? 0, SERVER_FOLDER, programOf(project.settings)?.block))
   for (const line of visitorLine(gate, installed.fitted)) io.out(line)
   show(io, installed.findings)
   const written = writeRecord(project, {

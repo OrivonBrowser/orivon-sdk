@@ -16,6 +16,7 @@ import { LINUX_NAME, PLUGINS_FOLDER_OF } from '../linux/names.ts'
 import { makeLinuxPages } from '../linux/pages.ts'
 import { shimModules } from '../adapters/shim-modules.ts'
 import { shimRoot } from '../shim-location.ts'
+import { programOf } from '../terminal/settings.ts'
 import * as words from '../words.ts'
 import { setupOf } from './answer.ts'
 import { inPlugin } from './guard.ts'
@@ -49,8 +50,8 @@ export interface LoadedPlugins {
   kept: Record<string, string[]>
   /** The files the running app may name with `require.resolve`, from the project's folder. */
   sources: string[]
-  /** For a project with a `server`: the module that starts it, and the plugin that answered it. */
-  server?: { plugin: string, module: string }
+  /** For a project that is one program, a `server` or one of the `terminal`: the module that starts it, and the plugin that answered it. */
+  program?: { plugin: string, module: string }
   /** The files of the project a plugin read with `sources()`, from its folder: an edit of one may change an answer. */
   read (): string[]
   mode: PluginApp['mode']
@@ -119,7 +120,7 @@ async function loaded (project: Project, plugin: InstalledPlugin, app: App, env:
     if (made['api'] !== PLUGIN_API) return { why: words.pluginApi(made['api'], PLUGIN_API), unknown: [] }
     const scratch = ensureScratch(project, plugin.name)
     // Its own copies: what a plugin fills in of what it was handed is not the project's.
-    const given: PluginApp = { ...app, ...(app.server === undefined ? {} : { server: structuredClone(app.server) }), options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER_OF(plugin.name, PLUGINS_FOLDER)}/`, scratch }
+    const given: PluginApp = { ...app, ...(app.server === undefined ? {} : { server: structuredClone(app.server) }), ...(app.terminal === undefined ? {} : { terminal: structuredClone(app.terminal) }), options: structuredClone(plugin.options) as Record<string, unknown>, ...(app.electron === undefined ? {} : { electron: structuredClone(app.electron) }), limits: { ...app.limits }, address: `/${PLUGINS_FOLDER_OF(plugin.name, PLUGINS_FOLDER)}/`, scratch }
     const answer: unknown = await inPlugin(plugin.name, () => (made['setup'] as (app: PluginApp) => unknown).call(made, given))
     return setupOf(answer, isFields(answer) && answer['imports'] !== undefined ? shimNames(env) : [])
   } catch (error) {
@@ -153,8 +154,9 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
   const { pagesChosen } = project
   if (pagesChosen !== undefined) findings.push(hint(words.PROJECT_FILE, words.pluginPagesChosen(pagesChosen.taken, pagesChosen.other === 'own' ? undefined : pagesChosen.other.plugin)))
   const wanted = installed.filter((plugin) => plugin.options !== false)
-  const { server } = project.settings
-  const noRunner = (): Finding[] => (server === undefined ? [] : [problem(words.PROJECT_FILE, words.serverNoRunner(server.with))])
+  const { server, terminal } = project.settings
+  const run = programOf(project.settings)
+  const noRunner = (): Finding[] => (run === undefined ? [] : [problem(words.PROJECT_FILE, (run.block === 'server' ? words.serverNoRunner : words.terminalNoRunner)(run.program.with))])
   if (wanted.length === 0) return { ...NO_PLUGINS, findings: [...findings, ...noRunner()], mode }
   let read: readonly PluginSource[] = []
   const reader = await import('./sources.ts')
@@ -168,14 +170,15 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     ...(electron === undefined ? {} : { electron: { main: electron.main, ...(electron.preload === undefined ? {} : { preload: electron.preload }), processes: electron.processes ?? [] } }),
     limits: limits(),
     sources,
-    ...(server === undefined ? {} : { server })
+    ...(server === undefined ? {} : { server }),
+    ...(terminal === undefined ? {} : { terminal })
   }
   const plugins: LoadedPlugin[] = []
   const replace: Record<string, string | Replacement> = {}
   const wraps: Record<string, string> = {}
   const kept: Record<string, string[]> = {}
   const replacedBy = new Map<string, string>()
-  let started: LoadedPlugins['server']
+  let started: LoadedPlugins['program']
   for (const plugin of wanted) {
     // `check` writes nothing: the folder a plugin is handed is there for its `setup` and goes again if it stayed empty.
     const scratch = scratchOf(project, plugin.name)
@@ -192,8 +195,9 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
         replace[name] = row
         kept[name] = [realFolder(plugin.dir), realFolder(scratch)]
       }
-      const module = server === undefined || !Object.hasOwn(setup.servers ?? {}, server.with) ? undefined : setup.servers?.[server.with]
-      if (module !== undefined && started !== undefined) findings.push(problem(plugin.name, words.serverTwoRunners(server?.with ?? '', started.plugin)))
+      const runners = run === undefined ? {} : (run.block === 'server' ? setup.servers : setup.terminals) ?? {}
+      const module = run === undefined || !Object.hasOwn(runners, run.program.with) ? undefined : runners[run.program.with]
+      if (run !== undefined && module !== undefined && started !== undefined) findings.push(problem(plugin.name, (run.block === 'server' ? words.serverTwoRunners : words.terminalTwoRunners)(run.program.with, started.plugin)))
       else if (module !== undefined) started = { plugin: plugin.name, module }
       for (const [name, file] of Object.entries(setup.wraps ?? {})) {
         const other = replacedBy.get(name)
@@ -214,7 +218,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     }
     if (made !== undefined) removeEmpty(scratch, made)
   }
-  if (server !== undefined && started === undefined) findings.push(...noRunner())
+  if (started === undefined) findings.push(...noRunner())
   markSaid(findings)
   return {
     plugins,
@@ -225,7 +229,7 @@ export async function loadPlugins (project: Project, { mode, env = process.env }
     deferAddons: [...new Set(plugins.flatMap((plugin) => plugin.setup.deferAddons ?? []))],
     sources: [...new Set(plugins.flatMap((plugin) => plugin.setup.sources ?? []))],
     read: () => read.map((source) => source.path),
-    ...(started === undefined ? {} : { server: started }),
+    ...(started === undefined ? {} : { program: started }),
     mode
   }
 }

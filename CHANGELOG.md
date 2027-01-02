@@ -6,6 +6,58 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-02
+
+Terminal programs under Bare are sites, native napi-rs packages work, and much of what an Electron or Node.js project
+met as a failure now runs. A site is built on orivon-shim 0.17.4.
+
+A command, a full-screen program or a service that runs under Bare in a terminal is a site, with no change of its code. It needs
+`orivon-bare-wasm` 0.3.0.
+
+### Added
+
+- A package built with napi-rs works in a page where its `-wasm32-wasi` package is installed, at the parent package's
+  version, and the site's manifest says `crossOriginIsolated`: `@node-rs/argon2`, `bcrypt`, `crc32`, `xxhash`, `snappy`,
+  `image` and `oxc-parser` among them. A package with no such build, such as `@napi-rs/canvas`, still does not work.
+- An audio worklet made from text (`audioWorklet.addModule` of a `blob:` address) runs, in a site of any framework and in an
+  Electron app, a package's own among them (Tone.js, standardized-audio-context). Orivon's policy refused it. `build` and
+  `start` put two scripts of orivon-shim in a site whose code may make one, and say so. An `import()` of a text and a
+  `<script>` made from text stay refused.
+- `sodium-native` in an Electron app's main process is answered by `sodium-javascript` where that is installed and no plugin
+  gives the addon. It is slower and lacks some functions, which a warning says.
+- `init` in a project whose `start` or `bin` runs one file with `bare`, and which serves no pages, writes the `terminal` block;
+  `--kind` says whether it is a command, a full-screen program or a service (`docs/site-bare.md`). It stopped there before, asking
+  for a port.
+- The page of such a program: a terminal, a line for its arguments, `?args=` in the address, and a service in one tab at a time.
+- For plugins: `app.terminal` and `terminals`, the module that gives a program a terminal (*provisional*).
+
+### Changed
+
+- With orivon-shim 0.17.4, a build asks its bundler to resolve far fewer imports, and in an Electron app that has its
+  `package.json` among its files, `app.getVersion()` answers the version written there.
+- The Node and Electron support report of `start` and `build` says what stops the app first, then each limitation once with
+  what is lost and whether it can be lifted, then one line for each package. A function that only works another way loses
+  nothing, so it is counted and not listed; `--full` still prints every use.
+- `init` in a server project also reads the files its code names by `require.resolve`, such as its workers.
+
+### Fixed
+
+- SQLite starts by itself: a project that uses `node:sqlite` or `better-sqlite3` threw "the SQLite engine has not finished
+  loading" at every call until it imported `orivon-shim/node/sqlite/ready`. A build of Vite, and `orivon-sdk`'s own, now put
+  that ahead of the code. A webpack, esbuild or Next.js build of your own still needs the import.
+- `fork(path.join(__dirname, 'child.js'))` works in a page: the script is bundled with what it imports, and the call is
+  written with its address. It was reported as a path that could not be read, and the script was not bundled.
+- `ws` as a server works in a page: code that asks for it is built with the package's Node build. `new WebSocketServer` failed
+  at its first call. A no-build page that imports `ws`'s server or `better-sqlite3` is now bundled.
+- In a Vite build, a package's `require` of a Node module gets the module itself, as Node gives it: `require('events')`
+  answered an object that `new` refused.
+- An `electron.vite.config.ts` or `vite.config.ts` of a package whose `package.json` has no `"type": "module"` is read, and one
+  that uses `__dirname`: the main process was bundled without the values and the aliases it defines.
+- Pictures, recordings, frames and workers an Electron app serves over a scheme of its own (`protocol.handle`) show in a page
+  that has a `<meta>` policy written for Electron. The policy was asked about the address they arrive at in a tab, which it
+  did not list, and refused each of them. The built page's policy now lists it, and `build` and `start` say what was added.
+- A picture or a recording of the app's own files named by `file:` shows where the page's policy admits `file:`.
+
 ## [0.11.0] - 2027-01-02
 
 An ordinary Node.js project is a site: with the plugin `orivon-node-wasm` in it, `orivon-sdk build` ships the project and

@@ -9,7 +9,7 @@ npm install orivon-sdk
 npm install orivon-bare-wasm
 ```
 
-That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `dependencies`, `devDependencies` and `optionalDependencies`, and finds those that say they are a plugin. It prints one line that names them, `plugins: orivon-bare-wasm 0.1.0`, and `build`, `check` and `start` print each value a plugin adds to your manifest, as the permission it is: `orivon-bare-wasm adds fs (keep files in a private folder)`. With no plugin nothing is printed, written or changed.
+`orivon-sdk` looks at the packages your `package.json` lists, in `dependencies`, `devDependencies` and `optionalDependencies`, and finds those that say they are a plugin. It prints one line that names them, `plugins: orivon-bare-wasm 0.1.0`, and `build`, `check` and `start` print each value a plugin adds to your manifest, as the permission it is: `orivon-bare-wasm adds fs (keep files in a private folder)`. With no plugin nothing changes.
 
 `plugins` in `orivon.json` gives one its options, or leaves it out; a name that is no installed plugin is a warning:
 
@@ -17,7 +17,7 @@ That is all: `orivon-sdk` looks at the packages your `package.json` lists, in `d
 { "plugins": { "orivon-greeting": { "greeting": "good day" }, "another-plugin": false } }
 ```
 
-**A plugin is code your build runs**, with your rights, as any dependency of the build is. Read what you install.
+**A plugin is code your build runs**, with your rights, like any dependency. Read what you install.
 
 ## What a plugin can do
 
@@ -75,11 +75,11 @@ export default async function greet () {
 }
 ```
 
-The types are `orivon-sdk/plugin`: `Plugin`, `PluginApp`, `PluginSetup`, `PluginBuild`, and `PLUGIN_API`, the number of the interface (now 1). A plugin for another number is refused by name.
+The types are `orivon-sdk/plugin`: `Plugin`, `PluginApp`, `PluginSetup`, `PluginBuild`, and `PLUGIN_API`, the number of the interface (now 1). Another number is refused by name.
 
 ### Pages
 
-`orivon.pages` beside `orivon.plugin` names a folder below the package that holds an `index.html`. `build` and `start` make the site of it, as of any folder of pages, where the project has no site of its own: no `site`, `build`, `electron`, `server` or `linux` in `orivon.json`, no `framework` but `html`, no framework that `build` knows, and no `index.html` in its folder or in `site/`, `public/`, `www/` or `docs/`. The site goes to `dist/`, or where `out` says. The pages' scripts import the plugin's modules by relative paths, since no import is replaced in the plugin's own package.
+`orivon.pages` beside `orivon.plugin` names a folder below the package that holds an `index.html`. `build` and `start` make the site of it, as of any folder of pages, where the project has no site of its own: no `site`, `build`, `electron`, `server`, `terminal` or `linux` in `orivon.json`, no `framework` but `html`, no framework that `build` knows, and no `index.html` in its folder or in `site/`, `public/`, `www/` or `docs/`. The site goes to `dist/`, or where `out` says. The pages' scripts import the plugin's modules by relative paths, as the plugin's own imports are not replaced.
 
 A plugin that runs the project itself, as `orivon-node-wasm` runs a Node.js project, adds `"runsProject": true`: a page or a framework of the project is then the program's, and the plugin's pages are the site, unless `orivon.json` has one of those keys, `framework` or `start`. That site goes to `dist-orivon/`, since such a program's own build often writes `dist/`.
 
@@ -99,7 +99,7 @@ Runs for every installed plugin when a command starts, again at each edit under 
 | `options`, `env` | Your options in `orivon.json`, `{}` when none; the environment |
 | `address`, `appPath` | Where the site serves your files (`/orivon-plugins/<package>/`); where the app's source tree is while it runs |
 | `electron` | The parts an Electron app's `orivon.json` names; left out for any other site |
-| `server` | The `server` block of a project that is [a server with its own pages](site-server.md) (`run`, `with`, `port`, `args`, `env`, `files`); left out for any other site |
+| `server`, `terminal` | The block of that name of `orivon.json`: [a server with its own pages](site-server.md), or [a program of the terminal](site-bare.md); left out for any other site |
 | `scratch` | A folder of your own, `.orivon/plugins/<package>/`, kept between runs (`check` removes it again where it stayed empty). A module of `imports` may be one that `build` writes there |
 | `limits` | The largest values a manifest may hold |
 | `sources()` | The project's own JavaScript and TypeScript with what each file loads by a written name; read once, only if asked |
@@ -110,6 +110,7 @@ It answers any of:
 |---|---|
 | `imports` | By the name code imports, the absolute file of the module that takes its place. `{ file, since }` holds only where the package installed for the importing file has that major version or later |
 | `servers` | By the name `server.with` takes, the absolute file of the module that runs that server; answered only where `app.server` is there |
+| `terminals` | The same for `terminal.with` and `app.terminal` |
 | `wraps` | By the name of a Node module, the absolute file of the module that stands in front of it |
 | `deferAddons` | Native add-on packages whose binding throws when it is called, not when it is required |
 | `manifest` | `{ crossOriginIsolated: true, capabilities: {...} }` |
@@ -121,11 +122,11 @@ It answers any of:
 
 ### A module that runs a server
 
-The module of `servers` is bundled into the site's page, like one of `imports`. Its default export is `start(options)`: `options` holds `run`, `args`, `env` and `files`, each file a `path` below `/orivon/app/`, a `url` from the site's root and its `sha256`. It answers `onOutput((stream, text) => ...)`, `onExit((code, signal, reason) => ...)`, called once, and `stop()`. The types are `ServerStart` and `RunningServer` of `orivon-sdk/plugin`. Two plugins that answer one name are a problem.
+The module of `servers` is bundled into the page, like one of `imports`. Its default export is `start(options)`: `options` holds `run`, `args`, `env` and `files`, each file a `path` below `/orivon/app/`, a `url` from the site's root and its `sha256`. It answers `onOutput((stream, text) => ...)`, `onExit((code, signal, reason) => ...)`, called once, and `stop()`. The types are `ServerStart` and `RunningServer` of `orivon-sdk/plugin`. Two plugins that answer one name are a problem. `terminals`: [site-bare.md](site-bare.md#for-who-writes-a-plugin).
 
 ### What the SDK checks
 
-Each of these is a problem that names your package: the module does not load, has no `setup` or has another `api`; `setup` or `build` throws, throws later or leaves a promise rejected; two plugins replace one import; `wraps` names what is no Node module; an answer has the wrong shape (the line says what was wanted); a replaced name is one the shim answers itself (a Node built-in, `electron`, `better-sqlite3`) or is no package name; a file's path leaves your folder, holds a backslash, or names a file Windows cannot hold (`: * ? " < > |`, a trailing dot or space, a device name); a file of `sources` or a replaced import's module is not there after `build`. A member of an answer that the SDK does not know is a warning. A `setup` or `build` that has not answered after a minute is named, and still waited for. When two plugins give `early`, the first (in the order of your `package.json`, sorted by name within a list) has it, and a hint names the other.
+Each of these is a problem naming your package: the module does not load, has no `setup` or has another `api`; `setup` or `build` throws, throws later or leaves a promise rejected; two plugins replace one import; `wraps` names what is no Node module; an answer has the wrong shape (the line says what was wanted); a replaced name is one the shim answers itself (a Node built-in, `electron`, `better-sqlite3`) or is no package name; a file's path leaves your folder, holds a backslash, or names a file Windows cannot hold (`: * ? " < > |`, a trailing dot or space, a device name); a file of `sources` or a replaced import's module is not there after `build`. An unknown member of an answer is a warning. A `setup` or `build` that has not answered after a minute is named, and still waited for. Of two plugins giving `early`, the first (`package.json` order, by name in a list) wins; a hint names the other.
 
 A site that holds an `orivon-plugins/` folder of its own, with a plugin installed, is refused: the folder is the plugins'.
 

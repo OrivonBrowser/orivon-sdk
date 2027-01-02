@@ -22,6 +22,8 @@ export interface ShimModules {
   isUnmapped (specifier: string): boolean
   /** The notices (`/*! ... *\/`) the shim's files among `files` carry, each once: what a minifier drops and a bundle that holds those files must keep. */
   noticesOf (files: readonly string[]): string[]
+  /** The shim's module whose import waits for the SQLite engine to start, where the shim ships one. */
+  readyFile (): string | undefined
 }
 
 const TABLE = './aliases'
@@ -58,6 +60,10 @@ export function shimModules (root: string): ShimModules {
   }
   return {
     root,
+    readyFile () {
+      const target = exportTarget(exportsMap, './node/sqlite/ready', CONDITIONS.page)
+      return target === undefined ? undefined : join(root, target)
+    },
     specifiers: [...targets.keys()],
     fileOf (specifier, side) {
       const file = fileFor(specifier, side)

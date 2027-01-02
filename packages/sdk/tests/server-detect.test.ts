@@ -44,7 +44,7 @@ describe('the port', () => {
 
 describe('the server code', () => {
   it('reads the folder a path beside import.meta.url or a join from the working folder names, once', () => {
-    expect(readServerCode(serverProject(), 'bin/server.js')).toEqual({ files: ['web/assets'], connects: true, serves: true })
+    expect(readServerCode(serverProject(), 'bin/server.js')).toEqual({ files: ['web/assets'], connects: true, serves: true, web: true })
   })
 
   it('takes a file by its whole path, __dirname, a list of paths, and no code, no missing path, nothing of node_modules', () => {

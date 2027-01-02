@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import vm from 'node:vm'
 import { ownBundler } from '../src/bundle/own-bundler.ts'
+import type { BundleExtras } from '../src/bundle/own-bundler.ts'
 import { bundleParts } from '../src/electron/bundles.ts'
 import type { PartsResult } from '../src/electron/bundles.ts'
 import type { Finding } from '../src/findings.ts'
@@ -18,10 +19,10 @@ export interface Bundled extends PartsResult {
   processText (path: string): string
 }
 
-/** The parts of `project` bundled into a new folder, as `build` writes them when `minify` is set. */
-export async function partsOf (project: Project, outDir: string = folder(), minify = false): Promise<Bundled> {
+/** The parts of `project` bundled into a new folder, as `build` writes them when `minify` is set; `extras` are what the project's plugins ask. */
+export async function partsOf (project: Project, outDir: string = folder(), minify = false, extras: BundleExtras = {}): Promise<Bundled> {
   const electron = project.settings.electron as ElectronSettings
-  const bundle = await ownBundler(project, SHIM)
+  const bundle = await ownBundler(project, SHIM, extras)
   try {
     const made = await bundleParts({ project, electron, outDir, bundle, shim: SHIM, ...(minify ? { release: { minify: true } } : {}) })
     const read = (url: string | undefined): string => readFileSync(join(outDir, url ?? 'no such part'), 'utf8')

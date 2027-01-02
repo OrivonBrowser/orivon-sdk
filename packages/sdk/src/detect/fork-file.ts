@@ -4,7 +4,7 @@
 // the project's root, so a path that leads there is not found. A URL beside the code is the file beside the code. The
 // address is read as the shim reads it, by its pathname and not its query or hash, and the file is the decoded pathname.
 import { statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { layoutOf } from '../electron/app.ts'
 import { FRAMEWORKS } from '../frameworks.ts'
@@ -57,6 +57,11 @@ export function locate (script: ForkScript, file: string, roots: readonly string
     if (script.from === 'file') {
       const found = fileURLToPath(new URL(path, pathToFileURL(file)))
       return isFile(found) ? { file: found, address: null } : { unread: fromProject(dir, found) }
+    }
+    if (script.from === 'dirname') {
+      const found = join(dirname(file), path)
+      const address = fromProject(dir, found)
+      return isFile(found) && !address.startsWith('../') ? { file: found, address } : { unread: address }
     }
     const pathname = decodeURIComponent(new URL(path.startsWith('/') ? path : `/${path}`, ORIGIN).pathname)
     const found = roots.map((root) => join(root, pathname)).find(isFile)

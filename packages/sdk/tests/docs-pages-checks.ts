@@ -314,16 +314,18 @@ export async function tableMismatches (): Promise<string[]> {
 
 /**
  * A row for each name a printed support report holds: its level in the table of the pages, and in the shim's `support.json`. The names
- * in `notInShim` are those the shim's table does not carry at that level yet; their second row is expected to fail.
+ * in `notInShim` are those the shim's table does not carry at that level yet; their second row is expected to fail. The names in
+ * `stale` are at a level the page's block no longer has: both rows are expected to fail until the page is written again.
  */
-export function reportMemberRows (place: string, report: string, notInShim: ReadonlySet<string>): void {
+export function reportMemberRows (place: string, report: string, notInShim: ReadonlySet<string>, stale: ReadonlySet<string> = new Set()): void {
   for (const line of report.split('\n').filter((entry) => /^ {2}\S/.test(entry))) {
     const [mark, level, name] = line.trim().split(/\s+/) as [string, string, string]
     const wanted = levelOfMark(`${mark} ${level}`)
-    holds(`${place} ${name} is ${wanted} in the table the page shows`, async () => {
+    const shown = stale.has(name) ? fails : holds
+    shown(`${place} ${name} is ${wanted} in the table the page shows`, async () => {
       expect(await pageLevelsOf(name)).toContain(wanted)
     })
-    const row = notInShim.has(name) ? fails : holds
+    const row = notInShim.has(name) || stale.has(name) ? fails : holds
     row(`${place} ${name} is ${wanted} in the shim's support.json`, withShim('support.json', () => {
       expect(levelsOf(name, shimSupport().modules)).toContain(wanted)
     }))
