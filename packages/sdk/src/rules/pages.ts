@@ -98,7 +98,7 @@ interface Read {
 function readFindings (text: string, path: string, built: boolean, otherHostsRefused: boolean): Read {
   const source = text.startsWith('﻿') ? text.slice(1) : text
   const page = readPage(source)
-  const fit = fitPage(source, path)
+  const fit = fitPage(source, path, { keepDataFrames: true })
   // What `fitPage` says of a page it fits (a handler or a script left because the text repeats an attribute) is said once, by it; a page it leaves as written says none of it.
   const fitted = fit.asWritten !== true
   // A build moves what it can, so a folder it wrote that still holds a script was changed after it; for a page it cannot fit, it moves nothing.

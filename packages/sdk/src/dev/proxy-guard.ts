@@ -3,7 +3,7 @@
 // proxy itself served or from a client that sends no Origin (a tool, not a browser): its Origin is judged alone, since the name a page
 // reaches the proxy by is its own choice. A page of another site whose name has been pointed at this computer is none of these.
 import { hostRefusal as refuseHost, requestRefusal as refuseRequest } from '../host-guard.ts'
-import type { Refusal } from '../host-guard.ts'
+import type { Asked, Refusal } from '../host-guard.ts'
 import * as words from '../words.ts'
 
 export type { Refusal }
@@ -16,8 +16,8 @@ export function hostRefusal (rawHeaders: readonly string[]): Refusal | undefined
 }
 
 /** What the proxy says to a request, in the order a request is judged: the host it names, then whether it is another site's page asking for more than a page. */
-export function requestRefusal (rawHeaders: readonly string[]): Refusal | undefined {
-  return refuseRequest(rawHeaders, { foreign: words.devProxyForeignHost, none: words.devProxyNoHost, crossSite: words.devProxyCrossSite })
+export function requestRefusal (rawHeaders: readonly string[], asked: Asked): Refusal | undefined {
+  return refuseRequest(rawHeaders, { foreign: words.devProxyForeignHost, none: words.devProxyNoHost, crossSite: words.devProxyCrossSite }, asked)
 }
 
 /** An upgrade is taken from no Origin, or from `http://` and a loopback name and `port`, the proxy's own. */

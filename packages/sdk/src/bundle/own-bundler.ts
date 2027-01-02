@@ -16,11 +16,14 @@ import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import type { Project } from '../project.ts'
 import * as words from '../words.ts'
+import { withGlobs } from '../electron/glob-imports.ts'
+import { wasmImports } from '../electron/wasm-imports.ts'
 import { keptImports } from './kept-imports.ts'
 import { wrappedImports } from './wrapped-imports.ts'
 import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
 import { realBuffer } from './real-buffer.ts'
+import { umdModule } from './umd-module.ts'
 
 export interface OwnBundleInput {
   /** Output name without extension, to the absolute source file. */
@@ -76,6 +79,8 @@ export interface OwnBundleResult {
   /** An unmapped built-in in the project's own files is one of these. A warning is among them and stops nothing. */
   problems: Finding[]
   notes: BundleNote[]
+  /** The `.wasm` files placed beside the scripts of a part of an Electron app, by name; left out where there is none. */
+  assets?: string[]
 }
 
 export interface OwnBundler {
@@ -331,6 +336,8 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     const sources = names.map((name) => real(input.entries[name] as string))
     const first = shown(sources[0] ?? root)
     const notes: BundleNote[] = []
+    /** What the parts of an Electron app take that a page's scripts do not: `.wasm` imports and Vite's globs. */
+    const wasm = input.role === 'page' ? undefined : wasmImports(root, shown)
     const nothing = (problems: Finding[], topLevelAwait = false, inputs: readonly string[] = sources): OwnBundleResult => ({ files: {}, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] })
     if ((input.shimModules === 'shared' || input.dirname !== null) && !await buildsShared()) return nothing([problem(shimShown, words.bundleShimNotShared(shim))])
     if (Object.keys(asked).length > 0 && !await replaces()) return nothing([problem(shimShown, words.bundleShimNoReplace(shim))])
@@ -345,7 +352,9 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     }
     const warningsOf = (messages: readonly Message[]): Finding[] => messages.map((message) => warning(placeOf(message), message.text))
     /** The options of one build; `waiting` holds, by entry name, the module each entry that holds the SQLite engine is built behind. */
-    const optionsFor = (waiting: ReadonlyMap<string, EntryText>): BuildOptions => ({
+    const optionsFor = (waiting: ReadonlyMap<string, EntryText>): BuildOptions => {
+      const shimPlugin = bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })
+      return {
       absWorkingDir: root,
       entryPoints: names.map((name, index) => ({ in: waiting.has(name) ? `${WAITING}:${name}` : texts.has(name) ? `${WRITTEN}:${name}` : sources[index] as string, out: name })),
       outdir: input.outDir,
@@ -360,14 +369,15 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       alias: input.alias,
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), siteLibrary, ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), bundler.orivonShimPlugin({ ...asked, modules: input.shimModules, role: input.role, forks: false, ...(input.dirname === null ? {} : { dirname: input.dirname, appRoot: project.dir }), standIns: notes })],
+      plugins: [entryPlugin(texts, waiting), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),
       // The notice of a package that asks for one stays at the end of the file, as in a bundle that is read.
       ...(input.minify === true ? { minify: true, keepNames: true, legalComments: 'eof' as const } : {}),
       ...(input.sourceMaps === true ? { sourcemap: 'external' as const } : {})
-    })
+      }
+    }
     type Built = { outputFiles: OutputFile[], metafile: Metafile, warnings: Message[] } | { errors: Message[], warnings: Message[] }
     /** One build; `awaits` says whether an `await` outside every function is taken, and esbuild's own parser says where there is one when it is not. */
     const attempt = async (awaits: boolean, waiting: ReadonlyMap<string, EntryText> = new Map()): Promise<Built> => {
@@ -462,8 +472,9 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
     } catch (error) {
       return nothing([problem(first, (error as Error).message)], topLevelAwait)
     }
-    const inputs = [...sources, ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
-    return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes] }
+    const placed = wasm?.written(metafile, new Set(Object.values(files).map((file) => join(input.outDir, dirname(file)))))
+    const inputs = [...sources, ...(placed?.inputs ?? []), ...inputNames.filter((key) => !NAMESPACED.test(key)).map((key) => resolve(root, key))]
+    return { files, inputs: [...new Set(inputs)].sort(), topLevelAwait, problems, notes: [...notes], ...(placed === undefined || placed.assets.length === 0 ? {} : { assets: placed.assets }) }
   }
 
   return { bundle, close: () => engine.release() }

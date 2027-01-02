@@ -16,7 +16,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { columns } from '../detect/table.ts'
-import { hint, problem } from '../findings.ts'
+import { problem } from '../findings.ts'
 import type { Fields } from '../findings.ts'
 import { hasDependency } from '../framework-detect.ts'
 import type { Io } from '../main.ts'
@@ -96,7 +96,6 @@ async function initApp (root: string, pkg: Fields, main: string, files: readonly
     return 1
   }
   io.out(words.electronWrote(wrote))
-  for (const read of found.unlisted) io.out(words.findingLine(hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path))))
   for (const line of invited) io.out(line)
   return found.main === undefined || found.page === undefined ? 1 : 0
 }

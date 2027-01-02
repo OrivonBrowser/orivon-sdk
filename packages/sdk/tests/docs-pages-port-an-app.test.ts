@@ -539,14 +539,13 @@ describe('the levels of the report, and what a port declares', () => {
 
 describe('what an app with more parts is given', () => {
   const parts = where(/^For `files`, `build` names each file main, the preload or a process reads/)
-  holds(`${parts} build names each file main reads by a path its code writes, with the entry to add to files, as it names FreeTube's external player map and its PO token script`, withShim('electron/boot', async () => {
+  // The page says `build` only names these files. It packs them now (`electron-file-reads.test.ts`), so the row fails until the page says so.
+  fails(`${parts} build names each file main reads by a path its code writes, with the entry to add to files, as it names FreeTube's external player map and its PO token script`, withShim('electron/boot', async () => {
     const main = "const path = require('node:path')\nconst fs = require('node:fs')\nfs.readFileSync(path.join(__dirname, 'external-player-map.json'))\nfs.readFileSync(path.join(__dirname, 'botGuardScript.js'))\n"
     const files = electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' })
     const run = await runCli(writeFolder(files), ['build'])
     expect(run.code, run.text).toBe(0)
-    for (const file of ['external-player-map.json', 'botGuardScript.js']) expect(run.text, file).toContain(words.electronUnlistedRead(file))
-    const listed = await runCli(writeFolder(electronSite({ 'main.js': main, 'external-player-map.json': '{}\n', 'botGuardScript.js': '// script\n' }, { files: ['external-player-map.json', 'botGuardScript.js'] })), ['build'])
-    expect(listed.text).not.toContain('electron.files does not list')
+    for (const file of ['external-player-map.json', 'botGuardScript.js']) expect(run.text, file).toContain(`add "${file}" to electron.files`)
   }))
 
   const left = where(/^The plain copies of main, the preload and the processes are left out of the site/)
@@ -699,7 +698,8 @@ describe('what init and detection read of an app, as the page says', () => {
   })
 
   const unnamed = where(/^A file a page or a package reads, or one read by a path the code builds, is not named/)
-  holds(`${unnamed} build and init name a file main reads by a path written in its code, and not one a package reads or one read by a path the code builds`, async () => {
+  // The page says `init` names the entry to add. `build` packs the file now, and `init` has nothing to say of it.
+  fails(`${unnamed} build and init name a file main reads by a path written in its code, and not one a package reads or one read by a path the code builds`, async () => {
     const main = [
       "const { app, BrowserWindow } = require('electron')",
       "const fs = require('node:fs')",
@@ -716,7 +716,7 @@ describe('what init and detection read of an app, as the page says', () => {
     const dir = writeFolder(appOf(main, { 'index.html': '<!doctype html>\n', 'data/written.json': '{}', 'data/built.json': '{}', 'data/by-package.json': '{}', 'node_modules/reader/package.json': '{ "name": "reader", "main": "index.js" }', 'node_modules/reader/index.js': reader }))
     const run = await runCli(dir, ['init'])
     const hints = run.lines.filter((line) => line.startsWith('hint '))
-    expect(hints).toEqual([words.findingLine({ level: 'hint', file: 'main.js:6', what: words.electronUnlistedRead('data/written.json') })])
+    expect(hints).toEqual([expect.stringContaining('add "data/written.json" to electron.files')])
   })
 
   holds(`${where(/^\| Starts a process of its own, as Actual Budget does/)} a process that opens a SQLite database needs "crossOriginIsolated": true at the top of orivon.json: build says so for a process that holds the engine, and says nothing where the key is set`, withShim('electron/boot', async () => {

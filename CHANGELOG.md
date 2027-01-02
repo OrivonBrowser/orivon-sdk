@@ -6,6 +6,51 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.2] - 2027-01-01
+
+Electron apps: what real ones met, mended, and publishing that GitHub does by itself. A site is built on orivon-shim
+0.17.0, with the compiler kit 0.4.2 as before. A site built before keeps working as it is, and is built again to gain from this.
+
+### Added
+
+- A `.wasm` file the main process, the preload or a process of an Electron app imports, such as a wasm-bindgen package's,
+  is placed beside the bundle and instantiated before the code that imports it runs. Before, the build stopped with
+  `No loader is configured for ".wasm" files`.
+- `import.meta.glob` in the source of an Electron app is replaced by the files that match, by the app's own Vite, and a
+  `?raw` import answers a file's text. Before, the app stopped at its start with `glob is not a function`.
+- `release github-ipns` sets up publishing by GitHub, with a key kept online by GitHub: it asks first, sends the key to the
+  repository as the secret `ORIVON_IPNS_KEY`, writes the workflow of orivon-publish and gives the `.zip` right away.
+  `--pull-request` writes the workflow alone, for an app of somebody else.
+- An `<iframe>` whose page is written in a `data:text/html` address runs its scripts: `build` moves the classic ones into
+  files of the site and writes the page in `srcdoc`, sandboxed without `allow-same-origin`, so the frame still has no
+  origin; a `csp` attribute or `<meta>` policy of the frame's is given `'self'` for scripts. `dev` does the same, and
+  `preview` and `start` let that frame have `frame.<hash>.js` and no other file of yours (`docs/site-electron-source.md`).
+
+### Changed
+
+- `build` and `start` pack the files an Electron app reads by path without `electron.files` naming them: those its code
+  names through constants and lists, and a copy of the app's `package.json` that holds what an installed app has. Only
+  where the manifest declares `fs`. A file that may be private (settings, secrets, keys, a file git ignores, a read only
+  an app that is not packaged makes), a name worked out as the app runs, and a file that is not there, are warnings at
+  their line. `init` no longer asks for these entries.
+- The record of `release ipns` takes the time in seconds as its sequence, or one above the last when that is greater, so that
+  a release on this computer is not older than one GitHub made.
+
+### Fixed
+
+- A Vite or electron-vite config of an Electron app that reads `__dirname`, `__filename` or `import.meta.url` is read,
+  since the app's own Vite or electron-vite now loads it. Before, its aliases and values were left out, and an import
+  such as `@shared/...` did not resolve.
+- A package whose `main` is UMD that hands `require` to its factory, such as `jsonc-parser`, is bundled from its
+  `module` build in an Electron app. The app stopped at its start with `Dynamic require of "./impl/format" is not
+  supported`.
+- An Electron app's view of a `data:` address answers under `preview` and `start`, as it does once installed. Both
+  refused the runtime script the view asks for, since a frame of no origin is to them another site. That one script,
+  `orivon-electron/runtime.<hash>.js`, is now let through; every other file is refused as before.
+- A site's `version` is held to the browser's rule: any count of numbers between dots (`2.0.9.1`, `1.2`), with an
+  optional pre-release and build. A version of four numbers was refused. A number of
+  more than nine digits, which was taken before, is refused now, as the browser refuses it.
+
 ## [0.10.1] - 2026-12-31
 
 Programs written for Linux: what a person met in 0.10.0, mended. A site is built on orivon-shim 0.16.2 and with the

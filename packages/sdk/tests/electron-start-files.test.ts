@@ -7,9 +7,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { FilesIndex } from '../src/electron/boot-config.ts'
+import { autoFiles, composedFor } from '../src/electron/auto-files.ts'
 import { packFiles } from '../src/electron/files-pack.ts'
 import { loadProject } from '../src/project.ts'
-import type { Project } from '../src/project.ts'
+import type { ElectronSettings, Project } from '../src/project.ts'
 import * as words from '../src/words.ts'
 import { ENV, start } from './dev-site-support.ts'
 import { ask, page } from './dev-proxy-support.ts'
@@ -43,15 +44,16 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app with a dev server of its
 
     // What `build` packs for the same project, in a folder of its own.
     const out = folder()
-    const packed = packFiles(loadProject(dir).project as Project, out)
+    const project = loadProject(dir).project as Project
+    const packed = packFiles(project, out, undefined, autoFiles(project, project.settings.electron as ElectronSettings, await composedFor(project)))
     expect(config.files).toEqual(packed.files)
-    expect(run.out).toContain(words.findingLine(packed.findings[0] ?? { level: 'hint', file: '', what: '' }))
+    expect(run.out).toContain(words.findingLine(packed.findings.at(-1) ?? { level: 'hint', file: '', what: '' }))
 
     const served = await ask(port, `/${config.files?.index ?? ''}`)
     expect([served.status, served.headers['content-type'], served.headers['cache-control']]).toEqual([200, 'application/json; charset=utf-8', 'no-store'])
     expect(served.body.equals(readFileSync(join(out, packed.files?.index ?? ''))), 'the index, byte for byte').toBe(true)
     const index = JSON.parse(served.text()) as FilesIndex
-    expect(index.files.map((file) => file.path)).toEqual(['data/blob.bin', 'data/notes.txt'])
+    expect(index.files.map((file) => file.path)).toEqual(['data/blob.bin', 'data/notes.txt', 'package.json'])
     expect(index.parts).toHaveLength(1)
     for (const part of index.parts) {
       const got = await ask(port, `/${part.url}`)
@@ -63,7 +65,7 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app with a dev server of its
     expect(blob?.size).toBe(BLOB.length)
     expect(part.subarray(blob?.offset ?? 0, (blob?.offset ?? 0) + BLOB.length).equals(BLOB), 'the binary file is in the part as it is on disk').toBe(true)
     expect(blob?.hash).toBe(sha256(BLOB))
-    expect(part.subarray(BLOB.length).toString('utf8')).toBe(NOTES)
+    expect(part.subarray(BLOB.length, BLOB.length + NOTES.length).toString('utf8')).toBe(NOTES)
   })
 
   it('packs them again when a listed file is edited, and reloads the open pages; the parts of the packing before are answered no more', async () => {
@@ -86,9 +88,23 @@ describe.skipIf(!SHIM_BOOTS)('start for an Electron app with a dev server of its
     expect(after.main.url, 'no source of the main process changed: its bundle is the same').toBe(before.main.url)
     const index = JSON.parse((await ask(port, `/${after.files?.index ?? ''}`)).text()) as FilesIndex
     const part = (await ask(port, `/${index.parts[0]?.url ?? ''}`)).body
-    expect(part.subarray(BLOB.length).toString('utf8')).toBe('second note\n')
+    expect(part.subarray(BLOB.length, BLOB.length + 'second note\n'.length).toString('utf8')).toBe('second note\n')
     expect(part.subarray(0, BLOB.length).equals(BLOB)).toBe(true)
     expect((await ask(port, `/${beforeIndex.parts[0]?.url ?? ''}`)).status, 'the part of the packing before is gone').toBe(404)
+  })
+
+  it('packs what the code reads with no electron.files, and packs it again after an edit of the file', async () => {
+    const reading = `${(DEV_TOY as Record<string, string>)['main.js'] ?? ''}\nrequire('node:fs').readFileSync(require('node:path').join(__dirname, 'data/notes.txt'))\n`
+    const { dir, port } = await startDevToy({ 'orivon.json': JSON.stringify({ name: 'Toy notes', electron: { main: 'main.js', preload: 'preload.js', page: 'index.html', start: 'node dev-server.js' } }), 'main.js': reading }, listed)
+    const indexOf = async (): Promise<FilesIndex> => JSON.parse((await ask(port, `/${(await configAt(port)).files?.index ?? ''}`)).text()) as FilesIndex
+    const before = await indexOf()
+    expect(before.files.map((file) => file.path)).toEqual(['data/notes.txt', 'package.json'])
+    const stream = await reloads(port)
+    await stream.next()
+    writeFileSync(join(dir, 'data/notes.txt'), 'second note\n')
+    await stream.next()
+    stream.close()
+    expect((await indexOf()).stamp).not.toBe(before.stamp)
   })
 
   it('stops when a listed path is not there, with the problem build says', async () => {

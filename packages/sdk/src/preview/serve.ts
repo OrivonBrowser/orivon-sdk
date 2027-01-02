@@ -94,7 +94,7 @@ async function respond (held: Held, inside: string, built: boolean, port: number
   const method = req.method ?? ''
   const target = req.url ?? ''
   const line = (status: number, file?: string, why?: string): string[] => [words.previewRequest(method, target, status, file, why)]
-  const refusal = requestRefusal(req.rawHeaders, { foreign: words.previewForeignHost, none: words.previewNoHost, crossSite: words.previewCrossSite })
+  const refusal = requestRefusal(req.rawHeaders, { foreign: words.previewForeignHost, none: words.previewNoHost, crossSite: words.previewCrossSite }, req)
   if (refusal !== undefined) {
     req.resume()
     send(res, 403, { 'content-type': TEXT, 'cache-control': 'no-store', connection: 'close' }, method === 'HEAD' ? undefined : refusal.sentence)

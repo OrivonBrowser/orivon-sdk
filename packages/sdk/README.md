@@ -24,17 +24,18 @@ way of running the command goes through, says so in one line and exits 1 on an o
 | `init [--framework <name>] [--lang <ts\|js>] [--yes]` | A new Web3site where there is no project ([site-init.md](../../docs/site-init.md#init-in-a-new-folder)). |
 | `init --desktop [--framework <name>] [--lang <ts\|js>] [--dry-run] [--yes]` | A desktop app beside the Web3site ([site-desktop.md](../../docs/site-desktop.md)). |
 | `build [--no-run] [--full] [--config <path>]` | Makes the site from the project's `build.command`, fits its pages and declares the bundle ([cli-site.md](../../docs/cli-site.md#build)). |
-| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest the way the browser does and says what it refuses ([commands.md](commands.md#check)). |
+| `check [--target <commit\|version>] [--score-hints] [--config <path>]` | Reads the site's manifest as the browser does and says what it refuses ([commands.md](commands.md#check)). |
 | `doctor [--config <path>]` | Checks this computer and, in a project folder, the project. |
 | `hash [--check] [--config <path>]` | Declares the bundle: writes `assets[]` and the ddoc, prints the bundle hash; `--check` writes nothing and fails when either is stale ([commands.md](commands.md#hash)). |
 | `pack [--kubo] [--config <path>]` | Writes the site folder as a CAR file and prints its CID and the package hash ([commands.md](commands.md#pack)). |
 | `test [--live] [--code <CODE>] [--entry <id>] [--config <path>]` | Runs the official vectors of each code a page-hosted integration declares ([commands.md](commands.md#test)). |
 | `start [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | Keeps the bundle hash fresh and says where to load the folder in Orivon; with a `build`, runs your dev server behind a proxy ([site-dev.md](../../docs/site-dev.md)). |
-| `dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | The older name for `start`: the same command. |
+| `dev [--no-watch] [--recipe] [--no-run] [--full] [--config <path>]` | The older name for `start`. |
 | `linux <setup\|libs\|env\|pkg-config\|data\|record\|native> [...]` | Builds a Linux program by hand ([site-linux.md](../../docs/site-linux.md#building-by-hand)). |
-| `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path the way Orivon answers an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
-| `release ipns [--config <path>]` | Writes the file to publish ([site-release.md](../../docs/site-release.md)). |
-| `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's own reader accepts it ([commands.md](commands.md#listing)). |
+| `preview [--port <n>] [--quiet] [--config <path>]` | Serves the site folder on 127.0.0.1 and answers each path as Orivon does an installed site ([cli-site.md](../../docs/cli-site.md#preview)). |
+| `release github-ipns [--yes] [--repo <owner/name>] [--pull-request] [--config <path>]` | Publishing by GitHub ([site-release.md](../../docs/site-release.md)). |
+| `release ipns [--config <path>]` | Writes the file to publish. |
+| `listing [--interactions-id <n>] [--config <path>]` | Writes the Store listing draft and says whether the Store's reader accepts it ([commands.md](commands.md#listing)). |
 
 `orivon-sdk help`, `--help` and `-h` print the list; `--version` and `-v` print this SDK's version and the Orivon it is synced to. What each command checks, writes and prints is in [commands.md](commands.md).
 
@@ -94,10 +95,10 @@ checked by hand for `install` scripts and native binaries: none of these has eit
 | File | Holds |
 |---|---|
 | `bin/orivon-sdk.js`, `bin/node-version.js` | the command `orivon-sdk`, in plain JavaScript so any Node reads it, which refuses an older Node as the top of this page says and loads `src/cli.ts` (`dist/src/cli.js` in a published package) |
-| `src/cli.ts` | the executable the file above loads: ends a closed pipe quietly, then calls `main` |
+| `src/cli.ts` | loaded by it: ends a closed pipe quietly, calls `main` |
 | `src/main.ts`, `src/args.ts`, `src/prompt.ts` | the registry, dispatch, arguments and questions |
 | `src/update-check.ts` | the newer-version line |
-| `src/words.ts`, `src/words/` | every sentence the command prints, so none is written twice: `words.ts` re-exports the files of `words/`, one for each family of sentences |
+| `src/words.ts`, `src/words/` | every sentence the command prints, written once: one file of `words/` for each family |
 | `src/release/` | `release` |
 | `src/project.ts`, `src/project-settings.ts`, `src/manifest/compose.ts`, `src/manifest-read.ts`, `src/json-position.ts` | `orivon.json`, the manifest it composes, the manifest as text, the position of a syntax error |
 | `src/integration-shape.ts`, `src/compat.ts` | the table-driven shape checks and the compatibility table as the checks read it |

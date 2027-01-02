@@ -104,7 +104,7 @@ export async function servePages (options: ServeOptions): Promise<ServedPages> {
     const method = req.method ?? ''
     const target = req.url ?? ''
     const head = method === 'HEAD'
-    const refusal = requestRefusal(req.rawHeaders, GUARD)
+    const refusal = requestRefusal(req.rawHeaders, GUARD, req)
     if (refusal !== undefined) {
       req.resume()
       say(refusal.sentence)

@@ -5,9 +5,8 @@
 // it has run. `start` does the same into a folder of its own, serves it, and makes the app again after each edit, which
 // reloads the open pages; an app whose page has a dev server of its own (`electron.start`) is started with it instead (`dev.ts`).
 // The folder the app's own command writes is read and never written: it belongs to the desktop build. The files of the app's
-// desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles. `build` says,
-// as a hint, each file of the project main, the preload or a process reads from the app's folder that `electron.files` does not
-// list (`file-reads.ts`).
+// desktop side in its pages' folder (`desktop-files.ts`) are no files of the site: they reach the tab as bundles. A file the
+// code reads from the app's folder is packed whether or not `electron.files` names it (`auto-files.ts`).
 import { spawn } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,6 +31,7 @@ import * as words from '../words.ts'
 import { layoutOf, sourcesOf } from './app.ts'
 import type { AppLayout } from './app.ts'
 import { placeParts } from './assemble.ts'
+import { composedFor } from './auto-files.ts'
 import { buildPlugins } from '../plugins/build.ts'
 import type { BuiltPlugins } from '../plugins/build.ts'
 import { bundleExtras, loadPlugins, pluginsLine } from '../plugins/find.ts'
@@ -219,7 +219,9 @@ function appOf (ctx: AdapterContext, folder: string): App {
     const passed = await pages.pass()
     madeOnce = true
     const parts = early ?? await bundleParts(input)
-    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim, plugins: built }, parts)
+    const capabilities = await composedFor(project, loaded)
+    unlessStopped()
+    const assembled = placeParts({ project, rawDir: out, dev: ctx.mode === 'start', shim: ctx.shim, plugins: built, capabilities }, parts)
     const packed = countOf(assembled.problems, 'problem') > 0 || (!placed && built.files.size === 0) ? { findings: [], changed: 0 } : placePlugins(out, built)
     placed ||= built.files.size > 0
     return { findings: [...said, ...passed.findings, ...assembled.problems, ...packed.findings], boot: assembled.boot, changed: passed.changed.length + packed.changed }
@@ -342,11 +344,9 @@ export const electronAdapter: Adapter = {
     try {
       const made = await app.make()
       const problems = countOf(made.findings, 'problem')
-      const { unlistedReads } = await import('./file-reads.ts')
       const { forkFindings, unlistedForks } = await import('./process-forks.ts')
-      const reads = problems > 0 ? [] : unlistedReads(ctx.project, app.electron).map((read) => hint(`${read.file}:${String(read.line)}`, words.electronUnlistedRead(read.path)))
       const forks = problems > 0 ? [] : forkFindings(unlistedForks(ctx.project, app.electron))
-      for (const finding of [...made.findings, ...reads, ...forks]) ctx.log(words.findingLine(finding))
+      for (const finding of [...made.findings, ...forks]) ctx.log(words.findingLine(finding))
       if (problems > 0) throw new Error(words.electronNotBuilt(problems))
       ctx.log(assembledLine(app))
       return { rawDir: app.pages.out }

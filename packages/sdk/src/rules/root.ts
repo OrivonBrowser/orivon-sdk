@@ -18,7 +18,11 @@ import { scoreFilesRule } from './score-files.ts'
 const PACKAGE_LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 const MIN_LABELS = 2
 const MAX_LABELS = 8
-const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+/**
+ * A version as the browser orders it (`parseVersion`, `src/broker/policy/version-order.ts` in Orivon): numbers of up to 9
+ * digits between dots, as many as written, then a semver pre-release and build, each part of which is not empty.
+ */
+const VERSION = /^\d{1,9}(?:\.\d{1,9})*(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 const MAX_UNLISTED_SHOWN = 20
 /** What the browser's manifest reader holds an `id` to when it is no package name (`MAX_ID_LENGTH` and `UNPAIRED_SURROGATE` of its reader, which the compatibility table does not record). */
 const ID_MAX_LENGTH = 255
@@ -69,7 +73,7 @@ export function versionRule (ctx: Context): Finding[] {
   const version = ctx.manifest['version']
   if (version === undefined) return []
   if (typeof version !== 'string') return [problem(MANIFEST_PATH, words.mustBeString('version', version))]
-  return SEMVER.test(version) ? [] : [problem(MANIFEST_PATH, words.versionNotSemver(version))]
+  return VERSION.test(version.trim()) ? [] : [problem(MANIFEST_PATH, words.versionNotSemver(version))]
 }
 
 export function entryRule (ctx: Context): Finding[] {

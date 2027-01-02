@@ -1,5 +1,6 @@
 // The page of a frame that is written in the page that holds the frame (in its `srcdoc`, or in a `data:` address of its `src`), read for what the policy of the page that
-// holds it refuses. That page is under the same policy, so a script with its text in it and an `on...=` attribute do not run in it, and nothing can move them into a file.
+// holds it refuses. That page is under the same policy, so a script with its text in it and an `on...=` attribute do not run in it. Of a `data:` address the classic
+// scripts are moved into files (`page-data-frame.ts`); nothing moves the rest.
 // Only what a browser does the moment it reads the page counts: a script that names a file, a block of data, an import map, the content of a `<template>` and a
 // `javascript:` address are not read here. The frames of that page are read in turn, FRAME_DEPTH frames deep: a page nested deeper is not read, and says nothing.
 import type { FrameThing } from '../words.ts'
@@ -71,10 +72,14 @@ function readInto (frame: PageElement, written: string, scripts: boolean, depth:
 /** What the page written in `frame`, an `<iframe>`, holds that the policy refuses; undefined when no page is written in it or it holds none. */
 export function readFrame (frame: PageElement): FrameRead | undefined {
   const written = pageOfFrame(frame)
-  if (written === undefined) return undefined
+  return written === undefined ? undefined : readFrameText(frame, written.where, written.text)
+}
+
+/** What the page `text`, written in `frame` at `where`, holds that the policy refuses; undefined when it holds none. */
+export function readFrameText (frame: PageElement, where: FrameRead['where'], text: string): FrameRead | undefined {
   const found = new Set<FrameThing>()
   const deep = { inside: false }
-  readInto(frame, written.text, true, 1, found, deep)
+  readInto(frame, text, true, 1, found, deep)
   const things = THINGS.filter((thing) => found.has(thing))
-  return things.length === 0 ? undefined : { where: written.where, things, inside: deep.inside }
+  return things.length === 0 ? undefined : { where, things, inside: deep.inside }
 }

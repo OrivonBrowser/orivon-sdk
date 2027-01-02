@@ -100,9 +100,12 @@ describe('versionRule', () => {
     for (const version of ['0.0.1', '1.2.3', '1.2.3-beta.1', '1.2.3+build.5', '10.20.30-rc-1+x']) expect(versionFindings(version), version).toEqual([])
   })
 
-  it('refuses what does not parse as semver', () => {
-    for (const version of ['1.0', 'v1.0.0', '01.0.0', '1.0.0.0', '1.0.0-', ' 1.0.0', '']) expect(versionFindings(version), version).toEqual(bad(words.versionNotSemver(version)))
-    expect(versionFindings(1)).toEqual(bad(words.mustBeString('version', 1)))
+  it('takes any count of numbers, as the browser orders them', () => {
+    for (const version of ['2.0.9.1', '0.26.1-beta.1', '1.2', '1', '01.0.0', ' 1.0.0 ', '999999999.0']) expect(versionFindings(version), version).toEqual([])
+  })
+
+  it('refuses what the browser cannot order', () => {
+    for (const version of ['1.x.0', 'v1.0.0', '1.0.0-', '1.0.0-a..b', '1.0.0+', '1.2.', '1.1234567890', '']) expect(versionFindings(version), version).toEqual(bad(words.versionNotSemver(version)))
   })
 })
 

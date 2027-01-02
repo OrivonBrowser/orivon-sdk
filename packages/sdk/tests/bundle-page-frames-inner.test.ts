@@ -11,6 +11,8 @@ import type { Finding } from '../src/findings.ts'
 import * as words from '../src/words.ts'
 import type { FrameThing } from '../src/words.ts'
 
+// These are about what is said of a frame's page as written; moving the scripts of a `data:` one is in `bundle-page-data-frame.test.ts`.
+const KEEP = { keepDataFrames: true }
 const LINK = '<link rel="orivon-manifest" href=".well-known/orivon.json">'
 /** The head of a page that has the link already, so that `fitPage` writes nothing into it and the first line of what follows is line 4. */
 const HEAD = `<!doctype html>\n<html><head><title>t</title>${LINK}</head>\n<body>\n`
@@ -27,10 +29,10 @@ const dataFrame = (address: string, attributes = ''): string => `<iframe${attrib
 /** What `fitPage` says of a page whose body is `body`, after it has been checked that nothing was moved, and that a second pass over the result says the same. */
 function saidOf (body: string): Finding[] {
   const page = pageOf(body)
-  const fitted = fitPage(page, 'index.html')
+  const fitted = fitPage(page, 'index.html', KEEP)
   expect(fitted.text).toBe(page)
   expect(fitted.files).toEqual([])
-  const again = fitPage(fitted.text, 'index.html')
+  const again = fitPage(fitted.text, 'index.html', KEEP)
   expect(again.text).toBe(fitted.text)
   expect(again.findings).toEqual(fitted.findings)
   return fitted.findings
@@ -275,7 +277,7 @@ describe('what readFrame gives for a frame', () => {
 describe('what is said of these frames, with the rest of a page', () => {
   it('says them in the order the page writes them with the other warnings, and leaves the page as it was', () => {
     const page = pageOf(`${dataFrame(dataOf(SCRIPT))}\n<object data="pic.svg"></object>\n${srcdocFrame(srcdocFrame(HANDLER))}\n<svg><script>c()</script></svg>`)
-    const fitted = fitPage(page, 'index.html')
+    const fitted = fitPage(page, 'index.html', KEEP)
     expect(fitted.text).toBe(page)
     expect(fitted.findings).toEqual([said(4, 'data', ['script']), warning('index.html', words.pageObject(5)), said(6, 'srcdoc', ['handler'], true), warning('index.html', words.pageSvgScript(7))])
   })

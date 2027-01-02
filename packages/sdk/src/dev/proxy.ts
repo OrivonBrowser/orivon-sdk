@@ -416,7 +416,7 @@ export async function startDevProxy (options: DevProxyOptions): Promise<DevProxy
     const pathname = pathnameOf(req.url)
     isolate(res.on('error', () => undefined), options.manifest)
     try {
-      const refusal = requestRefusal(req.rawHeaders)
+      const refusal = requestRefusal(req.rawHeaders, req)
       if (refusal !== undefined) {
         refuse(refusal)
         req.resume()

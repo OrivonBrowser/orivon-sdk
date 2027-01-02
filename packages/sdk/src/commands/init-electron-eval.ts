@@ -10,6 +10,7 @@ import ts from 'typescript'
 import { inner, keyOf } from '../detect/fold.ts'
 import { scopesOf } from '../detect/scope.ts'
 import type { Scopes } from '../detect/scope.ts'
+import { assignments, fieldsOf, functionsNamed, givenByCalls, indexOf, methodsOf, returnsOf, topLevel } from './init-electron-tree.ts'
 import { boundModule, requiredBy } from './init-electron-paths.ts'
 
 /** What stands in a text for a part that cannot be read. */
@@ -32,6 +33,8 @@ export interface Program {
   load: (specifier: string, from: string) => Module | undefined
   /** What a global no file declares stands for, such as the page's address Electron Forge puts in main. */
   globals: ReadonlyMap<string, string>
+  /** What `process.resourcesPath` stands for; nothing when left out. */
+  resources?: string
 }
 
 interface Env {
@@ -42,18 +45,20 @@ interface Env {
 
 /** An expression and where it is read. */
 interface At { node: ts.Expression, env: Env }
-type Callable = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration | ts.GetAccessorDeclaration
+export type Callable = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration | ts.GetAccessorDeclaration
 
 const MAX_TEXTS = 12
 const MAX_DEPTH = 14
 /** Methods of a text or an address that give it back, near enough to tell which file it names. */
+/** Methods of a list that hand each of its elements to the function they are given. */
+const EACH = new Set(['forEach', 'map', 'flatMap', 'filter', 'find', 'findIndex', 'some', 'every'])
 const SAME = new Set(['toString', 'href', 'pathname', 'path', 'trim', 'replace', 'replaceAll', 'normalize'])
 /** Functions of one text that give the same file back. */
 const PASSES = new Set(['String', 'encodeURI', 'decodeURI', 'slash', 'normalize', 'toString'])
 
 export const moduleOf = (file: string, tree: ts.SourceFile, folder: string): Module => ({ file, tree, scopes: scopesOf(), dirname: folder })
 
-const few = (texts: readonly string[]): string[] => [...new Set(texts)].slice(0, MAX_TEXTS)
+const unique = (texts: readonly string[], max: number): string[] => [...new Set(texts)].slice(0, max)
 
 /** The sides of a condition the released app may take, that one first: none that only its tests take. */
 function sidesOf (node: ts.ConditionalExpression): ts.Expression[] {
@@ -64,9 +69,9 @@ function sidesOf (node: ts.ConditionalExpression): ts.Expression[] {
 }
 
 /** Every way of taking one text of each list, in order. */
-function ways (lists: readonly (readonly string[])[]): string[][] {
+function ways (lists: readonly (readonly string[])[], max: number): string[][] {
   let made: string[][] = [[]]
-  for (const list of lists) made = made.flatMap((parts) => (list.length === 0 ? [HOLE] : list).map((text) => [...parts, text])).slice(0, MAX_TEXTS)
+  for (const list of lists) made = made.flatMap((parts) => (list.length === 0 ? [HOLE] : list).map((text) => [...parts, text])).slice(0, max)
   return made
 }
 
@@ -75,12 +80,18 @@ export class Reader {
   /** The steps left for one question: code that leads in circles ends as unknown. */
   #steps = 0
 
-  constructor (program: Program) { this.program = program }
+  /** The most texts one expression stands for: a caller that reads long lists of names asks for more. */
+  readonly max: number
+
+  constructor (program: Program, max: number = MAX_TEXTS) {
+    this.program = program
+    this.max = max
+  }
 
   /** Each text `node` of `mod` may stand for; none when nothing of it can be read. */
   texts (node: ts.Expression, mod: Module): string[] {
     this.#steps = 4000
-    return few(this.#texts({ node, env: { mod, given: new Map() } }, 0)).filter((text) => text !== HOLE && text !== '')
+    return this.#few(this.#texts({ node, env: { mod, given: new Map() } }, 0)).filter((text) => text !== HOLE && text !== '')
   }
 
   /** The object literals `node` of `mod` may stand for, each with where it is read: an array's elements, what `defineConfig(...)` or a merge is given, what a function returns. */
@@ -121,6 +132,10 @@ export class Reader {
     return this.#exports(mod, name, 0).flatMap((at) => this.#objects(at, 0, true)).map(({ object, env }) => ({ object, mod: env.mod }))
   }
 
+  #few (texts: readonly string[]): string[] { return unique(texts, this.max) }
+
+  #ways (lists: readonly (readonly string[])[]): string[][] { return ways(lists, this.max) }
+
   #spent (depth: number): boolean {
     this.#steps -= 1
     return depth > MAX_DEPTH || this.#steps < 0
@@ -132,12 +147,12 @@ export class Reader {
     const node = inner(at.node, true)
     const read = (one: ts.Expression): string[] => this.#texts({ node: one, env }, depth + 1)
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isNumericLiteral(node)) return [node.text]
-    if (ts.isTemplateExpression(node)) return few(ways([[node.head.text], ...node.templateSpans.flatMap((span) => [read(span.expression), [span.literal.text]])]).map((parts) => parts.join('')))
-    if (ts.isConditionalExpression(node)) return few(sidesOf(node).flatMap(read))
+    if (ts.isTemplateExpression(node)) return this.#few(this.#ways([[node.head.text], ...node.templateSpans.flatMap((span) => [read(span.expression), [span.literal.text]])]).map((parts) => parts.join('')))
+    if (ts.isConditionalExpression(node)) return this.#few(sidesOf(node).flatMap(read))
     if (ts.isBinaryExpression(node)) {
       const kind = node.operatorToken.kind
-      if (kind === ts.SyntaxKind.PlusToken) return few(ways([read(node.left), read(node.right)]).map((parts) => parts.join('')))
-      if (kind === ts.SyntaxKind.BarBarToken || kind === ts.SyntaxKind.QuestionQuestionToken) return few([...read(node.left), ...read(node.right)])
+      if (kind === ts.SyntaxKind.PlusToken) return this.#few(this.#ways([read(node.left), read(node.right)]).map((parts) => parts.join('')))
+      if (kind === ts.SyntaxKind.BarBarToken || kind === ts.SyntaxKind.QuestionQuestionToken) return this.#few([...read(node.left), ...read(node.right)])
       return kind === ts.SyntaxKind.AmpersandAmpersandToken || kind === ts.SyntaxKind.EqualsToken ? read(node.right) : []
     }
     if (ts.isIdentifier(node)) return this.#named(node, env, depth)
@@ -147,7 +162,7 @@ export class Reader {
       const base = node.arguments[1]
       if (base === undefined) return read(node.arguments[0])
       const bases = ts.isPropertyAccessExpression(base) && ts.isMetaProperty(base.expression) ? [`${pathToFileURL(env.mod.dirname).href}/`] : read(base)
-      return few(ways([read(node.arguments[0]), bases]).flatMap(([address = '', from = '']) => (URL.canParse(address, from) ? [new URL(address, from).href.replaceAll('%00', HOLE)] : [address])))
+      return this.#few(this.#ways([read(node.arguments[0]), bases]).flatMap(([address = '', from = '']) => (URL.canParse(address, from) ? [new URL(address, from).href.replaceAll('%00', HOLE)] : [address])))
     }
     if (ts.isCallExpression(node)) return this.#called(node, env, depth)
     return []
@@ -164,7 +179,7 @@ export class Reader {
     }
     const given = env.given.get(declaration)
     if (given !== undefined) return this.#texts(given, depth + 1)
-    return few(this.#definitions(name, declaration, env, depth).flatMap((at) => this.#texts(at, depth + 1)))
+    return this.#few(this.#definitions(name, declaration, env, depth).flatMap((at) => this.#texts(at, depth + 1)))
   }
 
   /** The expressions a declared name stands for: what it starts as, what the file assigns it later, or what the module it is imported from exports. */
@@ -177,13 +192,14 @@ export class Reader {
     }
     const given = env.given.get(declaration)
     if (given !== undefined) return [given]
-    if (ts.isParameter(declaration)) return [...givenByCalls(declaration).map((node) => ({ node, env })), ...(declaration.initializer === undefined ? [] : [{ node: declaration.initializer, env }])]
+    if (ts.isVariableDeclaration(declaration) && ts.isForOfStatement(declaration.parent.parent)) return this.#elementsOf({ node: declaration.parent.parent.expression, env }, depth + 1)
+    if (ts.isParameter(declaration)) return [...this.#handed(declaration, env, depth), ...givenByCalls(declaration, this.max).map((node) => ({ node, env })), ...(declaration.initializer === undefined ? [] : [{ node: declaration.initializer, env }])]
     if (ts.isBindingElement(declaration)) {
       const key = declaration.propertyName === undefined ? (ts.isIdentifier(declaration.name) ? declaration.name.text : undefined) : keyOf(declaration.propertyName)
       const own = declaration.initializer === undefined ? [] : [{ node: declaration.initializer, env }]
       const owner = declaration.parent.parent
       const holders: At[] = ts.isVariableDeclaration(owner) ? (owner.initializer === undefined ? [] : [{ node: owner.initializer, env }])
-        : ts.isParameter(owner) ? [env.given.get(owner)].filter((at) => at !== undefined).concat(env.given.has(owner) ? [] : givenByCalls(owner).map((node) => ({ node, env }))) : []
+        : ts.isParameter(owner) ? [env.given.get(owner)].filter((at) => at !== undefined).concat(env.given.has(owner) ? [] : givenByCalls(owner, this.max).map((node) => ({ node, env }))) : []
       return [...(key === undefined ? [] : holders.flatMap((at) => this.#memberOf(at, key, depth + 1))), ...own]
     }
     if (!ts.isVariableDeclaration(declaration)) return []
@@ -192,6 +208,30 @@ export class Reader {
       for (const assigned of assignments(mod.tree, (left) => ts.isIdentifier(left) && left.text === name.text && mod.scopes.declarationOf(left) === declaration)) found.push({ node: assigned, env })
     }
     return found
+  }
+
+  /** What a list's method hands a parameter: each element of the list, where the function is given to it in place or by name. */
+  #handed (parameter: ts.ParameterDeclaration, env: Env, depth: number): At[] {
+    const callable = parameter.parent
+    if (callable.parameters.indexOf(parameter) !== 0 || this.#spent(depth)) return []
+    const name = callable.name !== undefined && ts.isIdentifier(callable.name) ? callable.name.text
+      : ts.isVariableDeclaration(callable.parent) && ts.isIdentifier(callable.parent.name) ? callable.parent.name.text : undefined
+    const calls = [...EACH].flatMap((method) => indexOf(parameter.getSourceFile()).calls.get(method) ?? [])
+      .filter((call) => { const first = call.arguments[0]; return first === callable || (name !== undefined && first !== undefined && ts.isIdentifier(first) && first.text === name) })
+    return calls.flatMap((call) => (ts.isPropertyAccessExpression(call.expression) ? this.#elementsOf({ node: call.expression.expression, env }, depth + 1) : []))
+  }
+
+  /** The elements of the list `at` stands for, each with where it is read. */
+  #elementsOf (at: At, depth: number): At[] {
+    if (this.#spent(depth)) return []
+    const node = inner(at.node, true)
+    if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap((element) => (ts.isSpreadElement(element) ? this.#elementsOf({ node: element.expression, env: at.env }, depth + 1) : [{ node: element, env: at.env }])).slice(0, this.max)
+    if (ts.isIdentifier(node)) {
+      const declaration = at.env.mod.scopes.declarationOf(node)
+      return declaration === undefined ? [] : this.#definitions(node, declaration, at.env, depth + 1).flatMap((one) => this.#elementsOf(one, depth + 1))
+    }
+    if (ts.isPropertyAccessExpression(node)) return this.#memberOf({ node: node.expression, env: at.env }, node.name.text, depth + 1).flatMap((one) => this.#elementsOf(one, depth + 1))
+    return []
   }
 
   /** What the member `key` of what `at` stands for is: of an object literal, of a module, of `this`. */
@@ -227,12 +267,13 @@ export class Reader {
     const owner = inner(node.expression, true)
     const key = ts.isPropertyAccessExpression(node) ? node.name.text : ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : undefined
     if (key === undefined) return []
+    if (key === 'resourcesPath' && this.program.resources !== undefined && ts.isIdentifier(owner) && owner.text === 'process') return [this.program.resources]
     if (ts.isMetaProperty(owner)) return key === 'dirname' ? [env.mod.dirname] : key === 'url' ? [pathToFileURL(join(env.mod.dirname, 'main.js')).href] : key === 'filename' ? [join(env.mod.dirname, 'main.js')] : []
     const found = this.#memberOf({ node: owner, env }, key, depth + 1)
     // A key main gives process.env itself, as the usual Vite template does with the app's folder.
     const environment = ts.isPropertyAccessExpression(owner) && owner.name.text === 'env' && ts.isIdentifier(owner.expression) && owner.expression.text === 'process'
     const set = environment ? assignments(env.mod.tree, (left) => (ts.isPropertyAccessExpression(left) && left.name.text === key && left.expression.getText().endsWith('process.env')) || (ts.isElementAccessExpression(left) && left.expression.getText().endsWith('process.env') && left.argumentExpression.getText().slice(1, -1) === key)) : []
-    const texts = few([...found, ...set.map((one) => ({ node: one, env }))].flatMap((at) => this.#texts(at, depth + 1)))
+    const texts = this.#few([...found, ...set.map((one) => ({ node: one, env }))].flatMap((at) => this.#texts(at, depth + 1)))
     if (texts.length > 0) return texts
     return SAME.has(key) ? this.#texts({ node: owner, env }, depth + 1) : []
   }
@@ -244,7 +285,7 @@ export class Reader {
     const args = node.arguments.filter((arg) => !ts.isSpreadElement(arg))
     const own = this.#functionsOf(callee, env, depth + 1)
     if (own.length > 0) {
-      return few(own.flatMap(({ callable, env: where }) => {
+      return this.#few(own.flatMap(({ callable, env: where }) => {
         const given = new Map(where.given)
         callable.parameters.forEach((parameter, index) => {
           const arg = node.arguments[index]
@@ -254,20 +295,20 @@ export class Reader {
       }))
     }
     if ((name === 'join' || name === 'resolve') && args.length > 0 && !(ts.isPropertyAccessExpression(callee) && ts.isArrayLiteralExpression(inner(callee.expression, false)))) {
-      return few(ways(node.arguments.flatMap((arg) => (ts.isSpreadElement(arg) ? this.#elements({ node: arg.expression, env }, depth + 1) : [read(arg)]))).map((parts) => (name === 'join' ? join(...parts) : resolve(this.program.root, ...parts))))
+      return this.#few(this.#ways(node.arguments.flatMap((arg) => (ts.isSpreadElement(arg) ? this.#elements({ node: arg.expression, env }, depth + 1) : [read(arg)]))).map((parts) => (name === 'join' ? join(...parts) : resolve(this.program.root, ...parts))))
     }
-    if (name === 'dirname') return few(read(args[0]).map((path) => dirname(path)))
+    if (name === 'dirname') return this.#few(read(args[0]).map((path) => dirname(path)))
     if (name === 'getAppPath') return [this.program.appPath ?? this.program.root]
     if (name === 'cwd' && args.length === 0) return [this.program.root]
-    if (name === 'fileURLToPath') return few(read(args[0]).flatMap((address) => pathOfFile(address) ?? []))
-    if (name === 'pathToFileURL') return few(read(args[0]).map((path) => `file://${resolve(this.program.root, path)}`))
+    if (name === 'fileURLToPath') return this.#few(read(args[0]).flatMap((address) => pathOfFile(address) ?? []))
+    if (name === 'pathToFileURL') return this.#few(read(args[0]).map((path) => `file://${resolve(this.program.root, path)}`))
     if (name === 'format' && args[0] !== undefined) {
       const parts = (key: string): string[] => this.#memberOf({ node: args[0] as ts.Expression, env }, key, depth + 1).flatMap((at) => this.#texts(at, depth + 1))
       const path = parts('pathname')
       if (path.length === 0) return read(args[0])
       const protocol = parts('protocol').map((text) => text.replace(/:?\/*$/, '')).at(0) ?? 'file'
       const host = parts('host').at(0) ?? ''
-      return few(path.map((text) => (text.includes('://') ? text : `${protocol}://${host}${host !== '' && !text.startsWith('/') ? '/' : ''}${text}`)))
+      return this.#few(path.map((text) => (text.includes('://') ? text : `${protocol}://${host}${host !== '' && !text.startsWith('/') ? '/' : ''}${text}`)))
     }
     if (PASSES.has(name) && args.length > 0) return name === 'normalize' ? read(args[0]).map(normalize) : read(args[0])
     return ts.isPropertyAccessExpression(callee) && SAME.has(name) ? read(callee.expression) : []
@@ -379,100 +420,4 @@ export function pathOfFile (address: string): string | undefined {
   } catch {
     return bare
   }
-}
-
-interface Index { assigned: ts.BinaryExpression[], calls: Map<string, ts.CallExpression[]> }
-const indexes = new WeakMap<ts.SourceFile, Index>()
-
-/** The assignments of `tree` and its calls by the name they call, walked once for each file. */
-function indexOf (tree: ts.SourceFile): Index {
-  const known = indexes.get(tree)
-  if (known !== undefined) return known
-  const made: Index = { assigned: [], calls: new Map() }
-  const visit = (node: ts.Node): void => {
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) made.assigned.push(node)
-    if (ts.isCallExpression(node)) {
-      const name = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : undefined
-      if (name !== undefined) made.calls.set(name, [...made.calls.get(name) ?? [], node])
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(tree)
-  indexes.set(tree, made)
-  return made
-}
-
-/** The right side of each assignment of `tree` whose left side is what `holds` for. */
-const assignments = (tree: ts.SourceFile, holds: (left: ts.Expression) => boolean): ts.Expression[] => indexOf(tree).assigned.filter((node) => holds(node.left)).map((node) => node.right)
-
-/** What the calls of its own file give a parameter, where no call is being read. */
-function givenByCalls (parameter: ts.ParameterDeclaration): ts.Expression[] {
-  const callable = parameter.parent
-  const index = callable.parameters.indexOf(parameter)
-  const name = callable.name !== undefined && ts.isIdentifier(callable.name) ? callable.name.text
-    : ts.isVariableDeclaration(callable.parent) && ts.isIdentifier(callable.parent.name) ? callable.parent.name.text : undefined
-  if (name === undefined || index === -1) return []
-  return (indexOf(parameter.getSourceFile()).calls.get(name) ?? []).flatMap((call) => {
-    const arg = call.arguments[index]
-    return arg === undefined || ts.isSpreadElement(arg) ? [] : [arg]
-  }).slice(0, MAX_TEXTS)
-}
-
-/** The expressions a function returns. */
-function returnsOf (callable: Callable): ts.Expression[] {
-  if (callable.body === undefined) return []
-  if (!ts.isBlock(callable.body)) return [callable.body]
-  const found: ts.Expression[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isReturnStatement(node) && node.expression !== undefined) found.push(node.expression)
-    else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit)
-  }
-  ts.forEachChild(callable.body, visit)
-  return found
-}
-
-function classAround (node: ts.Node): ts.ClassLikeDeclaration | undefined {
-  for (let at = node.parent as ts.Node | undefined; at !== undefined; at = at.parent) if (ts.isClassLike(at)) return at
-  return undefined
-}
-
-/** What the class around `self` gives its field `key`: where it is declared, and each `this.key = ...`. */
-function fieldsOf (self: ts.Node, key: string): ts.Expression[] {
-  const owner = classAround(self)
-  if (owner === undefined) return []
-  const found = owner.members.flatMap((member) => {
-    if (member.name === undefined || keyOf(member.name as ts.PropertyName) !== key) return []
-    if (ts.isPropertyDeclaration(member)) return member.initializer === undefined ? [] : [member.initializer]
-    return ts.isGetAccessorDeclaration(member) ? returnsOf(member) : []
-  })
-  const visit = (node: ts.Node): void => {
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.expression.kind === ts.SyntaxKind.ThisKeyword && node.left.name.text === key) found.push(node.right)
-    ts.forEachChild(node, visit)
-  }
-  visit(owner)
-  return found
-}
-
-const methodsOf = (self: ts.Node, name: string): Callable[] =>
-  [...classAround(self)?.members ?? []].filter(ts.isMethodDeclaration).filter((member) => keyOf(member.name) === name)
-
-/** What the names of a file's own scope are given. */
-const topLevel = (tree: ts.SourceFile, name: string): ts.Expression[] => tree.statements.flatMap((statement) => (ts.isVariableStatement(statement) ? statement.declarationList.declarations : []))
-  .flatMap((declaration) => (ts.isIdentifier(declaration.name) && declaration.name.text === name && declaration.initializer !== undefined ? [declaration.initializer] : []))
-
-/** The functions a module exports as `name`; a function of that name it declares is taken for it. */
-function functionsNamed (mod: Module, name: string): Callable[] {
-  const found: Callable[] = []
-  const take = (node: ts.Expression): void => {
-    const at = inner(node, false)
-    if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) found.push(at)
-    else if (ts.isObjectLiteralExpression(at)) for (const member of at.properties) if (ts.isMethodDeclaration(member) && keyOf(member.name) === name) found.push(member)
-  }
-  for (const statement of mod.tree.statements) {
-    if (ts.isFunctionDeclaration(statement) && (statement.name?.text === name || (name === 'default' && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword)))) found.push(statement)
-    else if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && [`exports.${name}`, `module.exports.${name}`, 'module.exports'].includes(statement.expression.left.getText())) take(statement.expression.right)
-  }
-  // `let resolveHtmlPath; if (dev) resolveHtmlPath = (name) => ...` is assigned inside a condition.
-  if (found.length === 0) for (const node of [...topLevel(mod.tree, name), ...assignments(mod.tree, (left) => ts.isIdentifier(left) && left.text === name)]) take(node)
-  return found
 }

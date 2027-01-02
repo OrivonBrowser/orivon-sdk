@@ -47,6 +47,9 @@ export const pageFrame = (line: number, where: 'srcdoc' | 'data', things: readon
   const remedy = [...(runs.length === 0 ? [] : [FRAME_FILE]), ...(shows ? [FRAME_SHOW] : [])].join(', and ')
   return `${at(line)}: the page written in ${where === 'srcdoc' ? 'the srcdoc' : 'the data: address'} of this <iframe>${inside ? ', or of a frame inside it,' : ''} holds ${holds}, since it is under the policy of the page that holds it: ${remedy}`
 }
+/** An `<iframe>` whose `data:` page held `count` scripts that are files of the site now. */
+export const pageFrameMoved = (line: number, count: number): string =>
+  `${at(line)}: the ${count === 1 ? 'script' : `${String(count)} scripts`} of the page written in the data: address of this <iframe> ${count === 1 ? 'was moved into a file' : 'were moved into files'} of the site: the frame holds that page in its srcdoc now, sandboxed without allow-same-origin, so it still has no origin`
 /** An `<object>` with a `data` or an `<embed>` with a `src`: the policy refuses every one, the site's own files included. */
 export const pageObject = (line: number): string =>
   `${at(line)}: this <object> shows nothing in Orivon, and what is written between its tags is shown in its place: the policy of a registered site refuses every <object> and <embed>, the site's own files too, so show the file in an <iframe> or an <img>`
