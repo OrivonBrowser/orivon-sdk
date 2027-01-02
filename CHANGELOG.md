@@ -9,7 +9,7 @@ All notable changes to this repository are recorded here. The format follows
 ## [0.11.0] - 2027-01-02
 
 An ordinary Node.js project is a site: with the plugin `orivon-node-wasm` in it, `orivon-sdk build` ships the project and
-Node.js itself, and the visitor's tab runs it. A site is built on orivon-shim 0.17.2 and with the compiler kit 0.4.3. A
+Node.js itself, and the visitor's tab runs it. A site is built on orivon-shim 0.17.4 as before, and with the compiler kit 0.4.3. A
 site built before keeps working as it is, and is built again to gain from this. The libraries of Linux programs are those of
 0.10.1.
 
@@ -28,14 +28,12 @@ site built before keeps working as it is, and is built again to gain from this. 
   the plugin installed it says that there is nothing to set up, and writes nothing. Where the folder also holds plain pages,
   they become the site as before, and `init` names the plugin beside that.
 - Of two plugins that bring a page, one that runs the project is taken first, and `build` says which was.
-- The report of `start` and `build` marks a function that loses something `◐ partial`, where it said `≠ different`. What it
-  marks `different` does the whole job another way.
-- A WebAssembly program's memory grows in few large steps, as orivon-shim 0.17.2 has it: on Windows 512 MB took 19 seconds
+- A WebAssembly program's memory grows in few large steps, as orivon-shim has it since 0.17.2: on Windows 512 MB took 19 seconds
   and take 0.2. A program a plugin brings that an older orivon-shim rewrote ahead, such as Java's or Bare's, is rewritten
   once more by `build` and `start`, since a page runs it as it is; so is one among the files of a Linux program. The plugin's
   files and modules then tell the new SHA-256, and the site's `SOURCE.txt` says what was done. A program whose SHA-256 the
   plugin's `SOURCE.txt` names is left as it is: Node.js, which grows its own memory so. After this update, build once in full
-  before `build --no-run`: pages made by 0.10.3 name the program as it was.
+  before `build --no-run`: pages made by an earlier version name the program as it was.
 
 ### Fixed
 
@@ -44,9 +42,27 @@ site built before keeps working as it is, and is built again to gain from this. 
   plugin's pages (Java's among them) and a Bare server, and adds 7 files and 1.16 MB to each such site, 380 KB of it a font. An
   Electron app does not carry them: its `spawn('sh')` runs without.
 
-### Synced from Orivon
+## [0.10.4] - 2027-01-02
 
-- Synced the documentation pages the conformance tests read from the docs checkout at b5e728532
+Large Electron apps again: Ledger Wallet, ASGARDEX and ZenNotes build and open. A site is built on orivon-shim 0.17.4, with the
+compiler kit 0.4.2 as before. What that version of the shim changes for an app:
+
+- `app.getVersion()` is the version in the app's own `package.json`. A site's version may have four numbers, which
+  `electron-updater` refuses.
+- A large app builds in minutes: the bundler is asked where a package is once, not at each import. An `esbuild` installed in
+  the project, or above it, is used in place of the WebAssembly build the SDK carries, and is many times faster.
+- `require('electron')` in the main process has no `ipcRenderer`, by which `electron-store` up to 8.2 tells where it runs.
+- Packages compiled with napi-rs run where their `-wasm32-wasi` half is installed.
+
+### Added
+
+- A picture, a font or a sound the main process, the preload or a process of an Electron app imports is given as a `data:`
+  address. The build stopped with `No loader is configured for ".webp" files`.
+
+### Changed
+
+- The report of `start` and `build` marks a function that loses something `◐ partial`, where it said `≠ different`. What it
+  marks `different` does the whole job another way.
 
 ## [0.10.3] - 2027-01-02
 
