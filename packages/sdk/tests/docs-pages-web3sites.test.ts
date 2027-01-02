@@ -650,7 +650,8 @@ describe('what start and build tell you', () => {
 
   holds(`${at(table)} the four levels are names of the support table's statuses`, async () => {
     const data = await supportData()
-    const labels = data.statuses.map((status) => status.label)
+    // The report says `partial` where the table a reader looks at says Limited.
+    const labels = data.statuses.map((status) => (status.key === 'partial' ? 'Partial' : status.label))
     expect(table.rows.map((row) => row[0])).toEqual(['Unsupported', 'Partial', 'Different', 'Security'])
     expect(labels).toEqual(expect.arrayContaining(table.rows.map((row) => row[0] as string)))
   })

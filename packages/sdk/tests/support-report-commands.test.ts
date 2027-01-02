@@ -35,8 +35,8 @@ describe('the support report in the commands', () => {
     const block = blockAfter(text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, 4).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
       '  ✕ unsupported | v8.writeHeapSnapshot | src/caf<U+00E9>.ts:6',
-      '  ≠ different | dns.resolveMx | src/caf<U+00E9>.ts:4',
-      '  ≠ different | os.hostname | src/caf<U+00E9>.ts:5'
+      '  ◐ partial | dns.resolveMx | src/caf<U+00E9>.ts:4',
+      '  ◐ partial | os.hostname | src/caf<U+00E9>.ts:5'
     ])
     expect(block.at(-1)).toBe('1 unsupported, 2 to review')
     expect(text).not.toContain('<U+2715>')
@@ -72,7 +72,7 @@ describe('the report of a project with a package, by default and with --full', (
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build'])
     const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, 3).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ≠ different | dns.resolveMx | src/main.ts:3',
+      '  ◐ partial | dns.resolveMx | src/main.ts:3',
       '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5'
     ])
     expect(block.slice(3, -2)).toEqual(SUMMARIZED.map((line) => `  ${line}`))
@@ -86,10 +86,10 @@ describe('the report of a project with a package, by default and with --full', (
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build', '--full'])
     const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
     expect(block.slice(1, -2).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ≠ different | dns.resolveMx | src/main.ts:3',
+      '  ◐ partial | dns.resolveMx | src/main.ts:3',
       '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5',
-      '  ≠ different | dns.resolveMx | node_modules/pkg/index.js:3',
-      '  ≠ different | os.hostname | node_modules/pkg/index.js:4'
+      '  ◐ partial | dns.resolveMx | node_modules/pkg/index.js:3',
+      '  ◐ partial | os.hostname | node_modules/pkg/index.js:4'
     ])
     expect(block.at(-1)).toBe('1 unsupported, 3 to review')
     expect(built.text).not.toContain(words.SUPPORT_FULL_HINT)

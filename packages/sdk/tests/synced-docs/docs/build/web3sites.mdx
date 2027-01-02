@@ -242,8 +242,8 @@ Not every Node or Electron function works in a page the way it does in Node or E
 ```text
 Node and Electron support
   ✕ unsupported   electron.dialog.showOpenDialogSync   src/api.ts:8        throws: a page cannot wait for a pick
-  ≠ different     fs.readFileSync                      src/settings.ts:4   large files need the helper listed in assets
-  ≠ different     os.hostname                          src/About.tsx:9     answers a fixed placeholder
+  ◐ partial       fs.readFileSync                      src/settings.ts:4   large files need the helper listed in assets
+  ◐ partial       os.hostname                          src/About.tsx:9     answers a fixed placeholder
   ! security      tls.connect                          src/mail.ts:21      the browser checks the certificate, not your code
 
 1 unsupported, 3 to review
@@ -252,8 +252,8 @@ Node and Electron support
 | Level | Meaning |
 |---|---|
 | Unsupported | The function is missing. Calling it throws an error that names it, rejects with one, or reads `undefined` |
-| Partial | It works, with a limit you will hit |
-| Different | It runs, but not the way Node or Electron does it. A few throw, as `process.exit` does after emitting `exit` |
+| Partial | Works, and you lose something: the line says what. A few throw, as `process.exit` does after emitting `exit` |
+| Different | Does the whole job another way. You lose nothing |
 | Security | It works, but something other than your code does the sensitive part, such as the browser negotiating TLS. Check that your assumptions still hold |
 
 Your own code is listed in full, and so is every function that does not work at all, wherever it is  
