@@ -50,6 +50,7 @@ import type { AppParts } from './bundles.ts'
 import { reached, startDevServer } from './dev-server.ts'
 import { packFiles } from './files-pack.ts'
 import type { PackedFiles } from './files-pack.ts'
+import { appServesScheme, letSchemesLoad } from './scheme-policy.ts'
 import { letWorkerStart } from './worker-policy.ts'
 import { fetchLinksFor, holdPage } from './page-hold.ts'
 import type { FetchLinks } from './page-hold.ts'
@@ -382,11 +383,12 @@ export async function startWithDevServer (ctx: AdapterContext, electron: Electro
     change (text, path) {
       const made = current
       if (made === undefined || !(layout.pages.some((page) => page.path === path) || isRoute(path))) return { text, files: [], findings: [] }
-      const open = letWorkerStart(text, path, { program: made.wasm, imports: made.imports })
+      const shown = letSchemesLoad(text, path, () => appServesScheme(inputs))
+      const open = letWorkerStart(shown.text, path, { program: made.wasm, imports: made.imports })
       const held = holdPage(open.text, path, made.boot, made.links)
       if (countOf(held.findings, 'problem') > 0) return { text, files: [], findings: held.findings }
       const reloading = fitPage(held.text, path, { form: 'relative', aheadOfCode: RELOAD_TAG, placedScript: RELOAD_SCRIPT })
-      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...open.findings, ...held.findings, ...reloading.findings], disk: made.disk }
+      return { text: reloading.text, files: [...held.files, ...reloading.files, RELOAD_FILE, ...made.files], findings: [...shown.findings, ...open.findings, ...held.findings, ...reloading.findings], disk: made.disk }
     },
     watch (changed) {
       listeners.add(changed)

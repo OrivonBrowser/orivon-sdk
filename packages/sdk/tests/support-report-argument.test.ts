@@ -14,7 +14,7 @@ const electron = (name: string, rows: SupportRow[]): SupportModule => ({ runtime
 const table = (modules: SupportModule[]): SupportTable => ({ schema: 1, node: '24.11.1', electron: '44', modules, missing: { node: [], electron: [] } })
 
 /** The cells of each indented line of a report, three spaces or more apart. */
-const cellsOf = (lines: readonly string[]): string[][] => lines.filter((line) => line.startsWith('  ')).map((line) => line.trim().split(/ {3,}/))
+const cellsOf = (lines: readonly string[]): string[][] => lines.filter((line) => line.startsWith('  ')).map((line) => line.trim().split(/ {3,}/)).filter((cells) => cells.length > 1)
 
 describe('the word for a first argument the code does not write', () => {
   it('is <argument>, which reads as the placeholder it is in each of the six notes', () => {
@@ -26,7 +26,7 @@ describe('the word for a first argument the code does not write', () => {
       electron('electron.protocol', [row('different', ['handle'], 'does nothing: {0}:// is not served')])
     ]
     const uses = [use('fs', 'writeFile'), use('dns', 'lookup'), use('crypto', 'createHash'), use('crypto', 'createCipheriv'), use('electron', 'app.setAsDefaultProtocolClient'), use('electron', 'protocol.handle')]
-    const printed = new Map(cellsOf(supportReport(uses, table(modules))).map((cells) => [cells[1], cells[3]]))
+    const printed = new Map(cellsOf(supportReport(uses, table(modules), { full: true })).map((cells) => [cells[1], cells[3]]))
     expect([...printed]).toEqual(expect.arrayContaining([
       ['fs.writeFile', 'missing folders above <argument> are created'],
       ['dns.lookup', '<argument> must be covered by a permission you hold'],
@@ -40,8 +40,8 @@ describe('the word for a first argument the code does not write', () => {
 
   it('is left for the value where the code writes one, and a row that holds the word is one a terminal shows as it is', () => {
     const protocol = table([electron('electron.protocol', [row('different', ['handle'], 'does nothing: {0}:// is not served')])])
-    expect(cellsOf(supportReport([use('electron', 'protocol.handle', { args: ['imagecache', null] })], protocol))[0]?.[3]).toBe('does nothing: imagecache:// is not served')
-    const unwritten = supportReport([use('electron', 'protocol.handle')], protocol)[1] as string
+    expect(cellsOf(supportReport([use('electron', 'protocol.handle', { args: ['imagecache', null] })], protocol, { full: true }))[0]?.[3]).toBe('does nothing: imagecache:// is not served')
+    const unwritten = supportReport([use('electron', 'protocol.handle')], protocol, { full: true })[2] as string
     expect(unwritten).toContain('<argument>://')
     expect(isReportRow(unwritten)).toBe(true)
     expect(words.FIRST_ARGUMENT_UNWRITTEN).toBe('<argument>')
@@ -55,8 +55,9 @@ describe('the word for a first argument the code does not write', () => {
     for (const { module, one } of taking) {
       const member = one.members[0] as string
       const call = module.runtime === 'node' ? use(module.name, member) : use('electron', module.name === 'electron' ? member : `${module.name.replace('electron.', '')}.${member}`)
-      const line = cellsOf(supportReport([call], read.table)).find((cells) => cells[1]?.endsWith(member))
-      expect(line?.[3], `${module.name}.${member}`).toBe(one.report.replaceAll('{0}', '<argument>'))
+      const line = cellsOf(supportReport([call], read.table, { full: true })).find((cells) => cells[1]?.endsWith(member))
+      const lifted = one.level !== 'different' && one.fix !== undefined ? ` (${words.SUPPORT_FIXES[one.fix]})` : ''
+      expect(line?.[3], `${module.name}.${member}`).toBe(`${one.report.replaceAll('{0}', '<argument>')}${lifted}`)
     }
   })
 })

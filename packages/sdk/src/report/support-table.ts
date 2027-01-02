@@ -3,6 +3,9 @@
 
 export type SupportLevel = 'full' | 'partial' | 'different' | 'security' | 'unsupported'
 
+/** Whether a limitation can be lifted, and by whom, as `fix` of a row says it. */
+export type SupportFix = 'can' | 'core' | 'browser' | 'rule' | 'unknown'
+
 export interface SupportRow {
   /** An Electron row of the file may leave it out where its `behaviour` gives it; `report/read-table.ts` fills it in. */
   level: SupportLevel
@@ -11,6 +14,9 @@ export interface SupportRow {
   note: string
   /** The row's words in the report; may hold `{0}`, the call's first literal. */
   report: string
+  /** What a developer loses, in a row that is a limitation; `different` and `full` rows lose nothing and have none. */
+  limit?: string
+  fix?: SupportFix
   /** Unsupported by reading `undefined`, not by throwing. */
   absent?: boolean
   // The rest is for Electron rows.

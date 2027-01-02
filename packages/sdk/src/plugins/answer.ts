@@ -88,7 +88,7 @@ export function setupOf (value: unknown, shimNames: readonly string[] = []): { s
   const unknown: string[] = []
   try {
     const answer = fields(value, 'setup')
-    members(answer, '', ['imports', 'wraps', 'deferAddons', 'servers', 'manifest', 'sources', 'findings', 'build'], unknown)
+    members(answer, '', ['imports', 'wraps', 'deferAddons', 'servers', 'terminals', 'manifest', 'sources', 'findings', 'build'], unknown)
     const build = answer['build']
     if (build !== undefined && typeof build !== 'function') wrong('build', build, 'a function')
     const setup: PluginSetup = {
@@ -96,6 +96,7 @@ export function setupOf (value: unknown, shimNames: readonly string[] = []): { s
       ...(answer['wraps'] === undefined ? {} : { wraps: Object.fromEntries(Object.entries(fields(answer['wraps'], 'wraps')).map(([name, file]) => [name, wrapped(name, file)])) }),
       ...(answer['deferAddons'] === undefined ? {} : { deferAddons: strings(answer['deferAddons'], 'deferAddons') }),
       ...(answer['servers'] === undefined ? {} : { servers: Object.fromEntries(Object.entries(fields(answer['servers'], 'servers')).map(([name, file]) => [name, absolute(file, `servers.${name}`)])) }),
+      ...(answer['terminals'] === undefined ? {} : { terminals: Object.fromEntries(Object.entries(fields(answer['terminals'], 'terminals')).map(([name, file]) => [name, absolute(file, `terminals.${name}`)])) }),
       ...(answer['manifest'] === undefined ? {} : { manifest: manifestPart(answer['manifest'], unknown) }),
       ...(answer['sources'] === undefined ? {} : { sources: list(answer['sources'], 'sources', inside) }),
       ...(answer['findings'] === undefined ? {} : { findings: findingsOf(answer['findings'], 'findings', unknown) }),

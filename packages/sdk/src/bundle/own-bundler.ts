@@ -5,12 +5,13 @@
 // holds it, the minified bundle `build` writes with a source map beside it where the project keeps them, and every refusal as a
 // finding.
 import { createHash } from 'node:crypto'
+import { forksBeside, wsServer } from './page-plugins.ts'
 import { siteLibrary } from '../linux/page-bundle.ts'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { BuildFailure, BuildOptions, Loader, Message, Metafile, OutputFile, Plugin } from 'esbuild-wasm'
 import { isFields, problem, warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -23,6 +24,7 @@ import { wrappedImports } from './wrapped-imports.ts'
 import { loadEngine } from './own-esbuild.ts'
 import { NAMESPACED, isInside, stableName, withStableNames } from './own-names.ts'
 import { realBuffer } from './real-buffer.ts'
+import { stableMap } from './stable-map.ts'
 import { umdModule } from './umd-module.ts'
 import { addonStubs, edgesOf } from './addon-graph.ts'
 import type { Edge } from './addon-graph.ts'
@@ -233,33 +235,6 @@ function entryPlugin (written: ReadonlyMap<string, EntryText>, waiting: Readonly
   }
 }
 
-/** `text` with each absolute path it quotes written as a finding shows the file. */
-const withShownPaths = (text: string, shown: (file: string) => string): string =>
-  text.replace(/"(?:[^"\\\n]|\\.)*"/g, (quoted) => {
-    const value = JSON.parse(quoted) as string
-    return isAbsolute(value) && existsSync(value) ? JSON.stringify(shown(value)) : quoted
-  })
-
-/**
- * The source map esbuild wrote for a script, made the one any computer writes: it names the file the script was renamed to, and each
- * of its sources as `shown` names a file. esbuild writes a source from `from`, the folder of the script, and one on another drive of
- * Windows, which no relative path reaches, as a `file:` address with its whole path on this computer.
- */
-export function stableMap (text: string, file: string, from: string, shown: (file: string) => string): string {
-  const map = JSON.parse(text) as Record<string, unknown>
-  const sources = Array.isArray(map['sources']) ? map['sources'] as string[] : []
-  const contents = map['sourcesContent']
-  const fileOf = (source: string): string | undefined => source.startsWith('file:') ? fileURLToPath(source) : NAMESPACED.test(source) ? undefined : resolve(from, source)
-  const files = sources.map(fileOf)
-  return `${JSON.stringify({
-    ...map,
-    file: basename(file),
-    sources: sources.map((source, index) => (files[index] === undefined ? source : shown(files[index]))),
-    // A module that is no file is the shim's own text, which names the files it loads by their paths on this computer.
-    ...(Array.isArray(contents) ? { sourcesContent: contents.map((content: unknown, index) => (files[index] === undefined && typeof content === 'string' ? withShownPaths(content, shown) : content)) } : {})
-  })}\n`
-}
-
 /**
  * Whether the shim's plugin takes `replace`: asked of it with a made-up package handed one, never of its version. The same
  * releases take `deferAddons`.
@@ -382,7 +357,7 @@ export async function ownBundler (project: Project, shim: string, extras: Bundle
       ...(wasm === undefined ? {} : { loader: INLINED }),
       // A script a page forks is bundled by `bundle/forked.ts`, at the address its fork writes, so the shim's plugin is told to
       // bundle none of its own.
-      plugins: [entryPlugin(texts, waiting), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...(input.addons === undefined ? [] : [addonStubs(input.addons.stubs, input.addons.loaders)]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],
+      plugins: [entryPlugin(texts, waiting), ...(input.dirname === null ? [...(input.define['__dirname'] === undefined ? [forksBeside(root)] : []), wsServer] : []), siteLibrary, ...(input.role === 'page' ? [] : [umdModule]), ...(input.addons === undefined ? [] : [addonStubs(input.addons.stubs, input.addons.loaders)]), ...realBuffer(shimDir), ...(Object.keys(extras.wraps ?? {}).length === 0 ? [] : [wrappedImports(extras.wraps ?? {}, extras.kept ?? {}, shimDir)]), ...(asked.replace === undefined ? [] : [keptImports(asked.replace, extras.kept ?? {})]), ...(wasm === undefined ? [shimPlugin] : [wasm.plugin, withGlobs(shimPlugin, root, input.alias)])],
       // A process runs in a Worker that reads a classic bundle's exports at one global, and whose `require` knows the app's other
       // listed files by path: an `import()` whose path the build cannot read becomes a call of that `require`.
       ...(input.role === 'process' ? { supported: { 'dynamic-import': false }, ...(input.format === 'iife' ? { globalName: PROCESS_EXPORTS } : {}) } : {}),

@@ -28,6 +28,7 @@ import { packFiles } from './files-pack.ts'
 import { identityOf } from './identity.ts'
 import { inflatePages } from './inflate.ts'
 import { fetchLinksFor, holdPage, siteFile } from './page-hold.ts'
+import { appServesScheme, letSchemesLoad } from './scheme-policy.ts'
 import { letWorkerStart } from './worker-policy.ts'
 
 export interface AssembleInput {
@@ -185,9 +186,10 @@ export function placeParts (input: Omit<AssembleInput, 'bundle'>, made: PartsRes
       continue
     }
     const text = bytes.toString('utf8')
-    const open = letWorkerStart(text, page.path, { program: input.plugins?.wasm === true, imports: parts.wasm !== undefined })
+    const shown = letSchemesLoad(text, page.path, () => appServesScheme(made.inputs))
+    const open = letWorkerStart(shown.text, page.path, { program: input.plugins?.wasm === true, imports: parts.wasm !== undefined })
     const held = holdPage(open.text, page.path, boot, fetchLinksFor(parts.bootText))
-    findings.push(...open.findings, ...held.findings)
+    findings.push(...shown.findings, ...open.findings, ...held.findings)
     for (const file of held.files) {
       const claimed = writes.has(file.path) ? 'same' : claim(join(rawDir, file.path), file.text)
       if (claimed === 'free') writes.set(file.path, file.text)

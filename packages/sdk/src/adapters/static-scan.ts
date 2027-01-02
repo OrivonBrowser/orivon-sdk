@@ -4,6 +4,7 @@
 // by a relative path, as a browser follows them. A script that asks first whether `require`, `module`, `exports` or `define` is
 // there (the pattern of a file written to run with or without a module system) is left as it is: in a page it takes the branch
 // that needs none. One that loads a package a plugin replaces, itself or through those files, is bundled too.
+import { asksServerHalf } from '../detect/ws-server.ts'
 import { readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
@@ -72,8 +73,10 @@ export function scriptScan (packages: ReadonlySet<string>): ScriptScan {
     // A file that asks first loads nothing a page lacks, but a plugin's replacement holds in it too.
     if (ASKS_FIRST.test(text)) return { ...NOTHING, bare: loadsIn(text).map((one) => one.specifier).filter((name) => !isRelative(name)) }
     const scan = scanSource(text, file, { packages })
+    const named = scan.imports.map((one) => one.specifier)
     return {
-      needs: scan.uses.some((use) => !PAGE_MODULES.has(use.module)) || (REQUIRES.test(text) && scan.imports.length > 0),
+      // SQLite, and the server of `ws`, are answered by a build alone.
+      needs: scan.uses.some((use) => !PAGE_MODULES.has(use.module)) || (REQUIRES.test(text) && scan.imports.length > 0) || named.includes('better-sqlite3') || (named.includes('ws') && asksServerHalf(text)),
       relative: scan.imports.map((one) => one.specifier).filter(isRelative),
       bare: scan.imports.map((one) => one.specifier).filter((name) => !isRelative(name))
     }

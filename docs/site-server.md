@@ -15,7 +15,7 @@ The SDK runs no server itself: a [plugin](plugins.md) does, and [`orivon-bare-wa
 
 ## What `init` writes
 
-It reads your `start` script and server code, writes `orivon.json`, and prints what it found. The only file of yours it edits is `.gitignore`.
+It reads your `start` script and server code (a program that serves no pages is [one of the terminal](site-bare.md)), writes `orivon.json`, and prints what it found. The only file of yours it edits is `.gitignore`.
 
 ```json
 {

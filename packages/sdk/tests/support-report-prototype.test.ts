@@ -2,6 +2,7 @@
 // member of a module the table could have a row for.
 import { describe, expect, it } from 'vitest'
 import type { Use } from '../src/detect/types.ts'
+import * as words from '../src/words.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { SupportLevel, SupportModule, SupportRow, SupportTable } from '../src/report/support-table.ts'
 
@@ -13,7 +14,7 @@ const electron = (name: string, rows: SupportRow[]): SupportModule => ({ runtime
 const table = (modules: SupportModule[]): SupportTable => ({ schema: 1, node: '24.11.1', electron: '44', modules, missing: { node: [], electron: [] } })
 
 /** The cells of each indented line of a report, three spaces or more apart. */
-const cellsOf = (lines: readonly string[]): string[][] => lines.filter((line) => line.startsWith('  ')).map((line) => line.trim().split(/ {3,}/))
+const cellsOf = (lines: readonly string[]): string[][] => lines.filter((line) => line.startsWith('  ')).map((line) => line.trim().split(/ {3,}/)).filter((cells) => cells.length > 1)
 
 describe('a name read off a prototype', () => {
   const MODULES = table([
@@ -33,18 +34,18 @@ describe('a name read off a prototype', () => {
     for (const name of ['hasOwnProperty', 'call']) {
       expect(supportReport([use('electron', `app.${name}`), use('electron', name), use('@electron/remote/main', name)], MODULES), name).toEqual([])
     }
-    expect(cellsOf(supportReport([use('electron', 'Foo.call')], MODULES))).toEqual([['? unknown', 'electron.Foo', 'src/a.ts:1', 'the support table for Electron 44 has no row for it']])
+    expect(cellsOf(supportReport([use('electron', 'Foo.call')], MODULES, { full: true }))).toEqual([['? unknown', 'electron.Foo', 'src/a.ts:1', 'the support table for Electron 44 has no row for it']])
   })
 
   it('still prints a name that is no method of Object or Function, a data property such as name among them, and a row the table has under such a name', () => {
     const lines = supportReport([use('buffer', 'hasOwnPropertyy'), use('electron', 'app.name', { line: 2 }), use('buffer', 'name', { line: 3 }), use('buffer', 'toString', { line: 4 })], table([
       node('buffer', [row('partial', ['toString'], 'only utf8')]),
       electron('electron.app', [row('different', ['getPath'], 'only userData answers')])
-    ]))
+    ]), { full: true })
     expect(cellsOf(lines).map((cells) => `${cells[0] ?? ''} ${cells[1] ?? ''}`)).toEqual(['◐ partial buffer.toString', '? unknown buffer.hasOwnPropertyy', '? unknown buffer.name', '? unknown electron.app.name'])
   })
 
   it('counts nothing for the names it leaves out', () => {
-    expect(supportReport([use('buffer', 'from'), use('buffer', 'hasOwnProperty'), use('stream', 'call')], MODULES).at(-1)).toBe('0 unsupported, 1 to review')
+    expect(supportReport([use('buffer', 'from'), use('buffer', 'hasOwnProperty'), use('stream', 'call')], MODULES, { full: true }).at(-1)).toBe(words.supportSummary({ stops: 0, limited: 0, unknown: 0, different: 1 }))
   })
 })

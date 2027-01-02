@@ -274,13 +274,15 @@ describe('the support report of an Electron app', () => {
       'page.js': "import { notes } from './shared.js'\nnotes()\n",
       'shared.js': SHARED
     })))
-    expect(supportReport(found.uses, TABLE)).toEqual([
+    expect(supportReport(found.uses, TABLE, { full: true })).toEqual([
       'Node and Electron support',
-      '  ◐ partial     fs.readFileSync             shared.js:2    a read over 2 MiB is refused',
+      words.SUPPORT_HEADINGS.limited,
+      '  ◐ partial   fs.readFileSync   shared.js:2   a read over 2 MiB is refused',
+      words.SUPPORT_HEADINGS.different,
       '  ≠ different   electron.ipcRenderer.send   preload.js:2   runs in the page; arguments are not copied',
       '  ≠ different   electron.Tray               main.js:3      does nothing: a tab has no tray icon',
       '',
-      '0 unsupported, 3 to review'
+      words.supportSummary({ stops: 0, limited: 1, unknown: 0, different: 2 })
     ])
   })
 })

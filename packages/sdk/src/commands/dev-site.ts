@@ -32,6 +32,7 @@ import { interrupts } from '../interrupt.ts'
 import type { Io } from '../main.ts'
 import type { Detection } from '../detect/types.ts'
 import { identityHook } from '../electron/identity-script.ts'
+import { workletHook } from '../worklets.ts'
 import { detectionOf } from '../manifest/compose.ts'
 import type { PluginManifest } from '../manifest/compose.ts'
 import { NO_PLUGINS, bundleExtras, pluginManifests } from '../plugins/find.ts'
@@ -274,7 +275,7 @@ async function runMade (parsed: Parsed, io: Io, site: SiteProject, options: DevS
       const started = await adapter.start({ project, mode: 'start', shim, log: (line) => { io.out(line) }, live, manifest: () => manifest })
       closing.push(() => started.close())
       upstream = started.upstream
-      pages = served.pages(started.pages ?? identityHook(() => current, shim))
+      pages = served.pages(workletHook(started.pages ?? identityHook(() => current, shim), () => current.detected, shim))
     } catch (error) {
       const failed = failureFindings(error).map(words.findingLine)
       // A stop asked for by the developer fails with nothing to say.
@@ -437,7 +438,7 @@ async function runProject (parsed: Parsed, io: Io, project: SiteProject, options
       port: wanted,
       manifest: () => servedManifest(root, detected, manifests()),
       log: (line) => { io.out(line) },
-      pages: served.pages(identityHook(() => ({ project: project.project, detected }), shimRoot(io.env))),
+      pages: served.pages(workletHook(identityHook(() => ({ project: project.project, detected }), shimRoot(io.env)), () => detected, shimRoot(io.env))),
       wait: waitNow,
       forked: (pathname) => served.answer(pathname) ?? forked.answer(pathname)
     })

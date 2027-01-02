@@ -5,10 +5,21 @@
 import { REMOTE_MAIN } from '../detect/scan.ts'
 import type { Use } from '../detect/types.ts'
 import * as words from '../words.ts'
-import type { SupportLevel, SupportRow, SupportTable } from './support-table.ts'
+import type { SupportFix, SupportLevel, SupportRow, SupportTable } from './support-table.ts'
 
 /** What the report says of a use: a level, or `unknown` for a member the table has no row for; the name; the note before `{0}` is filled. */
-export interface Verdict { level: Exclude<SupportLevel, 'full'> | 'unknown', name: string, note: string }
+export interface Verdict {
+  level: Exclude<SupportLevel, 'full'> | 'unknown'
+  name: string
+  note: string
+  /** What is lost, where the row is a limitation and says it. */
+  limit?: string
+  fix?: SupportFix
+  /** The call throws or rejects where Node or Electron would work. */
+  fails?: boolean
+  /** The call does nothing and says nothing. */
+  silent?: boolean
+}
 
 interface Module { name: string, rows: ReadonlyMap<string, SupportRow> }
 
@@ -61,7 +72,18 @@ export function indexOf (table: SupportTable): TableIndex {
 const REMOTE_MEMBERS: ReadonlySet<string> = new Set(['getCurrentWindow', 'getCurrentWebContents', 'getGlobal'])
 
 /** A row's verdict under `name`: none for a row that works in full. */
-const ofRow = (row: SupportRow, name: string): Verdict | undefined => (row.level === 'full' ? undefined : { level: row.level, name, note: row.report })
+function ofRow (row: SupportRow, name: string): Verdict | undefined {
+  if (row.level === 'full') return undefined
+  return {
+    level: row.level,
+    name,
+    note: row.report,
+    ...(row.limit === undefined ? {} : { limit: row.limit }),
+    ...(row.fix === undefined ? {} : { fix: row.fix }),
+    ...(row.behaviour === 'throws' || row.behaviour === 'rejects' ? { fails: true } : {}),
+    ...(row.behaviour === 'inert' ? { silent: true } : {})
+  }
+}
 
 /**
  * A use of a Node module. A whole-module read (an import, `default`) says nothing of a member, and a method of an object a call

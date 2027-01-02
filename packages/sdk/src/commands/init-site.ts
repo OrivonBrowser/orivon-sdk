@@ -38,6 +38,7 @@ import { electronMainOf } from './init-electron-files.ts'
 import { initElectron, isElectronApp } from './init-electron.ts'
 import { initPlugin } from './init-plugin.ts'
 import { initServer, nodeServerOf } from './init-server.ts'
+import { initTerminal } from './init-terminal.ts'
 import { inviteProject } from './init-visitor.ts'
 import { ignoreFolders } from './init-ignore.ts'
 import { CHOICE_FLAGS, scaffold } from './init-scaffold.ts'
@@ -45,7 +46,7 @@ import { electronPackagesOf, managerOf } from './init-workspace.ts'
 
 /** The flags `init` takes in a project, each the answer to one question asked when a framework is not recognised. */
 export const SITE_FLAGS: readonly string[] = ['build', 'output', 'dev', 'dev-url']
-const IN_PLACE_FLAGS: readonly string[] = [...CHOICE_FLAGS, ...SITE_FLAGS, 'port']
+const IN_PLACE_FLAGS: readonly string[] = [...CHOICE_FLAGS, ...SITE_FLAGS, 'port', 'kind']
 /** The library a Vite project is built around, by its dependency, which `orivon.json` names in the place of the Vite row. */
 const VITE_LIBRARIES = ['react', 'vue', 'svelte'] as const
 
@@ -262,11 +263,14 @@ export async function initInPlace (parsed: Parsed, io: Io, templatesRoot: string
   // A project that says how it builds is not plain HTML, whatever its folders hold.
   const row = found !== 'unknown' && found.build === undefined && (parsed.values['build'] !== undefined || parsed.values['output'] !== undefined) ? 'unknown' : found
   const builds = SITE_FLAGS.some((one) => parsed.values[one] !== undefined) || hasScript(pkg, 'build')
-  if (row === 'unknown' && !builds) {
-    const served = initServer(root, pkg, parsed, io, { answer: (name, label, fallback) => answer(name, label, fallback, true, parsed, io) }, runnerOf(root, pkg))
-    if (served !== undefined) return served
+  // `--kind` says what the project is, whatever build of its own it has.
+  if (row === 'unknown' && (!builds || parsed.values['kind'] !== undefined)) {
+    const question = { answer: (name: string, label: string, fallback: string) => answer(name, label, fallback, true, parsed, io) }
+    const run = initTerminal(root, pkg, parsed, io, question) ?? (builds ? undefined : initServer(root, pkg, parsed, io, question, runnerOf(root, pkg)))
+    if (run !== undefined) return run
   }
   if (parsed.values['port'] !== undefined) return usage(io, words.initPortNotHere)
+  if (parsed.values['kind'] !== undefined) return usage(io, words.initKindNotHere)
   if (row === 'unknown' && !builds) return scaffold(parsed, io, own, files, templatesRoot)
   const chosen = CHOICE_FLAGS.find((one) => parsed.values[one] !== undefined)
   if (chosen !== undefined) return usage(io, words.initChoiceNotNew(chosen, row === 'unknown' ? words.initOwnBuild : row.name))

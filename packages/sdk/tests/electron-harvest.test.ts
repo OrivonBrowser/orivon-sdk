@@ -262,6 +262,44 @@ describe('the settings of an app that Vite builds', () => {
     expect(found.findings.filter((finding) => finding.level !== 'hint')).toEqual([])
     expect(found.main.define).toMatchObject({ LABEL: '"typed"' })
   })
+
+  it.each([
+    ['names no type', undefined, 'electron.vite.config.ts'],
+    ['names CommonJS', 'commonjs', 'electron.vite.config.ts'],
+    ['names CommonJS, in JavaScript', 'commonjs', 'electron.vite.config.js'],
+    ['names modules', 'module', 'electron.vite.config.ts']
+  ])('are read from a config written as a module where package.json %s, with the names its tool gives it', async (_what, type, file) => {
+    const tool = {
+      'node_modules/electron-vite/package.json': '{ "name": "electron-vite", "version": "0.0.0", "type": "module", "exports": "./index.js" }',
+      'node_modules/electron-vite/index.js': 'export const defineConfig = (config) => config\n',
+      // A plugin as some are published: CommonJS.
+      'node_modules/old-plugin/package.json': '{ "name": "old-plugin", "version": "0.0.0", "main": "index.js" }',
+      'node_modules/old-plugin/index.js': 'module.exports = () => ({ name: "old" })\n'
+    }
+    const typed = file.endsWith('.ts') ? ': string' : ''
+    const config = [
+      "import { resolve } from 'path'",
+      "import { defineConfig } from 'electron-vite'",
+      "import old from 'old-plugin'",
+      "import { label } from './build/label'",
+      `const shared${typed} = resolve(__dirname, 'src/shared')`,
+      "export default defineConfig({ main: { plugins: [old()], define: { LABEL: JSON.stringify(label), FILE: JSON.stringify(__filename) }, resolve: { alias: { '@shared': shared } } }, preload: {} })",
+      ''
+    ].join('\n')
+    const { project, electron } = app({ ...tool, 'package.json': JSON.stringify({ ...BUNDLED, ...(type === undefined ? {} : { type }) }), [file]: config, [`build/label${file.endsWith('.ts') ? '.ts' : '.js'}`]: `export const label${typed} = 'typed'\n` })
+    const found = await harvestApp(project, electron)
+    expect(found.findings.filter((finding) => finding.level !== 'hint')).toEqual([])
+    expect(found.main.define).toMatchObject({ LABEL: '"typed"', FILE: JSON.stringify(join(project.dir, file)) })
+    expect(found.main.alias).toEqual({ '@shared': join(project.dir, 'src/shared') })
+  })
+
+  it('leave a config that is CommonJS as it is, whatever it says of modules in a comment', async () => {
+    const config = "// import { defineConfig } from 'vite' is the other way to write this.\nconst { resolve } = require('path')\nmodule.exports = { define: { HERE: JSON.stringify(resolve(__dirname, 'x')) }, build: { ssr: 'src/main.js' } }\n"
+    const { project, electron } = app({ ...VITE, 'vite.config.js': config })
+    const found = await harvestApp(project, electron)
+    expect(found.findings.filter((finding) => finding.level !== 'hint')).toEqual([])
+    expect(found.main.define).toMatchObject({ HERE: JSON.stringify(join(project.dir, 'x')) })
+  })
 })
 
 describe('the names Electron Forge defines', () => {

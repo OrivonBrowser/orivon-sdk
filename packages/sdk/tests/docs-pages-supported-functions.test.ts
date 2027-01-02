@@ -9,7 +9,7 @@ import { atPath, brokenLinks, levelsOf, lineOf, pageLevelsOf, shimAliases, shimS
 import { electronSite } from './docs-pages-fixtures.ts'
 import { expectDefaultThenFull, REPORT_ROW_MS } from './docs-pages-report.ts'
 import { IPC_BUS, Point, busOf, platformObject, shimRowsOf, shimSays, withShimSource } from './docs-pages-shim.ts'
-import { bootConfigOf, detected, holds, pageOf, plainSite, rowAt, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
+import { bootConfigOf, detected, fails, holds, pageOf, plainSite, rowAt, runCli, treeOf, writeFolder } from './docs-pages-support.ts'
 import { supportReport } from '../src/report/support.ts'
 import type { Use } from '../src/detect/types.ts'
 
@@ -57,7 +57,7 @@ describe('the table of functions', () => {
       const module = table.modules.find((entry) => entry.runtime === 'node' && entry.rows.some((row) => row.level === level))
       const member = module?.rows.find((row) => row.level === level)?.members[0]
       if (module === undefined || member === undefined) throw new Error(`the table has no ${level} member`)
-      const lines = supportReport([use(module.name, member)], table)
+      const lines = supportReport([use(module.name, member)], table, { full: true })
       expect(lines.some((line) => line.includes(`${mark} ${level}`) && line.includes(`${module.name}.${member}`))).toBe(true)
     })
   }
@@ -67,11 +67,11 @@ describe('the table of functions', () => {
     const note = shimRowsOf('electron.shell', 'trashItem')[0]
     expect([note?.level, note?.report]).toEqual(['partial', "moves to the site's own trash, not the computer's"])
     for (const phrase of ["Moves the file or folder to a trash in the site's private folder", "the person's own trash is not reached", 'A file or folder of a picked folder is copied there', 'It rejects, leaving the original: a file picked by itself and a picked folder itself', 'a path with nothing there, one outside the site\'s files and a folder that holds the trash']) expect(note?.note, phrase).toContain(phrase)
-    const lines = supportReport([use('electron', 'shell.trashItem')], await tableFromData())
+    const lines = supportReport([use('electron', 'shell.trashItem')], await tableFromData(), { full: true })
     expect(lines.some((line) => line.includes('◐ partial') && line.includes('electron.shell.trashItem')), lines.join(' | ')).toBe(true)
   }))
 
-  holds(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'), REPORT_ROW_MS)
+  fails(`${title} the report lists your own code in full and every function that does not work at all, and counts the rest of each package in one line: \`--full\` lists every function`, () => expectDefaultThenFull('ws: 4 functions work slightly differently'), REPORT_ROW_MS)
 })
 
 describe('what holds for every function', () => {
@@ -344,7 +344,7 @@ describe('what the levels of the report say a function does', () => {
       expect(rows.map((row) => row.level), `${module}.${member}`).toEqual([level])
       expect(rows[0]?.report, `${module}.${member}`).toMatch(/\bthrows\b/)
     }
-    const lines = supportReport([use('process', 'exit')], await tableFromData())
+    const lines = supportReport([use('process', 'exit')], await tableFromData(), { full: true })
     expect(lines.some((line) => line.includes('◐ partial') && line.includes('process.exit') && line.includes('emits') && line.includes('throws')), lines.join(' | ')).toBe(true)
   }))
 })

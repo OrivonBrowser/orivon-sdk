@@ -13,6 +13,7 @@ import { exportTarget } from './package-exports.ts'
 import { hasPlugins, refuseShimNames, replacedFor } from './replaced.ts'
 import type { Replaced } from './replaced.ts'
 import { shimModules } from './shim-modules.ts'
+import { napiRuntime } from './shim-napi.ts'
 import type { ShimModules, Side } from './shim-modules.ts'
 
 const NAME = 'orivon'
@@ -21,6 +22,8 @@ export type Kind = 'import' | 'require'
 
 /** What webpack's module factory hands `beforeResolve`, as far as the plugin reads and writes it. */
 export interface ResolveData {
+  /** The folder the request is resolved from. */
+  context?: string
   request: string
   contextInfo: { issuer: string }
   dependencyType: string
@@ -66,10 +69,11 @@ interface ModuleFactory {
 /** A webpack compiler, as far as the plugin reads it. */
 interface WebpackCompiler {
   context?: string
-  options: { mode?: string, resolve?: { alias?: unknown, fallback?: unknown }, externalsPresets?: { node?: boolean | undefined } }
+  options: { mode?: string, resolve?: { alias?: unknown, fallback?: unknown }, externalsPresets?: { node?: boolean | undefined }, module?: { rules?: unknown[] } }
   platform?: { node?: boolean | null | undefined }
   hooks: {
     normalModuleFactory: { tap (name: string, run: (factory: ModuleFactory) => void): void }
+    afterEnvironment?: { tap (name: string, run: () => void): void }
     thisCompilation: { tap (name: string, run: (compilation: Compilation) => void): void }
   }
   webpack: {
@@ -193,14 +197,27 @@ function keepNotices (compiler: WebpackCompiler, compilation: Compilation, modul
 export function pluginFor (settings: PluginSettings): OrivonWebpackPlugin {
   const modules = shimModules(settings.shim)
   const twins = twinsOf(modules)
+  const napi = napiRuntime(settings.shim)
   return {
     name: NAME,
     apply (given) {
       const compiler = given as WebpackCompiler
+      // emnapi's files pass the shim's loader, which gives a page's bundle of them what it needs (`shim-napi.ts`) and leaves a
+      // build for Node as it is. Once webpack's defaults are in, so the list of rules is there.
+      const manifest = jsonOf(join(modules.root, 'package.json'))
+      const loader = exportTarget(isFields(manifest) ? manifest['exports'] : undefined, './webpack', ['import'])
+      if (loader !== undefined) {
+        compiler.hooks.afterEnvironment?.tap(NAME, () => { compiler.options.module?.rules?.push({ test: napi.files, enforce: 'post', use: [{ loader: join(modules.root, loader) }] }) })
+      }
       compiler.hooks.normalModuleFactory.tap(NAME, (factory) => {
         const side = sideOf(compiler)
         const own = { alias: aliasedNames(compiler.options.resolve?.alias), fallback: aliasedNames(compiler.options.resolve?.fallback) }
         const answered = (data: ResolveData): undefined => {
+          // A package's WebAssembly half takes emnapi from where its loader's runtime does (`shim-napi.ts`).
+          const moved = side === 'page' && data.context !== undefined ? napi.resolveFrom(data.request, data.contextInfo.issuer) : undefined
+          if (moved !== undefined) data.context = moved
+          const half = side === 'page' && data.context !== undefined ? napi.halfFor(data.request, data.context) : undefined
+          if (half !== undefined) Object.assign(data, { request: half.name, context: half.from })
           const kind: Kind = data.dependencyType === 'commonjs' ? 'require' : 'import'
           const answer = requestFor(modules, twins, { request: data.request, issuer: data.contextInfo.issuer, kind, side }, own)
           if (answer instanceof Error) throw answer

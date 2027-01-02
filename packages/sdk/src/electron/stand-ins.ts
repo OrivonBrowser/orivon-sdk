@@ -4,8 +4,13 @@
 // throws when it is asked for an addon, as the loader itself does where it finds none: a package that has another way takes it,
 // and one that has none stops at the line that needs the addon. A file whose load would stop the app as it starts
 // (`addon-fatal.ts`) is given a stub instead, which throws only when it is used. Each file that asks a loader is said, with its line.
+//
+// An addon with a package of JavaScript that its own users give a browser in its place (`IN_JAVASCRIPT`) is answered by that package
+// where the app has it installed, in a part that runs as Node, where no bundler asks for it. A module a plugin gives for the addon
+// comes first, for the addon is then in no bundle; so does an alias of the app's own.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, sep } from 'node:path'
 import { loadsIn } from '../detect/loads.ts'
 import { warning } from '../findings.ts'
 import type { Finding } from '../findings.ts'
@@ -106,6 +111,30 @@ export function loadersIn (inputs: readonly string[]): string[] {
   return LOADERS.filter((loader) => inputs.some((file) => file.split(sep).join('/').includes(`/node_modules/${loader}/`)))
 }
 
+/** Each addon to the package that answers in its place, as the `browser` field of `sodium-universal` has it. */
+const IN_JAVASCRIPT: Readonly<Record<string, string>> = { 'sodium-native': 'sodium-javascript' }
+
+/** The file of `inputs` that is the package `name`'s own, if the bundle holds one. */
+const heldFile = (inputs: readonly string[], name: string): string | undefined => inputs.find((file) => file.split(sep).join('/').includes(`/node_modules/${name}/`))
+
+/** Each addon `inputs` hold that has such a package installed, from the app in `dir` or beside the addon itself, to the folder of that package. */
+export function inJavaScript (inputs: readonly string[], dir: string): Record<string, string> {
+  const found: Record<string, string> = {}
+  for (const [addon, package_] of Object.entries(IN_JAVASCRIPT)) {
+    const held = heldFile(inputs, addon)
+    if (held === undefined) continue
+    for (const from of [join(dir, 'package.json'), held]) {
+      try {
+        found[addon] = dirname(createRequire(from).resolve(`${package_}/package.json`))
+        break
+      } catch {
+        // Not installed there: the addon stays what it is, a module that throws.
+      }
+    }
+  }
+  return found
+}
+
 /** Each of `loaders` to the module that stands in for it, which is written when it is not there. Nothing for no loader. */
 export function loaderAliases (project: Project, loaders: readonly string[]): Record<string, string> {
   if (loaders.length === 0) return {}
@@ -113,9 +142,13 @@ export function loaderAliases (project: Project, loaders: readonly string[]): Re
   return Object.fromEntries(loaders.map((loader) => [loader, file]))
 }
 
-/** A warning for each line of `inputs` that asks one of `loaders`, by file and line; `root` is the project's folder as the inputs name it. */
-export function loaderFindings (root: string, inputs: readonly string[], loaders: readonly string[], stubbed: readonly string[] = []): Finding[] {
-  if (loaders.length === 0) return []
+/** A warning for each line of `inputs` that asks one of `loaders`, or an addon of `answered`, by file and line; `root` is the project's folder as the inputs name it. */
+export function loaderFindings (root: string, inputs: readonly string[], loaders: readonly string[], answered: Readonly<Record<string, string>> = {}, stubbed: readonly string[] = []): Finding[] {
+  const asked = new Map<string, string>([
+    ...loaders.map((loader) => [loader, words.electronAddonLoader(loader)] as const),
+    ...Object.keys(answered).map((addon) => [addon, words.electronAddonInJavaScript(addon, IN_JAVASCRIPT[addon] ?? '')] as const)
+  ])
+  if (asked.size === 0) return []
   const found: Finding[] = []
   for (const file of [...inputs].sort()) {
     let text: string
@@ -124,9 +157,10 @@ export function loaderFindings (root: string, inputs: readonly string[], loaders
     } catch {
       continue
     }
-    if (!loaders.some((loader) => text.includes(loader))) continue
+    if (![...asked.keys()].some((name) => text.includes(name))) continue
     for (const load of loadsIn(text)) {
-      if (loaders.includes(load.specifier)) found.push(warning(`${relative(root, file).split(sep).join('/')}:${String(load.line)}`, (stubbed.includes(file) ? words.electronAddonStubbed : words.electronAddonLoader)(load.specifier)))
+      const what = stubbed.includes(file) && loaders.includes(load.specifier) ? words.electronAddonStubbed(load.specifier) : asked.get(load.specifier)
+      if (what !== undefined) found.push(warning(`${relative(root, file).split(sep).join('/')}:${String(load.line)}`, what))
     }
   }
   return found

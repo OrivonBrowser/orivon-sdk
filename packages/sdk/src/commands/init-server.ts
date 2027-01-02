@@ -79,27 +79,34 @@ export function initServer (root: string, pkg: Fields, parsed: Parsed, io: Io, q
       ...(Object.keys(env).length === 0 ? {} : { env }),
       ...(code.files.length === 0 ? {} : { files: code.files })
     }
-    const file = { server, ...(code.connects ? { capabilities: { net: { tcp: { connect: ['*:*'] } } } } : {}), ...(port.port === DEFAULTS.port ? { port: DEFAULTS.port + 2 } : {}) }
-    const said: string[] = []
-    try {
-      writeFileSync(join(root, words.PROJECT_FILE), `${JSON.stringify(file, null, 2)}\n`, { flag: 'wx' })
-      inviteProject(root, { ...io, out: (one) => said.push(one) })
-    } catch (error) {
-      io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
-      return 1
-    }
-    const ignored = ignoreFolders(root, [DEFAULTS.electronOut, STATE_FOLDER])
-    for (const one of [words.initServerFound(run, 'bare'), `  ${words.initServerPort(port.port, port.from)}`, `  ${words.initServerFiles(code.files)}`, ...(code.connects ? [`  ${words.initServerConnect}`] : [])]) io.out(one)
-    io.out(words.initServerWrote)
-    for (const one of [...said, ...(ignored.length === 0 ? [] : [words.initIgnored(ignored)])]) io.out(one)
-    const { project } = loadProject(root)
-    if (project !== undefined) {
-      const plugins = await loadPlugins(project, { mode: 'check', env: io.env })
-      const found = pluginsLine(plugins)
-      if (found !== undefined) io.out(found)
-      for (const finding of plugins.findings) io.out(words.findingLine(finding))
-    }
-    for (const one of words.initServerNext) io.out(one)
-    return 0
+    return await writeProgram(root, io, { server, ...(port.port === DEFAULTS.port ? { port: DEFAULTS.port + 2 } : {}) }, code.connects, [
+      words.initServerFound(run, 'bare'),
+      `  ${words.initServerPort(port.port, port.from)}`,
+      `  ${words.initServerFiles(code.files)}`
+    ])
   }
+}
+
+/** Writes orivon.json with `block`, asking to connect where the code `connects`, and says `found`, what was written and what comes next; the exit code. */
+export async function writeProgram (root: string, io: Io, block: Fields, connects: boolean, found: readonly string[]): Promise<number> {
+  const file = { ...block, ...(connects ? { capabilities: { net: { tcp: { connect: ['*:*'] } } } } : {}) }
+  const said: string[] = []
+  try {
+    writeFileSync(join(root, words.PROJECT_FILE), `${JSON.stringify(file, null, 2)}\n`, { flag: 'wx' })
+    inviteProject(root, { ...io, out: (one) => said.push(one) })
+  } catch (error) {
+    io.out(words.findingLine(problem(root, words.initCannotWrite((error as Error).message))))
+    return 1
+  }
+  const ignored = ignoreFolders(root, [DEFAULTS.electronOut, STATE_FOLDER])
+  for (const one of [...found, ...(connects ? [`  ${words.initServerConnect}`] : []), words.initServerWrote, ...said, ...(ignored.length === 0 ? [] : [words.initIgnored(ignored)])]) io.out(one)
+  const { project } = loadProject(root)
+  if (project !== undefined) {
+    const plugins = await loadPlugins(project, { mode: 'check', env: io.env })
+    const line = pluginsLine(plugins)
+    if (line !== undefined) io.out(line)
+    for (const finding of plugins.findings) io.out(words.findingLine(finding))
+  }
+  for (const one of words.initServerNext) io.out(one)
+  return 0
 }

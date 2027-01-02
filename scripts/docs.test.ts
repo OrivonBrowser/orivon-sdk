@@ -11,6 +11,7 @@ import { ELECTRON_FOLDER } from '../packages/sdk/src/electron/app.ts'
 import { FILES_PART_BYTES, FIRST_START_WRITES_PER_SECOND, SLOW_FIRST_START_SECONDS } from '../packages/sdk/src/electron/files-pack.ts'
 import { IDENTITY_ATTRIBUTES } from '../packages/sdk/src/electron/identity-script.ts'
 import { HELD_KIND, HELD_TYPE } from '../packages/sdk/src/electron/page-hold.ts'
+import { ARRIVES } from '../packages/sdk/src/electron/scheme-policy.ts'
 import { DEFAULT_SETTINGS, GATES, parseProjectText } from '../packages/sdk/src/project.ts'
 import { DEFAULTS } from '../packages/sdk/src/project-settings.ts'
 import { MAX_DISK_FILES } from '../packages/sdk/src/dev/proxy-store.ts'
@@ -23,7 +24,7 @@ import { HELP_ROWS, RECIPE_SITE } from '../packages/sdk/src/words.ts'
 import { validateModule } from '../packages/standards/src/validate-module.ts'
 import { MANIFEST } from './sync/manifest.ts'
 
-const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'cli-release', 'site-release', 'visitor-page', 'visitor-page-site', 'templates', 'site-manifest', 'site-electron-files', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-electron-source', 'site-desktop', 'pear-desktop', 'site-init', 'site-server', 'site-start', 'visitor-page-promise', 'plugins', 'site-linux', 'site-linux-libraries', 'site-linux-differences']
+const PAGES = ['getting-started', 'manifest', 'types-and-codes', 'name-resolvers', 'own-codes', 'hosting', 'testing', 'debugging', 'publishing', 'getting-judged', 'versioning', 'cli', 'cli-site', 'cli-release', 'site-release', 'visitor-page', 'visitor-page-site', 'templates', 'site-manifest', 'site-electron-files', 'site-routing', 'site-checking', 'site-publishing', 'site-getting-started', 'site-frameworks', 'site-repeatable-builds', 'site-folder-pages', 'site-dev', 'site-policy', 'site-electron', 'site-electron-start', 'site-electron-policy', 'site-electron-source', 'site-desktop', 'pear-desktop', 'site-init', 'site-server', 'site-bare', 'site-start', 'visitor-page-promise', 'plugins', 'site-linux', 'site-linux-libraries', 'site-linux-differences']
 
 const read = (path: string): Promise<string> => readFile(join(REPO_ROOT, path), 'utf8')
 const page = (name: string): Promise<string> => read(`docs/${name}.md`)
@@ -299,6 +300,15 @@ describe('site-electron.md', () => {
     expect(text).toContain(`${IDENTITY_ATTRIBUTES.electron}="44.9.3" ${IDENTITY_ATTRIBUTES.chrome}=""`)
     expect(text).toContain(`\nhint build/webpack.main.config.js: ${words.electronHarvestDefine('main', 'APP_LABEL', '"Toy"')}\n`)
     expect(text).toContain('(site-electron-start.md)')
+  })
+
+  it('lists on the page of its policy each list the build widens and what it is given, and quotes the hint', async () => {
+    const text = await page('site-electron-policy')
+    const rows = [...text.matchAll(/^\| (`[a-z-]+`) \| (`.*`) \|$/gm)].map(([, list, given]) => `${list ?? ''} ${given ?? ''}`)
+    expect(rows).toEqual(ARRIVES.map(({ names, sources }) => `\`${names[0] ?? ''}\` ${sources.map((source) => `\`${source}\``).join(', ')}`))
+    expect(text).toContain(`\nhint index.html: ${words.schemePagePolicy(5, ['img-src blob:', 'img-src orivon-file:'])}\n`)
+    expect(text).toContain(`\nhint src/synth.ts:12: ${words.workletPlaced(1)}\n`)
+    expect(await page('site-electron')).toContain('(site-electron-policy.md)')
   })
 
   it('says on the page of `start` the lines it prints when an edit makes the app again, as its words write them', async () => {

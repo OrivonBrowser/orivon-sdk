@@ -13,8 +13,35 @@ export const SUPPORT_LEVEL_CELLS = {
   unknown: '? unknown'
 } as const
 
-/** The line under the block. */
-export const supportSummary = (unsupported: number, review: number): string => `${String(unsupported)} unsupported, ${String(review)} to review`
+/** The line over each part of the block, indented as its rows are, so that the block reads as one. */
+export const SUPPORT_HEADINGS = {
+  stops: '  Stops the app where it is called:',
+  limited: '  Limitations:',
+  packages: '  Limitations in packages:',
+  unknown: '  Not in the support table:',
+  different: '  Works another way, and loses nothing:'
+} as const
+
+/** Whether a limitation can be lifted, by the row's `fix`. */
+export const SUPPORT_FIXES = {
+  can: 'can be built',
+  core: 'needs a change in Orivon',
+  browser: 'no browser can do it',
+  rule: 'Orivon refuses it on purpose',
+  unknown: 'not known whether it can be lifted'
+} as const
+
+const counted = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`
+
+/** The line under the block: how many functions of each kind it found. */
+export function supportSummary (count: { stops: number, limited: number, unknown: number, different: number }): string {
+  return [
+    `${counted(count.stops, 'function stops', 'functions stop')} the app`,
+    `${String(count.limited)} limited`,
+    ...(count.unknown === 0 ? [] : [`${String(count.unknown)} not in the table`]),
+    ...(count.different === 0 ? [] : [`${counted(count.different, 'works', 'work')} another way and ${count.different === 1 ? 'loses' : 'lose'} nothing`])
+  ].join(', ')
+}
 
 /**
  * What stands for the call's first argument in a note that names it, when the code does not write it as a value. It is a placeholder,
@@ -23,18 +50,22 @@ export const supportSummary = (unsupported: number, review: number): string => `
  */
 export const FIRST_ARGUMENT_UNWRITTEN = '<argument>'
 
-/** The line of a package whose other lines the report leaves out: how many of its functions work differently, and how many the table has no row for. */
-export function supportPackageLine (name: string, differ: number, unknown: number): string {
-  const functions = (count: number): string => `${String(count)} ${count === 1 ? 'function' : 'functions'}`
+/** The line of a package: how many of its functions are limited, and how many the table has no row for. */
+export function supportPackageLine (name: string, limited: number, unknown: number): string {
   const clauses = [
-    differ === 0 ? '' : `${functions(differ)} ${differ === 1 ? 'works' : 'work'} slightly differently`,
-    unknown === 0 ? '' : `${differ === 0 ? functions(unknown) : String(unknown)} ${unknown === 1 ? 'has' : 'have'} no row in the support table`
+    limited === 0 ? '' : `${counted(limited, 'function', 'functions')} limited`,
+    unknown === 0 ? '' : `${limited === 0 ? counted(unknown, 'function', 'functions') : String(unknown)} with no row in the support table`
   ]
   return `${name}: ${clauses.filter((clause) => clause !== '').join(' and ')}`
 }
 
-/** The line under the summary of a report that left out lines: how to print them. */
-export const SUPPORT_FULL_HINT = 'Add --full to list the functions of those packages.'
+/** What is counted past the lines listed. */
+export const supportMorePackages = (count: number): string => `and ${counted(count, 'more package', 'more packages')}`
+export const supportMoreLimitations = (count: number): string => `and ${counted(count, 'more limitation', 'more limitations')}`
+export const supportMoreUnknown = (count: number): string => `and ${counted(count, 'more call', 'more calls')} with no row`
+
+/** The line under the summary of a report that left something out: how to print it. */
+export const SUPPORT_FULL_HINT = 'Add --full to list every call.'
 
 /** The note of an import of a built-in that a tab does not have, and of a use of an export of `electron` it does not have. */
 export const SUPPORT_NO_MODULE = 'a tab has no such module: the import fails'

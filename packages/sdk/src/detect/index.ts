@@ -64,12 +64,12 @@ export async function detect (project: Project, plugins: LoadedPlugins = NO_PLUG
     }
     return false
   }
-  const { uses, notes, computed, forks, unreadForks, forkScripts } = crawl(entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(shimOrNone()), cache: join(project.stateDir, CACHE_FOLDER), siteRoots: siteRoots(project), replaced: followed, ...pages })
+  const { uses, notes, computed, forks, unreadForks, forkScripts, worklet } = crawl(entries, { dir: project.dir, resolver: projectResolver(project.dir), builtins: builtinRule(shimOrNone()), cache: join(project.stateDir, CACHE_FOLDER), siteRoots: siteRoots(project), replaced: followed, ...pages })
   const found = permissionsOf(uses, { notes, declared: project.manifestSource.capabilities, forks })
   const unseen = [
     ...[...asIs].map(([name, place]) => ({ kind: 'not-declared' as const, text: (unreached.get(name) === 'line' ? words.replacedNeedsLine : words.replacedNotByTurbopack)(replaced.rowOf(name)?.plugin ?? '', name), ...place })),
     ...computed.map((place) => ({ kind: 'not-declared' as const, text: words.WARN_COMPUTED_MODULE, ...place })),
     ...unreadForks.map(({ file, line, path }) => ({ kind: 'not-declared' as const, text: words.warnForkScript(path), file, line }))
   ]
-  return withBootNeeds(project, { uses, ...found, warnings: [...found.warnings, ...unseen].sort(byPlace), ...(forkScripts.length === 0 ? {} : { forks: forkScripts }) })
+  return withBootNeeds(project, { uses, ...found, warnings: [...found.warnings, ...unseen].sort(byPlace), ...(forkScripts.length === 0 ? {} : { forks: forkScripts }), ...(worklet === undefined ? {} : { worklet }) })
 }

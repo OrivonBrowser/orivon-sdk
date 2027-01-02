@@ -141,7 +141,7 @@ Back up the key `release` makes: nothing else can update the address ([how](docs
 | Your framework's project | `orivon-sdk init` in its folder: the project file and, where your framework needs one, the setting for a static site |
 | A folder of plain pages | `init` where `index.html` is in `site/`, `public/`, `www/` or `docs/` ([what it writes](docs/site-init.md)) |
 | A Node.js project | `npm install orivon-node-wasm` in its folder, then `npx orivon-sdk build` (*provisional*) |
-| A Bare server with its own pages | `npm install orivon-bare-wasm`, then `orivon-sdk init` ([how](docs/site-server.md)) |
+| A Bare program | `init` in its folder, with `orivon-bare-wasm`: [a server](docs/site-server.md) or [a terminal program](docs/site-bare.md) |
 | `site` | `init my-site --template site`: one page that saves a note privately, no build |
 | `pear-desktop` | A Pear desktop app (*provisional*): Electron main, page and Hyperswarm Bare worker, as WebAssembly |
 | `node` | Node.js (*provisional*) |
@@ -169,19 +169,19 @@ A [plugin](docs/plugins.md) adds to what `build` makes.
 
 ## Documentation
 
-Each of the forty-two developer pages is true for the Orivon named at the top. Those for integrations are on
-[their own page](INTEGRATIONS.md#documentation); the rest are below.
+Each of the forty-four developer pages is true for the Orivon named above. Integrations are on
+[their own page](INTEGRATIONS.md#documentation), the rest below.
 
 | | Page | Read it to |
 |---|---|---|
 | **Start** | [Getting started with a site](docs/site-getting-started.md) | From a framework project to a site in Orivon |
 | | [Templates](docs/templates.md), [`init` in a folder](docs/site-init.md) | Pick a starting point, or add Orivon to a project |
-| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was built and opened with it |
+| | [Frameworks for a site](docs/site-frameworks.md) | Find your framework's row, its setting, and what was opened with it |
 | **Write** | [A site's manifest](docs/site-manifest.md) | Know where a site's manifest lives, what a page asks for and how `orivon-site` follows it |
-| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [its source](docs/site-electron-source.md), [files](docs/site-electron-files.md), [a desktop app too](docs/site-desktop.md), [a Pear app](docs/pear-desktop.md) | Run an Electron or Pear app in Orivon, or both |
+| | [An Electron app](docs/site-electron.md), [its `start`](docs/site-electron-start.md), [its policy](docs/site-electron-policy.md), [its source](docs/site-electron-source.md), [files](docs/site-electron-files.md), [a desktop app too](docs/site-desktop.md), [a Pear app](docs/pear-desktop.md) | Run an Electron or Pear app, or both |
 | | [Plugins](docs/plugins.md) | Use a plugin in a project, or write one |
 | | [Linux programs](docs/site-linux.md), [libraries](docs/site-linux-libraries.md), [limits](docs/site-linux-differences.md) | Run a program with a window |
-| | [A server with its own pages](docs/site-server.md) | Open a server that serves its web pages as a site |
+| | [A server with its own pages](docs/site-server.md), [a Bare program with no window](docs/site-bare.md) | Open one as a site |
 | | [Pages and routes of a site](docs/site-routing.md), [in folders](docs/site-folder-pages.md) | Know which file Orivon answers for an address of an installed site |
 | **Test** | [Your dev server](docs/site-dev.md), [started through its framework](docs/site-start.md) | Edit with hot reload |
 | | [Checking a site](docs/site-checking.md), [what a page runs](docs/site-policy.md) | Read what `check` says of a site and fix it |
@@ -218,7 +218,7 @@ plain HTML, to Orivon as a Web3site: copy the folder into your project's `.claud
 | Package | What it is | Licence |
 |---|---|---|
 | [`orivon-sdk`](packages/orivon-sdk/README.md) | What a developer installs: the command, `isOrivon()`, types, bundler paths | MIT |
-| [`orivon-cli`](packages/sdk/README.md) | The `orivon-sdk` command line, with the templates and the skills | BSL 1.1 |
+| [`orivon-cli`](packages/sdk/README.md) | The `orivon-sdk` command, templates, skills | BSL 1.1 |
 | [`orivon-site`](packages/site/README.md) | What a Web3site's page imports, a fake `window.orivon` for tests, and the visitor page | MIT |
 | [`orivon-contracts`](packages/contracts/README.md) | The capability API and the integration types | MIT |
 | [`orivon-standards`](packages/standards/README.md) | The official codes, their test vectors, the validator and the compatibility table | MIT |

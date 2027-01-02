@@ -23,6 +23,9 @@ const SITE = {
   })
 }
 
+/** The rows of a block, each as its level, name and place. */
+const rows = (block: string): string[] => block.split('\n').map((line) => line.split(/ {3,}/)).filter((cells) => cells.length > 2).map((cells) => cells.slice(0, 3).join(' | ').trim())
+
 const tableOrSkip = (context: TestContext): void => {
   const read = readSupportTable()
   if ('finding' in read) context.skip(read.finding.what)
@@ -32,20 +35,20 @@ describe('the support report in the commands', () => {
   it('start prints its block with the marks as they are, and the file of each use by its code points', async (context) => {
     tableOrSkip(context)
     const { text } = await startOutput(SITE)
-    const block = blockAfter(text, words.SUPPORT_TITLE).split('\n')
-    expect(block.slice(1, 4).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ✕ unsupported | v8.writeHeapSnapshot | src/caf<U+00E9>.ts:6',
-      '  ◐ partial | dns.resolveMx | src/caf<U+00E9>.ts:4',
-      '  ◐ partial | os.hostname | src/caf<U+00E9>.ts:5'
+    const block = blockAfter(text, words.SUPPORT_TITLE)
+    expect(rows(block)).toEqual([
+      '✕ unsupported | v8.writeHeapSnapshot | src/caf<U+00E9>.ts:6',
+      '◐ partial | dns.resolveMx | src/caf<U+00E9>.ts:4',
+      '◐ partial | os.hostname | src/caf<U+00E9>.ts:5'
     ])
-    expect(block.at(-1)).toBe('1 unsupported, 2 to review')
+    expect(block.split('\n').at(-1)).toBe(words.supportSummary({ stops: 1, limited: 2, unknown: 0, different: 0 }))
     expect(text).not.toContain('<U+2715>')
   })
 
   it('build prints the same block and ends with exit 0 over an unsupported call', async (context) => {
     tableOrSkip(context)
     const built = await runCli(writeFolder(SITE), ['build'])
-    expect(blockAfter(built.text, words.SUPPORT_TITLE).split('\n').at(-1)).toBe('1 unsupported, 2 to review')
+    expect(blockAfter(built.text, words.SUPPORT_TITLE).split('\n').at(-1)).toBe(words.supportSummary({ stops: 1, limited: 2, unknown: 0, different: 0 }))
     expect(built.code).toBe(0)
   })
 })
@@ -65,18 +68,18 @@ const WITH_PACKAGE = {
 }
 
 describe('the report of a project with a package, by default and with --full', () => {
-  const SUMMARIZED = ['pkg: 2 functions work slightly differently']
+  const SUMMARIZED = ['pkg: 2 functions limited']
 
   it('build prints the project\'s own lines and the package\'s unsupported one, then one line for the rest of the package', async (context) => {
     tableOrSkip(context)
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build'])
-    const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
-    expect(block.slice(1, 3).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ◐ partial | dns.resolveMx | src/main.ts:3',
-      '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5'
+    const block = blockAfter(built.text, words.SUPPORT_TITLE)
+    expect(rows(block)).toEqual([
+      '✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5',
+      '◐ partial | dns.resolveMx | src/main.ts:3'
     ])
-    expect(block.slice(3, -2)).toEqual(SUMMARIZED.map((line) => `  ${line}`))
-    expect(block.at(-1)).toBe('1 unsupported, 3 to review')
+    for (const line of SUMMARIZED) expect(block.split('\n')).toContain(`  ${line}`)
+    expect(block.split('\n').at(-1)).toBe(words.supportSummary({ stops: 1, limited: 2, unknown: 0, different: 0 }))
     expect(built.text).toContain(words.SUPPORT_FULL_HINT)
     expect(built.code).toBe(0)
   })
@@ -84,14 +87,14 @@ describe('the report of a project with a package, by default and with --full', (
   it('build --full prints every line, with no line for the package and no hint, and the same summary', async (context) => {
     tableOrSkip(context)
     const built = await runCli(writeFolder(WITH_PACKAGE), ['build', '--full'])
-    const block = blockAfter(built.text, words.SUPPORT_TITLE).split('\n')
-    expect(block.slice(1, -2).map((line) => line.split(/ {3,}/).slice(0, 3).join(' | '))).toEqual([
-      '  ◐ partial | dns.resolveMx | src/main.ts:3',
-      '  ✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5',
-      '  ◐ partial | dns.resolveMx | node_modules/pkg/index.js:3',
-      '  ◐ partial | os.hostname | node_modules/pkg/index.js:4'
+    const block = blockAfter(built.text, words.SUPPORT_TITLE)
+    expect(rows(block)).toEqual([
+      '✕ unsupported | v8.writeHeapSnapshot | node_modules/pkg/index.js:5',
+      '◐ partial | dns.resolveMx | src/main.ts:3',
+      '◐ partial | dns.resolveMx | node_modules/pkg/index.js:3',
+      '◐ partial | os.hostname | node_modules/pkg/index.js:4'
     ])
-    expect(block.at(-1)).toBe('1 unsupported, 3 to review')
+    expect(block.split('\n').at(-1)).toBe(words.supportSummary({ stops: 1, limited: 2, unknown: 0, different: 0 }))
     expect(built.text).not.toContain(words.SUPPORT_FULL_HINT)
     expect(built.code).toBe(0)
   })

@@ -49,6 +49,10 @@ export interface FileScan {
   computed?: { line: number, column: number }[]
   /** The scripts the file starts with `child_process.fork`, each with what the call writes of its path; absent when it starts none. */
   forks?: ScannedFork[]
+  /** The line of the first `addModule`, which loads a module into a worklet; absent when the file has none. */
+  worklet?: number
+  /** Whether the file makes an address of a `Blob` (`URL.createObjectURL`); absent when it does not. */
+  blobAddress?: true
 }
 
 /** The bare names of built-ins that mean a package of the same name where the file stands, as a set answers. */

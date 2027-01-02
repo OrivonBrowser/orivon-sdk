@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path'
 import ts from 'typescript'
 import { packageResolver } from './packages.ts'
 import type { Resolved, Side } from './packages.ts'
+import { wsServerFile } from './ws-server.ts'
 
 export type { Resolved, Side } from './packages.ts'
 
@@ -109,6 +110,9 @@ export function projectResolver (dir: string): Resolver {
     resolve (specifier, from, how = {}) {
       const side = how.side ?? 'browser'
       if (specifier.includes('?')) return { kind: 'missing' }
+      // A page's code that asks `ws` for its server is built with the Node build of the package (`ws-server.ts`).
+      const server = side === 'browser' && (how.inPackage === true || how.packages !== false) ? wsServerFile(specifier, from) : undefined
+      if (server !== undefined) return { kind: 'package', name: 'ws', file: server }
       if (how.inPackage === true) return packages.resolveFrom(specifier, from, side)
       const bare = !specifier.startsWith('.') && !specifier.startsWith('/')
       const config = configFor(from)

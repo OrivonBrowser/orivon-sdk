@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import * as nodeModule from 'node:module'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { compileFunction } from 'node:vm'
 
 export type Role = 'main' | 'preload'
 export type Tool = 'webpack' | 'vite' | 'electron-vite' | 'forge'
@@ -82,6 +83,46 @@ function resolveBareEndings (): void {
         }
         throw error
       }
+    }
+  })
+}
+
+/** The names of CommonJS a tool gives a config that is a module, and what each is there. */
+const GIVEN: Readonly<Record<string, string>> = { __dirname: 'import.meta.dirname', __filename: 'import.meta.filename', require: "(await import('node:module')).createRequire(import.meta.url)" }
+
+/** `text` with each of those names it reads and does not declare itself, on its first line so that every line keeps its number. */
+function withGivenNames (text: string): string {
+  const named = Object.entries(GIVEN).filter(([name]) => new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(text) && !new RegExp(`\\b(?:const|let|var|import|function)\\b[^;='"]*(?<![\\w$.])${name}(?![\\w$])`).test(text))
+  return named.length === 0 || text.startsWith('#!') ? text : `${named.map(([name, code]) => `const ${name} = ${code};`).join(' ')} ${text.replace(/^\uFEFF/, '')}`
+}
+
+/** Whether `text`, a file that `package.json` does not say is a module, is written as one: it compiles as no CommonJS module, for a word only a module has. */
+function writtenAsModule (text: string, typed: boolean): boolean {
+  try {
+    const { stripTypeScriptTypes } = nodeModule as unknown as { stripTypeScriptTypes?: (code: string) => string }
+    compileFunction(typed && stripTypeScriptTypes !== undefined ? stripTypeScriptTypes(text) : text, ['exports', 'require', 'module', '__filename', '__dirname'])
+    return false
+  } catch (error) {
+    return /import statement|import\.meta|token 'export'|await is only valid/.test((error as Error).message)
+  }
+}
+
+/**
+ * Vite and electron-vite bundle a config before they run it, so one written as a module runs whatever `package.json` says of its type,
+ * and may read `__dirname`. Node alone refuses both: each file of the project that is written as a module is given to it as one,
+ * with those names.
+ */
+function giveModuleNames (root: string): void {
+  const hooks = (nodeModule as unknown as { registerHooks?: (hooks: { load: (url: string, context: { format?: string | null }, next: (url: string, context: unknown) => unknown) => unknown }) => void }).registerHooks
+  const own = `${pathToFileURL(root).href}/`
+  hooks?.({
+    load (url, context, next) {
+      const ending = /\.([cm]?)([jt])s$/.exec(url)
+      if (!url.startsWith(own) || url.includes('/node_modules/') || ending === null || ending[1] === 'c') return next(url, context)
+      const typed = ending[2] === 't'
+      const text = readFileSync(fileURLToPath(url), 'utf8')
+      if (ending[1] !== 'm' && context.format?.startsWith('module') !== true && !writtenAsModule(text, typed)) return next(url, context)
+      return { format: typed ? 'module-typescript' : 'module', source: withGivenNames(text), shortCircuit: true }
     }
   })
 }
@@ -379,5 +420,8 @@ async function read (job: ChildJob): Promise<ChildAnswer> {
 if (typeof process.send === 'function' && process.argv[1] !== undefined && process.argv[2] !== undefined && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   resolveBareEndings()
   const send = process.send.bind(process)
-  void read(JSON.parse(process.argv[2]) as ChildJob).then((answer) => { send(answer, () => { process.exit(0) }) })
+  const job = JSON.parse(process.argv[2]) as ChildJob
+  // Node names a module by its real path.
+  giveModuleNames(real(job.root))
+  void read(job).then((answer) => { send(answer, () => { process.exit(0) }) })
 }

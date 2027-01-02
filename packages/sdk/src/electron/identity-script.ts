@@ -8,9 +8,7 @@ import { isUtf8 } from 'node:buffer'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { addressFormOf, baseFolder, folderOf, loadsCode, placeTag, siteAddress } from '../bundle/page-head.ts'
-import { readPage } from '../bundle/page-read.ts'
-import { scriptKind } from '../bundle/page-script.ts'
+import { placeScript } from '../bundle/place-script.ts'
 import { PAGE } from '../bundle/tree.ts'
 import { escapeAttribute } from '../bundle/visitor.ts'
 import { walkSite } from '../bundle/walk.ts'
@@ -29,6 +27,8 @@ import { isBootFile, siteFile } from './page-hold.ts'
 /** The attributes of the script's tag that hold its versions: the ones the shim's script reads off it. */
 export const IDENTITY_ATTRIBUTES = { electron: 'data-orivon-electron', chrome: 'data-orivon-chrome' } as const
 
+/** Whether `path`, from the site's root, is an identity script a build or `start` wrote. */
+export const isIdentityFile = (path: string): boolean => IDENTITY_FILE.test(path)
 const IDENTITY_FILE = new RegExp(`^${ELECTRON_FOLDER}/identity\\.[0-9a-f]{8}\\.js$`)
 
 /** The identity script of the shim at `shim`, as its package exports it; undefined for a shim that has none. */
@@ -48,36 +48,13 @@ function scriptOf (shim: string): string | undefined {
  * script, when it loads the script or a boot already, and when its `<base>` leads outside the site, where no address of the
  * site's holds. `served` names scripts, from the site's root, that a server put in the page and that are none of its own.
  */
-export function identifyPage (text: string, path: string, script: string, electron: string, served: readonly string[] = []): string {
-  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
-  const source = text.slice(bom.length)
-  const page = readPage(source)
-  const folder = folderOf(path)
-  const base = page.elements.find((element) => element.html && element.name === 'base' && element.attrs.has('href'))
-  const baseDir = base === undefined ? folder : baseFolder(base.attrs.get('href') ?? '', folder)
-  if (baseDir === undefined) return text
-  /** The folder a relative address written at `offset` resolves against: a `<base>` applies to what follows it. */
-  const folderAt = (offset: number): string => (base?.open !== undefined && offset > base.open.start ? baseDir : folder)
-
-  let runs = false
-  for (const element of page.elements) {
-    if (!element.html || element.name !== 'script' || element.open === undefined) continue
-    const kind = scriptKind(element.attrs)
-    if (kind !== 'classic' && kind !== 'module') continue
-    const address = element.attrs.get('src')
-    const file = address === undefined ? undefined : siteFile(address, folderAt(element.open.start))
-    if (file !== undefined && (isBootFile(file) || IDENTITY_FILE.test(file))) return text
-    if (file !== undefined && served.includes(file)) continue
-    runs = true
-  }
-  if (!runs) return text
-
-  const firstCode = page.elements.find(loadsCode)
-  const at = Math.min(firstCode?.open?.start ?? Infinity, page.headEnd)
-  const address = siteAddress(script, folderAt(at), addressFormOf(page.elements, source, base, baseDir))
-  const tag = placeTag(source, at, `<script src="${escapeAttribute(address)}" ${IDENTITY_ATTRIBUTES.electron}="${escapeAttribute(electron)}" ${IDENTITY_ATTRIBUTES.chrome}=""></script>`)
-  return `${bom}${source.slice(0, tag.at)}${tag.text}${source.slice(tag.at)}`
-}
+export const identifyPage = (text: string, path: string, script: string, electron: string, served: readonly string[] = []): string => placeScript(text, path, {
+  script,
+  tag: (address) => `<script src="${escapeAttribute(address)}" ${IDENTITY_ATTRIBUTES.electron}="${escapeAttribute(electron)}" ${IDENTITY_ATTRIBUTES.chrome}=""></script>`,
+  fileAt: siteFile,
+  there: (file) => isBootFile(file) || isIdentityFile(file),
+  served: (file) => served.includes(file)
+})
 
 /** Whether the pages of `project` are told that they run in Electron by a script of their own: no main process, so no boot, a file of the project's own that imports `electron`, and the identity not turned off. */
 const identifies = (project: Project, detected: Detection): boolean =>

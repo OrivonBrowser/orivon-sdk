@@ -22,6 +22,7 @@ import { capabilitiesRule, capabilityValuesRule } from '../rules/capabilities.ts
 import { declares } from '../rules/reach-net.ts'
 import { apiVersionRule, declarationCountsRule, idRule, nameRule, supportRule, versionRule } from '../rules/root.ts'
 import { serverManifest } from '../server/settings.ts'
+import { TERMINAL_MANIFEST, programOf } from '../terminal/settings.ts'
 import { MANIFEST_PATH } from '../site.ts'
 import { packageFields } from '../site-project.ts'
 import * as words from '../words.ts'
@@ -35,7 +36,7 @@ export const NO_DETECTION: Detection = { uses: [], rows: [], capabilities: {}, w
 export const detectionOf = (project: Project, plugins?: LoadedPlugins): Promise<Detection> =>
   // A server's code runs apart from the page, which is the SDK's own: what it needs is said by orivon.json, the SDK and the plugin that runs it.
   // Pages a plugin brings are the plugin's in the same way, and its `manifest` says what they need.
-  (project.settings.server === undefined && project.pluginPages === undefined ? detect(project, plugins) : Promise.resolve(NO_DETECTION))
+  (programOf(project.settings) === undefined && project.pluginPages === undefined ? detect(project, plugins) : Promise.resolve(NO_DETECTION))
 
 const DEFAULT_ENTRY = 'index.html'
 
@@ -109,9 +110,10 @@ interface Said { plugin: string, permission: string, value: string | null }
  * detection found it too.
  */
 function composedCapabilities (project: Project, detected: Detection, asked: readonly PluginManifest[]): { capabilities: unknown, said: Said[] } {
-  const { server } = project.settings
-  // What the SDK itself asks for a server, said like a plugin's part.
-  const plugins = server === undefined ? asked : [{ plugin: 'orivon-sdk', manifest: serverManifest(server) }, ...asked]
+  const { server, terminal } = project.settings
+  const own = server !== undefined ? serverManifest(server) : terminal !== undefined ? TERMINAL_MANIFEST : undefined
+  // What the SDK itself asks for a program of the project's, said like a plugin's part.
+  const plugins = own === undefined ? asked : [{ plugin: 'orivon-sdk', manifest: own }, ...asked]
   const reserved = reservedPortsOfProject(project)
   const written = project.manifestSource.capabilities
   const base: unknown = project.settings.detectPermissions ? detected.capabilities : {}
@@ -186,8 +188,8 @@ export function composeManifest (project: Project, detected: Detection, plugins:
   const entry = source.entry ?? (settings.electron === undefined ? undefined : entryOf(settings.electron)) ?? DEFAULT_ENTRY
   const composed = composedCapabilities(project, detected, plugins)
   const { said } = composed
-  // A program that a plugin or a server runs writes what it likes. No size is put in by itself: a site that is out already would be cut off from what its people keep.
-  const programs = project.settings.server !== undefined || plugins.some((one) => at(one.manifest.capabilities, 'fs') !== undefined)
+  // A program that the page or a plugin runs writes what it likes. No size is put in by itself: a site that is out already would be cut off from what its people keep.
+  const programs = programOf(project.settings) !== undefined || plugins.some((one) => at(one.manifest.capabilities, 'fs') !== undefined)
   const { capabilities } = composed
   const unsized = programs && isFields(at(capabilities, 'fs')) && at(capabilities, 'fs.quotaBytes') === undefined
   const isolating = source.crossOriginIsolated === undefined ? plugins.find((one) => one.manifest.crossOriginIsolated === true) : undefined

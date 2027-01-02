@@ -2,11 +2,12 @@
 // `.node` file, or one asked for through `bindings` or `node-gyp-build`) and a Node module the shim has none for. Inside a
 // package each becomes a module that throws by name when it is required, said in a line, so a package that has another way goes
 // on; in the app's own file a `.node` file and a missing Node module stop the build, in the bundler's words.
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import * as words from '../src/words.ts'
 import { SHIM_BOOTS } from './electron-support.ts'
 import { partsOf, runBundle, said } from './electron-parts-support.ts'
-import { projectOf } from './own-bundler-support.ts'
+import { folder, projectOf } from './own-bundler-support.ts'
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 
@@ -98,5 +99,39 @@ describe.skipIf(!SHIM_BOOTS)("in the app's own file", () => {
     expect(said(made.findings, 'problem')).toEqual([])
     expect(said(made.findings, 'warning')).toEqual([{ file: 'worker.js:3', what: words.electronAddonLoader('bindings') }])
     expect(runBundle(made.processText('worker.js'))['__result']).toBe(`${words.electronAddonAsked}: own`)
+  })
+})
+
+describe.skipIf(!SHIM_BOOTS)('an addon whose users give a browser a package of JavaScript in its place', () => {
+  const NATIVE = pkg('sodium-native', "module.exports = require('node-gyp-build')(__dirname)\n")
+  const SCRIPT = pkg('sodium-javascript', "module.exports = { answers: 'javascript' }\n")
+  /** As `sodium-universal` is: it loads the addon, and its `browser` field, which no part that runs as Node reads, names the other. */
+  const UNIVERSAL = {
+    'node_modules/sodium-universal/package.json': JSON.stringify({ name: 'sodium-universal', version: '1.0.0', main: 'index.js', browser: { 'sodium-native': 'sodium-javascript' } }),
+    'node_modules/sodium-universal/index.js': "module.exports = require('sodium-native')\n"
+  }
+  const MAIN = "const attempt = (load) => { try { return load().answers } catch (error) { return error.message } }\nglobalThis.__result = [attempt(() => require('sodium-universal')), attempt(() => require('sodium-native'))]\n"
+  const SAID = words.electronAddonInJavaScript('sodium-native', 'sodium-javascript')
+
+  it('is answered by it where the app has it installed, said at each line that loads the addon', async () => {
+    const made = await partsOf(projectOf(app(MAIN, { ...LOADERS, ...NATIVE, ...SCRIPT, ...UNIVERSAL })))
+    expect(said(made.findings, 'problem')).toEqual([])
+    expect(runBundle(made.text('main'))['__result']).toEqual(['javascript', 'javascript'])
+    expect(said(made.findings, 'warning')).toEqual([{ file: 'main.js:2', what: SAID }, { file: 'node_modules/sodium-universal/index.js:1', what: SAID }])
+  })
+
+  it('throws as any addon where it is not installed', async () => {
+    const made = await partsOf(projectOf(app(MAIN, { ...LOADERS, ...NATIVE, ...UNIVERSAL })))
+    const text = `${words.electronAddonAsked}: /app/node_modules/sodium-native`
+    expect(runBundle(made.text('main'))['__result']).toEqual([text, text])
+    expect(said(made.findings, 'warning')).toEqual([{ file: 'node_modules/sodium-native/index.js:1', what: words.electronAddonLoader('node-gyp-build') }])
+  })
+
+  it('is what a plugin gives where one answers it', async () => {
+    const files = { ...app(MAIN, { ...LOADERS, ...NATIVE, ...SCRIPT, ...UNIVERSAL }), 'wasm/index.js': "module.exports = { answers: 'the plugin' }\n" }
+    const project = projectOf(files)
+    const made = await partsOf(project, folder(), false, { replace: { 'sodium-native': join(project.dir, 'wasm/index.js') } })
+    expect(runBundle(made.text('main'))['__result']).toEqual(['the plugin', 'the plugin'])
+    expect(said(made.findings, 'warning')).toEqual([])
   })
 })

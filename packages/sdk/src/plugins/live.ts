@@ -67,7 +67,7 @@ function filesDigest (dir: string, under = ''): string {
 }
 
 const rowsOf = (loaded: LoadedPlugins): string =>
-  JSON.stringify([Object.entries(loaded.replace).sort(([a], [b]) => (a < b ? -1 : 1)), loaded.deferAddons, loaded.sources, loaded.server ?? null, loaded.wraps])
+  JSON.stringify([Object.entries(loaded.replace).sort(([a], [b]) => (a < b ? -1 : 1)), loaded.deferAddons, loaded.sources, loaded.program ?? null, loaded.wraps])
 
 function signatureOf (project: Project, loaded: LoadedPlugins, built: BuiltPlugins, line: string | undefined): string {
   const replacing = Object.values(loaded.replace).map((row) => {

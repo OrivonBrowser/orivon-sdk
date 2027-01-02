@@ -29,3 +29,12 @@ export const pageVisitorInvite = (attributes: string, pictures: readonly string[
 export const pagesVisitorInviteMore = (count: number): string => `and ${counted(count, 'more page')} whose visitor page lacks them`
 export const pagePolicyNotRecorded = (target: string): string =>
   `pages: ${target} was synced before the script sources it serves a site's pages with were recorded, so no page is checked for a script that ${NOT_IN_ORIVON}: check against a later Orivon with --target`
+
+/** Said at the first `addModule` of a site whose code may make an audio worklet from text. */
+export const workletPlaced = (pages: number): string =>
+  `an audio worklet may be made from text here (addModule of a blob: address), which Orivon's policy refuses: ${counted(pages, 'page')} ${pages === 1 ? 'starts' : 'start'} with orivon-worklet/page.js, which has the worklet evaluate the text. A worklet whose code is a file of the site needs none of this`
+export const workletShimNone = (folder: string): string =>
+  `an audio worklet may be made from text here (addModule of a blob: address), which Orivon's policy refuses, and the orivon-shim at ${shown(folder)} has no script for it (its worklet/page and worklet/run): install the version this SDK names, or put the worklet's code in a file of the site`
+/** Said of a page whose own policy was given what evaluating a worklet's text takes, by the page's path. */
+export const workletPagePolicy = (line: number, added: readonly string[]): string =>
+  `line ${String(line)}: the policy of this meta element runs a script of a blob: address, and an audio worklet made from text is evaluated in Orivon, so the built page's allows ${added.map((one) => `"${one}"`).join(' and ')} as well`
