@@ -36,6 +36,8 @@ ${setupCode(`
     const sha256 = createHash('sha256').update(bytes).digest('hex')
     writeFileSync(join(app.scratch, 'start.js'), 'export const sum = "' + sha256 + '"')
     const files = { 'tool.wasm': bytes, 'site.json': Buffer.from(JSON.stringify({ sha256, ...app.options })), 'SOURCE.txt': readFileSync(at('papers')) }
+    if (app.options.deep !== undefined) files['app/SOURCE.txt'] = Buffer.from('the source of something else')
+    if (app.options.list === true) files['list.json'] = Buffer.from(JSON.stringify(createHash('sha256').update(files['site.json']).digest('hex')))
     return { files, early: { command: '/x', argv0: 'x', args: [], env: {}, cwd: '/', pipes: [], sha256, files: [] } }
   } }`)}`
 
@@ -80,6 +82,16 @@ describe('a program rewritten ahead', () => {
       expect([early, findings]).toEqual([sum(OLD), []])
       expect(scratch).toContain(sum(OLD))
     }
+  }, 180_000)
+
+  it('leaves the SOURCE.txt of other folders alone, and is left as it is where a file it is told in is told by its own SHA-256', async () => {
+    const other = Buffer.from('the source of something else')
+    const deep = await built(OLD, { options: { deep: sum(other) } })
+    expect(deep.files?.get('tool.wasm')?.equals(OLD)).toBe(false)
+    expect(deep.text('app/SOURCE.txt')).toBe(other.toString())
+    const listed = await built(OLD, { options: { list: true } })
+    expect(listed.files?.get('tool.wasm')?.equals(OLD)).toBe(true)
+    expect(listed.findings).toEqual([])
   }, 180_000)
 
   it('by nobody is no business of the SDK', async () => {

@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { hint } from '../findings.ts'
 import type { Finding } from '../findings.ts'
 import { linuxSite } from '../linux/parts.ts'
@@ -13,6 +13,8 @@ import * as words from '../words.ts'
 import type { EarlyProgram } from './types.ts'
 
 const SOURCE = 'SOURCE.txt'
+/** Where a program's folder says what was done to it: the first of these that it has. */
+const PAPERS = [SOURCE, 'THIRD-PARTY-NOTICES', 'THIRD-PARTY-NOTICES.txt']
 /** A program told in pieces as well, each with a SHA-256 of its own, which no replacing of the whole's puts right. */
 const IN_PIECES = '"sums"'
 
@@ -49,8 +51,8 @@ async function newest (bytes: Buffer, sum: string): Promise<Buffer> {
 
 /**
  * Rewrites each program of `plugin` that gains by it, in `files`, and answers what `early` is then. Left as it is: a program
- * whose SHA-256 the package's SOURCE.txt names, since that text says where the source of those very bytes is, and one whose
- * SHA-256 is told where a new one cannot be put.
+ * whose SHA-256 the package's SOURCE.txt names, since that text says where the source of those very bytes is, one whose
+ * SHA-256 is told where a new one cannot be put, and one for which a file would change that is itself told by its SHA-256.
  */
 export async function renewPrograms (plugin: Renewable): Promise<{ early: EarlyProgram | undefined, findings: Finding[] }> {
   const { files } = plugin
@@ -67,15 +69,17 @@ export async function renewPrograms (plugin: Renewable): Promise<{ early: EarlyP
     const named = [...files].filter(([other, text]) => !other.endsWith('.wasm') && text.includes(old))
     const inScratch = scratchFiles(plugin.scratch).map((file) => [file, readFileSync(file)] as const).filter(([, text]) => text.includes(old))
     if ([...named, ...inScratch].some(([, text]) => text.includes(IN_PIECES)) || codeOf(plugin.dir).some((file) => readFileSync(file).includes(old))) continue
+    const paper = PAPERS.map((name) => join(dirname(path), name).replaceAll('\\', '/')).find((name) => files.has(name))
+    const changing = new Map([...named, ...(paper === undefined ? [] : [[paper, files.get(paper) as Buffer] as const])])
+    const sums = [...changing.values()].map(sha256)
+    if ([...files.values(), ...inScratch.map(([, text]) => text)].some((text) => sums.some((one) => text.includes(one)))) continue
     const sum = sha256(ready)
     const renamed = (text: Buffer): Buffer => Buffer.from(text.toString('latin1').replaceAll(old, sum), 'latin1')
     for (const [other, text] of named) files.set(other, renamed(text))
     for (const [file, text] of inScratch) writeFileSync(file, renamed(text))
     if (early !== undefined) early = JSON.parse(JSON.stringify(early).replaceAll(old, sum)) as EarlyProgram
     files.set(path, ready)
-    for (const [other, text] of [...files]) {
-      if (basename(other) === SOURCE) files.set(other, Buffer.concat([text, Buffer.from(words.renewedSource(basename(path), old, sum, shimVersion()))]))
-    }
+    if (paper !== undefined) files.set(paper, Buffer.concat([files.get(paper) as Buffer, Buffer.from(words.renewedSource(basename(path), old, sum, shimVersion()))]))
     findings.push(hint(plugin.name, words.pluginRenewed(path)))
   }
   return { early, findings }

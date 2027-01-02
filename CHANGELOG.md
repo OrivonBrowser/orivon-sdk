@@ -34,7 +34,8 @@ site built before keeps working as it is, and is built again to gain from this. 
   and take 0.2. A program a plugin brings that an older orivon-shim rewrote ahead, such as Java's or Bare's, is rewritten
   once more by `build` and `start`, since a page runs it as it is; so is one among the files of a Linux program. The plugin's
   files and modules then tell the new SHA-256, and the site's `SOURCE.txt` says what was done. A program whose SHA-256 the
-  plugin's `SOURCE.txt` names is left as it is: Node.js, which grows its own memory so.
+  plugin's `SOURCE.txt` names is left as it is: Node.js, which grows its own memory so. After this update, build once in full
+  before `build --no-run`: pages made by 0.10.3 name the program as it was.
 
 ### Fixed
 
